@@ -37,7 +37,7 @@
 
 ## 대상
 
-플레이어의 웹 브라우저다. 게임은 브라우저 안에서 돌고 서버는 정적 파일만 내준다([D7](docs/ARCHITECTURE.md)). 도메인을 사기 전까지는 공개하지 않고, SSH 포트 포워딩으로 `localhost`에서 시험한다([D17](docs/ARCHITECTURE.md)). 학습 노트는 Google Colab에서 돈다.
+플레이어의 웹 브라우저다. 게임은 브라우저 안에서 돌고 서버는 정적 파일만 내준다([D7](docs/ARCHITECTURE.md)). 지금 주소는 **https://161.33.157.173/** 이다 — 도메인이 없어 서버의 공인 IP에 Let's Encrypt IP 인증서를 붙였다([D17](docs/ARCHITECTURE.md)). 학습 노트는 Google Colab에서 돈다.
 
 ## 설치
 
@@ -56,8 +56,8 @@ python3 -m venv .venv
 | :--- | :--- | :--- |
 | 규칙(`aipygame`) | 맵과 이동, 시스템 프롬프트, 이동 도구, 도구 인자 검사, 대화 차례, Claude 어댑터. pytest 15개가 통과한다 (2026-12-10) | 세부 규칙([Q10](QUESTIONS.md)) |
 | 웹 페이지 | 맵과 대화창, 키 입력, 모델 선택. 헤드리스 Chromium에서 가짜 AI로 메시지 하나가 캐릭터를 세 칸 옮기고 답을 보이는 것을 확인했다 (2026-12-10) | 실제 Claude 키로 사람이 해 보기 |
-| 보안 | 키는 `bridge.js` 메모리에만 있고 다른 요청·저장소에 나타나지 않는다. 페이지는 우리 서버와 `api.anthropic.com` 말고는 요청하지 않는다. CSP가 켜져 있다 (2026-12-10) | HTTPS — 도메인을 살 때([D17](docs/ARCHITECTURE.md)) |
-| 웹 서버 | 개발 서버의 nginx가 `127.0.0.1:8080`에서 `dist/`를 내준다 (2026-12-10) | — |
+| 보안 | 키는 `bridge.js` 메모리에만 있고 다른 요청·저장소에 나타나지 않는다. 페이지는 우리 서버와 `api.anthropic.com` 말고는 요청하지 않는다. CSP가 켜져 있다. HTTPS로만 내준다 (2026-12-10) | — |
+| 웹 서버 | nginx가 `https://161.33.157.173/`에서 `dist/`를 내준다. Let's Encrypt IP 인증서를 받았고 자동 갱신 타이머가 돈다 (2026-12-10) | 도메인을 사면 도메인 인증서로 옮기기 |
 | 다른 제공사 | 어댑터 구조만 있다 | 키로 시험할 수 있을 때([D16](docs/ARCHITECTURE.md)) |
 | 학습 노트 | 없음 | 첫 노트([D6](docs/ARCHITECTURE.md)) |
 | 검증 | ruff, pytest, 웹 빌드, 브라우저 검사를 서버에서 통과한다 (2026-12-10). CI도 같은 것을 돌린다 | — |
@@ -68,7 +68,7 @@ python3 -m venv .venv
 | 2 | 뼈대 — 맵과 캐릭터, 테스트, CI, 웹 빌드 | ✅ |
 | 3 | 첫 목표 — 웹에서 대화로 캐릭터를 움직이고 AI의 답을 본다 | **지금 하는 것** — 실제 키로 플레이하는 것만 남았다 |
 | 4 | 학습 노트 | 3 다음 |
-| 5 | 공개 — 도메인, HTTPS, 배포 | 미룸 — 게임이 플레이할 만해진 뒤 도메인을 산다([D17](docs/ARCHITECTURE.md)) |
+| 5 | 공개 — HTTPS와 배포 | ✅ IP 주소로 공개했다. 도메인은 나중에 산다([D17](docs/ARCHITECTURE.md)) |
 
 결정 사항은 [ARCHITECTURE](docs/ARCHITECTURE.md), 아직 정하지 않은 것은 [QUESTIONS](QUESTIONS.md)에 있다.
 
@@ -78,8 +78,8 @@ python3 -m venv .venv
 
 | | 무엇 | 어디 |
 | :--- | :--- | :--- |
-| 1 | 사람이 SSH 포워딩으로 접속해 실제 Claude 키로 플레이해 본다. 가짜 응답으로는 실제 모델이 규칙을 따르는지 알 수 없다 | [COMMANDS](docs/COMMANDS.md#플레이하러-접속하기) |
+| 1 | 사람이 https://161.33.157.173/ 에서 실제 Claude 키로 플레이해 본다. 가짜 응답으로는 실제 모델이 규칙을 따르는지 알 수 없다 | [D10](docs/ARCHITECTURE.md) |
 | 2 | 첫 학습 노트를 쓴다. 맵, 이동, 규칙 프롬프트, 대화 차례를 Colab에서 따라가 본다 | [D6](docs/ARCHITECTURE.md) |
 | — | 다른 제공사 어댑터. 키로 시험할 수 있게 될 때 더한다 | [D16](docs/ARCHITECTURE.md) |
 | — | 세부 게임 규칙. 첫 목표가 돌아간 뒤 정한다 | [Q10](QUESTIONS.md) |
-| — | 도메인, HTTPS, 공개 | [D17](docs/ARCHITECTURE.md) |
+| — | 도메인. 사면 인증서를 도메인용으로 옮긴다 | [D17](docs/ARCHITECTURE.md) |

@@ -36,7 +36,7 @@ Python은 `platform.window.aipg`로 `bridge.js`의 함수를 부른다. 오가�
 - 키는 SDK가 `Authorization: Bearer` 헤더에 넣어 AI 제공사로만 보낸다(Anthropic SDK 1.x의 방식이다).
 - 페이지의 CSP가 스크립트를 우리 서버 것과 `index.html` 안의 해시가 맞는 인라인 스크립트로 묶고, 네트워크 연결을 우리 서버와 `https://api.anthropic.com`으로 묶는다. CSP는 `tools/build_web.py`가 빌드 때 인라인 스크립트의 해시를 계산해 넣는다.
 - CSP에 `'unsafe-eval'`이 들어 있다. pygame의 WebAssembly 모듈을 이을 때 Emscripten이 문자열 eval을 쓰기 때문이다. 빼면 pygame이 불러지지 않는다 (2026-12-10).
-- nginx는 요청 로그를 남기지 않는다(`access_log off`).
+- 페이지는 HTTPS로만 내준다. 80 포트로 오면 HTTPS로 넘긴다. nginx는 요청 로그를 남기지 않는다(`access_log off`).
 
 이 성질들은 `tools/check_web.py`가 헤드리스 Chromium과 가짜 AI 응답으로 확인한다. 페이지가 우리 서버와 AI 제공사 말고 다른 곳에 요청하지 않는 것, 키가 저장소·쿠키·다른 요청에 나타나지 않는 것, 메시지 하나로 캐릭터가 움직이고 AI의 답이 보이는 것까지다 (2026-12-10).
 

@@ -62,15 +62,17 @@ npm ci --prefix web
 
 ## 개발 서버에 배포
 
-개발 서버. nginx 사이트 설정은 `deploy/nginx-aipygame.conf`이고 `127.0.0.1:8080`에서만 듣는다.
+개발 서버. nginx 사이트는 둘이다. `deploy/nginx-aipygame-public.conf`가 공개 사이트(80 → 443)이고, `deploy/nginx-aipygame.conf`는 서버 안에서만 듣는 시험용(`127.0.0.1:8080`)이다. 둘 다 `/var/www/aipygame/`을 내준다.
 
 ```bash
-sudo cp deploy/nginx-aipygame.conf /etc/nginx/sites-available/aipygame
+sudo cp deploy/nginx-aipygame-public.conf /etc/nginx/sites-available/aipygame-public
 ```
 
 ```bash
-sudo ln -sf /etc/nginx/sites-available/aipygame /etc/nginx/sites-enabled/aipygame
+sudo ln -sf /etc/nginx/sites-available/aipygame-public /etc/nginx/sites-enabled/aipygame-public
 ```
+
+시험용도 같은 방법으로 `aipygame` 이름으로 넣는다. Ubuntu nginx의 `default` 사이트는 지워 둔다.
 
 ```bash
 sudo nginx -t && sudo systemctl reload nginx
@@ -102,13 +104,25 @@ sudo rsync -a --delete dist/ /var/www/aipygame/
 
 ## 플레이하러 접속하기
 
-내 PC. 도메인을 사기 전까지 게임은 서버 안(`127.0.0.1:8080`)에서만 열려 있다. 평소 서버에 SSH로 접속하는 명령에 `-L` 하나를 더하면, 접속해 있는 동안 내 PC의 `localhost:8080`이 서버의 게임으로 이어진다.
+어디서든 브라우저로 **https://161.33.157.173/** 을 연다.
+
+서버에 들어오는 길은 두 겹이 모두 열려 있어야 한다. Oracle Cloud 콘솔의 서브넷 Default Security List에 TCP 80·443 수신 규칙(`0.0.0.0/0`)이 있고, 서버의 iptables에도 같은 두 포트가 열려 있다. iptables는 `sudo netfilter-persistent save`로 저장해 재부팅 뒤에도 남는다.
+
+## HTTPS 인증서
+
+개발 서버. 인증서는 Let's Encrypt의 IP 주소용 단기 인증서이고 160시간 동안 유효하다. certbot은 snap으로 설치했고(`sudo snap install --classic certbot`), 하루 두 번 도는 `snap.certbot.renew.timer`가 남은 기간이 절반 아래로 내려가면 갱신한 뒤 nginx를 다시 읽힌다. 처음 받을 때 쓴 명령은 아래다. 이메일은 등록하지 않았다.
 
 ```bash
-ssh -L 8080:127.0.0.1:8080 <평소 접속하는 사용자>@<서버 주소>
+sudo certbot certonly --non-interactive --agree-tos --register-unsafely-without-email --preferred-profile shortlived --webroot --webroot-path /var/www/acme --ip-address 161.33.157.173 --deploy-hook "systemctl reload nginx"
 ```
 
-그 상태에서 브라우저로 `http://localhost:8080/`을 연다. 브라우저는 `localhost`를 안전한 곳으로 보므로 HTTPS 없이도 키를 넣어도 된다. Windows의 PowerShell에도 `ssh`가 있어 같은 명령을 쓴다. PuTTY라면 Connection → SSH → Tunnels에서 Source port `8080`, Destination `127.0.0.1:8080`을 더한다.
+갱신이 되는지는 아래로 확인한다. `--non-interactive`가 없으면 입력을 기다리며 멈춘다.
+
+```bash
+sudo certbot renew --dry-run --non-interactive
+```
+
+`all simulated renewals succeeded`가 나오면 된다. 공인 IP가 바뀌면 위 발급 명령을 새 주소로 다시 하고 `deploy/nginx-aipygame-public.conf`의 인증서 경로를 고친다.
 
 ## 흐름 그림 문법 검사
 
