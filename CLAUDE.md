@@ -56,4 +56,4 @@
 
 명령은 [docs/COMMANDS.md](docs/COMMANDS.md)에 있다.
 
-개발 환경은 화면이 없는 Ubuntu 24.04 ARM64 서버의 Python 3.12 가상환경(`.venv`)이고, 대상은 플레이어의 웹 브라우저(pygbag)와 학습용 Google Colab이다. 공개 전 시험은 SSH 포트 포워딩으로 한다([D17](docs/ARCHITECTURE.md)).
+개발 환경은 화면이 없는 Ubuntu 24.04 ARM64 서버의 Python 3.12 가상환경(`.venv`)이고, 대상은 플레이어의 웹 브라우저(pygbag)와 학습용 Google Colab이다. 공개 주소는 `https://161.33.157.173/`이다([D17](docs/ARCHITECTURE.md)).
