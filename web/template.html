@@ -1,0 +1,196 @@
+<html lang="en"><script src="{{cookiecutter.cdn}}pythons.js" type=module id="site" data-python="python{{cookiecutter.PYBUILD}}" data-LINES=42 data-COLUMNS=132 data-os="gui" async defer>#<!--
+
+# Loader run by the pygbag runtime before the game. Based on pygbag's default template.
+
+import asyncio
+import platform
+from pathlib import Path
+
+
+async def custom_site():
+    import embed
+
+    platform.window.transfer.hidden = True
+    platform.window.canvas.style.visibility = "visible"
+
+    appdir = Path("/data/data/{{cookiecutter.archive}}")
+    appdir.mkdir()
+
+    import tarfile
+
+    async with platform.fopen("{{cookiecutter.archive}}.tar.gz", "rb") as archive:
+        tar = tarfile.open(fileobj=archive, mode="r:gz")
+        tar.extractall(path=appdir.as_posix(), filter="tar")
+        tar.close()
+
+    platform.run_main(PyConfig, loaderhome=appdir / "assets", loadermain=None)
+
+    while embed.counter() < 0:
+        await asyncio.sleep(0.1)
+
+    main = appdir / "assets" / "main.py"
+    await TopLevel_async_handler.start_toplevel(platform.shell, console=False)
+    __import__(__name__).__file__ = main
+
+    def ui_callback(pkg):
+        platform.window.status.innerText = f"Installing {pkg}"
+
+    await shell.source(main, callback=ui_callback)
+
+
+asyncio.run(custom_site())
+
+
+# BEGIN BLOCK
+# do not alter that comment block it is separating python code from html code
+# =============================================================================
+# --></script><head><!--
+//=============================================================================
+--><script type="application/javascript">
+// END BLOCK
+
+// The runtime installs packages (pygame-ce) from the index named by PYGPI, which
+// it reads from this page's query string. Point it at our own copy under cdn/.
+if (!new URLSearchParams(location.search).has("PYGPI")) {
+    history.replaceState(null, "", "?PYGPI=" + new URL("cdn/", location.href).href)
+}
+
+config = {
+    xtermjs : "0",
+    _sdl2 : "canvas",
+    user_canvas : 0,
+    user_canvas_managed : 1,
+    gui_divider : 1,
+    ume_block : 0,
+    can_close : 0,
+    archive : "{{cookiecutter.archive}}",
+    gui_debug : 0,
+    cdn : "{{cookiecutter.cdn}}",
+    autorun : 1,
+    PYBUILD : "{{cookiecutter.PYBUILD}}",
+    fb_ar   :  1.77,
+    fb_width : "{{cookiecutter.width}}",
+    fb_height : "{{cookiecutter.height}}"
+}
+
+</script>
+
+    <title>{{cookiecutter.title}}</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer">
+    <!--CSP-->
+    <link rel="icon" type="image/png" href="favicon.png">
+
+    <style>
+        :root {
+            --bg: #15171d;
+            --panel: #1e2129;
+            --line: #343846;
+            --text: #e6e8ee;
+            --muted: #9aa0b0;
+            --accent: #58c882;
+            --ai: #26324a;
+            --player: #2b3a2f;
+        }
+        * { box-sizing: border-box; }
+        html, body { margin: 0; height: 100%; }
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font: 15px/1.5 system-ui, sans-serif;
+            display: flex;
+        }
+        #stage {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 0;
+            padding: 16px;
+            position: relative;
+        }
+        /* The canvas must have no border or padding, or mouse coordinates are wrong. */
+        canvas.emscripten {
+            border: 0;
+            padding: 0;
+            max-width: 100%;
+            max-height: 100%;
+            image-rendering: pixelated;
+        }
+        #transfer { position: absolute; color: var(--muted); }
+        #panel {
+            width: 360px;
+            display: flex;
+            flex-direction: column;
+            background: var(--panel);
+            border-left: 1px solid var(--line);
+        }
+        #panel h1 { font-size: 17px; margin: 0; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+        form { margin: 0; }
+        #setup { padding: 16px; display: grid; gap: 10px; }
+        #setup p { margin: 0; color: var(--muted); font-size: 13px; }
+        label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+        input, select, button {
+            font: inherit;
+            color: var(--text);
+            background: var(--bg);
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            padding: 8px 10px;
+        }
+        button { background: var(--accent); color: #10261a; font-weight: 600; cursor: pointer; border: 0; }
+        button:disabled { opacity: 0.5; cursor: default; }
+        #chat { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+        #chat[hidden], #setup[hidden] { display: none; }
+        #log { flex: 1; overflow-y: auto; padding: 12px 16px; display: grid; gap: 8px; align-content: start; }
+        .msg { padding: 8px 10px; border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+        .msg.player { background: var(--player); justify-self: end; max-width: 85%; }
+        .msg.ai { background: var(--ai); max-width: 85%; }
+        .msg.system { color: var(--muted); font-size: 13px; }
+        #chat .row { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); }
+        #message { flex: 1; min-width: 0; }
+        #chat.busy .row::before { content: "…"; color: var(--muted); align-self: center; }
+        @media (max-width: 720px) {
+            body { flex-direction: column; }
+            #stage { flex: none; height: 50vh; }
+            #panel { width: auto; flex: 1; border-left: 0; border-top: 1px solid var(--line); }
+        }
+    </style>
+</head>
+
+<body>
+    <main id="stage">
+        <div id="transfer">
+            <div id="status">Downloading...</div>
+            <progress value="0" max="100" id="progress"></progress>
+        </div>
+        <canvas class="emscripten" id="canvas" width="1px" height="1px" tabindex=1></canvas>
+    </main>
+
+    <aside id="panel">
+        <h1>AI_PyGame</h1>
+
+        <form id="setup" autocomplete="off">
+            <p>Only the AI can move the character. Tell it where to go.</p>
+            <label>Provider <select id="provider"></select></label>
+            <label>Model <select id="model"></select></label>
+            <label>API key
+                <input id="key" type="password" autocomplete="off" spellcheck="false" required>
+            </label>
+            <p>Your key stays in this tab's memory. It is sent only to the AI provider and is never saved.</p>
+            <button id="start" disabled>Loading…</button>
+        </form>
+
+        <form id="chat" autocomplete="off" hidden>
+            <div id="log" aria-live="polite"></div>
+            <div class="row">
+                <input id="message" placeholder="e.g. move right 3 steps" maxlength="500">
+                <button id="send">Send</button>
+            </div>
+        </form>
+    </aside>
+
+    <script type="module" src="bridge.js"></script>
+</body>
+</html>

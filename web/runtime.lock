@@ -1,0 +1,9 @@
+# pygbag 0.9.3 browser runtime, served from our own server under cdn/.
+# sha256  path relative to https://pygame-web.github.io/cdn/
+6da43e3e62c3db933421b99681e8ef99ed9b0ce1589ed8a0c69b88443278e019  0.9.3/pythons.js
+01c4e4dc7145a482ad259d8272ce73d97b58ec2a141bfb57e620347730d159c7  0.9.3/cpython312/main.js
+b068df4d59b06b113cfc3c4d6419bdf699d2c2eeb547c9119e2044c98cdc4a59  0.9.3/cpython312/main.data
+3cfb882de90feeb367325f0c58731932880c8f424fb5a670b98d035ae862b280  0.9.3/cpython312/main.wasm
+b8a0b8168b58ef7c38c17d4705c9cbe1751fa667a0a6d26ed26f0537134735de  0.9.3/cpythonrc.py
+ec6edacc1b95700c99b8daecb8ce3949e58e96a1da5234c81d8a0071aa537213  index-0.9.3-cp312.json
+4f2caa3020592950565f3649c41e2eeacd001be93da892d60e5a4a43d893a323  cp312/pygame_ce-2.5.7-cp312-cp312-wasm32_bi_emscripten.whl

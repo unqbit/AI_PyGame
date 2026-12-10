@@ -11,6 +11,8 @@
   | 목표, 원칙, 현재 상태, 다음에 할 것 | README.md |
   | 이름, 전체 디렉터리 트리, 책임 경계, 결정 기록 | docs/ARCHITECTURE.md |
   | 미결정 질문 | QUESTIONS.md |
+  | 웹 페이지, Python과 페이지 사이, 키를 지키는 방식 | docs/WEB.md |
+  | 바탕에 기대는 것 | docs/WEB.md의 "바탕에 기대는 것" |
   | 명령 모음 | docs/COMMANDS.md |
   | 도구 사용법 | docs/TOOLS.md |
   | 흐름 그림 | docs/diagrams/ |
