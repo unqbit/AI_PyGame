@@ -48,13 +48,67 @@ python3 -m venv .venv
 
 ## 웹 빌드
 
-어디서든. 처음 한 번은 pygbag 템플릿을 받느라 인터넷이 필요하다.
+Node.js(npm)가 있는 기계. 처음 한 번은 SDK와 esbuild를 설치한다.
 
 ```bash
-.venv/bin/python -m pygbag --build game
+npm ci --prefix web
 ```
 
-`game/build/web/`에 `index.html`과 `game.apk`가 생긴다. `--build`를 빼면 빌드 뒤 `http://localhost:8000`에 시험 서버를 띄운다.
+```bash
+.venv/bin/python tools/build_web.py
+```
+
+`dist/`에 페이지 전체가 생긴다(약 23MB, 대부분 pygbag 런타임). 런타임은 처음에 `pygame-web.github.io`에서 받아 `.cache/runtime/`에 두고, `web/runtime.lock`의 해시와 다르면 `MISMATCH`를 찍고 멈춘다. pygbag을 올린 뒤에는 `tools/fetch_runtime.py --relock`으로 해시를 새로 적고, 바뀐 파일이 무엇인지 확인한다.
+
+## 개발 서버에 배포
+
+개발 서버. nginx 사이트 설정은 `deploy/nginx-aipygame.conf`이고 `127.0.0.1:8080`에서만 듣는다.
+
+```bash
+sudo cp deploy/nginx-aipygame.conf /etc/nginx/sites-available/aipygame
+```
+
+```bash
+sudo ln -sf /etc/nginx/sites-available/aipygame /etc/nginx/sites-enabled/aipygame
+```
+
+```bash
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+위 셋은 설정을 바꿀 때만 한다. 빌드할 때마다 하는 것은 아래 하나다.
+
+```bash
+sudo rsync -a --delete dist/ /var/www/aipygame/
+```
+
+## 브라우저 검사
+
+어디서든. CI도 같은 검사를 돌린다. 처음 한 번은 Playwright와 Chromium을 설치한다. Ubuntu에서 Chromium이 쓰는 시스템 라이브러리가 없으면 `sudo .venv/bin/playwright install-deps chromium-headless-shell`을 한다.
+
+```bash
+.venv/bin/pip install -r requirements-check.txt
+```
+
+```bash
+.venv/bin/python -m playwright install chromium-headless-shell
+```
+
+```bash
+.venv/bin/python tools/check_web.py http://127.0.0.1:8080/ check_web.png
+```
+
+배포한 nginx 대신 `python -m http.server 8080 --bind 127.0.0.1 --directory dist`로 띄운 것도 검사할 수 있다. 모두 통과하면 `ok`, 아니면 `FAIL`과 까닭을 찍고 종료 코드 1로 끝난다. 두 번째 인자를 주면 마지막 화면을 PNG로 남긴다.
+
+## 플레이하러 접속하기
+
+내 PC. 도메인을 사기 전까지 게임은 서버 안(`127.0.0.1:8080`)에서만 열려 있다. 평소 서버에 SSH로 접속하는 명령에 `-L` 하나를 더하면, 접속해 있는 동안 내 PC의 `localhost:8080`이 서버의 게임으로 이어진다.
+
+```bash
+ssh -L 8080:127.0.0.1:8080 <평소 접속하는 사용자>@<서버 주소>
+```
+
+그 상태에서 브라우저로 `http://localhost:8080/`을 연다. 브라우저는 `localhost`를 안전한 곳으로 보므로 HTTPS 없이도 키를 넣어도 된다. Windows의 PowerShell에도 `ssh`가 있어 같은 명령을 쓴다. PuTTY라면 Connection → SSH → Tunnels에서 Source port `8080`, Destination `127.0.0.1:8080`을 더한다.
 
 ## 흐름 그림 문법 검사
 

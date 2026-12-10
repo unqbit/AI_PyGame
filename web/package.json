@@ -1,0 +1,12 @@
+{
+  "name": "aipygame-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/bridge.js --bundle --format=esm --minify --target=es2022 --outfile=dist/bridge.js"
+  },
+  "devDependencies": {
+    "@anthropic-ai/sdk": "1.14.0",
+    "esbuild": "0.28.2"
+  }
+}

@@ -1,0 +1,100 @@
+from aipygame.providers.anthropic import AnthropicAdapter
+from aipygame.rules import MAX_STEPS
+from aipygame.session import MAX_ROUNDS, Session
+from aipygame.turns import ToolCall, run_tool
+from aipygame.world import Position, World
+
+
+def make_session(model="claude-opus-5-5") -> Session:
+    return Session(World(5, 4, Position(2, 2)), AnthropicAdapter, model=model)
+
+
+def tool_use(call_id, direction, steps):
+    return {
+        "type": "tool_use",
+        "id": call_id,
+        "name": "move_character",
+        "input": {"direction": direction, "steps": steps},
+    }
+
+
+def test_first_request_has_rules_tool_and_position():
+    body = make_session().player_says("go right")
+    assert body["model"] == "claude-opus-5-5"
+    assert "5 cells wide" in body["system"]
+    assert body["tools"][0]["name"] == "move_character"
+    assert body["tools"][0]["strict"] is True
+    assert body["messages"] == [{"role": "user", "content": "[character at (2, 2)] go right"}]
+    assert body["fallbacks"] == "default"
+
+
+def test_haiku_has_no_fallback():
+    body = make_session("claude-haiku-5-5").player_says("hi")
+    assert "fallbacks" not in body and "betas" not in body
+
+
+def test_tool_call_moves_and_continues():
+    s = make_session()
+    s.player_says("go right twice")
+    step = s.on_response({"stop_reason": "tool_use", "content": [tool_use("t1", "right", 2)]})
+    assert s.world.character == Position(4, 2)
+    result = step.request["messages"][-1]["content"][0]
+    assert result["tool_use_id"] == "t1"
+    assert "Now at (4, 2)" in result["content"]
+    assert result["is_error"] is False
+
+    step = s.on_response(
+        {"stop_reason": "end_turn", "content": [{"type": "text", "text": "Done!"}]}
+    )
+    assert step.request is None
+    assert step.say == (("ai", "Done!"),)
+
+
+def test_thinking_blocks_are_sent_back_unchanged():
+    s = make_session()
+    s.player_says("go up")
+    content = [{"type": "thinking", "thinking": "", "signature": "abc"}, tool_use("t1", "up", 1)]
+    step = s.on_response({"stop_reason": "tool_use", "content": content})
+    assert step.request["messages"][1] == {"role": "assistant", "content": content}
+
+
+def test_refusal_drops_the_turn():
+    s = make_session()
+    s.player_says("go left")
+    s.on_response({"stop_reason": "tool_use", "content": [tool_use("t1", "left", 1)]})
+    step = s.on_response({"stop_reason": "refusal", "content": []})
+    assert step.request is None
+    assert step.say == (("system", "The AI declined this request."),)
+    assert s.adapter.messages == []
+
+
+def test_runaway_tool_loop_stops():
+    s = make_session()
+    s.player_says("dance")
+    step = None
+    for i in range(MAX_ROUNDS):
+        step = s.on_response({"stop_reason": "tool_use", "content": [tool_use(f"t{i}", "up", 1)]})
+    assert step.request is None
+
+
+def test_bad_arguments_are_rejected_without_moving():
+    world = World(5, 4, Position(2, 2))
+    bad = [
+        {"direction": "north", "steps": 1},
+        {"direction": "up", "steps": 0},
+        {"direction": "up", "steps": MAX_STEPS + 1},
+        {"direction": "up", "steps": "2"},
+        {"direction": "up", "steps": True},
+        {},
+    ]
+    for args in bad:
+        assert run_tool(world, ToolCall("x", "move_character", args)).is_error
+    assert run_tool(world, ToolCall("x", "teleport", {})).is_error
+    assert world.character == Position(2, 2)
+
+
+def test_edge_is_reported():
+    world = World(5, 4, Position(2, 2))
+    result = run_tool(world, ToolCall("x", "move_character", {"direction": "up", "steps": 5}))
+    assert not result.is_error
+    assert "Stopped at the edge" in result.content
