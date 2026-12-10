@@ -12,3 +12,13 @@ env/
 .idea/
 .DS_Store
 Thumbs.db
+
+# 비밀값
+*.pem
+id_*
+
+# 작업을 돕는 도구의 결과물
+graphify-out/
+
+# 웹 빌드 산출물
+game/build/
