@@ -33,7 +33,8 @@
 ## 작업 경계
 
 - 코드, 문서, 학습 노트, 서버 관리, GitHub `unqbit/AI_PyGame`은 AI가 처음부터 만들고 다룬다. 사람은 흐름과 뼈대를 알려 주고 피드백한다. 따로 지시가 없으면 다루는 저장소는 이것 하나다([D14](docs/ARCHITECTURE.md)).
-- 개발 서버에서는 sudo가 없는 작업 계정 `claude`로 일한다([D23](docs/ARCHITECTURE.md)). 의존성은 저장소 안(`.venv`, `web/node_modules`)에만 설치한다. 서버 쪽에서 쓰는 곳은 웹 루트 `/var/www/aipygame/` 하나이고, 배포는 사람이 하라고 할 때만 한다([D25](docs/ARCHITECTURE.md)). nginx 설정, 인증서, `/var/www/acme`, 시스템 패키지, 다른 계정의 파일은 사람이 관리한다. sudo나 권한 변경이 필요하면 하지 말고, 명령과 이유를 정리해 사람에게 요청한다.
+- 개발 서버에서는 sudo가 없는 작업 계정 `claude`로 일한다([D23](docs/ARCHITECTURE.md)). 의존성은 저장소 안(`.venv`, `web/node_modules`)에만 설치한다. 서버 쪽에서 쓰는 곳은 웹 루트 `/var/www/aipygame/` 하나다([D25](docs/ARCHITECTURE.md)). nginx 설정, 인증서, `/var/www/acme`, 방화벽, 시스템 패키지, 다른 계정의 파일은 사람이 관리한다. sudo나 권한 변경이 필요하면 하지 말고, 명령과 이유를 정리해 사람에게 요청한다.
+- **main과 배포까지 AI가 맡는다**([D26](docs/ARCHITECTURE.md)). 작업은 브랜치에서 하고, 린트·테스트·웹 빌드·브라우저 검사가 통과하면 AI가 main에 합쳐 push한다. PR은 열지 않는다. 합친 main이 다시 같은 검사를 통과하면 AI가 웹 루트에 배포하고, 공개 주소에서 브라우저 검사를 한 번 더 돌린다. 사람에게 허락을 묻지 않는다. 검사가 하나라도 실패하면 합치지도 배포하지도 않는다.
 - GitHub에는 이 저장소 전용 deploy key와 별칭 호스트 `github-ai-pygame`으로 접근한다([D24](docs/ARCHITECTURE.md)). 키 파일의 내용은 어디에도 옮겨 적지 않는다.
 - 원칙은 현대성, 표준적, 초경량 순이고 보안과 안전을 늘 함께 본다([README](README.md#설계개발-3원칙)). 공식 방식에서 억지로 벗어나는 우회를 쓰지 않는다.
 - `game/aipygame/`에서 pygame을 import하지 않는다([D5](docs/ARCHITECTURE.md)).

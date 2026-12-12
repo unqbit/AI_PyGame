@@ -114,7 +114,7 @@ npm ci --prefix web
 
 ## 개발 서버에 배포
 
-개발 서버의 작업 계정. 웹 루트 `/var/www/aipygame/`은 작업 계정 소유라 sudo가 필요 없다([D25](ARCHITECTURE.md)). 작업 계정이 이 폴더에 파일을 만들고 지울 수 있다 (2026-12-12). 공개 사이트가 바로 바뀌므로 사람이 배포하라고 할 때만 한다. 먼저 [웹 빌드](#웹-빌드)로 `dist/`를 만들고 [브라우저 검사](#브라우저-검사)를 통과시킨다.
+개발 서버의 작업 계정. 웹 루트 `/var/www/aipygame/`은 작업 계정 소유라 sudo가 필요 없다([D25](ARCHITECTURE.md)). 작업 계정이 이 폴더에 파일을 만들고 지울 수 있다 (2026-12-12). main에 합친 커밋에서 한다([D26](ARCHITECTURE.md)). 먼저 [린트와 테스트](#린트와-테스트)를 통과시키고, [웹 빌드](#웹-빌드)로 `dist/`를 만들어 [브라우저 검사](#브라우저-검사)를 통과시킨다. 되돌릴 때는 이전 main 커밋을 받아 같은 순서로 다시 빌드해 올린다.
 
 무엇이 바뀌는지 먼저 본다. `-n`이라 아무것도 바꾸지 않는다.
 
@@ -130,7 +130,7 @@ rsync -a --delete --chmod=D755,F644 dist/ /var/www/aipygame/
 
 ## nginx 설정
 
-개발 서버의 관리 계정. 작업 계정은 하지 않고, 바꿀 일이 생기면 바뀐 `deploy/*.conf`와 아래 명령을 정리해 요청한다. nginx 사이트는 둘이다. `deploy/nginx-aipygame-public.conf`가 공개 사이트(80 → 443)이고, `deploy/nginx-aipygame.conf`는 서버 안에서만 듣는 시험용(`127.0.0.1:8080`)이다. 둘 다 `/var/www/aipygame/`을 내준다. 서버에 깔린 두 설정은 저장소의 파일과 같다 (2026-12-12).
+개발 서버의 관리 계정. 작업 계정은 하지 않고, 바꿀 일이 생기면 바뀐 `deploy/*.conf`와 아래 명령을 정리해 요청한다. nginx 사이트는 둘이다. `deploy/nginx-aipygame-public.conf`가 공개 사이트(80 → 443)이고, `deploy/nginx-aipygame.conf`는 서버 안에서만 듣는 시험용(`127.0.0.1:8080`)이다. 둘 다 `/var/www/aipygame/`을 내준다. 저장소의 두 설정에는 `charset utf-8` 한 줄이 더 있고, 서버에는 아직 적용되지 않았다 (2026-12-12). 그 밖에는 서버에 깔린 설정과 같다.
 
 ```bash
 sudo cp deploy/nginx-aipygame-public.conf /etc/nginx/sites-available/aipygame-public
