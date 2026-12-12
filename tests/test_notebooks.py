@@ -46,10 +46,10 @@ def test_notebook_is_clean(path):
 
 
 @pytest.mark.parametrize("path", NOTEBOOKS, ids=lambda p: p.name)
-def test_readme_links_notebook(path):
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert f"notebooks/{path.name}" in readme
-    assert f"{COLAB}{path.name}" in readme
+def test_study_guide_links_notebook(path):
+    guide = (ROOT / "docs" / "STUDY.md").read_text(encoding="utf-8")
+    assert f"notebooks/{path.name}" in guide
+    assert f"{COLAB}{path.name}" in guide
 
 
 @pytest.mark.parametrize("path", NOTEBOOKS, ids=lambda p: p.name)

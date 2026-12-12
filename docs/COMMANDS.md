@@ -142,6 +142,8 @@ sudo ln -sf /etc/nginx/sites-available/aipygame-public /etc/nginx/sites-enabled/
 
 Ubuntu nginx의 `default` 사이트는 지워 둔다.
 
+공개 주소 `https://161.33.157.173/`로 들어오는 길은 두 겹이 모두 열려 있어야 한다. Oracle Cloud 콘솔의 서브넷 Default Security List에 TCP 80·443 수신 규칙(`0.0.0.0/0`)이 있고, 서버의 iptables에도 같은 두 포트가 열려 있다. iptables는 `sudo netfilter-persistent save`로 저장해 재부팅 뒤에도 남는다.
+
 ```bash
 sudo nginx -t && sudo systemctl reload nginx
 ```
@@ -169,12 +171,6 @@ sudo nginx -t && sudo systemctl reload nginx
 ```
 
 배포한 뒤에는 공개 주소 `https://161.33.157.173/`을 같은 방법으로 검사한다. 작업 계정에서 두 방법 모두 통과한다 (2026-12-12). 모두 통과하면 `ok`, 아니면 `FAIL`과 까닭을 찍고 종료 코드 1로 끝난다. 두 번째 인자를 주면 마지막 화면을 PNG로 남긴다.
-
-## 플레이하러 접속하기
-
-어디서든 브라우저로 **https://161.33.157.173/** 을 연다.
-
-서버에 들어오는 길은 두 겹이 모두 열려 있어야 한다. Oracle Cloud 콘솔의 서브넷 Default Security List에 TCP 80·443 수신 규칙(`0.0.0.0/0`)이 있고, 서버의 iptables에도 같은 두 포트가 열려 있다. iptables는 `sudo netfilter-persistent save`로 저장해 재부팅 뒤에도 남는다.
 
 ## HTTPS 인증서
 

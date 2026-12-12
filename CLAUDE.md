@@ -8,14 +8,15 @@
 
   | 주제 | 문서 |
   | :--- | :--- |
-  | 목표, 원칙, 현재 상태, 다음에 할 것, 공부 순서 | README.md |
+  | 프로젝트 소개, 전체 흐름, 원칙, 현재 상태, 다음에 할 것, 문서 안내 | README.md |
   | 이름, 전체 디렉터리 트리, 책임 경계, 결정 기록 | docs/ARCHITECTURE.md |
   | 미결정 질문 | QUESTIONS.md |
   | 웹 페이지, Python과 페이지 사이, 키를 지키는 방식 | docs/WEB.md |
   | 바탕에 기대는 것 | docs/WEB.md의 "바탕에 기대는 것" |
   | 명령 모음 | docs/COMMANDS.md |
   | 도구 사용법 | docs/TOOLS.md |
-  | Colab 쓰는 법(계정, 열기, 사본, 런타임, API 키) | docs/COLAB.md |
+  | 공부 순서, 노트북 목록과 Colab 배지, Colab 쓰는 법(계정, 열기, 사본, 런타임, API 키) | docs/STUDY.md |
+  | 게임 접속, 플레이어의 API 키 넣기, 조작법, 대화창 안내 문구 | docs/PLAY.md |
   | 단계별 학습 내용 | notebooks/ |
   | 흐름 그림 | docs/diagrams/ |
 

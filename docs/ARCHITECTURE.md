@@ -27,7 +27,7 @@ Python 3.12 표준 라이브러리
 
 ```text
 AI_PyGame/
-├── README.md               목표, 원칙, 현재 상태
+├── README.md               소개, 전체 흐름, 원칙, 현재 상태, 문서 안내
 ├── CLAUDE.md               문서 규칙, 작업 경계, 도구
 ├── QUESTIONS.md            아직 정하지 않은 것
 ├── VERSION                 판 번호. pyproject.toml이 읽는다
@@ -82,7 +82,8 @@ AI_PyGame/
     ├── WEB.md              웹 페이지, Python과 페이지 사이, 키를 지키는 방식
     ├── COMMANDS.md         명령 모음
     ├── TOOLS.md            Mermaid와 graphify 쓰는 법
-    ├── COLAB.md            Colab 쓰는 법
+    ├── STUDY.md            공부 순서, 노트북 목록, Colab 쓰는 법
+    ├── PLAY.md             게임 접속, 키 넣기, 조작법
     └── diagrams/
         ├── README.md       흐름 그림 목록
         └── chat-turn.md    대화 한 차례
