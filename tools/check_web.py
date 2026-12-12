@@ -177,10 +177,10 @@ async def main(url: str, shot: str | None) -> int:
         failures.append(f"expected 2 API requests, got {len(bodies)}")
     else:
         first, second = bodies
-        if first["messages"][0]["content"] != f"[character at (6, 5)] {PLAYER_TEXT}":
+        if first["messages"][0]["content"] != PLAYER_TEXT:
             failures.append(f"unexpected first message: {first['messages'][0]['content']!r}")
         result = second["messages"][-1]["content"][0]
-        if result.get("tool_use_id") != "toolu_1" or "Now at (9, 5)" not in result["content"]:
+        if result.get("tool_use_id") != "toolu_1" or result["content"] != "Moved 3 steps right.":
             failures.append(f"unexpected tool result: {result}")
         if second["messages"][1]["content"][0].get("signature") != "sig":
             failures.append("thinking block was not sent back unchanged")

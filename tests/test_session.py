@@ -20,13 +20,12 @@ def tool_use(call_id, direction, steps):
     }
 
 
-def test_first_request_has_rules_tool_and_position():
+def test_first_request_has_rules_tool_and_the_players_words_only():
     body = make_session().player_says("go right")
     assert body["model"] == "claude-opus-5-5"
-    assert "5 cells wide" in body["system"]
     assert body["tools"][0]["name"] == "move_character"
     assert body["tools"][0]["strict"] is True
-    assert body["messages"] == [{"role": "user", "content": "[character at (2, 2)] go right"}]
+    assert body["messages"] == [{"role": "user", "content": "go right"}]
     assert body["fallbacks"] == "default"
 
 
@@ -42,7 +41,7 @@ def test_tool_call_moves_and_continues():
     assert s.world.character == Position(4, 2)
     result = step.request["messages"][-1]["content"][0]
     assert result["tool_use_id"] == "t1"
-    assert "Now at (4, 2)" in result["content"]
+    assert result["content"] == "Moved 2 steps right."
     assert result["is_error"] is False
 
     step = s.on_response(
@@ -151,8 +150,55 @@ def test_prompt_forbids_diagonal_moves():
     assert "Move only up, down, left or right. There is no diagonal movement." in prompt
 
 
-def test_edge_is_reported():
-    world = World(5, 4, Position(2, 2))
-    result = run_tool(world, ToolCall("x", "move_character", {"direction": "up", "steps": 5}))
+def move(world, direction, steps):
+    return run_tool(
+        world, ToolCall("x", "move_character", {"direction": direction, "steps": steps})
+    )
+
+
+def test_full_move_counts_one_action_per_step():
+    world = World(5, 4, Position(0, 0))
+    result = move(world, "right", 3)
     assert not result.is_error
-    assert "Stopped at the edge" in result.content
+    assert result.content == "Moved 3 steps right."
+    assert result.actions == 3
+    assert world.character == Position(3, 0)
+
+
+def test_bump_stops_the_move_and_counts_as_an_action():
+    # Two cells to the edge: 2 steps taken, then one bump; the third step is dropped.
+    world = World(5, 4, Position(2, 2))
+    result = move(world, "up", 5)
+    assert not result.is_error
+    assert "bumped into something" in result.content
+    assert "cancelled" in result.content
+    assert result.actions == 3
+    assert world.character == Position(2, 0)
+
+
+def test_bump_without_moving_still_counts():
+    world = World(5, 4, Position(2, 0))
+    result = move(world, "up", 3)
+    assert result.content == "Bumped into something up and did not move."
+    assert result.actions == 1
+    assert world.character == Position(2, 0)
+
+
+def test_rejected_calls_use_no_actions():
+    world = World(5, 4, Position(2, 2))
+    assert move(world, "northeast", 1).actions == 0
+    assert move(world, "up", 0).actions == 0
+
+
+def test_ai_is_told_nothing_about_the_map():
+    world = World(5, 4, Position(2, 2))
+    prompt = make_session().player_says("hi")["system"]
+    assert "you do not know the size of the map" in prompt
+    for text in (prompt, move(world, "up", 5).content, move(world, "left", 1).content):
+        assert "(" not in text and "edge" not in text
+        assert "5 cells" not in text and "wide" not in text
+
+
+def test_prompt_forbids_claiming_a_move_that_failed():
+    prompt = make_session().player_says("hi")["system"]
+    assert "Only say a move worked if its tool result says so." in prompt

@@ -22,6 +22,8 @@ class ToolResult:
     call_id: str
     content: str
     is_error: bool = False
+    # Actions this call used: one per step taken, plus one for bumping into something.
+    actions: int = 0
 
 
 @dataclass(frozen=True)
@@ -63,9 +65,21 @@ def run_tool(world: World, call: ToolCall) -> ToolResult:
     if isinstance(steps, bool) or not isinstance(steps, int) or not 1 <= steps <= MAX_STEPS:
         return ToolResult(call.id, f"steps must be an integer from 1 to {MAX_STEPS}", is_error=True)
 
+    # Report only what happened to the character, never where it is or what blocked it:
+    # the AI must not learn the map from tool results.
+    way = direction.name.lower()
     taken = world.move(direction, steps)
-    c = world.character
-    text = f"Moved {taken} of {steps} steps {direction.name.lower()}. Now at ({c.x}, {c.y})."
-    if taken < steps:
-        text += " Stopped at the edge of the map."
-    return ToolResult(call.id, text)
+    if taken == steps:
+        return ToolResult(call.id, f"Moved {taken} {_steps(taken)} {way}.", actions=taken)
+    if taken == 0:
+        text = f"Bumped into something {way} and did not move."
+    else:
+        text = (
+            f"Moved {taken} of {steps} steps {way}, then bumped into something and stopped. "
+            "The rest of this move was cancelled."
+        )
+    return ToolResult(call.id, text, actions=taken + 1)
+
+
+def _steps(n: int) -> str:
+    return "step" if n == 1 else "steps"

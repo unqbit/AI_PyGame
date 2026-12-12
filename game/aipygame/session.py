@@ -6,7 +6,7 @@ takes back responses, so the same code runs in tests, notebooks and the browser.
 
 from dataclasses import dataclass
 
-from aipygame.rules import TOOLS, state_line, system_prompt
+from aipygame.rules import TOOLS, system_prompt
 from aipygame.turns import run_tool
 from aipygame.world import World
 
@@ -29,13 +29,13 @@ class Step:
 class Session:
     def __init__(self, world: World, adapter_class, **adapter_options):
         self.world = world
-        self.adapter = adapter_class(system_prompt(world), TOOLS, **adapter_options)
+        self.adapter = adapter_class(system_prompt(), TOOLS, **adapter_options)
         self.rounds = 0
 
     def player_says(self, text: str) -> dict:
         """Start a turn. Returns the first request body to send."""
         self.rounds = 0
-        self.adapter.add_player_message(f"{state_line(self.world)} {text}")
+        self.adapter.add_player_message(text)
         return self.adapter.request()
 
     def on_response(self, message: dict) -> Step:
