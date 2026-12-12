@@ -2,7 +2,7 @@
 
 아직 정하지 않은 것들. 대화 중 언제든 `Q15: A`처럼 번호와 함께 답하면 된다. 답이 정해지면 [ARCHITECTURE 결정 기록](docs/ARCHITECTURE.md)으로 옮기고 여기서 지운다.
 
-새 질문은 지금 문서에 있는 가장 큰 번호 다음을 받는다(Q27). 답한 질문의 번호는 다시 쓰지 않는다.
+새 질문은 지금 문서에 있는 가장 큰 번호 다음을 받는다(Q28). 답한 질문의 번호는 다시 쓰지 않는다.
 
 ---
 
@@ -138,5 +138,23 @@ AI는 아이템 쓰는 법, 자기 행동의 결과, 자기 체력만 안다([D3
   - **보내기를 막는다**: 보내기 버튼을 끄고 수를 빨갛게 보인다. 엔진도 넘은 메시지는 받지 않는다. 설계안이다.
   - **보내되 잘라 낸다**: 상한까지만 보낸다. 토큰 경계에서 자르기 어렵고 뜻이 깨진다.
   - **보내되 벌점**: 넘은 만큼 별점이나 체력을 깎는다.
-- **세지 못할 때**(네트워크, 한도, 세기 API 오류) 고를 것: 막는다, 글자 수로 어림해 보낸다, 그냥 보내고 응답의 `usage`로 사후에 보인다([D42](docs/ARCHITECTURE.md)).
+- **세지 못할 때**(네트워크, 한도, 세기 API 오류) 고를 것: 막는다, 글자 수로 어림해 보낸다, 그냥 보낸다(응답의 `usage`로 어림하지 않는다, [D42](docs/ARCHITECTURE.md)).
 - **영향**: `web/src/bridge.js`, `web/template.html`, `aipygame/session.py`.
+
+---
+
+## Q27. 쉬운 코드 원칙에 맞춰 정리할 곳
+
+쉬운 코드 원칙([D43](docs/ARCHITECTURE.md))을 정하기 전에 쓴 코드 가운데 초보자가 따라 쓰기 어려울 수 있는 곳이다. 고칠지, 그대로 두고 노트북 설명을 늘릴지 하나씩 정한다. 고칠 때는 테스트와 노트북을 함께 고친다.
+
+| 곳 | 무엇이 어려운가 | 생각해 볼 길 |
+| :--- | :--- | :--- |
+| `aipygame/session.py`의 `Session(world, adapter_class, **adapter_options)` | 클래스를 인자로 받고 `**kwargs`로 넘기는 것은 초보자에게 낯설다 | 어댑터 객체를 만들어 넘기기(`Session(world, AnthropicAdapter(...))`) |
+| `aipygame/session.py`의 `Step` | 결과를 frozen dataclass와 튜플의 튜플로 돌려준다 | 딕셔너리나 평범한 리스트 |
+| `aipygame/turns.py`의 `ToolCall`, `ToolResult`, `Reply` | dataclass 셋과 `field(default_factory=tuple)` | 그대로 두되 노트북 03에서 한 칸씩 더 풀기 |
+| `aipygame/turns.py`의 `_steps` | 한 단어를 고르는 작은 도우미 함수가 따로 있다 | 그 자리에 바로 쓰기 |
+| `aipygame/world.py`의 `Direction` | `Enum`의 값이 `(dx, dy)` 튜플이다 | 그대로 두기(노트북 01이 설명한다) |
+| `aipygame/providers/anthropic.py`의 거절 처리 | `_turn_start`와 리스트 조각 지우기(`del self.messages[...]`) | 주석과 노트북 05 설명 늘리기 |
+| `game/main.py`의 `ChatPanel` | `__init__` 안의 `import platform`, `to_page`/`from_page` | 그대로 두기(노트북 07이 설명한다) |
+| `web/src/bridge.js`의 `toPython`과 `senders` | 정규식 이스케이프, 제공사별 함수 표 | 제공사가 하나인 동안 표 없이 함수 하나 |
+| `tools/check_web.py` | 200줄 가까운 `asyncio`와 Playwright 한 함수 | 검사 단계마다 함수로 나누기. 학습 대상이 아니라 뒤로 미뤄도 된다 |

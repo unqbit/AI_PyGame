@@ -20,6 +20,10 @@ AI_PyGame은 플레이보다 **Python 공부**가 목적이다. 아래 노트북
 
 노트북을 다 따라간 뒤에는 [ARCHITECTURE의 결정 기록](ARCHITECTURE.md#결정-기록)을 읽는다. 각 선택의 까닭이 거기 있다.
 
+### 노트북이 자라는 방식
+
+게임 코드는 초보자가 읽고 따라 쓸 수 있게 쉽게 쓴다([D43](ARCHITECTURE.md#결정-기록)). 게임에 새 기능이 들어와 코드가 새 개념(예: 집합, `enumerate`, `setTimeout`)을 쓰면, 그 개념을 맞는 노트북에 같은 변경 안에서 더한다. 다음에 더할 개념은 [게임 설계의 코드에 들어갈 자리](GAME_DESIGN.md#코드에-들어갈-자리) 표 마지막 열에 있다.
+
 ## Colab 쓰는 법
 
 노트북은 [Google Colab](https://colab.research.google.com/)에서 연다. Colab은 브라우저에서 Python 노트북을 돌려 주는 무료 서비스라 내 컴퓨터에 아무것도 설치하지 않아도 된다.
