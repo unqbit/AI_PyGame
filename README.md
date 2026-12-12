@@ -11,6 +11,7 @@
 | 이 게임을 따라 만들며 공부하기 | **[공부하기](docs/STUDY.md)** — 공부 순서, 노트북 00~08과 Colab 배지, Colab 쓰는 법 |
 | 게임 해 보기 | **[게임하기](docs/PLAY.md)** — 접속 주소 https://161.33.157.173/, 내 API 키 넣기, 조작법 |
 | 코드를 받아 고치고 돌리기 | [COMMANDS](docs/COMMANDS.md) — 설치, 테스트, 웹 빌드, 배포 |
+| 게임이 어디로 가는지 | [게임 설계](docs/GAME_DESIGN.md) — 스테이지, 질문과 행동, 판정, 보안 |
 | 구조와 결정의 까닭 | [ARCHITECTURE](docs/ARCHITECTURE.md), 웹 쪽은 [WEB](docs/WEB.md) |
 | 아직 정하지 않은 것 | [QUESTIONS](QUESTIONS.md) |
 
@@ -57,7 +58,7 @@
 
 | 영역 | 지금 | 남은 것 |
 | :--- | :--- | :--- |
-| 규칙 | 맵과 이동, 규칙 프롬프트, 도구 검사, 대화 차례, Claude 어댑터 | 세부 규칙([Q10](QUESTIONS.md)) |
+| 규칙 | 맵과 이동, 규칙 프롬프트, 도구 검사, 대화 차례, Claude 어댑터 | 스테이지, 판정, 질문·행동 셈([게임 설계](docs/GAME_DESIGN.md)) |
 | 웹 | 사람이 실제 Claude 키로 플레이해 캐릭터가 대화대로 움직였다(사용자 보고). 입력, 한글, 작업 메모 숨기기는 [WEB](docs/WEB.md)에 확인한 날짜와 함께 있다 | — |
 | 보안 | 키는 탭 메모리에만, CSP, HTTPS만([WEB](docs/WEB.md#키를-지키는-방식)) | — |
 | 공개 | `https://161.33.157.173/`. Let's Encrypt IP 인증서, 자동 갱신 (2026-12-10). 작업 계정이 sudo 없이 배포한다([D25](docs/ARCHITECTURE.md)) | 도메인을 사면 옮기기([D17](docs/ARCHITECTURE.md)) |
@@ -72,8 +73,9 @@
 | | 무엇 | 어디 |
 | :--- | :--- | :--- |
 | 1 | 사람이 Colab에서 노트북 00~08을 따라가 보고, 막히거나 빠진 곳을 고친다 | [공부하기](docs/STUDY.md) |
-| 2 | 플레이 방식을 공부에 도움이 되게 바꿀 방법을 정한다 | [Q13](QUESTIONS.md) |
+| 2 | 게임 설계의 열린 점(횟수 세는 법, 튜토리얼 수치)을 정한다 | [Q14](QUESTIONS.md), [Q17](QUESTIONS.md) |
+| 3 | 튜토리얼 스테이지를 만든다 — 스테이지 데이터, 판정, 질문·행동 셈, `look` | [게임 설계](docs/GAME_DESIGN.md#만드는-순서) |
+| — | 플레이 중에 들여다보기 창이나 프롬프트 바꿔 보기를 둘지 정한다 | [Q13](QUESTIONS.md) |
 | — | 서버 Node 판을 CI와 맞춘다 | [Q12](QUESTIONS.md) |
 | — | 다른 제공사 어댑터. 키로 시험할 수 있게 될 때 더한다 | [D16](docs/ARCHITECTURE.md) |
-| — | 세부 게임 규칙. 첫 목표가 돌아간 뒤 정한다 | [Q10](QUESTIONS.md) |
 | — | 도메인. 사면 인증서를 도메인용으로 옮긴다 | [D17](docs/ARCHITECTURE.md) |

@@ -17,6 +17,7 @@
   | 도구 사용법 | docs/TOOLS.md |
   | 공부 순서, 노트북 목록과 Colab 배지, Colab 쓰는 법(계정, 열기, 사본, 런타임, API 키) | docs/STUDY.md |
   | 게임 접속, 플레이어의 API 키 넣기, 조작법, 대화창 안내 문구 | docs/PLAY.md |
+  | 게임 방향 설계(스테이지, 질문과 행동, 판정, 말풍선, 보안, 코드에 들어갈 자리) | docs/GAME_DESIGN.md |
   | 단계별 학습 내용 | notebooks/ |
   | 흐름 그림 | docs/diagrams/ |
 
