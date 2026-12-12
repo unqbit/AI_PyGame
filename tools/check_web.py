@@ -3,7 +3,8 @@
 Requests to api.anthropic.com are answered locally, so no real key is needed.
 Checks: the page loads only from its own origin and declares UTF-8 up front,
 Python fills the model list, the chat box takes real key presses (letters, space,
-backspace), a chat message makes the AI move the character, Korean and emoji text
+backspace), a chat message makes the AI move the character, text the AI writes
+beside a tool call stays out of the chat, Korean and emoji text
 cross the Python boundary unchanged both ways, the AI's reply is shown, and the
 API key appears nowhere except the Authorization header sent to the provider.
 
@@ -27,12 +28,15 @@ CELL, START, MOVE = 40, (6, 5), 3
 PLAYER_TEXT = "오른쪽으로 세 칸 가줘"
 # Hangul, an emoji outside the BMP, Latin-1 and typographic punctuation.
 REPLY_TEXT = "오른쪽으로 세 칸 옮겼어요 🙂 café — “끝”"
+# Text the AI writes beside a tool call. It must not reach the chat.
+WORKING_NOTE = "Need right 3. One call."
 
 REPLIES = [
     {
         "stop_reason": "tool_use",
         "content": [
             {"type": "thinking", "thinking": "", "signature": "sig"},
+            {"type": "text", "text": WORKING_NOTE},
             {
                 "type": "tool_use",
                 "id": "toolu_1",
@@ -163,6 +167,8 @@ async def main(url: str, shot: str | None) -> int:
         failures.append(f"character did not move to {end}")
     if REPLY_TEXT not in log:
         failures.append(f"AI reply not shown unchanged: {log!r}")
+    if WORKING_NOTE in log:
+        failures.append("text beside a tool call was shown in the chat")
     if len(bodies) != 2:
         failures.append(f"expected 2 API requests, got {len(bodies)}")
     else:

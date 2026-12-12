@@ -41,7 +41,9 @@ class Session:
     def on_response(self, message: dict) -> Step:
         reply = self.adapter.read(message)
         say = []
-        if reply.text:
+        # Text that comes with tool calls is the AI's working note, not its answer.
+        # It stays in the history the AI sees, but only the final reply is shown.
+        if reply.text and reply.finished:
             say.append(("ai", reply.text))
         if reply.notice:
             say.append(("system", reply.notice))

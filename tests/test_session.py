@@ -50,6 +50,26 @@ def test_tool_call_moves_and_continues():
     assert step.say == (("ai", "Done!"),)
 
 
+def test_text_beside_tool_calls_is_not_shown():
+    s = make_session()
+    s.player_says("(0, 0)으로 가 줘")
+    note = {"type": "text", "text": "Need left 2, up 2."}
+    content = [note, tool_use("t1", "left", 2), tool_use("t2", "up", 2)]
+    step = s.on_response({"stop_reason": "tool_use", "content": content})
+    assert step.say == ()
+    assert step.request["messages"][1] == {"role": "assistant", "content": content}
+
+    final = {"type": "text", "text": "(0, 0)에 도착했어요."}
+    step = s.on_response({"stop_reason": "end_turn", "content": [final]})
+    assert step.say == (("ai", "(0, 0)에 도착했어요."),)
+
+
+def test_prompt_asks_for_one_reply_in_the_players_language():
+    prompt = make_session().player_says("hi")["system"]
+    assert "before or between tool calls" in prompt
+    assert "same language as the player's latest message" in prompt
+
+
 def test_thinking_blocks_are_sent_back_unchanged():
     s = make_session()
     s.player_says("go up")

@@ -40,8 +40,9 @@ Rules:
 - Move only when the player asks for movement. Otherwise just talk.
 - One call moves 1 to {MAX_STEPS} steps in one direction. Make several calls for longer paths.
 - Each message from the player starts with the character's current position.
-- After moving, tell the player in one or two short sentences where the character is now.
-- Answer in the language the player uses."""
+- Do not write any text before or between tool calls. Call the tools first.
+- When you are done, reply once, in one or two short sentences, saying where the character is now.
+- Always reply in the same language as the player's latest message."""
 
 
 MOVE_SPEC = ToolSpec(

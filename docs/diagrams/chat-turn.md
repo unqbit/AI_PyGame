@@ -45,7 +45,7 @@ flowchart TD
     R[응답 도착] --> OK{요청이<br/>성공했나}
     OK -- 아니오 --> E[오류를 대화창에 보이고<br/>입력을 다시 연다]
     OK -- 예 --> ST{stop_reason}
-    ST -- tool_use --> T[run_tool로 검사·이동]
+    ST -- tool_use --> T[함께 온 글은 숨기고<br/>run_tool로 검사·이동]
     T --> N{한 차례에<br/>8번을 넘었나}
     N -- 아니오 --> Q[도구 결과를 담아<br/>다음 요청]
     N -- 예 --> X[멈춤 안내 후<br/>차례 끝]
