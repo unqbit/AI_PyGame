@@ -130,7 +130,7 @@ rsync -a --delete --chmod=D755,F644 dist/ /var/www/aipygame/
 
 ## nginx 설정
 
-개발 서버의 관리 계정. 작업 계정은 하지 않고, 바꿀 일이 생기면 바뀐 `deploy/*.conf`와 아래 명령을 정리해 요청한다. nginx 사이트는 둘이다. `deploy/nginx-aipygame-public.conf`가 공개 사이트(80 → 443)이고, `deploy/nginx-aipygame.conf`는 서버 안에서만 듣는 시험용(`127.0.0.1:8080`)이다. 둘 다 `/var/www/aipygame/`을 내준다. 저장소의 두 설정에는 `charset utf-8` 한 줄이 더 있고, 서버에는 아직 적용되지 않았다 (2026-12-12). 그 밖에는 서버에 깔린 설정과 같다.
+개발 서버의 관리 계정. 작업 계정은 하지 않고, 바꿀 일이 생기면 바뀐 `deploy/*.conf`와 아래 명령을 정리해 요청한다. nginx 사이트는 둘이다. `deploy/nginx-aipygame-public.conf`가 공개 사이트(80 → 443)이고, `deploy/nginx-aipygame.conf`는 서버 안에서만 듣는 시험용(`127.0.0.1:8080`)이다. 둘 다 `/var/www/aipygame/`을 내준다. 서버에 깔린 두 설정은 저장소의 파일과 같다 (2026-12-12).
 
 ```bash
 sudo cp deploy/nginx-aipygame-public.conf /etc/nginx/sites-available/aipygame-public

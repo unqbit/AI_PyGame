@@ -46,7 +46,7 @@ Python은 `platform.window.aipg`로 `bridge.js`의 함수를 부른다. 오가�
 
 | 구간 | 어떻게 |
 | :--- | :--- |
-| 페이지 문서 | `<meta charset="UTF-8">`을 `index.html`의 맨 앞에 둔다. HTML 표준은 이 선언을 문서의 앞 1024바이트 안에서 찾는다. nginx 설정도 `charset utf-8`로 `Content-Type`에 UTF-8을 밝힌다 |
+| 페이지 문서 | `<meta charset="UTF-8">`을 `index.html`의 맨 앞에 둔다. HTML 표준은 이 선언을 문서의 앞 1024바이트 안에서 찾는다. nginx 설정도 `charset utf-8`로 `Content-Type`에 UTF-8을 밝힌다. HTML과 JavaScript가 `charset=utf-8`을 달고 나간다 (2026-12-12) |
 | 페이지 ↔ AI 제공사 | 공식 SDK가 JSON을 UTF-8로 보내고 받는다 |
 | 페이지 ↔ Python | ASCII 글자만 쓴 JSON. pygbag은 Python 문자열을 JS 함수 인자로 넘길 때 UTF-8 바이트를 한 글자씩(Latin-1처럼) 넘긴다. 그래서 날것의 한글을 넘기면 `오`가 `ì˜¤`처럼 깨진다 (2026-12-12). JSON 이스케이프는 ASCII만 남겨 이 변환을 타지 않는다 |
 | 화면 | 대화창은 HTML이라 브라우저가 그린다. 글꼴은 `system-ui` 뒤에 한글 글꼴(Apple SD Gothic Neo, Malgun Gothic, Noto Sans KR)을 둔다. 게임 캔버스에는 글자를 그리지 않는다 |

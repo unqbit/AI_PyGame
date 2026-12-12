@@ -79,8 +79,7 @@ python3 -m venv .venv
 | | 무엇 | 어디 |
 | :--- | :--- | :--- |
 | 1 | 사람이 https://161.33.157.173/ 에서 실제 Claude 키로 플레이해 본다. 가짜 응답으로는 실제 모델이 규칙을 따르는지 알 수 없다 | [D10](docs/ARCHITECTURE.md) |
-| 2 | 관리 계정이 nginx 설정의 `charset utf-8` 줄을 서버에 적용한다. 페이지는 이 줄 없이도 UTF-8로 읽힌다 | [WEB](docs/WEB.md#글자-인코딩) |
-| 3 | 첫 학습 노트를 쓴다. 맵, 이동, 규칙 프롬프트, 대화 차례를 Colab에서 따라가 본다 | [D6](docs/ARCHITECTURE.md) |
+| 2 | 첫 학습 노트를 쓴다. 맵, 이동, 규칙 프롬프트, 대화 차례를 Colab에서 따라가 본다 | [D6](docs/ARCHITECTURE.md) |
 | — | 서버 Node 판을 CI와 맞춘다 | [Q12](QUESTIONS.md) |
 | — | 다른 제공사 어댑터. 키로 시험할 수 있게 될 때 더한다 | [D16](docs/ARCHITECTURE.md) |
 | — | 세부 게임 규칙. 첫 목표가 돌아간 뒤 정한다 | [Q10](QUESTIONS.md) |
