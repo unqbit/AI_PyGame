@@ -2,7 +2,59 @@
 
 저장소 루트에서 실행하는 명령이다. 각 명령이 무엇을 하는지는 그 기능의 문서에 있다.
 
-절마다 어느 기계에서 돌리는 명령인지 밝힌다. 여러 단계면 한 블록에 하나씩 끊어 적는다.
+절마다 어느 기계에서, 어느 계정으로 돌리는 명령인지 밝힌다. 여러 단계면 한 블록에 하나씩 끊어 적는다. 개발 서버의 **작업 계정**은 sudo가 없는 `claude`이고, **관리 계정**은 sudo가 있는 계정이다([D23](ARCHITECTURE.md)). `sudo`가 붙은 명령은 관리 계정만 할 수 있다.
+
+## 저장소 받기
+
+개발 서버의 작업 계정. 처음 한 번만 한다. 이 저장소 전용 deploy key를 만든다([D24](ARCHITECTURE.md)).
+
+```bash
+mkdir -p ~/.ssh && chmod 700 ~/.ssh
+```
+
+```bash
+ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519_ai_pygame
+```
+
+`~/.ssh/config`(권한 `600`)에 별칭 호스트를 둔다.
+
+```text
+Host github-ai-pygame
+    HostName github.com
+    User git
+    IdentityFile ~/.ssh/id_ed25519_ai_pygame
+    IdentitiesOnly yes
+```
+
+`~/.ssh/id_ed25519_ai_pygame.pub`의 내용을 저장소 Settings > Deploy keys > Add deploy key에 붙이고 **Allow write access**를 켠다. 이 등록은 저장소 관리자인 사람이 한다. 개인키는 서버 밖으로 내보내지 않는다.
+
+github.com 호스트 키를 받아 지문이 GitHub이 공개한 값(ed25519 `SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU`)과 같은지 본 뒤에 넣는다.
+
+```bash
+ssh-keyscan -t ed25519 github.com > /tmp/github_hostkey && ssh-keygen -lf /tmp/github_hostkey
+```
+
+```bash
+cat /tmp/github_hostkey >> ~/.ssh/known_hosts && rm /tmp/github_hostkey
+```
+
+```bash
+ssh -T github-ai-pygame
+```
+
+`Hi unqbit/AI_PyGame!`이 나오면 된다. 받은 뒤 커밋 작성자를 이 저장소에만 정한다.
+
+```bash
+git clone git@github-ai-pygame:unqbit/AI_PyGame.git ~/workspace/AI_PyGame
+```
+
+```bash
+git -C ~/workspace/AI_PyGame config --local user.name "Claude"
+```
+
+```bash
+git -C ~/workspace/AI_PyGame config --local user.email "noreply@anthropic.com"
+```
 
 ## 개발 환경 만들기
 
@@ -16,7 +68,7 @@ python3 -m venv .venv
 .venv/bin/pip install -r requirements-dev.txt -e .
 ```
 
-`.venv/`가 생기고 `aipygame`이 편집 가능 모드로 설치된다. Ubuntu에서 `venv` 모듈이 없다고 나오면 `python3-venv` 패키지를 설치한다.
+`.venv/`가 생기고 `aipygame`이 편집 가능 모드로 설치된다. Ubuntu에서 `venv` 모듈이 없다고 나오면 관리 계정이 `python3-venv` 패키지를 설치한다. 개발 서버의 작업 계정에서 이 두 줄로 설치되고 린트와 테스트가 통과한다 (2026-12-12).
 
 ## 린트와 테스트
 
@@ -48,7 +100,7 @@ python3 -m venv .venv
 
 ## 웹 빌드
 
-Node.js(npm)가 있는 기계. 처음 한 번은 SDK와 esbuild를 설치한다.
+Node.js(npm)가 있는 기계. CI는 Node 24를 쓰고, 개발 서버에는 Ubuntu 패키지의 Node v18.19.1이 있다. 서버에서도 아래 빌드가 통과한다 (2026-12-12). 판을 맞출지는 [Q12](../QUESTIONS.md)에 있다. 처음 한 번은 SDK와 esbuild를 `web/node_modules/`에 설치한다.
 
 ```bash
 npm ci --prefix web
@@ -62,7 +114,7 @@ npm ci --prefix web
 
 ## 개발 서버에 배포
 
-개발 서버. nginx 사이트는 둘이다. `deploy/nginx-aipygame-public.conf`가 공개 사이트(80 → 443)이고, `deploy/nginx-aipygame.conf`는 서버 안에서만 듣는 시험용(`127.0.0.1:8080`)이다. 둘 다 `/var/www/aipygame/`을 내준다.
+개발 서버의 관리 계정. nginx 사이트는 둘이다. `deploy/nginx-aipygame-public.conf`가 공개 사이트(80 → 443)이고, `deploy/nginx-aipygame.conf`는 서버 안에서만 듣는 시험용(`127.0.0.1:8080`)이다. 둘 다 `/var/www/aipygame/`을 내준다.
 
 ```bash
 sudo cp deploy/nginx-aipygame-public.conf /etc/nginx/sites-available/aipygame-public
@@ -84,9 +136,11 @@ sudo nginx -t && sudo systemctl reload nginx
 sudo rsync -a --delete dist/ /var/www/aipygame/
 ```
 
+`/var/www/aipygame/`은 관리 계정 소유라 작업 계정은 이 명령을 할 수 없다 (2026-12-12). 작업 계정이 sudo 없이 배포하는 방법은 [Q11](../QUESTIONS.md)에서 정한다.
+
 ## 브라우저 검사
 
-어디서든. CI도 같은 검사를 돌린다. 처음 한 번은 Playwright와 Chromium을 설치한다. Ubuntu에서 Chromium이 쓰는 시스템 라이브러리가 없으면 `sudo .venv/bin/playwright install-deps chromium-headless-shell`을 한다.
+어디서든. CI도 같은 검사를 돌린다. 처음 한 번은 Playwright와 Chromium을 설치한다. 브라우저는 계정 홈의 `~/.cache/ms-playwright/`에 받아져 sudo가 필요 없다. Ubuntu에서 Chromium이 쓰는 시스템 라이브러리가 없으면 관리 계정이 `sudo .venv/bin/playwright install-deps chromium-headless-shell`을 한다. 개발 서버에는 이미 있어 작업 계정에서 검사가 통과한다 (2026-12-12).
 
 ```bash
 .venv/bin/pip install -r requirements-check.txt
@@ -100,7 +154,7 @@ sudo rsync -a --delete dist/ /var/www/aipygame/
 .venv/bin/python tools/check_web.py http://127.0.0.1:8080/ check_web.png
 ```
 
-배포한 nginx 대신 `python -m http.server 8080 --bind 127.0.0.1 --directory dist`로 띄운 것도 검사할 수 있다. 모두 통과하면 `ok`, 아니면 `FAIL`과 까닭을 찍고 종료 코드 1로 끝난다. 두 번째 인자를 주면 마지막 화면을 PNG로 남긴다.
+위 주소는 시험용 nginx 사이트다. 배포하지 않은 `dist/`는 `.venv/bin/python -m http.server 8090 --bind 127.0.0.1 --directory dist`로 띄우고 `http://127.0.0.1:8090/`을 검사한다. 개발 서버에서는 시험용 nginx가 8080을 쓰므로 다른 포트를 쓴다. 작업 계정은 지금 nginx에 올릴 수 없어 이 방법으로 검사한다 (2026-12-12). 모두 통과하면 `ok`, 아니면 `FAIL`과 까닭을 찍고 종료 코드 1로 끝난다. 두 번째 인자를 주면 마지막 화면을 PNG로 남긴다.
 
 ## 플레이하러 접속하기
 
@@ -110,7 +164,7 @@ sudo rsync -a --delete dist/ /var/www/aipygame/
 
 ## HTTPS 인증서
 
-개발 서버. 인증서는 Let's Encrypt의 IP 주소용 단기 인증서이고 160시간 동안 유효하다. certbot은 snap으로 설치했고(`sudo snap install --classic certbot`), 하루 두 번 도는 `snap.certbot.renew.timer`가 남은 기간이 절반 아래로 내려가면 갱신한 뒤 nginx를 다시 읽힌다. 처음 받을 때 쓴 명령은 아래다. 이메일은 등록하지 않았다.
+개발 서버의 관리 계정. 인증서는 Let's Encrypt의 IP 주소용 단기 인증서이고 160시간 동안 유효하다. certbot은 snap으로 설치했고(`sudo snap install --classic certbot`), 하루 두 번 도는 `snap.certbot.renew.timer`가 남은 기간이 절반 아래로 내려가면 갱신한 뒤 nginx를 다시 읽힌다. 처음 받을 때 쓴 명령은 아래다. 이메일은 등록하지 않았다.
 
 ```bash
 sudo certbot certonly --non-interactive --agree-tos --register-unsafely-without-email --preferred-profile shortlived --webroot --webroot-path /var/www/acme --ip-address 161.33.157.173 --deploy-hook "systemctl reload nginx"
@@ -126,7 +180,7 @@ sudo certbot renew --dry-run --non-interactive
 
 ## 흐름 그림 문법 검사
 
-개발 서버. 검사기는 저장소 밖 `~/.local/share/mermaid-check/`에 있다(mermaid, jsdom). 저장소에는 JS를 두지 않는다.
+개발 서버. 검사기는 저장소 밖 `~/.local/share/mermaid-check/`에 둔다(mermaid, jsdom). 저장소에는 JS를 두지 않는다. 작업 계정에는 아직 설치하지 않았다 (2026-12-12).
 
 ```bash
 node ~/.local/share/mermaid-check/check.mjs docs/diagrams/*.md
@@ -136,7 +190,7 @@ node ~/.local/share/mermaid-check/check.mjs docs/diagrams/*.md
 
 ## 지식 그래프
 
-개발 서버의 Claude Code 안에서.
+개발 서버의 Claude Code 안에서. 작업 계정에는 graphify가 아직 없다 (2026-12-12).
 
 ```bash
 /graphify --update
