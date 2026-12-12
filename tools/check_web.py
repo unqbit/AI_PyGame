@@ -1,9 +1,11 @@
 """End-to-end check of the web build in headless Chromium, with a fake AI.
 
 Requests to api.anthropic.com are answered locally, so no real key is needed.
-Checks: the page loads only from its own origin, Python fills the model list,
-a chat message makes the AI move the character, the AI's reply is shown, and
-the API key appears nowhere except the Authorization header sent to the provider.
+Checks: the page loads only from its own origin and declares UTF-8 up front,
+Python fills the model list, the chat box takes real key presses (letters, space,
+backspace), a chat message makes the AI move the character, Korean and emoji text
+cross the Python boundary unchanged both ways, the AI's reply is shown, and the
+API key appears nowhere except the Authorization header sent to the provider.
 
     python tools/check_web.py http://127.0.0.1:8080/ [screenshot.png]
 
@@ -22,6 +24,9 @@ from playwright.async_api import async_playwright
 FAKE_KEY = "sk-ant-fake-key-for-checking-0000"
 API = "https://api.anthropic.com/"
 CELL, START, MOVE = 40, (6, 5), 3
+PLAYER_TEXT = "오른쪽으로 세 칸 가줘"
+# Hangul, an emoji outside the BMP, Latin-1 and typographic punctuation.
+REPLY_TEXT = "오른쪽으로 세 칸 옮겼어요 🙂 café — “끝”"
 
 REPLIES = [
     {
@@ -36,7 +41,7 @@ REPLIES = [
             },
         ],
     },
-    {"stop_reason": "end_turn", "content": [{"type": "text", "text": "Moved right 3 cells."}]},
+    {"stop_reason": "end_turn", "content": [{"type": "text", "text": REPLY_TEXT}]},
 ]
 
 CORS = {
@@ -88,7 +93,11 @@ async def main(url: str, shot: str | None) -> int:
                 "usage": {"input_tokens": 10, "output_tokens": 10},
                 **reply,
             }
-            await route.fulfill(status=200, headers=CORS, json=message)
+            await route.fulfill(
+                status=200,
+                headers={**CORS, "content-type": "application/json; charset=utf-8"},
+                body=json.dumps(message, ensure_ascii=False).encode("utf-8"),
+            )
 
         await page.route(API + "**", fake_api)
 
@@ -100,7 +109,12 @@ async def main(url: str, shot: str | None) -> int:
 
         page.on("request", watch_key)
 
-        await page.goto(url)
+        served = await page.goto(url)
+        head = (await served.body())[:1024].lower()
+        if b'<meta charset="utf-8">' not in head:
+            failures.append("<meta charset> is not in the first 1024 bytes")
+        if await page.evaluate("document.characterSet") != "UTF-8":
+            failures.append("document is not decoded as UTF-8")
         await page.wait_for_selector("#start:not([disabled])", timeout=60_000)
         models = await page.eval_on_selector_all("#model option", "els => els.map(e => e.value)")
         if "claude-opus-5-5" not in models:
@@ -113,7 +127,16 @@ async def main(url: str, shot: str | None) -> int:
         await page.click("#start")
         if await page.input_value("#key"):
             failures.append("key field was not cleared")
-        await page.fill("#message", "오른쪽으로 세 칸 가줘")
+        # Real key presses, not fill(): the game must not swallow typing in the chat box.
+        await page.click("#message")
+        await page.keyboard.type("move right 3x")
+        await page.keyboard.press("Backspace")
+        typed = await page.input_value("#message")
+        if typed != "move right 3":
+            failures.append(f"chat box did not take key presses: {typed!r}")
+        # Korean arrives as committed text, the way an input method delivers it.
+        await page.fill("#message", "")
+        await page.keyboard.insert_text(PLAYER_TEXT)
         await page.click("#send")
         await page.wait_for_selector(".msg.ai", timeout=30_000)
         await page.wait_for_timeout(1500)
@@ -138,14 +161,14 @@ async def main(url: str, shot: str | None) -> int:
         failures.append("character not drawn at start")
     if is_hero(at(after, START)) or not is_hero(at(after, end)):
         failures.append(f"character did not move to {end}")
-    if "Moved right 3 cells." not in log:
-        failures.append("AI reply not shown")
+    if REPLY_TEXT not in log:
+        failures.append(f"AI reply not shown unchanged: {log!r}")
     if len(bodies) != 2:
         failures.append(f"expected 2 API requests, got {len(bodies)}")
     else:
         first, second = bodies
-        if "[character at (6, 5)]" not in json.dumps(first["messages"], ensure_ascii=False):
-            failures.append("position note missing from the first request")
+        if first["messages"][0]["content"] != f"[character at (6, 5)] {PLAYER_TEXT}":
+            failures.append(f"unexpected first message: {first['messages'][0]['content']!r}")
         result = second["messages"][-1]["content"][0]
         if result.get("tool_use_id") != "toolu_1" or "Now at (9, 5)" not in result["content"]:
             failures.append(f"unexpected tool result: {result}")

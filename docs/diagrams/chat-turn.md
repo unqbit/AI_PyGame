@@ -14,7 +14,7 @@ sequenceDiagram
 
     P->>B: 메시지 입력
     G->>B: takePlayerMessage()
-    B-->>G: "오른쪽으로 세 칸"
+    B-->>G: JSON "오른쪽으로 세 칸"
     G->>S: player_says(text)
     S-->>G: 요청 본문(프롬프트, 도구, 위치)
     G->>B: request(json)
@@ -32,7 +32,7 @@ sequenceDiagram
     B-->>G: 응답 JSON
     G->>S: on_response(message)
     S-->>G: 말할 것, 요청 없음
-    G->>B: say("ai", text)
+    G->>B: say(JSON: "ai", 답)
     B-->>P: AI의 답 표시
 ```
 

@@ -1,12 +1,15 @@
 """Game entry point: draws the map and connects the chat panel to the AI session.
 
 In the browser (pygbag), the chat panel lives in the web page and talks to us
-through window.aipg. On a desktop there is no chat panel, so only the map is shown.
+through window.aipg. Every value crosses that boundary as ASCII-only JSON, so
+non-ASCII text (Korean, emoji) survives whatever string conversion the runtime does.
+On a desktop there is no chat panel, so only the map is shown.
 The loop awaits asyncio.sleep(0) every frame so the browser gets control back.
 """
 
 import asyncio
 import json
+import os
 import sys
 
 import pygame
@@ -26,8 +29,22 @@ ADAPTERS = {anthropic.PROVIDER: anthropic.AnthropicAdapter}
 OFFER = {anthropic.PROVIDER: list(anthropic.MODELS)}
 
 
+def to_page(value) -> str:
+    """Encode a value for the page as JSON with only ASCII characters.
+
+    Non-ASCII characters become \\uXXXX escapes. Passing raw non-ASCII strings to
+    the page turns them into mojibake, because their UTF-8 bytes arrive as Latin-1.
+    """
+    return json.dumps(value, ensure_ascii=True)
+
+
+def from_page(raw):
+    """Decode a JSON string from the page, or None when the page had nothing."""
+    return json.loads(raw) if raw else None
+
+
 class ChatPanel:
-    """The web page's chat panel. Every value crosses the boundary as a string."""
+    """The web page's chat panel. Every value crosses the boundary as ASCII-only JSON."""
 
     def __init__(self):
         import platform  # pygbag's platform module exposes the page as platform.window
@@ -35,27 +52,25 @@ class ChatPanel:
         self.page = platform.window.aipg
 
     def offer(self, choices: dict) -> None:
-        self.page.offer(json.dumps(choices))
+        self.page.offer(to_page(choices))
 
     def settings(self) -> dict | None:
-        raw = self.page.settings()
-        return json.loads(raw) if raw else None
+        return from_page(self.page.settings())
 
     def take_player_message(self) -> str | None:
-        return self.page.takePlayerMessage() or None
+        return from_page(self.page.takePlayerMessage()) or None
 
     def say(self, speaker: str, text: str) -> None:
-        self.page.say(speaker, text)
+        self.page.say(to_page({"speaker": speaker, "text": text}))
 
     def set_busy(self, busy: bool) -> None:
-        self.page.setBusy(busy)
+        self.page.setBusy(to_page(busy))
 
     def send(self, body: dict) -> None:
-        self.page.request(json.dumps(body))
+        self.page.request(to_page(body))
 
     def take_response(self) -> dict | None:
-        raw = self.page.takeResponse()
-        return json.loads(raw) if raw else None
+        return from_page(self.page.takeResponse())
 
 
 class Game:
@@ -118,6 +133,10 @@ def draw(screen: pygame.Surface, world: World, shown: pygame.Vector2) -> None:
 
 
 async def main() -> None:
+    if sys.platform == "emscripten":
+        # Without this, SDL listens for keys on the whole window and swallows typing
+        # (letters, space, backspace) in the page's chat box. The game takes no keys.
+        os.environ["SDL_EMSCRIPTEN_KEYBOARD_ELEMENT"] = "#canvas"
     pygame.init()
     pygame.display.set_caption("AI_PyGame")
     screen = pygame.display.set_mode((GRID_W * CELL + 1, GRID_H * CELL + 1))

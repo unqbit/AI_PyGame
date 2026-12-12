@@ -2,7 +2,8 @@
 //
 // Python (running in WebAssembly) builds every request body and reads every
 // response. This file only moves strings between Python, the page and the
-// provider's official SDK. The API key lives in this module's memory and is
+// provider's official SDK. Every value crossing to or from Python is JSON with
+// only ASCII characters, so non-ASCII text cannot be garbled on the way. The API key lives in this module's memory and is
 // never handed to Python, stored in the browser, or sent anywhere but the provider.
 
 import Anthropic from "@anthropic-ai/sdk";
@@ -31,7 +32,16 @@ function describeError(err) {
   return "Something went wrong while talking to the AI.";
 }
 
-function say(speaker, text) {
+// JSON with every non-ASCII UTF-16 unit written as \uXXXX. Surrogate pairs stay
+// pairs of escapes, which JSON decoders join back into one character.
+function toPython(value) {
+  return JSON.stringify(value).replace(
+    /[\u007f-\uffff]/g,
+    (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"),
+  );
+}
+
+function show(speaker, text) {
   const line = document.createElement("div");
   line.className = `msg ${speaker}`;
   line.textContent = text;
@@ -63,11 +73,12 @@ function send(event) {
   const text = $("message").value.trim();
   if (!text) return;
   $("message").value = "";
-  say("player", text);
+  show("player", text);
   playerMessages.push(text);
 }
 
-// Called from Python. Strings only, so nothing depends on how values cross the boundary.
+// Called from Python. Arguments and return values are ASCII-only JSON strings
+// (or null), so nothing depends on how strings are converted at the boundary.
 window.aipg = {
   // Python lists the providers and models it supports, as JSON: {provider: [models]}.
   offer(json) {
@@ -82,19 +93,26 @@ window.aipg = {
     $("start").disabled = false;
     $("start").textContent = "Start";
   },
-  settings: () => (settings ? JSON.stringify(settings) : null),
-  takePlayerMessage: () => playerMessages.shift() ?? null,
-  say,
-  setBusy,
+  settings: () => (settings ? toPython(settings) : null),
+  takePlayerMessage() {
+    const text = playerMessages.shift();
+    return text === undefined ? null : toPython(text);
+  },
+  // {speaker, text}
+  say(json) {
+    const { speaker, text } = JSON.parse(json);
+    show(speaker, text);
+  },
+  setBusy: (json) => setBusy(JSON.parse(json)),
   request(json) {
     response = null;
     senders[settings.provider](JSON.parse(json))
       .then((message) => {
-        response = JSON.stringify({ ok: true, message });
+        response = toPython({ ok: true, message });
       })
       .catch((err) => {
         console.warn("AI request failed:", err?.status ?? "", err?.name ?? "");
-        response = JSON.stringify({ ok: false, error: describeError(err) });
+        response = toPython({ ok: false, error: describeError(err) });
       });
   },
   takeResponse() {
