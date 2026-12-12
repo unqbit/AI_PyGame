@@ -64,14 +64,26 @@ AI_PyGame/
 ├── deploy/
 │   ├── nginx-aipygame.conf        서버 안에서만 듣는 시험용 사이트(127.0.0.1:8080)
 │   └── nginx-aipygame-public.conf 공개 사이트(80 → 443, HTTPS)
+├── notebooks/              학습 노트. 공부 순서대로 00~08
+│   ├── 00_start.ipynb
+│   ├── 01_world.ipynb
+│   ├── 02_rules.ipynb
+│   ├── 03_tool_calls.ipynb
+│   ├── 04_session.ipynb
+│   ├── 05_claude_api.ipynb
+│   ├── 06_pygame.ipynb
+│   ├── 07_web.ipynb
+│   └── 08_test_deploy.ipynb
 ├── tests/
 │   ├── test_world.py
-│   └── test_session.py
+│   ├── test_session.py
+│   └── test_notebooks.py   노트북마다 코드 칸을 처음부터 끝까지 돌린다
 └── docs/
     ├── ARCHITECTURE.md     이 문서
     ├── WEB.md              웹 페이지, Python과 페이지 사이, 키를 지키는 방식
     ├── COMMANDS.md         명령 모음
     ├── TOOLS.md            Mermaid와 graphify 쓰는 법
+    ├── COLAB.md            Colab 쓰는 법
     └── diagrams/
         ├── README.md       흐름 그림 목록
         └── chat-turn.md    대화 한 차례
@@ -92,7 +104,7 @@ AI_PyGame/
 | D3 | 의존성은 저장소 안의 `.venv` 가상환경에 설치한다 | Ubuntu 24.04의 시스템 Python은 `pip install`을 막는다(PEP 668). 프로젝트마다 판을 따로 둘 수 있다 | — |
 | D4 | 게임은 위에서 내려다보는 사각형 격자 맵 위의 캐릭터 하나다. 캐릭터는 AI만 움직인다 — 플레이어는 AI와 짧게 대화하고, AI가 규칙에 맞는 명령으로 바꿔 캐릭터를 옮긴다. 방향키로 직접 움직이는 길은 두지 않는다 | 사람이 정한 게임의 핵심이다. 사람의 말이 규칙 안의 명령으로 바뀌는 과정을 보여 주는 것이 이 게임의 볼거리이자 배울 거리다 | ✓ |
 | D5 | 게임 규칙은 pygame을 import하지 않는 순수 Python 패키지 `aipygame`에 둔다. 그리기와 입력만 `game/main.py`가 쥔다 | 이 프로젝트는 운영할 게임이 아니라 Python 학습용이다. 화면이 없어도 규칙이 돌아야 pytest로 검사하고 Colab에서 그대로 불러 공부할 수 있다 | ✓ |
-| D6 | 학습 자료는 `notebooks/`의 Colab 노트북으로 GitHub에 함께 올린다. 설명 칸은 한국어, 코드 주석은 영어다. 각 노트북은 `https://colab.research.google.com/github/unqbit/AI_PyGame/blob/main/notebooks/<파일>`로 열린다 | 설치 없이 브라우저에서 Python을 돌려 볼 수 있다. 노트북은 저장소의 `aipygame`을 불러 쓰므로 게임과 학습 자료가 같은 코드를 본다 | 대기 |
+| D6 | 학습 자료는 `notebooks/`의 Colab 노트북으로 GitHub에 함께 올린다. 설명 칸은 한국어, 코드 주석은 영어다. 각 노트북은 `https://colab.research.google.com/github/unqbit/AI_PyGame/blob/main/notebooks/<파일>`로 열리고, 맨 위에 그 주소의 Open in Colab 배지를 둔다. 공부 순서는 게임이 쌓이는 순서(맵 → 규칙 → 도구 검사 → 대화 차례 → AI 연결 → 그리기 → 웹 → 검사와 공개)이고, 목록은 README의 공부하기가 쥔다 | 설치 없이 브라우저에서 Python을 돌려 볼 수 있다. 노트북은 저장소의 `aipygame`을 불러 쓰므로 게임과 학습 자료가 같은 코드를 본다. 아래 층부터 쌓아야 앞에서 만든 것을 뒤에서 그대로 쓰며 같은 게임을 다시 만들 수 있다 | ✓ |
 | D7 | 웹 실행은 **pygbag**이다. Python과 pygame-ce가 WebAssembly로 브라우저 안에서 돌고, 서버는 정적 파일만 내준다 | pygame 공식 계열(pygame-web)의 웹 도구라 코드를 바꾸지 않고 플래시 게임처럼 주소 하나로 띄울 수 있다. 서버에 게임 서버를 두지 않아 가볍고, 공격받을 면이 정적 파일 서버 하나로 줄어든다 | ✓ |
 | D8 | AI API 키는 플레이어의 것이다. 브라우저 메모리에만 두고 `localStorage`, 쿠키, 서버 로그 어디에도 남기지 않는다. 키는 우리 서버를 지나지 않고 브라우저에서 AI 제공사로 바로 간다. 탭을 닫으면 사라진다 | 우리가 키를 받지 않으면 기록할 수도, 새어 나갈 수도 없다. 키를 대신 보관하지 않는다는 약속을 코드 구조로 지킨다 | ✓ |
 | D9 | AI 호출은 Python이 요청 내용(대화, 규칙, 도구 정의)을 만들고, 브라우저에 올린 각 제공사의 공식 JavaScript SDK가 보낸다. Python 쪽은 받은 응답을 규칙으로 검사한 뒤에만 캐릭터를 옮긴다 | 브라우저 속 Python에는 소켓이 없어 Python SDK가 돌지 않는다. 공식 SDK가 있는 언어에서 직접 HTTP를 짜지 않는다. 무엇을 묻고 어떻게 검사하는지는 Python에 남아 학습 대상이 된다 | ✓ |
@@ -112,6 +124,7 @@ AI_PyGame/
 | D23 | 개발 서버에서 AI는 sudo가 없는 작업 계정 `claude`로 일한다. 저장소는 그 계정 홈의 `~/workspace/AI_PyGame`에 두고, 의존성은 저장소 안의 `.venv`와 `web/node_modules`에만 설치한다. nginx 설정, 인증서, `/var/www/acme`, 시스템 패키지, 다른 계정의 파일은 관리 계정을 쥔 사람이 다룬다. 작업 계정이 쓰는 서버 쪽 경로는 웹 루트 `/var/www/aipygame/` 하나다(D25). sudo나 권한 변경이 필요한 일은 하지 않고, 명령과 이유를 정리해 사람에게 요청한다. 이 저장소의 커밋 작성자는 저장소 설정(`git config --local`)으로 `Claude <noreply@anthropic.com>`이다 | 사람이 정한 작업 방식이다. AI가 root 권한 없이 일하면 실수나 잘못된 지시가 서버 전체로 번지지 않는다. 시스템을 바꾸는 일은 사람이 한 번 보고 한다 | — |
 | D24 | 작업 계정은 이 저장소에만 쓸 수 있는 GitHub deploy key(ed25519, 쓰기 허용)로 접근한다. 키는 이 저장소 전용으로 만들고, `~/.ssh/config`의 별칭 호스트 `github-ai-pygame`이 그 키만 쓰게 한다(`IdentitiesOnly yes`). `origin`은 `git@github-ai-pygame:unqbit/AI_PyGame.git`이다 | 계정 전체에 걸린 키나 토큰 대신 저장소 하나에만 닿는 키를 쓰면, 키가 새어도 피해가 이 저장소에 그친다. 저장소 Settings > Deploy keys에서 바로 지울 수 있다. 별칭 호스트로 묶으면 다른 키가 끼어들지 않는다 | — |
 | D25 | 웹 루트 `/var/www/aipygame/`은 작업 계정 `claude` 소유다. 배포는 작업 계정이 sudo 없이 `rsync -a --delete --chmod=D755,F644 dist/ /var/www/aipygame/` 한 줄로 한다. 언제 배포하는지는 D26이 정한다. nginx 설정과 sudoers는 바꾸지 않는다 | 정적 파일 폴더 하나의 주인만 바꾸면 매 배포에 sudo가 필요 없다. 작업 계정은 이미 이 저장소에 쓸 수 있어 사이트 내용을 정하는 쪽이므로 새로 생기는 권한이 거의 없다. 배포 그룹을 두는 길은 설정이 더 많고, sudoers에 배포 스크립트를 두는 길은 root로 도는 코드를 늘리며 한 줄만 잘못 써도 root 권한이 샌다. nginx `root`를 작업 계정 홈으로 옮기는 길은 홈 디렉터리를 남에게 열어야 한다. 파일 권한을 `755`/`644`로 맞춰 `www-data`가 읽게 한다 | ✓ |
+| D27 | 노트북은 출력 없이 저장하고, `tests/test_notebooks.py`가 노트북마다 코드 칸을 차례로 돌린다. 첫 칸은 Colab에서는 저장소를 받고, 그 밖에서는 저장소 안의 `game/`을 쓴다. Colab에서 설치하는 패키지는 판을 고정한다(`anthropic==2.14.0`, `pygame-ce==2.5.8`, `ruff==0.17.6`). 실제 AI를 부르는 칸은 키가 있을 때만 돈다. 키는 Colab 보안 비밀이나 환경 변수에서 읽고 노트북에 쓰지 않는다 | 게임 코드가 바뀌면 노트북이 조용히 낡는다. 테스트가 돌리면 바뀐 순간 CI가 알려 준다. 출력을 저장하지 않아야 변경이 읽히고, 누군가의 키나 개인 경로가 출력에 섞여 올라가지 않는다. 판을 고정해야 Colab에서도 서버와 같게 돈다(D12). `anthropic`은 게임 실행 의존성이 아니라 노트북 05만 쓰므로 requirements에 넣지 않는다 | ✓ |
 | D26 | 이 저장소는 AI가 main과 배포까지 맡는다. 작업은 브랜치에서 하고, 린트·테스트·웹 빌드·브라우저 검사가 통과하면 AI가 main에 합쳐 push한다. PR은 열지 않는다. 합친 main이 같은 검사를 통과하면 AI가 웹 루트에 배포하고 공개 주소에서 브라우저 검사를 다시 돌린다. 검사가 실패하면 합치지도 배포하지도 않는다. 서버 전체 설정(nginx, 인증서, `/var/www/acme`, 방화벽, 시스템 패키지)은 사람이 맡고, 바꿀 일이 생기면 AI가 명령과 이유를 정리해 요청한다 | 사람이 간섭하지 않는 프로젝트로 쓰기로 정했다. 사람의 검토 대신 자동 검사가 합치기와 배포의 문을 지킨다. 공개 사이트는 정적 파일이라 문제가 생기면 이전 main을 다시 빌드해 같은 방법으로 되돌릴 수 있다. 서버 전체 설정은 다른 서비스에도 닿아 사람이 맡는다(D23) | ✓ |
 
 결정은 한 줄에 하나다. 길어지면 줄이지 말고 그 자리에 다 적는다 — 이유가 사라지면 나중에 같은 논쟁을 다시 한다. 같은 문서 안에서 다른 결정을 가리킬 때는 `D1`처럼 번호로만 적는다.

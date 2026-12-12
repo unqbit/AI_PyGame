@@ -39,6 +39,26 @@
 
 플레이어의 웹 브라우저다. 게임은 브라우저 안에서 돌고 서버는 정적 파일만 내준다([D7](docs/ARCHITECTURE.md)). 지금 주소는 **https://161.33.157.173/** 이다 — 도메인이 없어 서버의 공인 IP에 Let's Encrypt IP 인증서를 붙였다([D17](docs/ARCHITECTURE.md)). 학습 노트는 Google Colab에서 돈다.
 
+## 공부하기
+
+이 게임은 플레이보다 **Python 공부**가 목적이다. 아래 노트북을 차례로 따라가면 맵부터 AI 연결, 그리기, 웹, 검사와 공개까지 이 게임을 같은 순서로 다시 만들 수 있다. 각 노트북은 게임의 실제 코드를 불러 쓰고, 같은 코드를 한 줄씩 직접 써 보게 한다.
+
+처음이면 [Colab 쓰는 법](docs/COLAB.md)부터 본다 — 계정, 노트북 여는 법, 사본 저장, 런타임, API 키 넣는 법이 있다. 실제 AI를 부르는 것은 05뿐이고, 나머지는 키 없이 돈다.
+
+| | 노트북 | 열기 | 배우는 것 | 게임에서 쓰인 곳 |
+| :--- | :--- | :--- | :--- | :--- |
+| 00 | [시작하기](notebooks/00_start.ipynb) | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/unqbit/AI_PyGame/blob/main/notebooks/00_start.ipynb) | 게임이 어떤 조각으로 되어 있나, 노트북에서 게임 코드 불러오기 | 저장소 전체 |
+| 01 | [격자 맵과 캐릭터](notebooks/01_world.ipynb) | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/unqbit/AI_PyGame/blob/main/notebooks/01_world.ipynb) | 화면 좌표계, `Enum`, `@dataclass(frozen=True)`, 가장자리에서 멈추기 | `game/aipygame/world.py` |
+| 02 | [AI에게 규칙 알려 주기](notebooks/02_rules.ipynb) | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/unqbit/AI_PyGame/blob/main/notebooks/02_rules.ipynb) | 시스템 프롬프트, 도구 정의와 JSON Schema, 위치 메모 | `game/aipygame/rules.py` |
+| 03 | [AI의 명령을 검사하고 실행하기](notebooks/03_tool_calls.ipynb) | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/unqbit/AI_PyGame/blob/main/notebooks/03_tool_calls.ipynb) | 밖에서 온 값 검사, `bool`도 `int`인 함정, 오류를 AI에게 돌려주기 | `game/aipygame/turns.py` |
+| 04 | [대화 한 차례 돌려 보기](notebooks/04_session.ipynb) | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/unqbit/AI_PyGame/blob/main/notebooks/04_session.ipynb) | 도구 루프, 가짜 AI로 한 판, 중간 메모 숨기기, 루프 상한 | `game/aipygame/session.py` |
+| 05 | [진짜 Claude와 연결하기](notebooks/05_claude_api.ipynb) | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/unqbit/AI_PyGame/blob/main/notebooks/05_claude_api.ipynb) | Messages API 요청 본문, `stop_reason`, Colab 비밀로 키 넣기, 공식 SDK | `game/aipygame/providers/anthropic.py`, `web/src/bridge.js` |
+| 06 | [pygame으로 맵 그리기](notebooks/06_pygame.ipynb) | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/unqbit/AI_PyGame/blob/main/notebooks/06_pygame.ipynb) | pygame-ce Surface, 화면 없이 PNG로 그리기, 미끄러지는 이동, 게임 루프 | `game/main.py`의 `draw`, `main` |
+| 07 | [브라우저에서 돌리기](notebooks/07_web.ipynb) | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/unqbit/AI_PyGame/blob/main/notebooks/07_web.ipynb) | pygbag, Python과 페이지 사이의 ASCII JSON, UTF-8 깨짐, CSP와 키 보호 | `game/main.py`, `web/`, `tools/build_web.py` |
+| 08 | [검사하고 공개하기](notebooks/08_test_deploy.ipynb) | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/unqbit/AI_PyGame/blob/main/notebooks/08_test_deploy.ipynb) | pytest, ruff, 브라우저 검사, CI, 정적 배포와 HTTPS | `tests/`, `tools/check_web.py`, `.github/`, `deploy/` |
+
+노트북을 다 따라간 뒤에는 [ARCHITECTURE의 결정 기록](docs/ARCHITECTURE.md#결정-기록)을 읽는다. 각 선택의 까닭이 거기 있다.
+
 ## 설치
 
 ```bash
@@ -59,7 +79,7 @@ python3 -m venv .venv
 | 보안 | 키는 `bridge.js` 메모리에만 있고 다른 요청·저장소에 나타나지 않는다. 페이지는 우리 서버와 `api.anthropic.com` 말고는 요청하지 않는다. CSP가 켜져 있다. HTTPS로만 내준다 (2026-12-10) | — |
 | 웹 서버 | nginx가 `https://161.33.157.173/`에서 `dist/`를 내준다. Let's Encrypt IP 인증서를 받았고 자동 갱신 타이머가 돈다 (2026-12-10). 웹 루트는 작업 계정 `claude` 소유라 sudo 없이 배포한다([D25](docs/ARCHITECTURE.md)). 쓰기 권한을 확인했다 (2026-12-12) | 도메인을 사면 도메인 인증서로 옮기기 |
 | 다른 제공사 | 어댑터 구조만 있다 | 키로 시험할 수 있을 때([D16](docs/ARCHITECTURE.md)) |
-| 학습 노트 | 없음 | 첫 노트([D6](docs/ARCHITECTURE.md)) |
+| 학습 노트 | 노트북 9개(00~08)와 [Colab 쓰는 법](docs/COLAB.md). pytest가 노트북마다 코드 칸을 처음부터 끝까지 돌린다 (2026-12-12). 05의 실제 AI 호출 칸은 공식 SDK `anthropic==2.14.0`으로 가짜 API 서버에 보내 확인했다 (2026-12-12) | 사람이 Colab에서 열어 따라가 보기 |
 | 검증 | ruff, pytest, 웹 빌드, 브라우저 검사를 서버의 작업 계정에서 통과한다 (2026-12-12). CI도 같은 것을 돌린다 | 서버 Node 판을 CI와 맞출지([Q12](QUESTIONS.md)) |
 
 | | 단계 | 상태 |
@@ -67,7 +87,7 @@ python3 -m venv .venv
 | 1 | 저장소, 개발 환경, 원칙과 결정 | ✅ |
 | 2 | 뼈대 — 맵과 캐릭터, 테스트, CI, 웹 빌드 | ✅ |
 | 3 | 첫 목표 — 웹에서 대화로 캐릭터를 움직이고 AI의 답을 본다 | ✅ 실제 키로 플레이했다 |
-| 4 | 학습 노트 | **다음에 하는 것** |
+| 4 | 학습 노트 | **지금 하는 것** — 노트북을 썼다. Colab에서 사람이 따라가 보는 것이 남았다 |
 | 5 | 공개 — HTTPS와 배포 | ✅ IP 주소로 공개했다. 도메인은 나중에 산다([D17](docs/ARCHITECTURE.md)) |
 
 결정 사항은 [ARCHITECTURE](docs/ARCHITECTURE.md), 아직 정하지 않은 것은 [QUESTIONS](QUESTIONS.md)에 있다.
@@ -78,7 +98,8 @@ python3 -m venv .venv
 
 | | 무엇 | 어디 |
 | :--- | :--- | :--- |
-| 1 | 첫 학습 노트를 쓴다. 맵, 이동, 규칙 프롬프트, 대화 차례를 Colab에서 따라가 본다 | [D6](docs/ARCHITECTURE.md) |
+| 1 | 사람이 Colab에서 노트북 00~08을 따라가 보고, 막히거나 빠진 곳을 고친다 | [공부하기](#공부하기) |
+| 2 | 플레이 방식을 공부에 도움이 되게 바꿀 방법을 정한다 | [Q13](QUESTIONS.md) |
 | — | 서버 Node 판을 CI와 맞춘다 | [Q12](QUESTIONS.md) |
 | — | 다른 제공사 어댑터. 키로 시험할 수 있게 될 때 더한다 | [D16](docs/ARCHITECTURE.md) |
 | — | 세부 게임 규칙. 첫 목표가 돌아간 뒤 정한다 | [Q10](QUESTIONS.md) |

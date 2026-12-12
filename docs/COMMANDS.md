@@ -86,7 +86,7 @@ python3 -m venv .venv
 .venv/bin/pytest
 ```
 
-포맷이 어긋났다고 나오면 `--check`를 빼고 돌려 고친다. `ruff check --fix .`는 고칠 수 있는 린트 오류를 고친다.
+pytest는 `notebooks/`의 학습 노트도 코드 칸을 처음부터 끝까지 돌린다([D27](ARCHITECTURE.md)). ruff도 노트북을 린트하고 포맷한다. 포맷이 어긋났다고 나오면 `--check`를 빼고 돌려 고친다. `ruff check --fix .`는 고칠 수 있는 린트 오류를 고친다.
 
 ## 게임 실행
 
