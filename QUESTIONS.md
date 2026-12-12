@@ -19,39 +19,6 @@
 
 ---
 
-## Q11. 작업 계정은 어떻게 배포하는가
-
-개발 서버의 작업 계정 `claude`에는 sudo가 없다([D23](docs/ARCHITECTURE.md)). nginx는 `www-data`로 돌며 `/var/www/aipygame/`을 내주는데, 이 폴더는 관리 계정 소유(`775`)라 작업 계정이 쓸 수 없다. 작업 계정의 홈은 `700`이라 nginx가 읽을 수 없다 (2026-12-12). 그래서 지금은 빌드한 `dist/`를 작업 계정이 올리지 못한다.
-
-| | 방법 | 한 번 하는 sudo | 매 배포 | 나쁜 점 |
-| :--- | :--- | :--- | :--- | :--- |
-| **A** | 웹 루트 `/var/www/aipygame/`을 작업 계정 소유로 바꾼다 | `chown`, `chmod` 두 줄 | sudo 없이 `rsync` | 관리 계정은 sudo로만 올릴 수 있다 |
-| B | 배포 그룹을 만들어 관리 계정과 작업 계정을 넣고, 웹 루트를 그 그룹 쓰기(setgid)로 둔다 | 그룹 만들기, 두 계정 넣기, `chgrp`, `chmod` | sudo 없이 `rsync` | 설정이 A보다 많다. 그룹에 든 계정 모두가 사이트를 바꿀 수 있다 |
-| C | root 소유의 인자 없는 배포 스크립트 하나를 sudoers에 `NOPASSWD`로 등록한다 | 스크립트 설치, `visudo` | `sudo <스크립트>` | root로 도는 코드가 작업 계정이 만든 파일을 읽는다. 스크립트나 sudoers 한 줄을 잘못 쓰면 root 권한이 샌다 |
-| D | nginx `root`를 작업 계정 홈 아래로 옮긴다 | nginx 설정, 홈을 `711`로 | sudo 없이 빌드만 | nginx 설정을 바꾸고 홈 디렉터리를 남에게 열어야 한다 |
-
-- **추천: A.** 정적 파일 폴더 하나의 주인만 바꾸면 되고, nginx 설정과 sudoers는 그대로다. 작업 계정은 이미 이 저장소에 쓰기 권한이 있어 사이트 내용을 정하는 쪽이므로, 웹 루트에 쓸 수 있게 되어도 새로 생기는 권한은 거의 없다. 관리 계정도 계속 배포해야 하면 B를 고른다. C는 sudo를 줄이는 대신 root로 도는 코드를 하나 늘린다.
-- **A를 고르면 관리 계정이 한 번 할 것**
-
-  ```bash
-  sudo chown -R claude:claude /var/www/aipygame
-  ```
-
-  ```bash
-  sudo chmod -R u=rwX,go=rX /var/www/aipygame
-  ```
-
-  그 뒤 작업 계정이 하는 배포는 아래 하나다. 파일 권한을 `755`/`644`로 맞춰 `www-data`가 읽게 한다.
-
-  ```bash
-  rsync -a --delete --chmod=D755,F644 dist/ /var/www/aipygame/
-  ```
-
-- **바뀌지 않는 것**: nginx 설정, 인증서 발급과 갱신(certbot), 방화벽은 계속 관리 계정이 sudo로 다룬다([COMMANDS](docs/COMMANDS.md)).
-- **영향**: [COMMANDS](docs/COMMANDS.md)의 배포 절, 결정 기록.
-
----
-
 ## Q12. 개발 서버의 Node 판을 CI와 맞추는가
 
 웹 빌드(`npm ci`, esbuild)에 쓰는 Node가 개발 서버는 Ubuntu 패키지의 v18.19.1이고, CI는 24다(`.github/workflows/ci.yml`). 서버에서도 빌드와 브라우저 검사는 통과한다 (2026-12-12). 다만 Node 18은 지원이 끝난 판이고, 두 곳의 판이 다르면 한쪽에서만 깨지는 일이 생길 수 있다.

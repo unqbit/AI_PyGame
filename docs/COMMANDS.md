@@ -2,7 +2,7 @@
 
 저장소 루트에서 실행하는 명령이다. 각 명령이 무엇을 하는지는 그 기능의 문서에 있다.
 
-절마다 어느 기계에서, 어느 계정으로 돌리는 명령인지 밝힌다. 여러 단계면 한 블록에 하나씩 끊어 적는다. 개발 서버의 **작업 계정**은 sudo가 없는 `claude`이고, **관리 계정**은 sudo가 있는 계정이다([D23](ARCHITECTURE.md)). `sudo`가 붙은 명령은 관리 계정만 할 수 있다.
+절마다 어느 기계에서, 어느 계정으로 돌리는 명령인지 밝힌다. 여러 단계면 한 블록에 하나씩 끊어 적는다. 개발 서버의 **작업 계정**은 sudo가 없는 `claude`이고, **관리 계정**은 sudo가 있는 계정이다([D23](ARCHITECTURE.md)). `sudo`가 붙은 명령은 관리 계정만 할 수 있다. 작업 계정이 그런 명령이 필요하면 명령과 이유를 정리해 사람에게 요청한다.
 
 ## 저장소 받기
 
@@ -114,7 +114,23 @@ npm ci --prefix web
 
 ## 개발 서버에 배포
 
-개발 서버의 관리 계정. nginx 사이트는 둘이다. `deploy/nginx-aipygame-public.conf`가 공개 사이트(80 → 443)이고, `deploy/nginx-aipygame.conf`는 서버 안에서만 듣는 시험용(`127.0.0.1:8080`)이다. 둘 다 `/var/www/aipygame/`을 내준다.
+개발 서버의 작업 계정. 웹 루트 `/var/www/aipygame/`은 작업 계정 소유라 sudo가 필요 없다([D25](ARCHITECTURE.md)). 작업 계정이 이 폴더에 파일을 만들고 지울 수 있다 (2026-12-12). 공개 사이트가 바로 바뀌므로 사람이 배포하라고 할 때만 한다. 먼저 [웹 빌드](#웹-빌드)로 `dist/`를 만들고 [브라우저 검사](#브라우저-검사)를 통과시킨다.
+
+무엇이 바뀌는지 먼저 본다. `-n`이라 아무것도 바꾸지 않는다.
+
+```bash
+rsync -anc --delete --itemize-changes dist/ /var/www/aipygame/
+```
+
+```bash
+rsync -a --delete --chmod=D755,F644 dist/ /var/www/aipygame/
+```
+
+`dist/` 끝의 `/`를 빼면 폴더째 한 단계 아래로 들어가니 그대로 적는다. `--delete`는 `dist/`에 없는 파일을 웹 루트에서 지운다. `--chmod`는 nginx(`www-data`)가 읽을 수 있게 권한을 맞춘다. 배포한 뒤에는 [브라우저 검사](#브라우저-검사)를 `https://161.33.157.173/`에 돌려 본다.
+
+## nginx 설정
+
+개발 서버의 관리 계정. 작업 계정은 하지 않고, 바꿀 일이 생기면 바뀐 `deploy/*.conf`와 아래 명령을 정리해 요청한다. nginx 사이트는 둘이다. `deploy/nginx-aipygame-public.conf`가 공개 사이트(80 → 443)이고, `deploy/nginx-aipygame.conf`는 서버 안에서만 듣는 시험용(`127.0.0.1:8080`)이다. 둘 다 `/var/www/aipygame/`을 내준다. 서버에 깔린 두 설정은 저장소의 파일과 같다 (2026-12-12).
 
 ```bash
 sudo cp deploy/nginx-aipygame-public.conf /etc/nginx/sites-available/aipygame-public
@@ -129,14 +145,6 @@ sudo ln -sf /etc/nginx/sites-available/aipygame-public /etc/nginx/sites-enabled/
 ```bash
 sudo nginx -t && sudo systemctl reload nginx
 ```
-
-위 셋은 설정을 바꿀 때만 한다. 빌드할 때마다 하는 것은 아래 하나다.
-
-```bash
-sudo rsync -a --delete dist/ /var/www/aipygame/
-```
-
-`/var/www/aipygame/`은 관리 계정 소유라 작업 계정은 이 명령을 할 수 없다 (2026-12-12). 작업 계정이 sudo 없이 배포하는 방법은 [Q11](../QUESTIONS.md)에서 정한다.
 
 ## 브라우저 검사
 
@@ -154,7 +162,7 @@ sudo rsync -a --delete dist/ /var/www/aipygame/
 .venv/bin/python tools/check_web.py http://127.0.0.1:8080/ check_web.png
 ```
 
-위 주소는 시험용 nginx 사이트다. 배포하지 않은 `dist/`는 `.venv/bin/python -m http.server 8090 --bind 127.0.0.1 --directory dist`로 띄우고 `http://127.0.0.1:8090/`을 검사한다. 개발 서버에서는 시험용 nginx가 8080을 쓰므로 다른 포트를 쓴다. 작업 계정은 지금 nginx에 올릴 수 없어 이 방법으로 검사한다 (2026-12-12). 모두 통과하면 `ok`, 아니면 `FAIL`과 까닭을 찍고 종료 코드 1로 끝난다. 두 번째 인자를 주면 마지막 화면을 PNG로 남긴다.
+위 주소는 웹 루트를 내주는 시험용 nginx 사이트라 배포한 뒤에 쓴다. 배포하기 전의 `dist/`는 `.venv/bin/python -m http.server 8090 --bind 127.0.0.1 --directory dist`로 띄우고 `http://127.0.0.1:8090/`을 검사한다. 개발 서버에서는 시험용 nginx가 8080을 쓰므로 다른 포트를 쓴다. 작업 계정에서 이 방법으로 통과한다 (2026-12-12). 모두 통과하면 `ok`, 아니면 `FAIL`과 까닭을 찍고 종료 코드 1로 끝난다. 두 번째 인자를 주면 마지막 화면을 PNG로 남긴다.
 
 ## 플레이하러 접속하기
 
@@ -164,7 +172,7 @@ sudo rsync -a --delete dist/ /var/www/aipygame/
 
 ## HTTPS 인증서
 
-개발 서버의 관리 계정. 인증서는 Let's Encrypt의 IP 주소용 단기 인증서이고 160시간 동안 유효하다. certbot은 snap으로 설치했고(`sudo snap install --classic certbot`), 하루 두 번 도는 `snap.certbot.renew.timer`가 남은 기간이 절반 아래로 내려가면 갱신한 뒤 nginx를 다시 읽힌다. 처음 받을 때 쓴 명령은 아래다. 이메일은 등록하지 않았다.
+개발 서버의 관리 계정. `/var/www/acme`도 관리 계정이 쥔다. 인증서는 Let's Encrypt의 IP 주소용 단기 인증서이고 160시간 동안 유효하다. certbot은 snap으로 설치했고(`sudo snap install --classic certbot`), 하루 두 번 도는 `snap.certbot.renew.timer`가 남은 기간이 절반 아래로 내려가면 갱신한 뒤 nginx를 다시 읽힌다. 처음 받을 때 쓴 명령은 아래다. 이메일은 등록하지 않았다.
 
 ```bash
 sudo certbot certonly --non-interactive --agree-tos --register-unsafely-without-email --preferred-profile shortlived --webroot --webroot-path /var/www/acme --ip-address 161.33.157.173 --deploy-hook "systemctl reload nginx"
