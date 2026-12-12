@@ -38,9 +38,9 @@ jobs:
       - run: python -m playwright install --with-deps chromium-headless-shell
       - name: Check the page in a browser with a fake AI
         run: |
-          python -m http.server 8080 --bind 127.0.0.1 --directory dist &
+          python -m http.server 8090 --bind 127.0.0.1 --directory dist &
           sleep 1
-          python tools/check_web.py http://127.0.0.1:8080/ check_web.png
+          python tools/check_web.py http://127.0.0.1:8090/ check_web.png
       - if: always()
         uses: actions/upload-artifact@v7
         with:

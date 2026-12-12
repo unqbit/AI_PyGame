@@ -62,7 +62,6 @@ AI_PyGame/
 │   ├── build_web.py        dist/를 만든다
 │   └── check_web.py        헤드리스 브라우저와 가짜 AI로 페이지를 확인한다
 ├── deploy/
-│   ├── nginx-aipygame.conf        서버 안에서만 듣는 시험용 사이트(127.0.0.1:8080)
 │   └── nginx-aipygame-public.conf 공개 사이트(80 → 443, HTTPS)
 ├── notebooks/              학습 노트. 공부 순서대로 00~08
 │   ├── 00_start.ipynb

@@ -9,7 +9,7 @@ player talks, Korean and emoji text
 cross the Python boundary unchanged both ways, the AI's reply is shown, and the
 API key appears nowhere except the Authorization header sent to the provider.
 
-    python tools/check_web.py http://127.0.0.1:8080/ [screenshot.png]
+    python tools/check_web.py http://127.0.0.1:8090/ [screenshot.png]
 
 Needs Playwright with Chromium and Pillow (not project dependencies).
 """

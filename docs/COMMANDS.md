@@ -130,7 +130,7 @@ rsync -a --delete --chmod=D755,F644 dist/ /var/www/aipygame/
 
 ## nginx 설정
 
-개발 서버의 관리 계정. 작업 계정은 하지 않고, 바꿀 일이 생기면 바뀐 `deploy/*.conf`와 아래 명령을 정리해 요청한다. nginx 사이트는 둘이다. `deploy/nginx-aipygame-public.conf`가 공개 사이트(80 → 443)이고, `deploy/nginx-aipygame.conf`는 서버 안에서만 듣는 시험용(`127.0.0.1:8080`)이다. 둘 다 `/var/www/aipygame/`을 내준다. 서버에 깔린 두 설정은 저장소의 파일과 같다 (2026-12-12).
+개발 서버의 관리 계정. 작업 계정은 하지 않고, 바꿀 일이 생기면 바뀐 `deploy/*.conf`와 아래 명령을 정리해 요청한다. nginx 사이트는 `deploy/nginx-aipygame-public.conf` 하나다. 공개 사이트(80 → 443)로 `/var/www/aipygame/`을 내준다. 서버에 깔린 설정은 저장소의 파일과 같다 (2026-12-12). HTTPS 전에 SSH 터널로 보던 시험용 사이트(`127.0.0.1:8080`)는 관리 계정이 지웠다 (2026-12-13).
 
 ```bash
 sudo cp deploy/nginx-aipygame-public.conf /etc/nginx/sites-available/aipygame-public
@@ -140,7 +140,7 @@ sudo cp deploy/nginx-aipygame-public.conf /etc/nginx/sites-available/aipygame-pu
 sudo ln -sf /etc/nginx/sites-available/aipygame-public /etc/nginx/sites-enabled/aipygame-public
 ```
 
-시험용도 같은 방법으로 `aipygame` 이름으로 넣는다. Ubuntu nginx의 `default` 사이트는 지워 둔다.
+Ubuntu nginx의 `default` 사이트는 지워 둔다.
 
 ```bash
 sudo nginx -t && sudo systemctl reload nginx
@@ -158,11 +158,17 @@ sudo nginx -t && sudo systemctl reload nginx
 .venv/bin/python -m playwright install chromium-headless-shell
 ```
 
+배포하기 전의 `dist/`는 로컬 서버로 띄워 검사한다. 검사가 끝나면 띄운 서버를 끈다.
+
 ```bash
-.venv/bin/python tools/check_web.py http://127.0.0.1:8080/ check_web.png
+.venv/bin/python -m http.server 8090 --bind 127.0.0.1 --directory dist
 ```
 
-위 주소는 웹 루트를 내주는 시험용 nginx 사이트라 배포한 뒤에 쓴다. 배포하기 전의 `dist/`는 `.venv/bin/python -m http.server 8090 --bind 127.0.0.1 --directory dist`로 띄우고 `http://127.0.0.1:8090/`을 검사한다. 개발 서버에서는 시험용 nginx가 8080을 쓰므로 다른 포트를 쓴다. 작업 계정에서 이 방법으로 통과한다 (2026-12-12). 모두 통과하면 `ok`, 아니면 `FAIL`과 까닭을 찍고 종료 코드 1로 끝난다. 두 번째 인자를 주면 마지막 화면을 PNG로 남긴다.
+```bash
+.venv/bin/python tools/check_web.py http://127.0.0.1:8090/ check_web.png
+```
+
+배포한 뒤에는 공개 주소 `https://161.33.157.173/`을 같은 방법으로 검사한다. 작업 계정에서 두 방법 모두 통과한다 (2026-12-12). 모두 통과하면 `ok`, 아니면 `FAIL`과 까닭을 찍고 종료 코드 1로 끝난다. 두 번째 인자를 주면 마지막 화면을 PNG로 남긴다.
 
 ## 플레이하러 접속하기
 
