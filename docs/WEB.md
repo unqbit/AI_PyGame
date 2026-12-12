@@ -26,7 +26,7 @@ Python은 `platform.window.aipg`로 `bridge.js`의 함수를 부른다. 오가�
 | `takePlayerMessage()` | 페이지 → Python | 플레이어가 보낸 메시지 하나(JSON 문자열), 없으면 `null` |
 | `request(json)` | Python → 페이지 | 요청 본문을 받아 SDK로 보낸다 |
 | `takeResponse()` | 페이지 → Python | `{ok, message}` 또는 `{ok: false, error}`, 아직이면 `null` |
-| `say(json)`, `setBusy(json)` | Python → 페이지 | `{speaker, text}`로 대화창에 한 줄을 더하고, `true`/`false`로 응답을 기다리는 동안 입력을 막는다 |
+| `say(json)`, `setBusy(json)` | Python → 페이지 | `{speaker, text}`로 대화창에 한 줄을 더하고, `true`/`false`로 응답을 기다리는 동안 입력을 막는다. `speaker`는 `ai`, `system`, `hint`다. `hint`는 시작 안내라 플레이어가 메시지를 보내면 지워진다 |
 
 한 차례의 흐름은 [대화 한 차례](diagrams/chat-turn.md)에 그렸다. AI가 이동 도구를 부르면 `turns.run_tool`이 방향과 칸 수를 규칙으로 검사한 뒤에만 캐릭터를 옮기고, 결과를 다시 AI에게 보낸다. AI가 도구를 그만 부르면 그 차례가 끝난다. 한 차례에 8번을 넘으면 멈춘다. 대화창에는 차례를 끝내는 응답의 글만 보인다. 도구를 부르는 응답에 함께 온 글은 AI의 작업 메모라 보이지 않고, 대화 기록에는 남아 AI에게 그대로 다시 간다. 시스템 프롬프트도 도구를 부르기 전과 사이에는 글을 쓰지 말고, 끝난 뒤 플레이어의 마지막 메시지와 같은 언어로 한 번만 답하라고 한다(`aipygame/rules.py`). 실제 모델이 도구를 부르며 영어 메모를 함께 써서 한국어 대화에 영어 말풍선이 하나 더 나온 일이 있었다(사용자 보고).
 

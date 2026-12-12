@@ -4,7 +4,8 @@ Requests to api.anthropic.com are answered locally, so no real key is needed.
 Checks: the page loads only from its own origin and declares UTF-8 up front,
 Python fills the model list, the chat box takes real key presses (letters, space,
 backspace), a chat message makes the AI move the character, text the AI writes
-beside a tool call stays out of the chat, Korean and emoji text
+beside a tool call stays out of the chat, the start hint goes away once the
+player talks, Korean and emoji text
 cross the Python boundary unchanged both ways, the AI's reply is shown, and the
 API key appears nowhere except the Authorization header sent to the provider.
 
@@ -131,6 +132,7 @@ async def main(url: str, shot: str | None) -> int:
         await page.click("#start")
         if await page.input_value("#key"):
             failures.append("key field was not cleared")
+        await page.wait_for_selector(".msg.hint", timeout=30_000)
         # Real key presses, not fill(): the game must not swallow typing in the chat box.
         await page.click("#message")
         await page.keyboard.type("move right 3x")
@@ -167,6 +169,8 @@ async def main(url: str, shot: str | None) -> int:
         failures.append(f"character did not move to {end}")
     if REPLY_TEXT not in log:
         failures.append(f"AI reply not shown unchanged: {log!r}")
+    if "Ready." in log:
+        failures.append("start hint still shown after the first message")
     if WORKING_NOTE in log:
         failures.append("text beside a tool call was shown in the chat")
     if len(bodies) != 2:

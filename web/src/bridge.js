@@ -73,6 +73,8 @@ function send(event) {
   const text = $("message").value.trim();
   if (!text) return;
   $("message").value = "";
+  // Hints only matter until the player starts talking.
+  for (const hint of $("log").querySelectorAll(".msg.hint")) hint.remove();
   show("player", text);
   playerMessages.push(text);
 }

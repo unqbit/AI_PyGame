@@ -89,7 +89,7 @@ class Game:
             if chosen:
                 adapter = ADAPTERS[chosen["provider"]]
                 self.session = Session(self.world, adapter, model=chosen["model"])
-                self.panel.say("system", "Ready. Ask the AI to move the character.")
+                self.panel.say("hint", "Ready. Ask the AI to move the character.")
             return
 
         if self.waiting:

@@ -146,7 +146,7 @@ config = {
         .msg { padding: 8px 10px; border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
         .msg.player { background: var(--player); justify-self: end; max-width: 85%; }
         .msg.ai { background: var(--ai); max-width: 85%; }
-        .msg.system { color: var(--muted); font-size: 13px; }
+        .msg.system, .msg.hint { color: var(--muted); font-size: 13px; }
         #chat .row { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); }
         #message { flex: 1; min-width: 0; }
         #chat.busy .row::before { content: "…"; color: var(--muted); align-self: center; }
