@@ -53,7 +53,12 @@ def run_tool(world: World, call: ToolCall) -> ToolResult:
     try:
         direction = Direction[str(direction_name).upper()]
     except KeyError:
-        return ToolResult(call.id, f"Unknown direction: {direction_name!r}", is_error=True)
+        return ToolResult(
+            call.id,
+            f"Unknown direction: {direction_name!r}. "
+            "Use up, down, left or right; diagonal moves are not allowed.",
+            is_error=True,
+        )
 
     if isinstance(steps, bool) or not isinstance(steps, int) or not 1 <= steps <= MAX_STEPS:
         return ToolResult(call.id, f"steps must be an integer from 1 to {MAX_STEPS}", is_error=True)

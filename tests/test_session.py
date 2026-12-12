@@ -1,8 +1,10 @@
+import pytest
+
 from aipygame.providers.anthropic import AnthropicAdapter
-from aipygame.rules import MAX_STEPS
+from aipygame.rules import MAX_STEPS, MOVE_SPEC
 from aipygame.session import MAX_ROUNDS, Session
 from aipygame.turns import ToolCall, run_tool
-from aipygame.world import Position, World
+from aipygame.world import Direction, Position, World
 
 
 def make_session(model="claude-opus-5-5") -> Session:
@@ -111,6 +113,42 @@ def test_bad_arguments_are_rejected_without_moving():
         assert run_tool(world, ToolCall("x", "move_character", args)).is_error
     assert run_tool(world, ToolCall("x", "teleport", {})).is_error
     assert world.character == Position(2, 2)
+
+
+DIAGONALS = [
+    "northeast",
+    "north-east",
+    "up-left",
+    "up_left",
+    "upleft",
+    "up right",
+    "UP_RIGHT",
+    "down-left",
+    "southwest",
+    "ne",
+    "diagonal",
+]
+
+
+@pytest.mark.parametrize("direction", DIAGONALS)
+def test_diagonal_moves_are_rejected(direction):
+    world = World(5, 4, Position(2, 2))
+    result = run_tool(world, ToolCall("x", "move_character", {"direction": direction, "steps": 1}))
+    assert result.is_error
+    assert "diagonal" in result.content
+    assert world.character == Position(2, 2)
+
+
+def test_only_four_directions_are_offered():
+    assert [d.name.lower() for d in Direction] == ["up", "down", "left", "right"]
+    assert all(abs(dx) + abs(dy) == 1 for dx, dy in (d.value for d in Direction))
+    schema = MOVE_SPEC.parameters["properties"]["direction"]
+    assert schema["enum"] == ["up", "down", "left", "right"]
+
+
+def test_prompt_forbids_diagonal_moves():
+    prompt = make_session().player_says("hi")["system"]
+    assert "Move only up, down, left or right. There is no diagonal movement." in prompt
 
 
 def test_edge_is_reported():

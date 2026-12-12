@@ -38,6 +38,7 @@ Map:
 
 Rules:
 - Move only when the player asks for movement. Otherwise just talk.
+- Move only up, down, left or right. There is no diagonal movement.
 - One call moves 1 to {MAX_STEPS} steps in one direction. Make several calls for longer paths.
 - Each message from the player starts with the character's current position.
 - Do not write any text before or between tool calls. Call the tools first.
@@ -58,7 +59,9 @@ MOVE_SPEC = ToolSpec(
             "direction": {
                 "type": "string",
                 "enum": [d.name.lower() for d in Direction],
-                "description": "Which way to move. up is toward y = 0.",
+                "description": (
+                    "Which way to move: up, down, left or right. No diagonals. up is toward y = 0."
+                ),
             },
             "steps": {
                 "type": "integer",
