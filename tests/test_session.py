@@ -85,7 +85,7 @@ def test_refusal_drops_the_turn():
     s.on_response({"stop_reason": "tool_use", "content": [tool_use("t1", "left", 1)]})
     step = s.on_response({"stop_reason": "refusal", "content": []})
     assert step.request is None
-    assert step.say == (("system", "The AI declined this request."),)
+    assert step.say == (("system", "AI가 이 부탁을 거절했어요."),)
     assert s.adapter.messages == []
 
 

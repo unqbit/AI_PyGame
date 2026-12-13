@@ -38,6 +38,6 @@ class MemorySession:
         results = [run_memory_tool(self.level, call) for call in reply.tool_calls]
         self.adapter.add_tool_results(results)
         if self.rounds >= MAX_ROUNDS:
-            say.append(("system", "Too many tool calls in one turn. Stopped."))
+            say.append(("system", "한 차례에 도구를 너무 많이 불러서 멈췄어요."))
             return Step(tuple(say), None)
         return Step(tuple(say), self.adapter.request())

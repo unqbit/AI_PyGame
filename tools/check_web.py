@@ -3,16 +3,18 @@
 Requests to api.anthropic.com are answered locally, so no real key is needed.
 Checks: the page loads only from its own origin and declares UTF-8 up front,
 Python fills the model list in the login dialog, the dialog stays until the player
-starts and the chat box is locked until then, the chat box takes real key presses
+goes in and the chat box is locked until then, the chat box takes real key presses
 (letters, space, backspace), the start hint goes away once the player talks, and
 text the AI writes beside a tool call stays out of the chat. Korean and emoji text
 cross the Python boundary unchanged both ways.
 
-Practice area (experimental): the cursor is hidden until the AI calls it, the
-AI's tool calls fill cells 0-3 and its prediction is shown, the cell boxes stay
-read-only for the player, Run highlights the logic lines and ends with a passing
-verdict, and a fifth write is refused. In a second tab without a key, the player
-types into cells 0-3 and Run gives garbage ("?") and a fail, then a pass.
+Practice area (experimental), the "sum" level: the memory row and the algorithm
+are drawn as the level says, the cursor is hidden until the AI calls it and is
+drawn around the outside of its cells, the AI's tool calls write the writable
+cell and a write over a read-only cell is refused, the start button highlights
+the lines while F adds up 3, 8, 14, 18, 20, and the verdict passes. In a second
+tab without a key, the player types into the writable cell: empty gives garbage
+and a fail, 6 gives a pass, and nothing is sent to the AI.
 
 The API key must appear nowhere except the Authorization header sent to the provider.
 
@@ -30,13 +32,19 @@ from playwright.async_api import async_playwright
 
 FAKE_KEY = "sk-ant-fake-key-for-checking-0000"
 API = "https://api.anthropic.com/"
-PLAYER_TEXT = "0~3번 칸을 채워서 목표를 맞춰 줘"
-MORE_TEXT = "0번에 1을 하나 더 써 줘"
+PLAYER_TEXT = "커서를 2번 칸에 불러서 6을 써 줘"
+MORE_TEXT = "2번과 3번 칸에 1을 써 줘"
 # Hangul, an emoji outside the BMP, Latin-1 and typographic punctuation.
-REPLY_TEXT = "6, 4, 5, 7을 썼어요 🙂 café — “끝”"
+REPLY_TEXT = "2번 칸에 6을 썼어요 🙂 café — “끝”"
 # Text the AI writes beside a tool call. It must not reach the chat.
-WORKING_NOTE = "Need cells 6 4 5 7. One batch."
-FIRST_LOGIC_LINE = "0번에 적힌 주소의 값을 12번에 복사"
+WORKING_NOTE = "Cell 2 needs 6. One batch."
+ALGORITHM = [
+    "F = 0",
+    "커서를 0에",
+    "F = F + [커서]",
+    "커서를 다음 칸으로",
+    "커서가 5가 아니면 3줄로",
+]
 
 
 def call(n, name, **arguments):
@@ -44,15 +52,10 @@ def call(n, name, **arguments):
 
 
 AI_CALLS = [
-    ("call_cursor", {}),
-    ("write_value", {"value": 6}),
-    ("move_cursor", {"address": 1}),
-    ("write_value", {"value": 4}),
+    ("call_cursor", {"address": 0, "size": 1}),
     ("move_cursor", {"address": 2}),
-    ("write_value", {"value": 5}),
-    ("move_cursor", {"address": 3}),
-    ("write_value", {"value": 7}),
-    ("predict_result", {"values": ["2", "3", "7", "9"]}),
+    ("write_value", {"value": "6"}),
+    ("predict_result", {"value": "20"}),
 ]
 
 REPLIES = [
@@ -65,10 +68,12 @@ REPLIES = [
         ],
     },
     {"stop_reason": "end_turn", "content": [{"type": "text", "text": REPLY_TEXT}]},
-    {"stop_reason": "tool_use", "content": [call(90, "write_value", value=1)]},
-    {"stop_reason": "end_turn", "content": [{"type": "text", "text": "남은 쓰기가 없어요."}]},
+    {
+        "stop_reason": "tool_use",
+        "content": [call(90, "resize_cursor", size=2), call(91, "write_value", value="1")],
+    },
+    {"stop_reason": "end_turn", "content": [{"type": "text", "text": "3번 칸은 읽기만 돼요."}]},
 ]
-
 
 CORS = {
     "access-control-allow-origin": "*",
@@ -78,28 +83,37 @@ CORS = {
 
 
 async def cell_values(page) -> list[str]:
-    """What each memory cell shows, as text (input boxes give their value)."""
+    """What each memory cell shows, as text (an input box gives its value)."""
     return await page.eval_on_selector_all(
-        "#memory .cell",
-        "cells => cells.map(c => c.querySelector('input')?.value ?? c.lastChild.textContent)",
+        "#row .cell",
+        "cells => cells.map(c => c.querySelector('input')?.value ?? c.textContent)",
     )
 
 
-async def cursor_cells(page) -> list[int]:
-    return await page.eval_on_selector_all(
-        "#memory .cell",
-        "cells => cells.flatMap((c, i) => c.classList.contains('cursor') ? [i] : [])",
+async def cursor_wraps(page, first: int, last: int) -> bool:
+    """True when the cursor box is shown and sits around the outside of cells first..last."""
+    return await page.evaluate(
+        """([first, last]) => {
+            const box = document.querySelector('#cursor');
+            if (box.hidden) return false;
+            const cells = document.querySelectorAll('#row .cell');
+            const b = box.getBoundingClientRect();
+            const a = cells[first].getBoundingClientRect();
+            const z = cells[last].getBoundingClientRect();
+            return b.left < a.left && b.right > z.right && b.top < a.top && b.bottom > a.bottom;
+        }""",
+        [first, last],
     )
 
 
-async def run_and_wait(page, text: str) -> None:
-    await page.click("#run")
+async def start_and_wait(page, text: str) -> None:
+    await page.click("#start-run")
     await page.wait_for_selector(f"#result:has-text('{text}')", timeout=30_000)
 
 
 async def check_without_key(browser, url: str, failures: list[str]) -> None:
-    """A second tab: no key, the player types into cells 0-3 and runs the logic."""
-    page = await browser.new_page(viewport={"width": 1280, "height": 720})
+    """A second tab: no key, the player types into the writable cell and presses start."""
+    page = await browser.new_page(viewport={"width": 1280, "height": 800})
     page.on("pageerror", lambda e: failures.append(f"page error (no key): {e}"))
     asked_ai = []
     page.on("request", lambda r: asked_ai.append(r.url) if r.url.startswith(API) else None)
@@ -110,17 +124,10 @@ async def check_without_key(browser, url: str, failures: list[str]) -> None:
         failures.append("no-key button did not close the login dialog")
     if await page.is_enabled("#message"):
         failures.append("chat box is open in no-key mode")
-    boxes = page.locator("#memory .cell input")
-    for address, text in enumerate(["6", "4", "5", "9"]):  # cell 9 is empty: garbage
-        await boxes.nth(address).fill(text)
-    await run_and_wait(page, "Fail")
-    shown = await cell_values(page)
-    if shown[12:16] != ["2", "3", "7", "?"]:
-        failures.append(f"no-key run did not bring garbage: {shown[12:16]}")
-    await boxes.nth(3).fill("7")
-    await run_and_wait(page, "Pass")
-    if await page.inner_text("#writes") != "0":
-        failures.append("typing without a key was counted as AI writes")
+    await page.wait_for_selector("#start-run:not([disabled])")
+    await start_and_wait(page, "실패: F = ?")
+    await page.locator("#row .cell input").fill("6")
+    await start_and_wait(page, "통과")
     if asked_ai:
         failures.append("no-key mode sent a request to the AI")
     await page.close()
@@ -134,7 +141,7 @@ async def main(url: str, shot: str | None) -> int:
 
     async with async_playwright() as p:
         browser = await p.chromium.launch()
-        page = await browser.new_page(viewport={"width": 1280, "height": 720})
+        page = await browser.new_page(viewport={"width": 1280, "height": 800})
         page.on("pageerror", lambda e: failures.append(f"page error: {e}"))
 
         def watch(request):
@@ -190,7 +197,7 @@ async def main(url: str, shot: str | None) -> int:
         if not await page.is_visible("#login"):
             failures.append("login dialog is not shown at first")
         if await page.is_enabled("#message"):
-            failures.append("chat box is open before the player starts")
+            failures.append("chat box is open before the player goes in")
         await page.keyboard.press("Escape")
         if not await page.is_visible("#login"):
             failures.append("Escape closed the login dialog")
@@ -202,66 +209,79 @@ async def main(url: str, shot: str | None) -> int:
             failures.append("login dialog did not close")
         await page.wait_for_selector(".msg.hint", timeout=30_000)
 
-        # The memory view before the AI does anything.
+        # The level before the AI does anything.
         shown = await cell_values(page)
-        if shown[0:12] != ["", "", "", "", "3", "7", "2", "9", "5", "", "1", "4"]:
+        if shown != ["3", "5", "", "4", "2"] + [""] * 10 + ["20"]:
             failures.append(f"memory not drawn as the level says: {shown}")
-        if shown[12:16] != ["2", "3", "7", "9"]:
-            failures.append(f"goal values not shown in the result zone: {shown[12:16]}")
-        if await cursor_cells(page):
+        heads = await page.eval_on_selector_all("#row .head", "els => els.map(e => e.textContent)")
+        if "".join(heads) != "0123456789ABCDEF":
+            failures.append(f"hex header wrong: {heads}")
+        lines = await page.eval_on_selector_all(
+            "#algorithm li", "els => els.map(e => e.lastChild.textContent)"
+        )
+        if lines != ALGORITHM:
+            failures.append(f"algorithm not shown unchanged: {lines}")
+        if await page.is_visible("#cursor"):
             failures.append("cursor shown before the AI called it")
-        logic = await page.eval_on_selector_all("#logic li", "els => els.map(e => e.textContent)")
-        if len(logic) != 4 or logic[0] != FIRST_LOGIC_LINE:
-            failures.append(f"logic lines not shown unchanged: {logic}")
-        if not await page.locator("#memory .cell input").first.evaluate("e => e.readOnly"):
-            failures.append("input cells can be typed in when the AI plays")
+        if not await page.locator("#row .cell input").evaluate("e => e.readOnly"):
+            failures.append("the writable cell can be typed in when the AI plays")
 
         # Real key presses, not fill(): the game must not swallow typing in the chat box.
         await page.click("#message")
-        await page.keyboard.type("fill the cellsx")
+        await page.keyboard.type("call the cursorx")
         await page.keyboard.press("Backspace")
         typed = await page.input_value("#message")
-        if typed != "fill the cells":
+        if typed != "call the cursor":
             failures.append(f"chat box did not take key presses: {typed!r}")
 
-        # The AI fills cells 0-3 and predicts. Korean arrives as committed text.
+        # The AI writes 6 into cell 2. Korean arrives as committed text, like an input method.
         await page.fill("#message", "")
         await page.keyboard.insert_text(PLAYER_TEXT)
         await page.click("#send")
         await page.wait_for_selector(".msg.ai", timeout=30_000)
         await page.wait_for_timeout(300)
-        shown = await cell_values(page)
-        if shown[0:4] != ["6", "4", "5", "7"]:
-            failures.append(f"AI writes did not reach cells 0-3: {shown[0:4]}")
-        if await page.inner_text("#writes") != "4":
-            failures.append("writes not counted")
-        if await cursor_cells(page) != [3]:
-            failures.append(f"cursor not on cell 3: {await cursor_cells(page)}")
-        if await page.inner_text("#prediction") != "AI prediction: 2 3 7 9":
+        if (await cell_values(page))[2] != "6":
+            failures.append("AI write did not reach cell 2")
+        if not await cursor_wraps(page, 2, 2):
+            failures.append("cursor box is not around cell 2")
+        if await page.inner_text("#prediction") != "AI 예측: F = 20":
             failures.append("AI prediction not shown")
         if shot:
             await page.screenshot(path=shot)
 
-        # Run: the current line is highlighted and the cursor visits the address read.
-        await page.click("#run")
-        await page.wait_for_selector("#logic li.current", timeout=10_000)
-        await page.wait_for_selector("#memory .cell:nth-child(7).cursor", timeout=10_000)
-        await page.wait_for_selector("#result:has-text('Pass')", timeout=30_000)
-        if "(right)" not in await page.inner_text("#result"):
-            failures.append(f"prediction not judged: {await page.inner_text('#result')}")
-        if (await cell_values(page))[12:16] != ["2", "3", "7", "9"]:
-            failures.append("values did not arrive in the result zone")
-        if await page.locator("#memory .goal").count():
-            failures.append("result zone still shows faint goals after the run")
-        if shot:
-            await page.screenshot(path=shot.replace(".png", "_run.png"))
-
-        # A fifth write is refused.
+        # A write over a read-only cell is refused, and the wider cursor is drawn.
         await page.fill("#message", MORE_TEXT)
         await page.click("#send")
         await page.wait_for_selector(".msg.ai >> nth=1", timeout=30_000)
-        if (await cell_values(page))[0] != "6":
-            failures.append("a fifth write changed the memory")
+        await page.wait_for_timeout(300)
+        if (await cell_values(page))[2:4] != ["6", "4"]:
+            failures.append("a refused write changed the memory")
+        if not await cursor_wraps(page, 2, 3):
+            failures.append("cursor box is not around cells 2-3")
+
+        # Start: lines are highlighted one by one and F adds up.
+        await page.evaluate(
+            """() => {
+                window.seenF = [];
+                const f = document.querySelectorAll('#row .cell')[15];
+                new MutationObserver(() => window.seenF.push(f.textContent))
+                    .observe(f, {childList: true, characterData: true, subtree: true});
+            }"""
+        )
+        await page.click("#start-run")
+        await page.wait_for_selector("#algorithm li.current", timeout=10_000)
+        await page.wait_for_selector("#result:has-text('통과')", timeout=30_000)
+        seen = await page.evaluate("window.seenF")
+        sums = []  # each new value of F, once
+        for value in seen:
+            if value.isdigit() and int(value) > 0 and (not sums or sums[-1] != int(value)):
+                sums.append(int(value))
+        if sums != [3, 8, 14, 18, 20]:
+            failures.append(f"F did not add up 3, 8, 14, 18, 20: {seen}")
+        if "AI 예측 20 (맞음)" not in await page.inner_text("#result"):
+            failures.append(f"prediction not judged: {await page.inner_text('#result')}")
+        if shot:
+            await page.screenshot(path=shot.replace(".png", "_run.png"))
 
         stored = await page.evaluate(
             "() => JSON.stringify(localStorage) + JSON.stringify(sessionStorage) + document.cookie"
@@ -274,7 +294,7 @@ async def main(url: str, shot: str | None) -> int:
 
     if REPLY_TEXT not in log:
         failures.append(f"AI reply not shown unchanged: {log!r}")
-    if "Ready." in log:
+    if "준비됐어요" in log:
         failures.append("start hint still shown after the first message")
     if WORKING_NOTE in log:
         failures.append("text beside a tool call was shown in the chat")
@@ -289,11 +309,11 @@ async def main(url: str, shot: str | None) -> int:
         results = second["messages"][-1]["content"]
         if len(results) != len(AI_CALLS) or any(r["is_error"] for r in results):
             failures.append(f"unexpected tool results: {results}")
-        elif results[0]["content"] != "The cursor is on cell 0. It is empty.":
-            failures.append(f"unexpected first tool result: {results[0]}")
-        refused = fourth["messages"][-1]["content"][0]
-        if not refused["is_error"] or refused["content"] != "No writes left.":
-            failures.append(f"fifth write not refused: {refused}")
+        elif results[1]["content"] != "커서가 2번 칸에 있어요. 2: 빈 칸(가비지), 쓸 수 있음":
+            failures.append(f"cursor result did not say what is there: {results[1]}")
+        refused = fourth["messages"][-1]["content"][1]
+        if not refused["is_error"] or refused["content"] != "3번 칸은 읽기만 할 수 있어요.":
+            failures.append(f"write over a read-only cell not refused: {refused}")
         if second["messages"][1]["content"][0].get("signature") != "sig":
             failures.append("thinking block was not sent back unchanged")
     if foreign:

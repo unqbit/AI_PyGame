@@ -54,6 +54,6 @@ class Session:
         results = [run_tool(self.world, call) for call in reply.tool_calls]
         self.adapter.add_tool_results(results)
         if self.rounds >= MAX_ROUNDS:
-            say.append(("system", "Too many moves in one turn. Stopped."))
+            say.append(("system", "한 차례에 너무 많이 움직이려 해서 멈췄어요."))
             return Step(tuple(say), None)
         return Step(tuple(say), self.adapter.request())

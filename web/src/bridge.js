@@ -26,12 +26,12 @@ const senders = {
 };
 
 function describeError(err) {
-  if (err instanceof Anthropic.AuthenticationError) return "The API key was rejected.";
-  if (err instanceof Anthropic.PermissionDeniedError) return "This API key is not allowed to use that model.";
-  if (err instanceof Anthropic.RateLimitError) return "Too many requests. Wait a moment and try again.";
-  if (err instanceof Anthropic.APIConnectionError) return "Could not reach the AI service.";
-  if (err instanceof Anthropic.APIError) return `The AI service returned an error (${err.status}).`;
-  return "Something went wrong while talking to the AI.";
+  if (err instanceof Anthropic.AuthenticationError) return "API 키가 거절됐어요.";
+  if (err instanceof Anthropic.PermissionDeniedError) return "이 API 키로는 그 모델을 쓸 수 없어요.";
+  if (err instanceof Anthropic.RateLimitError) return "요청이 너무 잦아요. 잠시 뒤 다시 보내 주세요.";
+  if (err instanceof Anthropic.APIConnectionError) return "AI 서비스에 닿지 못했어요.";
+  if (err instanceof Anthropic.APIError) return `AI 서비스가 오류를 돌려줬어요 (${err.status}).`;
+  return "AI와 이야기하다 문제가 생겼어요.";
 }
 
 // JSON with every non-ASCII UTF-16 unit written as \uXXXX. Surrogate pairs stay
@@ -81,94 +81,99 @@ function send(event) {
 }
 
 // ---- Practice area (experimental) ----
-// Python owns the memory and runs the logic. This code draws what Python sends:
-// the 16 cells, the logic lines, the cursor and the result line.
+// Python owns the memory and runs the algorithm. This code draws what Python
+// sends: the hex header, the 16 cells, the cursor box and the algorithm lines.
 
-const INPUT_CELLS = [0, 1, 2, 3];
-const RESULT_CELLS = [12, 13, 14, 15];
-
-function makeCell(address) {
+function makeCell(address, state) {
   const cell = document.createElement("div");
   cell.className = "cell";
-  const addr = document.createElement("span");
-  addr.className = "addr";
-  addr.textContent = address;
-  cell.append(addr);
-  if (INPUT_CELLS.includes(address)) {
-    cell.classList.add("input");
+  if (state.writable.includes(address)) {
+    cell.classList.add("writable");
     const box = document.createElement("input");
-    box.inputMode = "numeric";
     box.maxLength = 2;
     box.readOnly = true;
-    box.setAttribute("aria-label", `Cell ${address}`);
-    box.oninput = () => setInput(address, box.value.trim());
+    box.setAttribute("aria-label", `${address.toString(16).toUpperCase()}번 칸`);
+    box.oninput = () => practiceCommands.push({ do: "set", address, text: box.value });
     cell.append(box);
-  } else {
-    if (RESULT_CELLS.includes(address)) cell.classList.add("result");
-    cell.append(document.createElement("span"));
+  } else if (address === state.result) {
+    cell.classList.add("result");
   }
   return cell;
 }
 
-// Without a key, the player types into cells 0-3. Python checks the value.
-function setInput(address, text) {
-  const value = text === "" ? null : Number(text);
-  if (value !== null && !Number.isInteger(value)) {
-    $("result").textContent = "A cell holds a whole number.";
-    return;
+function buildRow(state) {
+  const row = $("row");
+  for (let address = 0; address < state.cells.length; address++) {
+    const head = document.createElement("div");
+    head.className = "head";
+    head.textContent = address.toString(16).toUpperCase();
+    head.style.gridRow = "1";
+    row.append(head);
   }
-  practiceCommands.push({ do: "set", address, value });
+  for (let address = 0; address < state.cells.length; address++) {
+    const cell = makeCell(address, state);
+    cell.style.gridRow = "2";
+    row.append(cell);
+  }
 }
 
-function showText(cell, address, state) {
+function showValue(cell, address, state) {
   const value = state.cells[address];
   const box = cell.querySelector("input");
   if (box) {
     // Do not overwrite what the player is typing.
     if (document.activeElement !== box) box.value = value === null ? "" : value;
-    return;
-  }
-  const text = cell.lastChild;
-  const goalIndex = RESULT_CELLS.indexOf(address);
-  text.className = "";
-  if (value === null && goalIndex >= 0) {
-    text.textContent = state.goal[goalIndex]; // the goal, shown faintly until a value arrives
-    text.className = "goal";
+  } else if (address === state.result && value === null) {
+    cell.textContent = state.goal; // the goal, shown faintly until the algorithm runs
+    cell.classList.add("goal");
   } else {
-    text.textContent = value === null ? "" : value;
+    cell.textContent = value === null ? "" : value;
+    cell.classList.remove("goal");
   }
 }
 
+// The cursor is a box drawn around the outside of the cells it covers.
+function placeCursor(cells, cursor) {
+  const box = $("cursor");
+  box.hidden = cursor === null;
+  if (box.hidden) return;
+  const first = cells[cursor.address];
+  const last = cells[cursor.address + cursor.size - 1];
+  const gap = 5;
+  box.style.left = `${first.offsetLeft - gap}px`;
+  box.style.top = `${first.offsetTop - gap}px`;
+  box.style.width = `${last.offsetLeft + last.offsetWidth - first.offsetLeft + 2 * gap}px`;
+  box.style.height = `${first.offsetHeight + 2 * gap}px`;
+}
+
 function renderPractice(state) {
-  if (!$("memory").children.length) {
-    $("memory").replaceChildren(...state.cells.map((_, address) => makeCell(address)));
-  }
-  [...$("memory").children].forEach((cell, address) => {
-    showText(cell, address, state);
-    cell.classList.toggle("cursor", state.cursor === address);
-  });
-  $("logic").replaceChildren(
-    ...state.logic.map((text, line) => {
+  if (!$("row").querySelector(".cell")) buildRow(state);
+  const cells = [...$("row").querySelectorAll(".cell")];
+  cells.forEach((cell, address) => showValue(cell, address, state));
+  placeCursor(cells, state.cursor);
+  $("algorithm").replaceChildren(
+    ...state.algorithm.map((text, line) => {
       const item = document.createElement("li");
-      item.textContent = text;
+      const number = document.createElement("span");
+      number.textContent = line + 1;
+      item.append(number, text);
       if (line === state.line) item.className = "current";
       return item;
     }),
   );
-  $("writes").textContent = state.writes;
-  $("max-writes").textContent = state.max_writes;
-  $("prediction").textContent = state.prediction ? `AI prediction: ${state.prediction.join(" ")}` : "";
+  $("prediction").textContent = state.prediction === null ? "" : `AI 예측: F = ${state.prediction}`;
   $("result").textContent = state.message;
-  $("run").disabled = state.playing;
+  $("start-run").disabled = state.playing;
 }
 
+// Without a key the AI is off, and the player types into the writable cells.
 function startWithoutKey() {
   $("login").close();
-  for (const box of $("memory").querySelectorAll("input")) box.readOnly = false;
-  show("system", "No-key mode: the AI is off. Type numbers into cells 0 to 3, then press Run.");
+  for (const box of $("row").querySelectorAll("input")) box.readOnly = false;
+  show("system", "키 없이 보기: AI는 꺼져 있어요. 흰 칸에 값을 직접 넣고 시작을 눌러 보세요.");
 }
 
-$("run").onclick = () => practiceCommands.push({ do: "run" });
+$("start-run").onclick = () => practiceCommands.push({ do: "start" });
 $("no-key").onclick = startWithoutKey;
 
 // Called from Python. Arguments and return values are ASCII-only JSON strings
@@ -185,7 +190,7 @@ window.aipg = {
     provider.onchange = fillModels;
     fillModels();
     $("start").disabled = false;
-    $("start").textContent = "Start";
+    $("start").textContent = "들어가기";
     $("no-key").disabled = false;
   },
   settings: () => (settings ? toPython(settings) : null),
@@ -219,7 +224,7 @@ window.aipg = {
     const cmd = practiceCommands.shift();
     return cmd === undefined ? null : toPython(cmd);
   },
-  // {cells, goal, logic, line, cursor, writes, max_writes, prediction, message, playing}
+  // {cells, writable, result, goal, algorithm, line, cursor, prediction, message, playing}
   showPractice(json) {
     renderPractice(JSON.parse(json));
   },

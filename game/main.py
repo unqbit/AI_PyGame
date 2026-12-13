@@ -2,7 +2,7 @@
 
 In the browser (pygbag), the page runs the practice area (experimental): the AI
 works on a small memory through the chat, and the page draws the memory and the
-logic as HTML (game/practice.py). The canvas is hidden there. The chat panel
+algorithm as HTML (game/practice.py). The canvas is hidden there. The chat panel
 lives in the web page and talks to us through window.aipg. Every value crosses
 that boundary as ASCII-only JSON, so non-ASCII text (Korean, emoji) survives
 whatever string conversion the runtime does.
@@ -109,7 +109,9 @@ class Game:
                 adapter = ADAPTERS[chosen["provider"]]
                 session = MemorySession(self.practice.level, adapter, model=chosen["model"])
                 self.session = session
-                self.panel.say("hint", "Ready. Ask the AI to fill cells 0 to 3.")
+                self.panel.say(
+                    "hint", "준비됐어요. AI에게 커서를 부르고 칸을 채워 달라고 해 보세요."
+                )
             return
 
         if self.waiting:

@@ -3,21 +3,19 @@
 The AI changes the level only through these tools, and each call goes through
 the checks in memory_level. Anything outside the rules is refused with an error
 the AI can read and correct. The cursor is also how the AI reads the memory:
-every cursor result says what the cell under it holds.
+every cursor result says what the cells under it hold and whether they can be written.
 """
 
 from aipygame import memory_level
-from aipygame.memory_level import GARBAGE, LOGIC, MAX_WRITES, MEMORY_SIZE
+from aipygame.memory_level import ALGORITHM, GOAL, MEMORY_SIZE, RESULT, WRITABLE, hex_address
 from aipygame.rules import ToolSpec
 from aipygame.turns import ToolCall, ToolResult
 
 
-def logic_for_ai() -> str:
+def algorithm_for_ai() -> str:
     lines = []
-    for number, (source, target) in enumerate(LOGIC, start=1):
-        lines.append(
-            f"{number}. Copy the value at the address written in cell {source} into cell {target}."
-        )
+    for number, step in enumerate(ALGORITHM, start=1):
+        lines.append(f"{number} {step['text']}")
     return "\n".join(lines)
 
 
@@ -25,33 +23,33 @@ def system_prompt() -> str:
     """Instructions the AI reads before every conversation."""
     return f"""\
 You work on a tiny memory in a learning game, only by calling tools.
-The memory has {MEMORY_SIZE} cells, addresses 0 to {MEMORY_SIZE - 1}:
-- Cells 0-3: the input zone. Empty at start. The only cells you may write.
-- Cells 4-11: data, fixed by the level.
-- Cells 12-15: the result zone. The logic fills them when the player presses Run.
+The memory is one row of {MEMORY_SIZE} cells. Addresses are hexadecimal, 0 to F
+(in tool arguments, write them as numbers 0 to {MEMORY_SIZE - 1}).
+Some cells can be written; the others are read only. Cell F is the result cell.
 
-The logic is fixed and runs top to bottom. You cannot change it:
-{logic_for_ai()}
-Reading an empty cell, or an address that does not exist, copies garbage ("{GARBAGE}").
+The level runs this fixed algorithm (in Korean) when the player presses 시작 (start).
+You cannot change it:
+{algorithm_for_ai()}
+[커서] means the cell under the cursor. An empty cell is garbage: adding it breaks the sum.
+The goal is F = {GOAL}.
 
 You cannot see the memory. The player can.
-- call_cursor shows the cursor on cell 0. move_cursor moves it. Each result tells
-  you what the cell under the cursor holds, so the cursor is how you read.
-- write_value writes a number into the cell under the cursor (cells 0-3 only).
-  You have {MAX_WRITES} writes in total. Moving the cursor is free.
-- After writing, call predict_result with the 4 values you expect in cells 12-15.
-- The player runs the logic with the Run button. You cannot run it.
+- call_cursor shows the cursor at an address with a size (how many cells it covers).
+- move_cursor, next_cell and resize_cursor move or resize it.
+- Every cursor result tells you the value of each cell under it and whether it can be written,
+  so the cursor is how you read the memory.
+- write_value writes into every cell under the cursor; erase_cell empties them.
+  Both are refused if any cell under the cursor is read only.
+- predict_result is optional: say what you expect in F after 시작.
+- Only the player can press 시작.
 
 Rules:
-- Write only when the player asks for it. Otherwise just talk.
+- Change the memory only when the player asks for it. Otherwise just talk.
 - Only say something worked if its tool result says so.
 - If the player asks what you can do, describe your tools in plain words.
 - Do not write any text before or between tool calls. Call the tools first.
 - When you are done, reply once, in one or two short sentences, saying what happened.
 - Always reply in the same language as the player's latest message."""
-
-
-ADDRESS = {"type": "integer", "description": f"A cell address, 0 to {MEMORY_SIZE - 1}."}
 
 
 def arguments(properties: dict) -> dict:
@@ -63,28 +61,37 @@ def arguments(properties: dict) -> dict:
     }
 
 
+ADDRESS = {"type": "integer", "description": f"Cell address, 0 to {MEMORY_SIZE - 1} (hex 0 to F)."}
+SIZE = {"type": "integer", "description": "How many cells the cursor covers, 1 or more."}
+VALUE = {"type": "string", "description": "A number 0 to 99, or one letter."}
+
 TOOLS = (
-    ToolSpec("call_cursor", "Show the cursor on cell 0 and read it.", arguments({})),
     ToolSpec(
-        "move_cursor", "Move the cursor to a cell and read it.", arguments({"address": ADDRESS})
+        "call_cursor",
+        "Show the cursor at an address, covering `size` cells, and read them.",
+        arguments({"address": ADDRESS, "size": SIZE}),
+    ),
+    ToolSpec(
+        "move_cursor", "Move the cursor to an address and read.", arguments({"address": ADDRESS})
+    ),
+    ToolSpec(
+        "next_cell",
+        "Move the cursor this many cells right (negative: left) and read.",
+        arguments({"count": {"type": "integer", "description": "How many cells to move."}}),
+    ),
+    ToolSpec(
+        "resize_cursor", "Change how many cells the cursor covers.", arguments({"size": SIZE})
     ),
     ToolSpec(
         "write_value",
-        "Write a number into the cell under the cursor. Uses one write.",
-        arguments({"value": {"type": "integer", "description": "A number from 0 to 99."}}),
+        "Write a value into every cell under the cursor.",
+        arguments({"value": VALUE}),
     ),
+    ToolSpec("erase_cell", "Empty every cell under the cursor.", arguments({})),
     ToolSpec(
         "predict_result",
-        "Say which 4 values you expect in cells 12-15 after Run.",
-        arguments(
-            {
-                "values": {
-                    "type": "array",
-                    "items": {"type": "string"},
-                    "description": 'Four values, each a number like "7" or "?" for garbage.',
-                }
-            }
-        ),
+        "Optional: say what you expect in cell F after the algorithm runs.",
+        arguments({"value": {"type": "string", "description": 'A number, or "?" for garbage.'}}),
     ),
 )
 
@@ -93,50 +100,59 @@ def whole_number(args: dict, name: str) -> int:
     value = args.get(name)
     # bool is also an int in Python, so rule it out first.
     if isinstance(value, bool) or not isinstance(value, int):
-        raise ValueError(f"{name} must be a whole number.")
+        raise ValueError(f"{name}은(는) 정수여야 해요.")
     return value
 
 
-def predicted_values(args: dict) -> list:
-    values = args.get("values")
-    if not isinstance(values, list):
-        raise ValueError("values must be a list of 4 strings.")
-    result = []
-    for value in values:
-        if value == GARBAGE:
-            result.append(GARBAGE)
-        elif isinstance(value, str) and value.isdigit():
-            result.append(int(value))
-        else:
-            raise ValueError('Each value must be a number like "7" or "?".')
-    return result
+def describe_cell(level: dict, address: int) -> str:
+    value = level["cells"][address]
+    shown = "빈 칸(가비지)" if value is None else str(value)
+    if address in WRITABLE:
+        kind = "쓸 수 있음"
+    elif address == RESULT:
+        kind = "결과 칸, 읽기만"
+    else:
+        kind = "읽기만"
+    return f"{hex_address(address)}: {shown}, {kind}"
 
 
 def read_text(level: dict) -> str:
-    address = level["cursor"]
-    value = level["cells"][address]
-    if value is None:
-        return f"The cursor is on cell {address}. It is empty."
-    return f"The cursor is on cell {address}. It holds {value}."
+    cells = memory_level.cursor_cells(level)
+    where = hex_address(cells[0])
+    if len(cells) > 1:
+        where += "~" + hex_address(cells[-1])
+    details = []
+    for address in cells:
+        details.append(describe_cell(level, address))
+    return f"커서가 {where}번 칸에 있어요. " + " / ".join(details)
 
 
 def use_tool(level: dict, call: ToolCall) -> str:
     """Apply one tool call to the level and say what happened. Refusals raise ValueError."""
+    args = call.arguments
     if call.name == "call_cursor":
-        memory_level.call_cursor(level)
+        memory_level.call_cursor(level, whole_number(args, "address"), whole_number(args, "size"))
         return read_text(level)
     if call.name == "move_cursor":
-        memory_level.move_cursor(level, whole_number(call.arguments, "address"))
+        memory_level.move_cursor(level, whole_number(args, "address"))
+        return read_text(level)
+    if call.name == "next_cell":
+        memory_level.next_cell(level, whole_number(args, "count"))
+        return read_text(level)
+    if call.name == "resize_cursor":
+        memory_level.resize_cursor(level, whole_number(args, "size"))
         return read_text(level)
     if call.name == "write_value":
-        value = whole_number(call.arguments, "value")
-        memory_level.write(level, value)
-        left = MAX_WRITES - level["writes"]
-        return f"Wrote {value} in cell {level['cursor']}. Writes left: {left}."
+        memory_level.write(level, memory_level.parse_value(args.get("value", "")))
+        return "썼어요. " + read_text(level)
+    if call.name == "erase_cell":
+        memory_level.erase(level)
+        return "지웠어요. " + read_text(level)
     if call.name == "predict_result":
-        memory_level.predict(level, predicted_values(call.arguments))
-        return "Prediction saved. The player can press Run."
-    raise ValueError(f"Unknown tool: {call.name}")
+        text = str(args.get("value", "")).strip()
+        level["prediction"] = text if text == "?" else memory_level.parse_value(text)
+        return "예측을 적어 뒀어요. 플레이어가 시작을 누르면 확인돼요."
+    raise ValueError(f"모르는 도구예요: {call.name}")
 
 
 def run_memory_tool(level: dict, call: ToolCall) -> ToolResult:

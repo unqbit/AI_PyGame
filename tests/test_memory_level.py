@@ -1,121 +1,122 @@
 import pytest
 
 from aipygame.memory_level import (
+    ALGORITHM,
     GARBAGE,
     GOAL,
+    RESULT,
     call_cursor,
-    logic_text,
+    erase,
     move_cursor,
     new_level,
-    predict,
+    next_cell,
+    parse_value,
+    resize_cursor,
     run,
     set_input,
     verdict,
     write,
 )
 
-ANSWER = [6, 4, 5, 7]  # the addresses that hold 2, 3, 7 and 9
 
-
-def test_new_level_has_empty_input_and_result_zones():
+def test_new_level_is_the_sum_level():
     level = new_level()
-    cells = level["cells"]
-    assert cells[0:4] == [None] * 4
-    assert cells[4:12] == [3, 7, 2, 9, 5, None, 1, 4]
-    assert cells[12:16] == [None] * 4
+    assert level["cells"][:5] == [3, 5, None, 4, 2]
+    assert level["cells"][RESULT] is None
     assert level["cursor"] is None
-    assert level["writes"] == 0
+    assert [step["text"] for step in ALGORITHM] == [
+        "F = 0",
+        "커서를 0에",
+        "F = F + [커서]",
+        "커서를 다음 칸으로",
+        "커서가 5가 아니면 3줄로",
+    ]
 
 
-def test_logic_lines_copy_through_cells_0_to_3():
-    assert logic_text()[0] == "0번에 적힌 주소의 값을 12번에 복사"
-    assert logic_text()[3] == "3번에 적힌 주소의 값을 15번에 복사"
+def test_the_right_value_adds_up_to_the_goal():
+    cells = new_level()["cells"]
+    cells[2] = 6
+    steps, result = run(cells)
+    assert result == GOAL
+    # Every time line 3 runs, F grows: 3, 8, 14, 18, 20.
+    sums = [value for line, cursor, value in steps if line == 2]
+    assert sums == [3, 8, 14, 18, 20]
+    assert steps[-1] == (4, 5, 20)
 
 
-def test_cursor_appears_only_when_called():
+def test_an_empty_cell_breaks_the_sum():
+    steps, result = run(new_level()["cells"])
+    assert result == GARBAGE
+    sums = [value for line, cursor, value in steps if line == 2]
+    assert sums == [3, 8, GARBAGE, GARBAGE, GARBAGE]
+
+
+def test_a_letter_breaks_the_sum_too():
+    cells = new_level()["cells"]
+    cells[2] = "A"
+    assert run(cells)[1] == GARBAGE
+
+
+def test_run_works_on_a_copy():
+    cells = new_level()["cells"]
+    run(cells)
+    assert cells[RESULT] is None
+
+
+def test_cursor_is_hidden_until_called_and_stays_in_memory():
     level = new_level()
     with pytest.raises(ValueError):
         move_cursor(level, 2)
+    call_cursor(level, 0, 1)
+    assert (level["cursor"], level["cursor_size"]) == (0, 1)
+    next_cell(level, 2)
+    assert level["cursor"] == 2
+    resize_cursor(level, 3)
+    with pytest.raises(ValueError):
+        move_cursor(level, 14)
+    with pytest.raises(ValueError):
+        call_cursor(level, 15, 2)
+    with pytest.raises(ValueError):
+        resize_cursor(level, 0)
+
+
+def test_only_writable_cells_take_writes():
+    level = new_level()
+    call_cursor(level, 2, 1)
+    write(level, 6)
+    assert level["cells"][2] == 6
+    erase(level)
+    assert level["cells"][2] is None
+    resize_cursor(level, 2)  # cells 2 and 3: 3 is read only
     with pytest.raises(ValueError):
         write(level, 6)
-    call_cursor(level)
-    assert level["cursor"] == 0
+    assert level["cells"][2:4] == [None, 4]
+    move_cursor(level, 0)
     with pytest.raises(ValueError):
-        move_cursor(level, 16)
+        erase(level)
 
 
-def test_only_the_input_zone_can_be_written():
-    level = new_level()
-    call_cursor(level)
-    move_cursor(level, 4)
+@pytest.mark.parametrize(("text", "value"), [("6", 6), ("99", 99), (" 0 ", 0), ("A", "A")])
+def test_values_are_small_numbers_or_one_letter(text, value):
+    assert parse_value(text) == value
+
+
+@pytest.mark.parametrize("text", ["100", "-1", "AB", "", "2.5", "?"])
+def test_other_values_are_refused(text):
     with pytest.raises(ValueError):
-        write(level, 1)
-    assert level["cells"][4] == 3
-    assert level["writes"] == 0
+        parse_value(text)
 
 
-def test_four_writes_at_most():
+def test_typing_without_a_key_goes_to_writable_cells_only():
     level = new_level()
-    call_cursor(level)
-    for address, value in enumerate(ANSWER):
-        move_cursor(level, address)
-        write(level, value)
-    with pytest.raises(ValueError):
-        write(level, 1)
-    assert level["writes"] == 4
-    assert level["cells"][0:4] == ANSWER
-
-
-@pytest.mark.parametrize("value", [-1, 100, True, "6", 2.0])
-def test_bad_values_are_refused(value):
-    level = new_level()
-    call_cursor(level)
-    with pytest.raises(ValueError):
-        write(level, value)
-
-
-def test_the_right_inputs_reach_the_goal():
-    cells = new_level()["cells"]
-    cells[0:4] = ANSWER
-    steps, results = run(cells)
-    assert results == GOAL
-    # Line 0: cursor on cell 0, then on cell 6, then 2 arrives in cell 12.
-    assert steps[:3] == [(0, 0, None), (0, 6, None), (0, 12, 2)]
-
-
-def test_empty_cells_bring_garbage():
-    cells = new_level()["cells"]
-    cells[0:4] = [6, None, 9, 20]  # 9 is an empty data cell, 20 is not an address
-    steps, results = run(cells)
-    assert results == [2, GARBAGE, GARBAGE, GARBAGE]
-    assert (1, 13, GARBAGE) in steps
-
-
-def test_run_does_not_change_the_cells_it_was_given():
-    cells = new_level()["cells"]
-    run(cells)
-    assert cells[12:16] == [None] * 4
-
-
-def test_set_input_is_for_cells_0_to_3_only():
-    level = new_level()
-    set_input(level, 2, 5)
-    set_input(level, 2, None)
+    set_input(level, 2, "6")
+    assert level["cells"][2] == 6
+    set_input(level, 2, "")
     assert level["cells"][2] is None
     with pytest.raises(ValueError):
-        set_input(level, 4, 5)
-
-
-def test_prediction_takes_four_numbers_or_garbage():
-    level = new_level()
-    predict(level, [2, GARBAGE, 7, 9])
-    assert level["prediction"] == [2, GARBAGE, 7, 9]
-    with pytest.raises(ValueError):
-        predict(level, [2, 3])
+        set_input(level, 0, "1")
 
 
 def test_verdict_is_one_line():
-    assert verdict(GOAL, None) == "Pass: 2 3 7 9 matches the goal."
-    assert verdict([2, GARBAGE, 7, 9], [2, 3, 7, 9]) == (
-        "Fail: got 2 ? 7 9, goal 2 3 7 9. AI predicted 2 3 7 9 (wrong)."
-    )
+    assert verdict(20, None) == "통과: F = 20, 목표 20."
+    assert verdict(GARBAGE, 20) == "실패: F = ?, 목표 20. AI 예측 20 (틀림)."

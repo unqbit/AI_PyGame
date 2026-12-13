@@ -86,7 +86,7 @@ class AnthropicAdapter:
         if stop == "refusal":
             # A refused turn must not be replayed; drop the whole turn so the player can go on.
             del self.messages[self._turn_start :]
-            return Reply(text=text, notice="The AI declined this request.")
+            return Reply(text=text, notice="AI가 이 부탁을 거절했어요.")
         if stop == "max_tokens":
-            return Reply(text=text, notice="The reply was cut off.")
+            return Reply(text=text, notice="답이 길어 잘렸어요.")
         return Reply(text=text)

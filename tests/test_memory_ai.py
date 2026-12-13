@@ -15,82 +15,99 @@ def test_tools_offered_to_the_ai():
     assert [t.name for t in TOOLS] == [
         "call_cursor",
         "move_cursor",
+        "next_cell",
+        "resize_cursor",
         "write_value",
+        "erase_cell",
         "predict_result",
     ]
 
 
-def test_cursor_is_how_the_ai_reads():
+def test_cursor_results_say_what_is_there_and_if_it_can_be_written():
     level = new_level()
-    assert use(level, "call_cursor").content == "The cursor is on cell 0. It is empty."
-    assert use(level, "move_cursor", address=5).content == "The cursor is on cell 5. It holds 7."
+    assert use(level, "call_cursor", address=0, size=1).content == (
+        "커서가 0번 칸에 있어요. 0: 3, 읽기만"
+    )
+    assert use(level, "next_cell", count=2).content == (
+        "커서가 2번 칸에 있어요. 2: 빈 칸(가비지), 쓸 수 있음"
+    )
+    use(level, "move_cursor", address=14)
+    assert use(level, "resize_cursor", size=2).content == (
+        "커서가 E~F번 칸에 있어요. E: 빈 칸(가비지), 읽기만 / F: 빈 칸(가비지), 결과 칸, 읽기만"
+    )
 
 
-def test_ai_fills_the_input_zone_and_predicts():
+def test_ai_writes_erases_and_predicts():
     level = new_level()
-    use(level, "call_cursor")
-    assert use(level, "write_value", value=6).content == "Wrote 6 in cell 0. Writes left: 3."
-    result = use(level, "predict_result", values=["2", "?", "?", "?"])
-    assert not result.is_error
-    assert level["prediction"] == [2, "?", "?", "?"]
+    use(level, "call_cursor", address=2, size=1)
+    assert not use(level, "write_value", value="6").is_error
+    assert level["cells"][2] == 6
+    assert not use(level, "erase_cell").is_error
+    assert level["cells"][2] is None
+    assert not use(level, "predict_result", value="20").is_error
+    assert level["prediction"] == 20
+    use(level, "predict_result", value="?")
+    assert level["prediction"] == "?"
 
 
-def test_refused_calls_come_back_as_errors():
+def test_writing_a_read_only_cell_is_refused():
     level = new_level()
-    result = use(level, "write_value", value=6)
-    assert result.is_error and result.content == "Call the cursor first."
-    use(level, "call_cursor")
-    use(level, "move_cursor", address=12)
-    assert use(level, "write_value", value=6).content == "Only cells 0 to 3 can be written."
-    assert level["cells"][12] is None
+    use(level, "call_cursor", address=1, size=2)
+    result = use(level, "write_value", value="6")
+    assert result.is_error and result.content == "1번 칸은 읽기만 할 수 있어요."
+    assert level["cells"][1:3] == [5, None]
 
 
 @pytest.mark.parametrize(
     ("name", "arguments"),
     [
         ("teleport", {}),
-        ("move_cursor", {"address": "3"}),
+        ("move_cursor", {"address": "2"}),
         ("move_cursor", {"address": True}),
-        ("write_value", {"value": 100}),
-        ("write_value", {"value": "6"}),
-        ("predict_result", {"values": ["2", "x", "7", "9"]}),
-        ("predict_result", {"values": "2 3 7 9"}),
-        ("predict_result", {"values": ["2", "3"]}),
+        ("move_cursor", {"address": 16}),
+        ("next_cell", {"count": -1}),
+        ("resize_cursor", {"size": 0}),
+        ("write_value", {"value": "100"}),
+        ("predict_result", {"value": "twenty"}),
     ],
 )
 def test_bad_calls_are_refused(name, arguments):
     level = new_level()
-    use(level, "call_cursor")
+    use(level, "call_cursor", address=0, size=1)
     assert use(level, name, **arguments).is_error
+
+
+def test_nothing_works_before_the_cursor_is_called():
+    level = new_level()
+    assert use(level, "write_value", value="6").content == "먼저 커서를 불러야 해요."
 
 
 def test_session_runs_tools_and_shows_only_the_final_reply():
     level = new_level()
     session = MemorySession(level, AnthropicAdapter)
-    body = session.player_says("call the cursor")
+    body = session.player_says("커서 불러 줘")
     assert body["tools"][0]["name"] == "call_cursor"
     content = [
         {"type": "text", "text": "Working note."},
-        {"type": "tool_use", "id": "t1", "name": "call_cursor", "input": {}},
+        {"type": "tool_use", "id": "t1", "name": "call_cursor", "input": {"address": 0, "size": 1}},
     ]
     step = session.on_response({"stop_reason": "tool_use", "content": content})
     assert step.say == ()
     assert level["cursor"] == 0
-    assert step.request["messages"][-1]["content"][0]["tool_use_id"] == "t1"
-    done = {"stop_reason": "end_turn", "content": [{"type": "text", "text": "Done."}]}
+    done = {"stop_reason": "end_turn", "content": [{"type": "text", "text": "불렀어요."}]}
     step = session.on_response(done)
-    assert step.request is None and step.say == (("ai", "Done."),)
+    assert step.request is None and step.say == (("ai", "불렀어요."),)
 
 
 def test_session_stops_a_runaway_tool_loop():
     session = MemorySession(new_level(), AnthropicAdapter)
-    session.player_says("keep going")
+    session.player_says("계속해")
     looping = {
         "stop_reason": "tool_use",
-        "content": [{"type": "tool_use", "id": "t", "name": "call_cursor", "input": {}}],
+        "content": [{"type": "tool_use", "id": "t", "name": "erase_cell", "input": {}}],
     }
     for _ in range(MAX_ROUNDS - 1):
         assert session.on_response(looping).request is not None
     step = session.on_response(looping)
     assert step.request is None
-    assert ("system", "Too many tool calls in one turn. Stopped.") in step.say
+    assert ("system", "한 차례에 도구를 너무 많이 불러서 멈췄어요.") in step.say
