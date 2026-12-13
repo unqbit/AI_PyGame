@@ -11,11 +11,7 @@ The character always starts on cell 0. Running starts at address 0 and follows
 the arrows until the flag, a fall, an empty block, or a block with no arrow out.
 """
 
-STAGES = [
-    "..#....F",
-    "...#.._..#.F",
-    "..#.._..#._.#.F.",
-]
+STAGE = "...#.._..#.F"
 
 # Stops a program whose arrows go round in circles forever.
 MOST_BLOCKS_RUN = 100

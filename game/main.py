@@ -1,11 +1,11 @@
-"""Game entry point: draws the map and connects the chat panel to the AI session.
+"""Game entry point: draws the screen and connects the chat panel to the AI session.
 
-In the browser (pygbag), the chat panel lives in the web page and talks to us
-through window.aipg. Every value crosses that boundary as ASCII-only JSON, so
+In the browser (pygbag), the page runs the practice pad (experimental): the AI
+edits the memory through the chat, and the page's tabs switch between the
+memory and the stage (game/practice.py). The chat panel lives in the web page
+and talks to us through window.aipg. Every value crosses that boundary as ASCII-only JSON, so
 non-ASCII text (Korean, emoji) survives whatever string conversion the runtime does.
-The page also has the practice pad (experimental), with a memory tab and a
-stage tab; game/practice.py runs it. On a desktop there is no page, so only
-the map is shown.
+On a desktop there is no page, so only the map is shown.
 The loop awaits asyncio.sleep(0) every frame so the browser gets control back.
 """
 
@@ -16,10 +16,10 @@ import sys
 
 import pygame
 
+from aipygame.memory_session import MemorySession
 from aipygame.providers import anthropic
-from aipygame.session import Session
 from aipygame.world import Position, World
-from practice import Practice
+from practice import Practice, draw_memory, draw_stage
 
 CELL = 40
 GRID_W, GRID_H = 12, 10
@@ -77,7 +77,7 @@ class ChatPanel:
 
 
 class PracticePanel:
-    """The web page's practice pad tabs. Values cross the boundary as ASCII-only JSON."""
+    """The web page's tabs and Run button. Values cross the boundary as ASCII-only JSON."""
 
     def __init__(self):
         import platform  # pygbag's platform module exposes the page as platform.window
@@ -85,7 +85,7 @@ class PracticePanel:
         self.page = platform.window.aipg
 
     def view(self) -> str:
-        """Which tab the page shows: "map", "memory" or "stage"."""
+        """Which tab the page shows: "memory" or "stage"."""
         return from_page(self.page.view())
 
     def take_command(self) -> dict | None:
@@ -96,10 +96,10 @@ class PracticePanel:
 
 
 class Game:
-    """Connects the session to the chat panel, one frame at a time."""
+    """Connects the AI session to the chat panel, one frame at a time."""
 
-    def __init__(self, world: World, panel: ChatPanel):
-        self.world = world
+    def __init__(self, practice: Practice, panel: ChatPanel):
+        self.practice = practice
         self.panel = panel
         self.session = None
         self.waiting = False
@@ -110,8 +110,8 @@ class Game:
             chosen = self.panel.settings()
             if chosen:
                 adapter = ADAPTERS[chosen["provider"]]
-                self.session = Session(self.world, adapter, model=chosen["model"])
-                self.panel.say("hint", "Ready. Ask the AI to move the character.")
+                self.session = MemorySession(self.practice.pad, adapter, model=chosen["model"])
+                self.panel.say("hint", "Ready. Ask the AI to call the cursor and write blocks.")
             return
 
         if self.waiting:
@@ -125,6 +125,7 @@ class Game:
             step = self.session.on_response(result["message"])
             for speaker, text in step.say:
                 self.panel.say(speaker, text)
+            self.practice.show()  # the edit count may have changed
             if step.request is None:
                 self.finish_turn()
             else:
@@ -167,8 +168,8 @@ async def main() -> None:
     game = None
     practice = None
     if sys.platform == "emscripten":
-        game = Game(world, ChatPanel())
         practice = Practice(PracticePanel())
+        game = Game(practice, ChatPanel())
 
     # Where the character is drawn. It glides toward the real position.
     shown = pygame.Vector2(world.character.x, world.character.y)
@@ -182,13 +183,15 @@ async def main() -> None:
             game.update()
         target = pygame.Vector2(world.character.x, world.character.y)
         shown.move_towards_ip(target, 0.25)
-        if practice:
+        if practice is None:
+            draw(screen, world, shown)
+        else:
             practice.update()
             practice.step()
-        if practice and practice.panel.view() == "stage":
-            practice.draw(screen)
-        else:
-            draw(screen, world, shown)
+            if practice.panel.view() == "stage":
+                draw_stage(screen, practice.shown)
+            else:
+                draw_memory(screen, practice.pad)
         pygame.display.flip()
         clock.tick(30)
         await asyncio.sleep(0)

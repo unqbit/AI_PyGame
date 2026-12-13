@@ -108,11 +108,10 @@ config = {
             padding: 12px 16px 16px;
             gap: 10px;
         }
-        #tabs { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-        #tabs button { background: var(--panel); color: var(--muted); border: 1px solid var(--line); font-weight: 500; }
-        #tabs button[aria-selected="true"] { background: var(--accent); color: #10261a; border-color: var(--accent); font-weight: 600; }
-        .badge { font-size: 11px; padding: 2px 6px; border-radius: 4px; background: #4a3b16; color: #f0c860; margin-left: 4px; }
-        #tally { margin-left: auto; color: var(--muted); font-size: 13px; }
+        #bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; color: var(--muted); font-size: 13px; }
+        #bar button { background: var(--panel); color: var(--muted); border: 1px solid var(--line); font-weight: 500; }
+        #bar button[aria-selected="true"] { color: var(--text); border-color: var(--text); }
+        #bar #run { background: var(--accent); color: #10261a; border: 0; font-weight: 600; }
         #screen {
             flex: 1;
             min-height: 0;
@@ -129,37 +128,7 @@ config = {
             max-height: 100%;
             image-rendering: pixelated;
         }
-        #screen.memory canvas.emscripten { display: none; }
         #transfer { position: absolute; color: var(--muted); }
-        #memory, #stagebar { display: none; }
-        #screen.memory #memory { display: grid; }
-        #screen.stage + #stagebar { display: flex; }
-        #memory { gap: 14px; width: 100%; align-content: start; align-self: stretch; overflow: auto; }
-        #rowbox { position: relative; padding: 70px 4px 70px; }
-        #blocks { display: flex; gap: 6px; }
-        .block {
-            width: 46px; height: 58px; flex: none;
-            display: grid; grid-template-rows: auto 1fr; justify-items: center; align-items: center;
-            background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
-            padding: 2px; cursor: pointer; font-size: 13px; color: var(--text); font-weight: 400;
-        }
-        .block .addr { font-size: 11px; color: var(--muted); }
-        .block.garbage { color: #5c6070; background: repeating-linear-gradient(45deg, #1a1c23, #1a1c23 4px, #20232b 4px, #20232b 8px); }
-        .block.question { background: #2c2a44; }
-        .block.visited { box-shadow: inset 0 -3px 0 #f0c860; }
-        #cursor { position: absolute; border: 3px solid #f0f2f8; border-radius: 8px; pointer-events: none; }
-        #cursor[hidden] { display: none; }
-        #arrows { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
-        #arrows path[data-arrow] { fill: none; stroke-width: 2; }
-        .controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-        .controls .label { color: var(--muted); font-size: 13px; min-width: 64px; }
-        .controls button, #stagebar button { background: var(--panel); color: var(--text); border: 1px solid var(--line); font-weight: 500; }
-        .controls button.go, #stagebar button.go { background: var(--accent); color: #10261a; border: 0; font-weight: 600; }
-        .controls input { width: 64px; }
-        #practice-message { min-height: 1.5em; color: #f0c860; }
-        #stagebar { gap: 8px; align-items: center; }
-        #stagebar label { display: flex; align-items: center; gap: 6px; }
-        #stage-message { color: #f0c860; }
         #panel {
             width: 360px;
             display: flex;
@@ -211,74 +180,20 @@ config = {
 
 <body>
     <main id="stage">
-        <nav id="tabs" role="tablist">
-            <button type="button" role="tab" data-view="map" aria-selected="true">AI map</button>
-            <button type="button" role="tab" data-view="memory" aria-selected="false">Memory <span class="badge">Experimental</span></button>
-            <button type="button" role="tab" data-view="stage" aria-selected="false">Stage <span class="badge">Experimental</span></button>
-            <span id="tally" hidden>Actions: <b id="actions">0</b> · Runs: <b id="runs">0</b></span>
+        <nav id="bar">
+            <button type="button" role="tab" data-view="memory" aria-selected="true">Memory</button>
+            <button type="button" role="tab" data-view="stage" aria-selected="false">Stage</button>
+            <button type="button" id="run">Run ▶</button>
+            <span>Experimental · Actions <b id="actions">0</b> · Runs <b id="runs">0</b></span>
+            <span id="result" aria-live="polite"></span>
         </nav>
 
-        <div id="screen" class="map">
+        <div id="screen">
             <div id="transfer">
                 <div id="status">Downloading...</div>
                 <progress value="0" max="100" id="progress"></progress>
             </div>
             <canvas class="emscripten" id="canvas" width="1px" height="1px" tabindex=1></canvas>
-
-            <section id="memory" aria-label="Memory">
-                <div id="rowbox">
-                    <svg id="arrows" aria-hidden="true">
-                        <defs>
-                            <marker id="head-next" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#9aa0b0"/></marker>
-                            <marker id="head-yes" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#58c882"/></marker>
-                            <marker id="head-no" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#e8705a"/></marker>
-                        </defs>
-                    </svg>
-                    <div id="blocks"></div>
-                    <div id="cursor" hidden></div>
-                </div>
-                <div class="controls">
-                    <span class="label">Cursor</span>
-                    <button type="button" id="call-cursor">Call cursor</button>
-                    <button type="button" id="cursor-left" aria-label="Move cursor left">◀</button>
-                    <button type="button" id="cursor-right" aria-label="Move cursor right">▶</button>
-                    <button type="button" id="cursor-smaller" aria-label="Fewer blocks">−</button>
-                    <button type="button" id="cursor-bigger" aria-label="More blocks">+</button>
-                    <span class="hint">or click a block</span>
-                </div>
-                <div class="controls">
-                    <span class="label">Write</span>
-                    <button type="button" data-write="step">→ Step</button>
-                    <button type="button" data-write="jump">⤴ Jump</button>
-                    <button type="button" data-write="wall?">Wall ahead?</button>
-                    <button type="button" data-write="hole?">Hole ahead?</button>
-                    <input id="number" type="number" min="1" max="9" value="2" aria-label="Number of cells">
-                    <button type="button" id="write-number">Write number</button>
-                    <button type="button" id="erase">Erase</button>
-                </div>
-                <div class="controls">
-                    <span class="label">Arrow</span>
-                    <select id="link-label" aria-label="Arrow kind">
-                        <option value="next">next</option>
-                        <option value="yes">yes</option>
-                        <option value="no">no</option>
-                    </select>
-                    <span>to</span>
-                    <input id="link-target" type="number" min="0" max="15" value="1" aria-label="Target address">
-                    <button type="button" id="connect">Connect</button>
-                    <button type="button" id="disconnect">Disconnect</button>
-                </div>
-                <div class="controls">
-                    <button type="button" class="go" id="run">Run ▶</button>
-                    <span id="practice-message" aria-live="polite"></span>
-                </div>
-            </section>
-        </div>
-
-        <div id="stagebar">
-            <label>Stage <select id="stage-pick"></select></label>
-            <button type="button" class="go" id="run-stage">Run ▶</button>
-            <span id="stage-message" aria-live="polite"></span>
         </div>
     </main>
 
@@ -287,7 +202,7 @@ config = {
         <form id="chat" autocomplete="off">
             <div id="log" aria-live="polite"></div>
             <div class="row">
-                <input id="message" placeholder="e.g. move right 3 steps" maxlength="500" disabled>
+                <input id="message" placeholder="e.g. call the cursor and write a jump" maxlength="500" disabled>
                 <button id="send" disabled>Send</button>
             </div>
         </form>
@@ -296,7 +211,7 @@ config = {
     <dialog id="login" aria-labelledby="login-title">
         <form id="setup" autocomplete="off">
             <h2 id="login-title">AI_PyGame</h2>
-            <p>Only the AI can move the character. Choose a model and enter your API key to play.</p>
+            <p>Only the AI can edit the memory. Choose a model and enter your API key to play.</p>
             <label>Provider <select id="provider"></select></label>
             <label>Model <select id="model"></select></label>
             <label>API key

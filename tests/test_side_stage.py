@@ -1,7 +1,7 @@
 import pytest
 
 from aipygame.memory_pad import call_cursor, connect, move_cursor, new_pad, write
-from aipygame.side_stage import STAGES, run
+from aipygame.side_stage import STAGE, run
 
 
 def program(*rows) -> dict:
@@ -25,15 +25,14 @@ LOOK_AND_GO = program(
 )
 
 
-def test_stages_are_8_to_16_cells_with_one_flag():
-    for stage in STAGES:
-        assert 8 <= len(stage) <= 16
-        assert stage.count("F") == 1
-        assert set(stage) <= set(".#_F")
-        assert stage[0] == "."
+def test_stage_is_8_to_16_cells_with_one_flag():
+    assert 8 <= len(STAGE) <= 16
+    assert STAGE.count("F") == 1
+    assert set(STAGE) <= set(".#_F")
+    assert STAGE[0] == "."
 
 
-@pytest.mark.parametrize("stage", STAGES)
+@pytest.mark.parametrize("stage", [STAGE, "..#....F", "..#.._..#._.#.F."])
 def test_look_and_go_passes_every_stage(stage):
     assert run(LOOK_AND_GO, stage)["result"] == "flag"
 

@@ -3,16 +3,17 @@
 Requests to api.anthropic.com are answered locally, so no real key is needed.
 Checks: the page loads only from its own origin and declares UTF-8 up front,
 Python fills the model list in the login dialog, the dialog stays until the player
-starts and the chat box is locked until then, the chat box takes real key presses (letters, space,
-backspace), a chat message makes the AI move the character, text the AI writes
-beside a tool call stays out of the chat, the start hint goes away once the
-player talks, Korean and emoji text
-cross the Python boundary unchanged both ways, the AI's reply is shown, and the
-API key appears nowhere except the Authorization header sent to the provider.
-The practice pad (experimental) is checked too: the cursor is hidden until called,
-blocks are written and connected by buttons, running switches to the stage and
-reaches the flag, and a run into an empty block fails, resets the stage and keeps
-the memory. The edit count is shown.
+starts and the chat box is locked until then, the chat box takes real key presses
+(letters, space, backspace), the start hint goes away once the player talks, and
+text the AI writes beside a tool call stays out of the chat. Korean and emoji text
+cross the Python boundary unchanged both ways.
+
+Practice pad (experimental): the cursor is hidden until the AI calls it, the
+AI's tool calls write and connect blocks and are counted, Run switches to the
+stage and reaches the flag, and after the AI erases a block a run fails into
+garbage, the stage starts over and the rest of the memory stays.
+
+The API key must appear nowhere except the Authorization header sent to the provider.
 
     python tools/check_web.py http://127.0.0.1:8090/ [screenshot.png]
 
@@ -30,12 +31,35 @@ from playwright.async_api import async_playwright
 
 FAKE_KEY = "sk-ant-fake-key-for-checking-0000"
 API = "https://api.anthropic.com/"
-CELL, START, MOVE = 40, (6, 5), 3
-PLAYER_TEXT = "오른쪽으로 세 칸 가줘"
+PLAYER_TEXT = "벽이나 구멍이면 점프, 아니면 한 칸 가는 프로그램 만들어 줘"
+ERASE_TEXT = "3번 블록 지워 줘"
 # Hangul, an emoji outside the BMP, Latin-1 and typographic punctuation.
-REPLY_TEXT = "오른쪽으로 세 칸 옮겼어요 🙂 café — “끝”"
+REPLY_TEXT = "프로그램을 만들었어요 🙂 café — “끝”"
 # Text the AI writes beside a tool call. It must not reach the chat.
-WORKING_NOTE = "Need right 3. One call."
+WORKING_NOTE = "Need 4 blocks. One batch."
+
+
+def call(n, name, **arguments):
+    return {"type": "tool_use", "id": f"toolu_{n}", "name": name, "input": arguments}
+
+
+# Look ahead: jump over walls and holes, step otherwise, then look again.
+PROGRAM = [
+    ("call_cursor", {}),
+    ("write_block", {"value": "wall?"}),
+    ("connect", {"label": "yes", "target": 2}),
+    ("connect", {"label": "no", "target": 1}),
+    ("move_cursor", {"address": 1}),
+    ("write_block", {"value": "hole?"}),
+    ("connect", {"label": "yes", "target": 2}),
+    ("connect", {"label": "no", "target": 3}),
+    ("move_cursor", {"address": 2}),
+    ("write_block", {"value": "jump"}),
+    ("connect", {"label": "next", "target": 0}),
+    ("move_cursor", {"address": 3}),
+    ("write_block", {"value": "step"}),
+    ("connect", {"label": "next", "target": 0}),
+]
 
 REPLIES = [
     {
@@ -43,16 +67,25 @@ REPLIES = [
         "content": [
             {"type": "thinking", "thinking": "", "signature": "sig"},
             {"type": "text", "text": WORKING_NOTE},
-            {
-                "type": "tool_use",
-                "id": "toolu_1",
-                "name": "move_character",
-                "input": {"direction": "right", "steps": MOVE},
-            },
+            *[call(i, name, **args) for i, (name, args) in enumerate(PROGRAM)],
         ],
     },
     {"stop_reason": "end_turn", "content": [{"type": "text", "text": REPLY_TEXT}]},
+    {
+        "stop_reason": "tool_use",
+        "content": [call(90, "move_cursor", address=3), call(91, "erase_block")],
+    },
+    {"stop_reason": "end_turn", "content": [{"type": "text", "text": "지웠어요."}]},
 ]
+
+# Canvas geometry, in canvas pixels (the canvas is 481 x 401).
+STAGE_CELL, FLAG_X, GROUND_Y = 40, 11, 260
+
+
+def block_box(address):
+    """Left and top of a memory block: two rows of 8, 40 px squares, 60 px apart."""
+    return 10 + (address % 8) * 60, 110 + (address // 8) * 140
+
 
 CORS = {
     "access-control-allow-origin": "*",
@@ -61,82 +94,38 @@ CORS = {
 }
 
 
-# Practice run: 0 walks 1 cell, 1 jumps the wall, 2 walks 4 cells to the flag.
-PRACTICE_STAGE_CELLS, PRACTICE_FLAG_X = 8, 7
-
-
 def is_hero(rgb) -> bool:
     r, g, b = rgb[:3]
     return g > 150 and r < 140 and b < 170
 
 
-async def check_practice(page, failures: list[str], shot: str | None) -> None:
-    """Fill the practice pad with buttons, run it, and see it pass and then fail."""
-    edits = 0
+def is_white(rgb) -> bool:
+    return min(rgb[:3]) > 200
 
-    async def edit(*clicks):
-        nonlocal edits
-        for selector in clicks:
-            await page.click(selector)
-        edits += 1
-        await page.wait_for_function(
-            f"document.querySelector('#actions').textContent === '{edits}'", timeout=10_000
-        )
 
-    async def hero_at(cell_x: int) -> bool:
-        img = Image.open(io.BytesIO(await page.locator("#canvas").screenshot()))
-        sx, sy = img.width / 481, img.height / 401
-        cell = 480 // PRACTICE_STAGE_CELLS
-        return is_hero(img.getpixel((int((cell_x + 0.5) * cell * sx), int(262 * sy))))
+def is_wall_gray(rgb) -> bool:
+    r, g, b = rgb[:3]
+    return 115 < r < 145 and 120 < g < 150 and 135 < b < 165
 
-    await page.click('#tabs [data-view="memory"]')
-    if await page.is_visible("#canvas"):
-        failures.append("canvas still shown on the memory tab")
-    await page.wait_for_selector("#blocks .block.garbage >> nth=15")
-    if await page.is_visible("#cursor"):
-        failures.append("cursor shown before it was called")
-    await edit("#call-cursor")
-    if not await page.is_visible("#cursor"):
-        failures.append("cursor did not appear")
 
-    await page.fill("#number", "1")
-    await edit("#write-number")
-    await page.fill("#link-target", "1")
-    await edit("#connect")
-    await edit("#cursor-right")
-    await edit('[data-write="jump"]')
-    await page.fill("#link-target", "2")
-    await edit("#connect")
-    await edit("#blocks .block >> nth=2")
-    await page.fill("#number", "4")
-    await edit("#write-number")
-    for arrow in ("0-next-1", "1-next-2"):
-        if await page.locator(f'path[data-arrow="{arrow}"]').count() != 1:
-            failures.append(f"arrow {arrow} not drawn")
-    if shot:
-        await page.screenshot(path=shot.replace(".png", "_memory.png"))
+async def canvas_pixel(page, x: float, y: float):
+    img = Image.open(io.BytesIO(await page.locator("#canvas").screenshot()))
+    return img.getpixel((int(x * img.width / 481), int(y * img.height / 401)))
 
+
+async def cursor_on(page, address: int) -> bool:
+    left, top = block_box(address)
+    return is_white(await canvas_pixel(page, left + 20, top - 4))
+
+
+async def hero_on_stage(page, cell_x: int) -> bool:
+    x = (cell_x + 0.5) * STAGE_CELL
+    return is_hero(await canvas_pixel(page, x, GROUND_Y - STAGE_CELL / 2))
+
+
+async def run_and_wait(page, text: str) -> None:
     await page.click("#run")
-    if not await page.is_visible("#canvas"):
-        failures.append("run did not switch to the stage")
-    await page.wait_for_selector("#stage-message:has-text('Reached the flag')", timeout=20_000)
-    if not await hero_at(PRACTICE_FLAG_X):
-        failures.append("character is not on the flag after a passing run")
-    if shot:
-        await page.screenshot(path=shot.replace(".png", "_stage.png"))
-
-    await page.click('#tabs [data-view="memory"]')
-    await edit("#erase")
-    await page.click("#run")
-    await page.wait_for_selector("#stage-message:has-text('garbage')", timeout=20_000)
-    if not await hero_at(0):
-        failures.append("stage did not start over after a failed run")
-    kept = await page.eval_on_selector_all("#blocks .block", "els => els.map(e => e.title)")
-    if kept[:3] != ["0: 1", "1: jump", "2: empty (garbage)"]:
-        failures.append(f"memory changed by a failed run: {kept[:3]}")
-    if await page.inner_text("#runs") != "2":
-        failures.append("runs not counted")
-    await page.click('#tabs [data-view="map"]')
+    await page.wait_for_selector(f"#result:has-text('{text}')", timeout=20_000)
 
 
 async def main(url: str, shot: str | None) -> int:
@@ -153,6 +142,10 @@ async def main(url: str, shot: str | None) -> int:
         def watch(request):
             if not request.url.startswith((origin, API, "blob:", "data:")):
                 foreign.append(request.url)
+            if request.url.startswith(API):
+                return
+            if FAKE_KEY in request.url or FAKE_KEY in (request.post_data or ""):
+                failures.append(f"key sent to {request.url}")
 
         page.on("request", watch)
 
@@ -184,14 +177,6 @@ async def main(url: str, shot: str | None) -> int:
 
         await page.route(API + "**", fake_api)
 
-        def watch_key(request):
-            if request.url.startswith(API):
-                return
-            if FAKE_KEY in request.url or FAKE_KEY in (request.post_data or ""):
-                failures.append(f"key sent to {request.url}")
-
-        page.on("request", watch_key)
-
         served = await page.goto(url)
         head = (await served.body())[:1024].lower()
         if b'<meta charset="utf-8">' not in head:
@@ -203,6 +188,7 @@ async def main(url: str, shot: str | None) -> int:
         if "claude-opus-5-5" not in models:
             failures.append(f"model list not filled: {models}")
 
+        # Login dialog.
         if not await page.is_visible("#login"):
             failures.append("login dialog is not shown at first")
         if await page.is_enabled("#message"):
@@ -210,8 +196,6 @@ async def main(url: str, shot: str | None) -> int:
         await page.keyboard.press("Escape")
         if not await page.is_visible("#login"):
             failures.append("Escape closed the login dialog")
-
-        canvas = page.locator("#canvas")
         await page.fill("#key", FAKE_KEY)
         await page.click("#start")
         if await page.input_value("#key"):
@@ -219,25 +203,53 @@ async def main(url: str, shot: str | None) -> int:
         if await page.is_visible("#login"):
             failures.append("login dialog did not close")
         await page.wait_for_selector(".msg.hint", timeout=30_000)
-        before = Image.open(io.BytesIO(await canvas.screenshot()))
+        if await cursor_on(page, 0):
+            failures.append("cursor shown before the AI called it")
+
         # Real key presses, not fill(): the game must not swallow typing in the chat box.
         await page.click("#message")
-        await page.keyboard.type("move right 3x")
+        await page.keyboard.type("call the cursorx")
         await page.keyboard.press("Backspace")
         typed = await page.input_value("#message")
-        if typed != "move right 3":
+        if typed != "call the cursor":
             failures.append(f"chat box did not take key presses: {typed!r}")
-        # Korean arrives as committed text, the way an input method delivers it.
+
+        # The AI writes the program. Korean arrives as committed text, like an input method.
         await page.fill("#message", "")
         await page.keyboard.insert_text(PLAYER_TEXT)
         await page.click("#send")
         await page.wait_for_selector(".msg.ai", timeout=30_000)
-        await page.wait_for_timeout(1500)
-        after = Image.open(io.BytesIO(await canvas.screenshot()))
+        await page.wait_for_timeout(500)
+        if await page.inner_text("#actions") != str(len(PROGRAM)):
+            failures.append(f"edits not counted: {await page.inner_text('#actions')}")
+        if not await cursor_on(page, 3):
+            failures.append("cursor not drawn on block 3")
         if shot:
             await page.screenshot(path=shot)
 
-        await check_practice(page, failures, shot)
+        # Run: switches to the stage and reaches the flag.
+        await run_and_wait(page, "Reached the flag")
+        if await page.get_attribute('[data-view="stage"]', "aria-selected") != "true":
+            failures.append("run did not switch to the stage")
+        if not await hero_on_stage(page, FLAG_X):
+            failures.append("character is not on the flag after a passing run")
+        if shot:
+            await page.screenshot(path=shot.replace(".png", "_stage.png"))
+
+        # The AI erases block 3; the next run fails into garbage and only the stage resets.
+        await page.fill("#message", ERASE_TEXT)
+        await page.click("#send")
+        await page.wait_for_selector(".msg.ai >> nth=1", timeout=30_000)
+        await run_and_wait(page, "garbage")
+        if not await hero_on_stage(page, 0):
+            failures.append("stage did not start over after a failed run")
+        await page.click('[data-view="memory"]')
+        await page.wait_for_timeout(300)
+        left, top = block_box(0)
+        if not is_wall_gray(await canvas_pixel(page, left + 20, top + 20)):
+            failures.append("block 0 lost its value after a failed run")
+        if await page.inner_text("#runs") != "2":
+            failures.append("runs not counted")
 
         stored = await page.evaluate(
             "() => JSON.stringify(localStorage) + JSON.stringify(sessionStorage) + document.cookie"
@@ -247,30 +259,25 @@ async def main(url: str, shot: str | None) -> int:
         log = await page.inner_text("#log")
         await browser.close()
 
-    def at(img, cell):
-        sx, sy = img.width / 481, img.height / 401
-        return img.getpixel((int((cell[0] + 0.5) * CELL * sx), int((cell[1] + 0.5) * CELL * sy)))
-
-    end = (START[0] + MOVE, START[1])
-    if not is_hero(at(before, START)):
-        failures.append("character not drawn at start")
-    if is_hero(at(after, START)) or not is_hero(at(after, end)):
-        failures.append(f"character did not move to {end}")
     if REPLY_TEXT not in log:
         failures.append(f"AI reply not shown unchanged: {log!r}")
     if "Ready." in log:
         failures.append("start hint still shown after the first message")
     if WORKING_NOTE in log:
         failures.append("text beside a tool call was shown in the chat")
-    if len(bodies) != 2:
-        failures.append(f"expected 2 API requests, got {len(bodies)}")
+    if len(bodies) != 4:
+        failures.append(f"expected 4 API requests, got {len(bodies)}")
     else:
-        first, second = bodies
+        first, second = bodies[0], bodies[1]
         if first["messages"][0]["content"] != PLAYER_TEXT:
             failures.append(f"unexpected first message: {first['messages'][0]['content']!r}")
-        result = second["messages"][-1]["content"][0]
-        if result.get("tool_use_id") != "toolu_1" or result["content"] != "Moved 3 steps right.":
-            failures.append(f"unexpected tool result: {result}")
+        if "call_cursor" not in [t["name"] for t in first["tools"]]:
+            failures.append("memory tools not offered to the AI")
+        results = second["messages"][-1]["content"]
+        if len(results) != len(PROGRAM) or any(r["is_error"] for r in results):
+            failures.append(f"unexpected tool results: {results}")
+        elif results[0]["content"] != "The cursor is on block 0, 1 block(s) wide.":
+            failures.append(f"unexpected first tool result: {results[0]}")
         if second["messages"][1]["content"][0].get("signature") != "sig":
             failures.append("thinking block was not sent back unchanged")
     if foreign:

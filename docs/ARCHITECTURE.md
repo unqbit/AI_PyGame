@@ -40,8 +40,8 @@ AI_PyGame/
 ├── .github/workflows/
 │   └── ci.yml              push·PR마다 린트, 테스트, 웹 빌드, 브라우저 검사
 ├── game/                   pygbag이 통째로 묶는 폴더
-│   ├── main.py             입구. 맵을 그리고 대화창을 Session에 잇는다
-│   ├── practice.py         연습장(실험 중). 페이지의 명령을 메모리에 적용하고 무대를 그린다
+│   ├── main.py             입구. 브라우저에서는 연습장을, 데스크톱에서는 맵을 그리고 대화창을 세션에 잇는다
+│   ├── practice.py         연습장(실험 중). 메모리와 무대를 그리고 실행을 보여 준다
 │   ├── favicon.png
 │   └── aipygame/
 │       ├── __init__.py
@@ -51,12 +51,14 @@ AI_PyGame/
 │       ├── session.py      한 판의 대화 차례
 │       ├── memory_pad.py   연습장(실험 중)의 메모리 블록, 커서, 연결
 │       ├── side_stage.py   연습장(실험 중)의 옆에서 보는 무대와 실행
+│       ├── memory_ai.py    연습장(실험 중)의 AI 프롬프트, 메모리 편집 도구와 검사
+│       ├── memory_session.py 연습장(실험 중)의 대화 차례
 │       └── providers/
 │           ├── __init__.py
 │           └── anthropic.py  Messages API 요청·응답 어댑터
 ├── web/
-│   ├── template.html       pygbag 페이지 틀. 로그인 창, 탭, 캔버스, 메모리 화면, 대화창
-│   ├── src/bridge.js       로그인 창, 대화창, 키, 공식 SDK로 전송, 연습장 화면
+│   ├── template.html       pygbag 페이지 틀. 로그인 창, 탭과 Run, 캔버스, 대화창
+│   ├── src/bridge.js       로그인 창, 대화창, 키, 공식 SDK로 전송, 연습장 탭
 │   ├── package.json        SDK와 esbuild 판
 │   ├── package-lock.json
 │   └── runtime.lock        우리 서버가 내주는 pygbag 런타임과 SHA-256
@@ -81,6 +83,7 @@ AI_PyGame/
 │   ├── test_session.py
 │   ├── test_memory_pad.py
 │   ├── test_side_stage.py
+│   ├── test_memory_ai.py
 │   └── test_notebooks.py   노트북마다 코드 칸을 처음부터 끝까지 돌린다
 └── docs/
     ├── ARCHITECTURE.md     이 문서
