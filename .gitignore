@@ -20,6 +20,9 @@ id_*
 # 작업을 돕는 도구의 결과물
 graphify-out/
 
+# 이 기계에만 둘 Claude Code 설정(개인 경로가 든 훅)
+.claude/settings.local.json
+
 # 웹 빌드 산출물
 game/build/
 

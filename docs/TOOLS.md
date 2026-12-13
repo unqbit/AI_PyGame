@@ -69,10 +69,18 @@ ESM 입구가 31KB인 것에 속지 않는다. 그림 두 장을 그리면 조�
 ```
 
 ```bash
+graphify update .
+```
+
+```bash
 graphify query "<질문>"
 ```
 
-`--update`는 바뀐 파일만 다시 뽑는다. 작업 묶음이 끝났을 때 돌린다. `path "A" "B"`로 두 개념 사이의 길을, `explain "<노드>"`로 한 노드의 설명을 받는다.
+`--update`는 바뀐 파일만 다시 뽑는다(문서는 LLM이 다시 읽는다). 작업 묶음이 끝났을 때 돌린다. `graphify update .`는 코드만 AST로 다시 읽어 토큰이 들지 않는다. 코드를 바꿀 때마다 돌린다. `path "A" "B"`로 두 개념 사이의 길을, `explain "<노드>"`로 한 노드의 설명을 받는다.
+
+### 설치
+
+작업 계정에 sudo 없이 둔다. `uv tool install graphifyy`(y 두 개)로 설치하고 `graphify install`로 Claude Code skill을 넣는다. 저장소에서 `graphify claude install`을 돌리면 CLAUDE.md 끝에 영어 절을 붙이고 `.claude/settings.json`에 훅을 만드는데, 둘 다 그대로 두지 않는다. 절은 지우고 CLAUDE.md의 도구 절에 한국어로 적어 두었고, 훅은 개인 경로가 들어 있어 `.claude/settings.local.json`으로 옮긴다(git이 무시한다). 훅은 Bash, Grep, Read, Glob을 쓰기 전에 그래프를 먼저 보라고 알린다.
 
 ### 조심할 것
 

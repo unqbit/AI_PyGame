@@ -67,7 +67,9 @@
 | **graphify** | 저장소 전체를 지식 그래프로 만들어 묻는다 | `graphify-out/` — 추적하지 않는다 |
 
 - **Mermaid에는 전용 명령이 없다.** 그려 달라고 하면 `docs/diagrams/`에 `.md`를 쓰고 ` ```mermaid ` 블록을 넣는다. 올려 보여 줄 때는 임시 HTML로 띄우고 파일로 남기지 않는다.
-- **graphify는 작업 묶음이 끝날 때 `/graphify --update`로 새로 고친다.**
+- **graphify는 그래프가 있으면 먼저 본다.** `graphify-out/graph.json`이 있으면 코드를 묻는 질문에 grep이나 파일 읽기보다 그래프를 먼저 쓴다(`graphify query`, `graphify explain`, `graphify path`). 하위 에이전트에게 코드를 찾게 할 때도 이 규칙을 넘긴다.
+- **코드를 바꾸면 `graphify update .`로 그래프를 새로 고친다.** AST만 다시 읽어 토큰이 들지 않는다. 문서까지 다시 뽑을 때는 작업 묶음이 끝날 때 `/graphify --update`를 쓴다.
+- **graphify 결과(`graphify-out/`)는 git에 올리지 않는다.** 훅도 이 서버의 `.claude/settings.local.json`에만 두고 커밋하지 않는다.
 - 둘은 하는 일이 다르다. graphify는 자동이고 넓다(무엇이 있고 무엇과 이어지나), Mermaid는 수동이고 깊다(그래서 어떻게 흐르나).
 
 ## 명령
