@@ -1,10 +1,11 @@
 """Game entry point: draws the screen and connects the chat panel to the AI session.
 
-In the browser (pygbag), the page runs the practice pad (experimental): the AI
-edits the memory through the chat, and the page's tabs switch between the
-memory and the stage (game/practice.py). The chat panel lives in the web page
-and talks to us through window.aipg. Every value crosses that boundary as ASCII-only JSON, so
-non-ASCII text (Korean, emoji) survives whatever string conversion the runtime does.
+In the browser (pygbag), the page runs the practice area (experimental): the AI
+works on a small memory through the chat, and the page draws the memory and the
+logic as HTML (game/practice.py). The canvas is hidden there. The chat panel
+lives in the web page and talks to us through window.aipg. Every value crosses
+that boundary as ASCII-only JSON, so non-ASCII text (Korean, emoji) survives
+whatever string conversion the runtime does.
 On a desktop there is no page, so only the map is shown.
 The loop awaits asyncio.sleep(0) every frame so the browser gets control back.
 """
@@ -19,7 +20,7 @@ import pygame
 from aipygame.memory_session import MemorySession
 from aipygame.providers import anthropic
 from aipygame.world import Position, World
-from practice import Practice, draw_memory, draw_stage
+from practice import Practice
 
 CELL = 40
 GRID_W, GRID_H = 12, 10
@@ -77,16 +78,12 @@ class ChatPanel:
 
 
 class PracticePanel:
-    """The web page's tabs and Run button. Values cross the boundary as ASCII-only JSON."""
+    """The web page's memory view. Values cross the boundary as ASCII-only JSON."""
 
     def __init__(self):
         import platform  # pygbag's platform module exposes the page as platform.window
 
         self.page = platform.window.aipg
-
-    def view(self) -> str:
-        """Which tab the page shows: "memory" or "stage"."""
-        return from_page(self.page.view())
 
     def take_command(self) -> dict | None:
         return from_page(self.page.takePracticeCommand())
@@ -110,8 +107,9 @@ class Game:
             chosen = self.panel.settings()
             if chosen:
                 adapter = ADAPTERS[chosen["provider"]]
-                self.session = MemorySession(self.practice.pad, adapter, model=chosen["model"])
-                self.panel.say("hint", "Ready. Ask the AI to call the cursor and write blocks.")
+                session = MemorySession(self.practice.level, adapter, model=chosen["model"])
+                self.session = session
+                self.panel.say("hint", "Ready. Ask the AI to fill cells 0 to 3.")
             return
 
         if self.waiting:
@@ -125,7 +123,7 @@ class Game:
             step = self.session.on_response(result["message"])
             for speaker, text in step.say:
                 self.panel.say(speaker, text)
-            self.practice.show()  # the edit count may have changed
+            self.practice.show()  # the AI may have changed the memory
             if step.request is None:
                 self.finish_turn()
             else:
@@ -188,10 +186,6 @@ async def main() -> None:
         else:
             practice.update()
             practice.step()
-            if practice.panel.view() == "stage":
-                draw_stage(screen, practice.shown)
-            else:
-                draw_memory(screen, practice.pad)
         pygame.display.flip()
         clock.tick(30)
         await asyncio.sleep(0)

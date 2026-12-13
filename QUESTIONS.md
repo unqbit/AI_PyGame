@@ -161,13 +161,13 @@ AI는 아이템 쓰는 법, 자기 행동의 결과, 자기 체력만 안다([D3
 
 ---
 
-## Q28. 메모리 게임 연습장을 게임에 들이는가
+## Q28. 메모리 연습장을 게임에 들이는가
 
-공개 페이지는 지금 맵 게임 대신 메모리 게임을 실험 중으로 돌린다([게임하기](docs/PLAY.md#메모리와-무대)). 화면은 메모리와 무대 둘이다. AI가 대화로 커서를 옮기고 주소가 있는 블록과 블록 사이 선을 바꾸고, 플레이어가 Run을 누르면 옆에서 보는 무대의 캐릭터가 그 프로그램대로 움직인다. 게임 방향([D28](docs/ARCHITECTURE.md)은 연습장을 따로 두지 않는다, [D4](docs/ARCHITECTURE.md)는 위에서 보는 격자 맵이다)과 맞는지 써 보고 정한다. 맵 게임 코드(`world.py`, `rules.py`, `turns.py`, `session.py`)는 노트북과 데스크톱 실행이 그대로 쓴다.
+공개 페이지는 지금 맵 게임 대신 메모리 연습장을 실험 중으로 돌린다([게임하기](docs/PLAY.md#연습장)). 사용자가 승인한 설계대로 화면은 하나다. 8×2 메모리(입력 0~3, 데이터 4~11, 결과 12~15)와 레벨이 정한 로직 네 줄이 있고, AI가 대화로 커서를 불러 칸을 읽고 입력 칸에 4번까지 쓰고 결과를 예측한다. 플레이어가 Run을 누르면 로직이 한 줄씩 돌고 결과를 목표와 견준다. 키 없이 직접 쳐 볼 수도 있다. 게임 방향([D28](docs/ARCHITECTURE.md)은 연습장을 따로 두지 않는다, [D4](docs/ARCHITECTURE.md)는 위에서 보는 격자 맵이다)과 맞는지 써 보고 정한다. 맵 게임 코드(`world.py`, `rules.py`, `turns.py`, `session.py`)는 노트북과 데스크톱 실행이 그대로 쓴다.
 
 - **고를 것**
-  - **들인다**: 맵 게임을 대신할지, 스테이지의 한 갈래로 둘지 정하고 [게임 설계](docs/GAME_DESIGN.md)에 옮긴다. 노트북도 그에 맞춘다.
-  - **고쳐 다시 시험한다**: 블록 종류, 커서, 실행 규칙, 행동 셈 단위를 바꿔 본다.
+  - **들인다**: 맵 게임을 대신할지, 스테이지의 한 갈래로 둘지 정하고 [게임 설계](docs/GAME_DESIGN.md)에 옮긴다. 레벨을 늘리는 방식과 노트북도 그에 맞춘다.
+  - **고쳐 다시 시험한다**: 로직 종류, 쓰기 한도, 예측을 강제할지(지금은 예측 없이도 Run이 된다)를 바꿔 본다.
   - **뺀다**: 연습장 코드와 문서를 지우고 페이지를 맵 게임으로 되돌린다.
-- **정할 때 함께 볼 것**: 행동으로 세는 것(지금은 AI의 성공한 편집 하나가 1이고 실행은 따로 센다), AI가 메모리를 보게 할지(지금은 못 본다), 캔버스에 주소 번호를 그릴지(지금은 글자를 그리지 않아 자리로 센다), 들이면 노트북에 더할 학습 내용([D43](docs/ARCHITECTURE.md)).
-- **영향**: `game/practice.py`, `game/main.py`, `game/aipygame/memory_pad.py`, `side_stage.py`, `memory_ai.py`, `memory_session.py`, `web/template.html`, `web/src/bridge.js`, `tools/check_web.py`, [게임하기](docs/PLAY.md), [WEB](docs/WEB.md), [대화 한 차례](docs/diagrams/chat-turn.md).
+- **정할 때 함께 볼 것**: AI가 메모리를 보게 할지(지금은 커서로 한 칸씩 읽는다), 사람에게 보이는 문구의 언어(로직 줄은 승인한 설계대로 한국어이고, 다른 문구는 영어 규칙을 따른다), 들이면 노트북에 더할 학습 내용([D43](docs/ARCHITECTURE.md)).
+- **영향**: `game/practice.py`, `game/main.py`, `game/aipygame/memory_level.py`, `memory_ai.py`, `memory_session.py`, `web/template.html`, `web/src/bridge.js`, `tools/check_web.py`, [게임하기](docs/PLAY.md), [WEB](docs/WEB.md), [대화 한 차례](docs/diagrams/chat-turn.md).

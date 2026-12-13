@@ -34,14 +34,14 @@ AI_PyGame/
 ├── pyproject.toml          패키지 정보, ruff·pytest 설정
 ├── requirements.txt        실행 의존성
 ├── requirements-dev.txt    개발 의존성(pygbag, pytest, ruff)
-├── requirements-check.txt  브라우저 검사 의존성(playwright, pillow)
+├── requirements-check.txt  브라우저 검사 의존성(playwright)
 ├── .gitignore
 ├── .gitattributes
 ├── .github/workflows/
 │   └── ci.yml              push·PR마다 린트, 테스트, 웹 빌드, 브라우저 검사
 ├── game/                   pygbag이 통째로 묶는 폴더
-│   ├── main.py             입구. 브라우저에서는 연습장을, 데스크톱에서는 맵을 그리고 대화창을 세션에 잇는다
-│   ├── practice.py         연습장(실험 중). 메모리와 무대를 그리고 실행을 보여 준다
+│   ├── main.py             입구. 브라우저에서는 연습장을 돌리고 데스크톱에서는 맵을 그린다. 대화창을 세션에 잇는다
+│   ├── practice.py         연습장(실험 중). 페이지와 레벨을 잇고 실행을 한 단계씩 보여 준다
 │   ├── favicon.png
 │   └── aipygame/
 │       ├── __init__.py
@@ -49,16 +49,15 @@ AI_PyGame/
 │       ├── rules.py        시스템 프롬프트, 이동 도구 정의
 │       ├── turns.py        제공사와 무관한 응답 모양, 도구 검사·실행
 │       ├── session.py      한 판의 대화 차례
-│       ├── memory_pad.py   연습장(실험 중)의 메모리 블록, 커서, 연결
-│       ├── side_stage.py   연습장(실험 중)의 옆에서 보는 무대와 실행
-│       ├── memory_ai.py    연습장(실험 중)의 AI 프롬프트, 메모리 편집 도구와 검사
+│       ├── memory_level.py 연습장(실험 중)의 메모리 레벨, 커서, 쓰기, 로직 실행
+│       ├── memory_ai.py    연습장(실험 중)의 AI 프롬프트, 메모리 도구와 검사
 │       ├── memory_session.py 연습장(실험 중)의 대화 차례
 │       └── providers/
 │           ├── __init__.py
 │           └── anthropic.py  Messages API 요청·응답 어댑터
 ├── web/
-│   ├── template.html       pygbag 페이지 틀. 로그인 창, 탭과 Run, 캔버스, 대화창
-│   ├── src/bridge.js       로그인 창, 대화창, 키, 공식 SDK로 전송, 연습장 탭
+│   ├── template.html       pygbag 페이지 틀. 로그인 창, 메모리와 로직, Run, 대화창
+│   ├── src/bridge.js       로그인 창, 대화창, 키, 공식 SDK로 전송, 연습장 화면
 │   ├── package.json        SDK와 esbuild 판
 │   ├── package-lock.json
 │   └── runtime.lock        우리 서버가 내주는 pygbag 런타임과 SHA-256
@@ -81,8 +80,7 @@ AI_PyGame/
 ├── tests/
 │   ├── test_world.py
 │   ├── test_session.py
-│   ├── test_memory_pad.py
-│   ├── test_side_stage.py
+│   ├── test_memory_level.py
 │   ├── test_memory_ai.py
 │   └── test_notebooks.py   노트북마다 코드 칸을 처음부터 끝까지 돌린다
 └── docs/

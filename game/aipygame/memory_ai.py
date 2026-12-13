@@ -1,159 +1,148 @@
-"""Practice pad (experimental): what the AI may do to the memory, and running its tool calls.
+"""Practice area (experimental): what the AI may do to the memory, and running its tool calls.
 
-The AI edits the memory only through these tools. Each call goes through the
-same checks as memory_pad, so anything outside the rules is refused with an
-error the AI can read and correct.
+The AI changes the level only through these tools, and each call goes through
+the checks in memory_level. Anything outside the rules is refused with an error
+the AI can read and correct. The cursor is also how the AI reads the memory:
+every cursor result says what the cell under it holds.
 """
 
-from aipygame import memory_pad
-from aipygame.memory_pad import MEMORY_SIZE
+from aipygame import memory_level
+from aipygame.memory_level import GARBAGE, LOGIC, MAX_WRITES, MEMORY_SIZE
 from aipygame.rules import ToolSpec
 from aipygame.turns import ToolCall, ToolResult
 
-VALUES = ["step", "jump", "wall?", "hole?", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
-LABELS = ["next", "yes", "no"]
+
+def logic_for_ai() -> str:
+    lines = []
+    for number, (source, target) in enumerate(LOGIC, start=1):
+        lines.append(
+            f"{number}. Copy the value at the address written in cell {source} into cell {target}."
+        )
+    return "\n".join(lines)
 
 
 def system_prompt() -> str:
     """Instructions the AI reads before every conversation."""
     return f"""\
-You edit a tiny program in a learning game, only by calling tools.
-The program is a row of {MEMORY_SIZE} memory blocks, addresses 0 to {MEMORY_SIZE - 1}.
-The player can see the memory and a side-view stage with a character. You cannot see either.
-Follow the player's directions.
+You work on a tiny memory in a learning game, only by calling tools.
+The memory has {MEMORY_SIZE} cells, addresses 0 to {MEMORY_SIZE - 1}:
+- Cells 0-3: the input zone. Empty at start. The only cells you may write.
+- Cells 4-11: data, fixed by the level.
+- Cells 12-15: the result zone. The logic fills them when the player presses Run.
 
-Blocks:
-- step: walk one cell right. jump: jump over one cell and land two cells right.
-- 1 to 9: walk that many cells right.
-- wall? and hole?: ask whether the cell ahead is a wall or a hole.
-  They have a yes arrow and a no arrow.
-- An empty block is garbage.
+The logic is fixed and runs top to bottom. You cannot change it:
+{logic_for_ai()}
+Reading an empty cell, or an address that does not exist, copies garbage ("{GARBAGE}").
 
-Cursor and arrows:
-- The cursor is hidden until you call call_cursor. It then covers block 0, one block wide.
-- Every edit works on the blocks under the cursor.
-- connect draws an arrow from the blocks under the cursor to another block:
-  next for step, jump and numbers; yes or no for wall? and hole?.
-- The player runs the program with the Run button. You cannot run it.
+You cannot see the memory. The player can.
+- call_cursor shows the cursor on cell 0. move_cursor moves it. Each result tells
+  you what the cell under the cursor holds, so the cursor is how you read.
+- write_value writes a number into the cell under the cursor (cells 0-3 only).
+  You have {MAX_WRITES} writes in total. Moving the cursor is free.
+- After writing, call predict_result with the 4 values you expect in cells 12-15.
+- The player runs the logic with the Run button. You cannot run it.
 
 Rules:
-- Edit only when the player asks for it. Otherwise just talk.
-- Only say an edit worked if its tool result says so.
+- Write only when the player asks for it. Otherwise just talk.
+- Only say something worked if its tool result says so.
 - If the player asks what you can do, describe your tools in plain words.
 - Do not write any text before or between tool calls. Call the tools first.
 - When you are done, reply once, in one or two short sentences, saying what happened.
 - Always reply in the same language as the player's latest message."""
 
 
-def no_arguments() -> dict:
-    return {"type": "object", "properties": {}, "additionalProperties": False}
+ADDRESS = {"type": "integer", "description": f"A cell address, 0 to {MEMORY_SIZE - 1}."}
 
 
-def one_argument(name: str, schema: dict) -> dict:
+def arguments(properties: dict) -> dict:
     return {
         "type": "object",
-        "properties": {name: schema},
-        "required": [name],
+        "properties": properties,
+        "required": list(properties),
         "additionalProperties": False,
     }
 
 
-ADDRESS = {"type": "integer", "description": f"A block address, 0 to {MEMORY_SIZE - 1}."}
-LABEL = {"type": "string", "enum": LABELS, "description": "next, or yes / no for a question."}
-
 TOOLS = (
-    ToolSpec("call_cursor", "Show the cursor on block 0, one block wide.", no_arguments()),
-    ToolSpec("move_cursor", "Move the cursor's first block.", one_argument("address", ADDRESS)),
+    ToolSpec("call_cursor", "Show the cursor on cell 0 and read it.", arguments({})),
     ToolSpec(
-        "resize_cursor",
-        "Make the cursor cover this many blocks.",
-        one_argument("size", {"type": "integer", "description": "How many blocks."}),
+        "move_cursor", "Move the cursor to a cell and read it.", arguments({"address": ADDRESS})
     ),
     ToolSpec(
-        "write_block",
-        "Write a value into every block under the cursor.",
-        one_argument("value", {"type": "string", "enum": VALUES}),
-    ),
-    ToolSpec("erase_block", "Empty every block under the cursor.", no_arguments()),
-    ToolSpec(
-        "connect",
-        "Draw an arrow from every block under the cursor to the target block.",
-        {
-            "type": "object",
-            "properties": {"label": LABEL, "target": ADDRESS},
-            "required": ["label", "target"],
-            "additionalProperties": False,
-        },
+        "write_value",
+        "Write a number into the cell under the cursor. Uses one write.",
+        arguments({"value": {"type": "integer", "description": "A number from 0 to 99."}}),
     ),
     ToolSpec(
-        "disconnect",
-        "Remove an arrow from every block under the cursor.",
-        one_argument("label", LABEL),
+        "predict_result",
+        "Say which 4 values you expect in cells 12-15 after Run.",
+        arguments(
+            {
+                "values": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": 'Four values, each a number like "7" or "?" for garbage.',
+                }
+            }
+        ),
     ),
 )
 
 
-def whole_number(arguments: dict, name: str) -> int:
-    value = arguments.get(name)
+def whole_number(args: dict, name: str) -> int:
+    value = args.get(name)
     # bool is also an int in Python, so rule it out first.
     if isinstance(value, bool) or not isinstance(value, int):
         raise ValueError(f"{name} must be a whole number.")
     return value
 
 
-def label(arguments: dict) -> str:
-    value = arguments.get("label")
-    if value not in LABELS:
-        raise ValueError("label must be next, yes or no.")
-    return value
+def predicted_values(args: dict) -> list:
+    values = args.get("values")
+    if not isinstance(values, list):
+        raise ValueError("values must be a list of 4 strings.")
+    result = []
+    for value in values:
+        if value == GARBAGE:
+            result.append(GARBAGE)
+        elif isinstance(value, str) and value.isdigit():
+            result.append(int(value))
+        else:
+            raise ValueError('Each value must be a number like "7" or "?".')
+    return result
 
 
-def block_value(arguments: dict):
-    value = arguments.get("value")
-    if value not in VALUES:
-        raise ValueError("That is not a block value.")
-    if value.isdigit():
-        return int(value)
-    return value
+def read_text(level: dict) -> str:
+    address = level["cursor"]
+    value = level["cells"][address]
+    if value is None:
+        return f"The cursor is on cell {address}. It is empty."
+    return f"The cursor is on cell {address}. It holds {value}."
 
 
-def cursor_text(pad: dict) -> str:
-    return f"The cursor is on block {pad['cursor']}, {pad['cursor_size']} block(s) wide."
-
-
-def edit(pad: dict, call: ToolCall) -> str:
-    """Apply one tool call to the pad and say what changed. Refusals raise ValueError."""
-    args = call.arguments
+def use_tool(level: dict, call: ToolCall) -> str:
+    """Apply one tool call to the level and say what happened. Refusals raise ValueError."""
     if call.name == "call_cursor":
-        memory_pad.call_cursor(pad)
-        return cursor_text(pad)
+        memory_level.call_cursor(level)
+        return read_text(level)
     if call.name == "move_cursor":
-        memory_pad.move_cursor(pad, whole_number(args, "address"))
-        return cursor_text(pad)
-    if call.name == "resize_cursor":
-        memory_pad.resize_cursor(pad, whole_number(args, "size"))
-        return cursor_text(pad)
-    if call.name == "write_block":
-        value = block_value(args)
-        memory_pad.write(pad, value)
-        return f"Wrote {value} under the cursor."
-    if call.name == "erase_block":
-        memory_pad.erase(pad)
-        return "Emptied the blocks under the cursor."
-    if call.name == "connect":
-        target = whole_number(args, "target")
-        memory_pad.connect(pad, target, label(args))
-        return f"Drew a {args['label']} arrow to block {target}."
-    if call.name == "disconnect":
-        memory_pad.disconnect(pad, label(args))
-        return f"Removed the {args['label']} arrow."
+        memory_level.move_cursor(level, whole_number(call.arguments, "address"))
+        return read_text(level)
+    if call.name == "write_value":
+        value = whole_number(call.arguments, "value")
+        memory_level.write(level, value)
+        left = MAX_WRITES - level["writes"]
+        return f"Wrote {value} in cell {level['cursor']}. Writes left: {left}."
+    if call.name == "predict_result":
+        memory_level.predict(level, predicted_values(call.arguments))
+        return "Prediction saved. The player can press Run."
     raise ValueError(f"Unknown tool: {call.name}")
 
 
-def run_memory_tool(pad: dict, call: ToolCall) -> ToolResult:
-    """Check a tool call against the rules and apply it to the memory."""
+def run_memory_tool(level: dict, call: ToolCall) -> ToolResult:
+    """Check a tool call against the rules and apply it to the level."""
     try:
-        text = edit(pad, call)
+        text = use_tool(level, call)
     except ValueError as err:
         return ToolResult(call.id, str(err), is_error=True)
-    return ToolResult(call.id, text, actions=1)
+    return ToolResult(call.id, text)

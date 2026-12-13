@@ -1,6 +1,6 @@
-"""Practice pad (experimental): one chat where the AI edits the memory.
+"""Practice area (experimental): one chat where the AI works on the memory level.
 
-It works like session.Session, but the AI's tools edit the memory pad
+It works like session.Session, but the AI's tools read and write the memory
 instead of moving a character on the map.
 """
 
@@ -12,8 +12,8 @@ MAX_ROUNDS = 16
 
 
 class MemorySession:
-    def __init__(self, pad: dict, adapter_class, **adapter_options):
-        self.pad = pad
+    def __init__(self, level: dict, adapter_class, **adapter_options):
+        self.level = level
         self.adapter = adapter_class(system_prompt(), TOOLS, **adapter_options)
         self.rounds = 0
 
@@ -35,9 +35,9 @@ class MemorySession:
             return Step(tuple(say), None)
 
         self.rounds += 1
-        results = [run_memory_tool(self.pad, call) for call in reply.tool_calls]
+        results = [run_memory_tool(self.level, call) for call in reply.tool_calls]
         self.adapter.add_tool_results(results)
         if self.rounds >= MAX_ROUNDS:
-            say.append(("system", "Too many edits in one turn. Stopped."))
+            say.append(("system", "Too many tool calls in one turn. Stopped."))
             return Step(tuple(say), None)
         return Step(tuple(say), self.adapter.request())
