@@ -2,12 +2,17 @@
 
 Requests to api.anthropic.com are answered locally, so no real key is needed.
 Checks: the page loads only from its own origin and declares UTF-8 up front,
-Python fills the model list, the chat box takes real key presses (letters, space,
+Python fills the model list in the login dialog, the dialog stays until the player
+starts and the chat box is locked until then, the chat box takes real key presses (letters, space,
 backspace), a chat message makes the AI move the character, text the AI writes
 beside a tool call stays out of the chat, the start hint goes away once the
 player talks, Korean and emoji text
 cross the Python boundary unchanged both ways, the AI's reply is shown, and the
 API key appears nowhere except the Authorization header sent to the provider.
+The practice pad (experimental) is checked too: the cursor is hidden until called,
+blocks are written and connected by buttons, running switches to the stage and
+reaches the flag, and a run into an empty block fails, resets the stage and keeps
+the memory. The edit count is shown.
 
     python tools/check_web.py http://127.0.0.1:8090/ [screenshot.png]
 
@@ -56,9 +61,82 @@ CORS = {
 }
 
 
+# Practice run: 0 walks 1 cell, 1 jumps the wall, 2 walks 4 cells to the flag.
+PRACTICE_STAGE_CELLS, PRACTICE_FLAG_X = 8, 7
+
+
 def is_hero(rgb) -> bool:
     r, g, b = rgb[:3]
     return g > 150 and r < 140 and b < 170
+
+
+async def check_practice(page, failures: list[str], shot: str | None) -> None:
+    """Fill the practice pad with buttons, run it, and see it pass and then fail."""
+    edits = 0
+
+    async def edit(*clicks):
+        nonlocal edits
+        for selector in clicks:
+            await page.click(selector)
+        edits += 1
+        await page.wait_for_function(
+            f"document.querySelector('#actions').textContent === '{edits}'", timeout=10_000
+        )
+
+    async def hero_at(cell_x: int) -> bool:
+        img = Image.open(io.BytesIO(await page.locator("#canvas").screenshot()))
+        sx, sy = img.width / 481, img.height / 401
+        cell = 480 // PRACTICE_STAGE_CELLS
+        return is_hero(img.getpixel((int((cell_x + 0.5) * cell * sx), int(262 * sy))))
+
+    await page.click('#tabs [data-view="memory"]')
+    if await page.is_visible("#canvas"):
+        failures.append("canvas still shown on the memory tab")
+    await page.wait_for_selector("#blocks .block.garbage >> nth=15")
+    if await page.is_visible("#cursor"):
+        failures.append("cursor shown before it was called")
+    await edit("#call-cursor")
+    if not await page.is_visible("#cursor"):
+        failures.append("cursor did not appear")
+
+    await page.fill("#number", "1")
+    await edit("#write-number")
+    await page.fill("#link-target", "1")
+    await edit("#connect")
+    await edit("#cursor-right")
+    await edit('[data-write="jump"]')
+    await page.fill("#link-target", "2")
+    await edit("#connect")
+    await edit("#blocks .block >> nth=2")
+    await page.fill("#number", "4")
+    await edit("#write-number")
+    for arrow in ("0-next-1", "1-next-2"):
+        if await page.locator(f'path[data-arrow="{arrow}"]').count() != 1:
+            failures.append(f"arrow {arrow} not drawn")
+    if shot:
+        await page.screenshot(path=shot.replace(".png", "_memory.png"))
+
+    await page.click("#run")
+    if not await page.is_visible("#canvas"):
+        failures.append("run did not switch to the stage")
+    await page.wait_for_selector("#stage-message:has-text('Reached the flag')", timeout=20_000)
+    if not await hero_at(PRACTICE_FLAG_X):
+        failures.append("character is not on the flag after a passing run")
+    if shot:
+        await page.screenshot(path=shot.replace(".png", "_stage.png"))
+
+    await page.click('#tabs [data-view="memory"]')
+    await edit("#erase")
+    await page.click("#run")
+    await page.wait_for_selector("#stage-message:has-text('garbage')", timeout=20_000)
+    if not await hero_at(0):
+        failures.append("stage did not start over after a failed run")
+    kept = await page.eval_on_selector_all("#blocks .block", "els => els.map(e => e.title)")
+    if kept[:3] != ["0: 1", "1: jump", "2: empty (garbage)"]:
+        failures.append(f"memory changed by a failed run: {kept[:3]}")
+    if await page.inner_text("#runs") != "2":
+        failures.append("runs not counted")
+    await page.click('#tabs [data-view="map"]')
 
 
 async def main(url: str, shot: str | None) -> int:
@@ -125,14 +203,23 @@ async def main(url: str, shot: str | None) -> int:
         if "claude-opus-5-5" not in models:
             failures.append(f"model list not filled: {models}")
 
-        canvas = page.locator("#canvas")
-        before = Image.open(io.BytesIO(await canvas.screenshot()))
+        if not await page.is_visible("#login"):
+            failures.append("login dialog is not shown at first")
+        if await page.is_enabled("#message"):
+            failures.append("chat box is open before the player starts")
+        await page.keyboard.press("Escape")
+        if not await page.is_visible("#login"):
+            failures.append("Escape closed the login dialog")
 
+        canvas = page.locator("#canvas")
         await page.fill("#key", FAKE_KEY)
         await page.click("#start")
         if await page.input_value("#key"):
             failures.append("key field was not cleared")
+        if await page.is_visible("#login"):
+            failures.append("login dialog did not close")
         await page.wait_for_selector(".msg.hint", timeout=30_000)
+        before = Image.open(io.BytesIO(await canvas.screenshot()))
         # Real key presses, not fill(): the game must not swallow typing in the chat box.
         await page.click("#message")
         await page.keyboard.type("move right 3x")
@@ -149,6 +236,8 @@ async def main(url: str, shot: str | None) -> int:
         after = Image.open(io.BytesIO(await canvas.screenshot()))
         if shot:
             await page.screenshot(path=shot)
+
+        await check_practice(page, failures, shot)
 
         stored = await page.evaluate(
             "() => JSON.stringify(localStorage) + JSON.stringify(sessionStorage) + document.cookie"

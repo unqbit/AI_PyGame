@@ -3,7 +3,9 @@
 In the browser (pygbag), the chat panel lives in the web page and talks to us
 through window.aipg. Every value crosses that boundary as ASCII-only JSON, so
 non-ASCII text (Korean, emoji) survives whatever string conversion the runtime does.
-On a desktop there is no chat panel, so only the map is shown.
+The page also has the practice pad (experimental), with a memory tab and a
+stage tab; game/practice.py runs it. On a desktop there is no page, so only
+the map is shown.
 The loop awaits asyncio.sleep(0) every frame so the browser gets control back.
 """
 
@@ -17,6 +19,7 @@ import pygame
 from aipygame.providers import anthropic
 from aipygame.session import Session
 from aipygame.world import Position, World
+from practice import Practice
 
 CELL = 40
 GRID_W, GRID_H = 12, 10
@@ -71,6 +74,25 @@ class ChatPanel:
 
     def take_response(self) -> dict | None:
         return from_page(self.page.takeResponse())
+
+
+class PracticePanel:
+    """The web page's practice pad tabs. Values cross the boundary as ASCII-only JSON."""
+
+    def __init__(self):
+        import platform  # pygbag's platform module exposes the page as platform.window
+
+        self.page = platform.window.aipg
+
+    def view(self) -> str:
+        """Which tab the page shows: "map", "memory" or "stage"."""
+        return from_page(self.page.view())
+
+    def take_command(self) -> dict | None:
+        return from_page(self.page.takePracticeCommand())
+
+    def show(self, state: dict) -> None:
+        self.page.showPractice(to_page(state))
 
 
 class Game:
@@ -142,7 +164,11 @@ async def main() -> None:
     screen = pygame.display.set_mode((GRID_W * CELL + 1, GRID_H * CELL + 1))
     clock = pygame.time.Clock()
     world = World(GRID_W, GRID_H, Position(GRID_W // 2, GRID_H // 2))
-    game = Game(world, ChatPanel()) if sys.platform == "emscripten" else None
+    game = None
+    practice = None
+    if sys.platform == "emscripten":
+        game = Game(world, ChatPanel())
+        practice = Practice(PracticePanel())
 
     # Where the character is drawn. It glides toward the real position.
     shown = pygame.Vector2(world.character.x, world.character.y)
@@ -156,7 +182,13 @@ async def main() -> None:
             game.update()
         target = pygame.Vector2(world.character.x, world.character.y)
         shown.move_towards_ip(target, 0.25)
-        draw(screen, world, shown)
+        if practice:
+            practice.update()
+            practice.step()
+        if practice and practice.panel.view() == "stage":
+            practice.draw(screen)
+        else:
+            draw(screen, world, shown)
         pygame.display.flip()
         clock.tick(30)
         await asyncio.sleep(0)
