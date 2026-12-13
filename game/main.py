@@ -1,8 +1,8 @@
 """Game entry point: draws the screen and connects the chat panel to the AI session.
 
 In the browser (pygbag), the page runs the practice area (experimental): the AI
-works on a small memory through the chat, and the page draws the memory and the
-algorithm as HTML (game/practice.py). The canvas is hidden there. The chat panel
+works on a small memory through the chat, and the page draws the memory board
+and the logic (game/practice.py). The canvas is hidden there. The chat panel
 lives in the web page and talks to us through window.aipg. Every value crosses
 that boundary as ASCII-only JSON, so non-ASCII text (Korean, emoji) survives
 whatever string conversion the runtime does.
@@ -99,20 +99,29 @@ class Game:
         self.practice = practice
         self.panel = panel
         self.session = None
+        self.chosen = None  # provider and model from the login dialog
         self.waiting = False
         panel.offer(OFFER)
 
+    def new_session(self) -> None:
+        """Start a new conversation about the level on screen."""
+        adapter = ADAPTERS[self.chosen["provider"]]
+        self.session = MemorySession(self.practice.level, adapter, model=self.chosen["model"])
+
     def update(self) -> None:
         if self.session is None:
-            chosen = self.panel.settings()
-            if chosen:
-                adapter = ADAPTERS[chosen["provider"]]
-                session = MemorySession(self.practice.level, adapter, model=chosen["model"])
-                self.session = session
+            self.chosen = self.panel.settings()
+            if self.chosen:
+                self.new_session()
                 self.panel.say(
                     "hint", "준비됐어요. AI에게 커서를 부르고 칸을 채워 달라고 해 보세요."
                 )
             return
+
+        # A new level gets a new conversation, so the AI does not mix up levels.
+        if not self.waiting and self.session.level is not self.practice.level:
+            self.new_session()
+            self.panel.say("system", "판이 바뀌어서 대화를 새로 시작해요.")
 
         if self.waiting:
             result = self.panel.take_response()

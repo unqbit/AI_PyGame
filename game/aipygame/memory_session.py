@@ -4,7 +4,7 @@ It works like session.Session, but the AI's tools read and write the memory
 instead of moving a character on the map.
 """
 
-from aipygame.memory_ai import TOOLS, run_memory_tool, system_prompt
+from aipygame.memory_ai import run_memory_tool, system_prompt, tools_for
 from aipygame.session import Step
 
 # Stop a runaway tool loop if the AI keeps calling tools.
@@ -14,7 +14,7 @@ MAX_ROUNDS = 16
 class MemorySession:
     def __init__(self, level: dict, adapter_class, **adapter_options):
         self.level = level
-        self.adapter = adapter_class(system_prompt(), TOOLS, **adapter_options)
+        self.adapter = adapter_class(system_prompt(level), tools_for(level), **adapter_options)
         self.rounds = 0
 
     def player_says(self, text: str) -> dict:

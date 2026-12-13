@@ -1,46 +1,57 @@
 """Practice area (experimental): what the AI may do to the memory, and running its tool calls.
 
 The AI changes the level only through these tools, and each call goes through
-the checks in memory_level. Anything outside the rules is refused with an error
+the checks in memory_rules. Anything outside the rules is refused with an error
 the AI can read and correct. The cursor is also how the AI reads the memory:
-every cursor result says what the cells under it hold and whether they can be written.
+every cursor result says what the cells under it hold, whether they can be
+written and, on a level with links, where each one links to.
 """
 
-from aipygame import memory_level
-from aipygame.memory_level import ALGORITHM, GOAL, MEMORY_SIZE, RESULT, WRITABLE, hex_address
+from aipygame import memory_rules
+from aipygame.memory_rules import has_links, hex_address
 from aipygame.rules import ToolSpec
 from aipygame.turns import ToolCall, ToolResult
 
 
-def algorithm_for_ai() -> str:
+def logic_for_ai(level: dict) -> str:
     lines = []
-    for number, step in enumerate(ALGORITHM, start=1):
+    for number, step in enumerate(level["data"]["logic"], start=1):
         lines.append(f"{number} {step['text']}")
     return "\n".join(lines)
 
 
-def system_prompt() -> str:
-    """Instructions the AI reads before every conversation."""
+def links_for_ai(level: dict) -> str:
+    if not has_links(level):
+        return "This level has no links."
+    return """\
+Each cell may link to one other cell (from -> to). The player sees the link target
+in a strip at the bottom of each cell. connect links a cell, disconnect removes its link."""
+
+
+def system_prompt(level: dict) -> str:
+    """Instructions the AI reads before every conversation on this level."""
+    data = level["data"]
+    last = hex_address(data["size"] - 1)
     return f"""\
 You work on a tiny memory in a learning game, only by calling tools.
-The memory is one row of {MEMORY_SIZE} cells. Addresses are hexadecimal, 0 to F
-(in tool arguments, write them as numbers 0 to {MEMORY_SIZE - 1}).
-Some cells can be written; the others are read only. Cell F is the result cell.
+The level is "{data["name"]}". The memory has {data["size"]} cells, addresses 00 to {last}
+in hexadecimal. In tool arguments, write addresses as 2-digit hex strings like "0F".
+Some cells can be written; the others are read only. Cell {hex_address(data["result"])}
+is the result cell.
+{links_for_ai(level)}
 
-The level runs this fixed algorithm (in Korean) when the player presses 시작 (start).
-You cannot change it:
-{algorithm_for_ai()}
-[커서] means the cell under the cursor. An empty cell is garbage: adding it breaks the sum.
-The goal is F = {GOAL}.
+The level runs this fixed logic (in Korean) when the player presses 시작 (start).
+One line run is one tick. You cannot change the logic:
+{logic_for_ai(level)}
+"커서 칸" means the cell under the cursor. An empty cell is garbage: adding it breaks the sum.
+The wanted result is {hex_address(data["result"])} = {data["goal"]}.
 
 You cannot see the memory. The player can.
 - call_cursor shows the cursor at an address with a size (how many cells it covers).
 - move_cursor, next_cell and resize_cursor move or resize it.
-- Every cursor result tells you the value of each cell under it and whether it can be written,
-  so the cursor is how you read the memory.
-- write_value writes into every cell under the cursor; erase_cell empties them.
+- Every cursor result tells you each cell under it, so the cursor is how you read the memory.
+- write_value writes into every cell under the cursor; erase_value empties them.
   Both are refused if any cell under the cursor is read only.
-- predict_result is optional: say what you expect in F after 시작.
 - Only the player can press 시작.
 
 Rules:
@@ -61,11 +72,11 @@ def arguments(properties: dict) -> dict:
     }
 
 
-ADDRESS = {"type": "integer", "description": f"Cell address, 0 to {MEMORY_SIZE - 1} (hex 0 to F)."}
+ADDRESS = {"type": "string", "description": 'Cell address as 2-digit hex, like "0F".'}
 SIZE = {"type": "integer", "description": "How many cells the cursor covers, 1 or more."}
 VALUE = {"type": "string", "description": "A number 0 to 99, or one letter."}
 
-TOOLS = (
+CURSOR_TOOLS = (
     ToolSpec(
         "call_cursor",
         "Show the cursor at an address, covering `size` cells, and read them.",
@@ -76,7 +87,7 @@ TOOLS = (
     ),
     ToolSpec(
         "next_cell",
-        "Move the cursor this many cells right (negative: left) and read.",
+        "Move the cursor this many cells on (negative: back) and read.",
         arguments({"count": {"type": "integer", "description": "How many cells to move."}}),
     ),
     ToolSpec(
@@ -87,13 +98,24 @@ TOOLS = (
         "Write a value into every cell under the cursor.",
         arguments({"value": VALUE}),
     ),
-    ToolSpec("erase_cell", "Empty every cell under the cursor.", arguments({})),
-    ToolSpec(
-        "predict_result",
-        "Optional: say what you expect in cell F after the algorithm runs.",
-        arguments({"value": {"type": "string", "description": 'A number, or "?" for garbage.'}}),
-    ),
+    ToolSpec("erase_value", "Empty every cell under the cursor.", arguments({})),
 )
+
+LINK_TOOLS = (
+    ToolSpec(
+        "connect",
+        "Link cell `start` to cell `end`. It replaces the old link of `start`.",
+        arguments({"start": ADDRESS, "end": ADDRESS}),
+    ),
+    ToolSpec("disconnect", "Remove the link going out of `start`.", arguments({"start": ADDRESS})),
+)
+
+
+def tools_for(level: dict) -> tuple:
+    """The AI's tools on this level. Link tools only where the level has links."""
+    if has_links(level):
+        return CURSOR_TOOLS + LINK_TOOLS
+    return CURSOR_TOOLS
 
 
 def whole_number(args: dict, name: str) -> int:
@@ -107,17 +129,23 @@ def whole_number(args: dict, name: str) -> int:
 def describe_cell(level: dict, address: int) -> str:
     value = level["cells"][address]
     shown = "빈 칸(가비지)" if value is None else str(value)
-    if address in WRITABLE:
+    if address in level["data"]["writable"]:
         kind = "쓸 수 있음"
-    elif address == RESULT:
+    elif address == level["data"]["result"]:
         kind = "결과 칸, 읽기만"
     else:
         kind = "읽기만"
-    return f"{hex_address(address)}: {shown}, {kind}"
+    text = f"{hex_address(address)}: {shown}, {kind}"
+    if has_links(level):
+        if address in level["links"]:
+            text += f", 연결 → {hex_address(level['links'][address])}"
+        else:
+            text += ", 연결 없음"
+    return text
 
 
 def read_text(level: dict) -> str:
-    cells = memory_level.cursor_cells(level)
+    cells = memory_rules.cursor_cells(level)
     where = hex_address(cells[0])
     if len(cells) > 1:
         where += "~" + hex_address(cells[-1])
@@ -130,29 +158,36 @@ def read_text(level: dict) -> str:
 def use_tool(level: dict, call: ToolCall) -> str:
     """Apply one tool call to the level and say what happened. Refusals raise ValueError."""
     args = call.arguments
+    if call.name not in [tool.name for tool in tools_for(level)]:
+        raise ValueError(f"이 판에서 쓸 수 없는 도구예요: {call.name}")
     if call.name == "call_cursor":
-        memory_level.call_cursor(level, whole_number(args, "address"), whole_number(args, "size"))
+        address = memory_rules.parse_address(level, args.get("address", ""))
+        memory_rules.call_cursor(level, address, whole_number(args, "size"))
         return read_text(level)
     if call.name == "move_cursor":
-        memory_level.move_cursor(level, whole_number(args, "address"))
+        memory_rules.move_cursor(level, memory_rules.parse_address(level, args.get("address", "")))
         return read_text(level)
     if call.name == "next_cell":
-        memory_level.next_cell(level, whole_number(args, "count"))
+        memory_rules.next_cell(level, whole_number(args, "count"))
         return read_text(level)
     if call.name == "resize_cursor":
-        memory_level.resize_cursor(level, whole_number(args, "size"))
+        memory_rules.resize_cursor(level, whole_number(args, "size"))
         return read_text(level)
     if call.name == "write_value":
-        memory_level.write(level, memory_level.parse_value(args.get("value", "")))
+        memory_rules.write(level, memory_rules.parse_value(args.get("value", "")))
         return "썼어요. " + read_text(level)
-    if call.name == "erase_cell":
-        memory_level.erase(level)
+    if call.name == "erase_value":
+        memory_rules.erase(level)
         return "지웠어요. " + read_text(level)
-    if call.name == "predict_result":
-        text = str(args.get("value", "")).strip()
-        level["prediction"] = text if text == "?" else memory_level.parse_value(text)
-        return "예측을 적어 뒀어요. 플레이어가 시작을 누르면 확인돼요."
-    raise ValueError(f"모르는 도구예요: {call.name}")
+    if call.name == "connect":
+        start = memory_rules.parse_address(level, args.get("start", ""))
+        end = memory_rules.parse_address(level, args.get("end", ""))
+        memory_rules.connect(level, start, end)
+        return f"{hex_address(start)} → {hex_address(end)}로 이었어요."
+    # The only tool left is disconnect.
+    start = memory_rules.parse_address(level, args.get("start", ""))
+    memory_rules.disconnect(level, start)
+    return f"{hex_address(start)}에서 나가는 연결을 끊었어요."
 
 
 def run_memory_tool(level: dict, call: ToolCall) -> ToolResult:

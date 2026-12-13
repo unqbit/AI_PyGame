@@ -6,12 +6,10 @@
 
 | 파일 | 하는 일 |
 | :--- | :--- |
-| `web/template.html` | pygbag이 `index.html`로 바꾸는 틀. 처음에는 가운데 로그인 창(`<dialog>`)에서 제공사, 모델, 키를 받는다. `키 없이 보기`로 키 없이 들어갈 수도 있다. 왼쪽은 알고리즘 보드와 `시작` 버튼, 가운데는 16진수 머리글이 붙은 메모리 한 줄과 결과 한 줄, 가운데 아래는 대화창이다. 화면 글은 한국어다([D44](ARCHITECTURE.md)). 이 페이지에서 게임 캔버스는 숨겨 둔다 |
-| `web/src/bridge.js` | 로그인 창과 대화창을 다루고, 공식 SDK로 AI에 요청을 보낸다. 연습장의 메모리, 칸 바깥을 감싸는 커서 네모, 알고리즘 줄을 Python이 보낸 대로 HTML로 그린다. esbuild가 SDK와 함께 `bridge.js` 한 파일로 묶는다 |
+| `web/template.html` | pygbag이 `index.html`로 바꾸는 틀. 처음에는 가운데 로그인 창(`<dialog>`)에서 제공사, 모델, 키를 받는다. `키 없이 보기`로 키 없이 들어갈 수도 있다. 왼쪽은 판 고르기, 로직 목록, 원하는 결과, 틱, `시작`, 결과 한 줄이고, 가운데는 SVG 메모리 판과 키 없이 쓰는 작은 입력 칸, 가운데 아래는 대화창이다. 화면 글은 한국어다([D44](ARCHITECTURE.md)). 이 페이지에서 게임 캔버스는 숨겨 둔다 |
+| `web/src/bridge.js` | 로그인 창과 대화창을 다루고, 공식 SDK로 AI에 요청을 보낸다. 연습장의 메모리 판(SVG), 커서 네모, 다음 칸 점선, 로직 줄을 Python이 보낸 대로 그린다. esbuild가 SDK와 함께 `bridge.js` 한 파일로 묶는다 |
 | `game/main.py` | 매 프레임 대화창에서 메시지를 꺼내 세션에 넘기고, 받은 응답을 다시 세션에 넘긴다. 브라우저에서는 연습장의 `MemorySession`을 쓰고 캔버스에는 그리지 않는다 |
-| `game/practice.py` | 연습장(실험 중). 페이지의 `시작`과 키 없는 입력을 받아 레벨에 적용하고, 알고리즘을 한 줄씩(지금 줄, 커서, F 값) 페이지로 보낸다 |
-| `game/aipygame/memory_level.py` | 연습장의 규칙. "합 구하기" 레벨(처음 값, 쓸 수 있는 칸, 결과 칸, 목표, 알고리즘 다섯 줄), 범위가 있는 커서, 쓰기와 지우기, 알고리즘 실행과 판정 한 줄. pygame을 모른다 |
-| `game/aipygame/memory_ai.py`, `memory_session.py` | 연습장의 AI 쪽. 시스템 프롬프트(영어, 알고리즘 줄은 한국어 그대로), 도구 7개(`call_cursor`, `move_cursor`, `next_cell`, `resize_cursor`, `write_value`, `erase_cell`, `predict_result`)와 인자 검사, 대화 차례(한 차례 도구 왕복 상한 16번). 도구 결과는 한국어로 칸의 값과 쓸 수 있는지를 알려 준다 |
+| `game/practice.py`, `game/aipygame/memory_*.py` | 연습장(실험 중). 판 데이터, 규칙, AI 함수, 대화 차례. 구조는 [연습장 구조](PRACTICE.md)에 있다 |
 | `game/aipygame/session.py` | 한 판의 대화. 요청 본문을 만들고 응답을 읽어 이동 도구를 실행한다 |
 | `game/aipygame/rules.py` | AI에게 주는 시스템 프롬프트와 이동 도구 정의 |
 | `game/aipygame/turns.py` | 제공사와 무관한 응답 모양, 이동 도구 인자 검사와 실행 |
@@ -30,10 +28,10 @@ Python은 `platform.window.aipg`로 `bridge.js`의 함수를 부른다. 오가�
 | `request(json)` | Python → 페이지 | 요청 본문을 받아 SDK로 보낸다 |
 | `takeResponse()` | 페이지 → Python | `{ok, message}` 또는 `{ok: false, error}`, 아직이면 `null` |
 | `say(json)`, `setBusy(json)` | Python → 페이지 | `{speaker, text}`로 대화창에 한 줄을 더하고, `true`/`false`로 응답을 기다리는 동안 입력을 막는다. `speaker`는 `ai`, `system`, `hint`다. `hint`는 시작 안내라 플레이어가 메시지를 보내면 지워진다 |
-| `takePracticeCommand()` | 페이지 → Python | `시작`을 누르면 `{do: "start"}`, 키 없는 모드에서 흰 칸에 치면 `{do: "set", address, text}`, 없으면 `null`. 실행을 보여 주는 동안에는 꺼내지 않는다 |
-| `showPractice(json)` | Python → 페이지 | `{cells, writable, result, goal, algorithm, line, cursor, prediction, message, playing}`. `cursor`는 `{address, size}`나 `null`이다. 페이지는 받은 대로 그리기만 한다. 알고리즘 줄과 안내 글은 한국어라 이 경계를 ASCII JSON으로 넘는다 |
+| `takePracticeCommand()` | 페이지 → Python | `{do: "start"}`(시작), `{do: "level", index}`(판 고르기), 키 없이 보기의 `{do: "write", address, text}`, `{do: "connect", start, end}`, `{do: "disconnect", start}` 가운데 하나, 없으면 `null`. 주소는 16진수 글자 그대로 온다. 시작을 보여 주는 동안에는 꺼내지 않는다 |
+| `showPractice(json)` | Python → 페이지 | `{levels, index, cells, writable, result, goal, links, has_links, logic, cursor, line, next, ticks, message, playing}`(`Practice.show`). `links`는 `[출발, 도착]` 쌍의 목록, `cursor`는 `{address, size}`나 `null`, `next`는 다음 칸 주소나 `null`이다. 페이지는 받은 대로 그리기만 한다. 판 이름과 로직 문장은 한국어라 이 경계를 ASCII JSON으로 넘는다 |
 
-한 차례의 흐름은 [대화 한 차례](diagrams/chat-turn.md)에 그렸다. 페이지는 지금 연습장(실험 중)을 돌려, AI가 부르는 것은 메모리 커서·쓰기 도구이고 `memory_ai.run_memory_tool`이 `memory_level`의 규칙으로 검사한 뒤에만 메모리를 바꾼다. 맵 게임(데스크톱, 노트북)에서는 AI가 이동 도구를 부르면 `turns.run_tool`이 방향과 칸 수를 규칙으로 검사한 뒤에만 캐릭터를 옮기고, 결과를 다시 AI에게 보낸다. AI가 도구를 그만 부르면 그 차례가 끝난다. 한 차례에 8번을 넘으면 멈춘다. 대화창에는 차례를 끝내는 응답의 글만 보인다. 도구를 부르는 응답에 함께 온 글은 AI의 작업 메모라 보이지 않고, 대화 기록에는 남아 AI에게 그대로 다시 간다. 시스템 프롬프트도 도구를 부르기 전과 사이에는 글을 쓰지 말고, 끝난 뒤 플레이어의 마지막 메시지와 같은 언어로 한 번만 답하라고 한다(`aipygame/rules.py`). 실제 모델이 도구를 부르며 영어 메모를 함께 써서 한국어 대화에 영어 말풍선이 하나 더 나온 일이 있었다(사용자 보고).
+한 차례의 흐름은 [대화 한 차례](diagrams/chat-turn.md)에 그렸다. 페이지는 지금 연습장(실험 중)을 돌려, AI가 부르는 것은 [AI 함수](PRACTICE.md#ai-함수)이고 `memory_ai.run_memory_tool`이 `memory_rules`의 규칙으로 검사한 뒤에만 메모리를 바꾼다. 맵 게임(데스크톱, 노트북)에서는 AI가 이동 도구를 부르면 `turns.run_tool`이 방향과 칸 수를 규칙으로 검사한 뒤에만 캐릭터를 옮기고, 결과를 다시 AI에게 보낸다. AI가 도구를 그만 부르면 그 차례가 끝난다. 한 차례에 8번을 넘으면 멈춘다. 대화창에는 차례를 끝내는 응답의 글만 보인다. 도구를 부르는 응답에 함께 온 글은 AI의 작업 메모라 보이지 않고, 대화 기록에는 남아 AI에게 그대로 다시 간다. 시스템 프롬프트도 도구를 부르기 전과 사이에는 글을 쓰지 말고, 끝난 뒤 플레이어의 마지막 메시지와 같은 언어로 한 번만 답하라고 한다(`aipygame/rules.py`). 실제 모델이 도구를 부르며 영어 메모를 함께 써서 한국어 대화에 영어 말풍선이 하나 더 나온 일이 있었다(사용자 보고).
 
 ## 키를 지키는 방식
 
@@ -44,7 +42,13 @@ Python은 `platform.window.aipg`로 `bridge.js`의 함수를 부른다. 오가�
 - CSP에 `'unsafe-eval'`이 들어 있다. pygame의 WebAssembly 모듈을 이을 때 Emscripten이 문자열 eval을 쓰기 때문이다. 빼면 pygame이 불러지지 않는다 (2026-12-10).
 - 페이지는 HTTPS로만 내준다. 80 포트로 오면 HTTPS로 넘긴다. nginx는 요청 로그를 남기지 않는다(`access_log off`).
 
-이 성질들은 `tools/check_web.py`가 헤드리스 Chromium과 가짜 AI 응답으로 확인한다. 페이지가 우리 서버와 AI 제공사 말고 다른 곳에 요청하지 않는 것, 키가 저장소·쿠키·다른 요청에 나타나지 않는 것, AI의 답이 보이는 것까지다 (2026-12-10). 로그인 창이 들어가기 전까지 닫히지 않는 것, 메모리 한 줄과 16진수 머리글과 알고리즘 줄이 레벨대로 보이는 것, 가짜 AI의 도구 호출로 커서 네모가 칸 바깥에 나타나고 쓸 수 있는 칸이 채워지는 것, 읽기만 하는 칸이 낀 쓰기가 거절되는 것, `시작`이 줄을 강조하며 F를 3, 8, 14, 18, 20으로 쌓아 통과 판정을 내는 것, 키 없는 탭에서 빈 칸이면 `?`로 실패하고 6을 넣으면 통과하며 AI 요청이 없는 것도 확인한다 (2026-12-13).
+이 성질들은 `tools/check_web.py`가 헤드리스 Chromium과 가짜 AI 응답으로 확인한다. 페이지가 우리 서버와 AI 제공사 말고 다른 곳에 요청하지 않는 것, 키가 저장소·쿠키·다른 요청에 나타나지 않는 것, AI의 답이 보이는 것까지다 (2026-12-10). 로그인 창이 들어가기 전까지 닫히지 않는 것도 확인한다. 연습장은 이렇게 확인한다 (2026-12-13).
+
+- 1판의 SVG 판에 칸 값, 머리글 0~F, 줄 주소 00, 칸 모양, 로직 문장이 판대로 보이고 띠와 원하는 결과는 메모리에 그려지지 않는다.
+- 가짜 AI의 도구 호출로 커서 네모가 칸 바깥에 나타나고 02가 채워지며, 읽기만 하는 칸이 낀 쓰기는 거절된다.
+- `시작`이 줄을 강조하고 다음 칸을 점선으로 보이며 0F를 3, 8, 14, 18, 20으로 쌓아 17틱에 통과한다.
+- 2판을 고르면 대화를 새로 시작하고 연결 도구를 주며, 줄 주소 00과 10, 다음 주소 띠가 보이고, AI가 15를 1C에 이으면 23으로 통과한다.
+- 키 없는 탭에서 두 판 모두 작은 입력 칸으로 쓰기, 잇기, 끊기가 되고 AI 요청이 없다.
 
 ## 글자 인코딩
 

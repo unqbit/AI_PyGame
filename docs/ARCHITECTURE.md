@@ -41,7 +41,7 @@ AI_PyGame/
 │   └── ci.yml              push·PR마다 린트, 테스트, 웹 빌드, 브라우저 검사
 ├── game/                   pygbag이 통째로 묶는 폴더
 │   ├── main.py             입구. 브라우저에서는 연습장을 돌리고 데스크톱에서는 맵을 그린다. 대화창을 세션에 잇는다
-│   ├── practice.py         연습장(실험 중). 페이지와 레벨을 잇고 알고리즘을 한 줄씩 보여 준다
+│   ├── practice.py         연습장(실험 중). 페이지와 판을 잇고 시작을 한 틱씩 보여 준다
 │   ├── favicon.png
 │   └── aipygame/
 │       ├── __init__.py
@@ -49,14 +49,15 @@ AI_PyGame/
 │       ├── rules.py        시스템 프롬프트, 이동 도구 정의
 │       ├── turns.py        제공사와 무관한 응답 모양, 도구 검사·실행
 │       ├── session.py      한 판의 대화 차례
-│       ├── memory_level.py 연습장(실험 중)의 "합 구하기" 레벨, 커서, 쓰기, 알고리즘 실행
-│       ├── memory_ai.py    연습장(실험 중)의 AI 프롬프트, 메모리 도구와 검사
+│       ├── memory_levels.py 연습장(실험 중)의 판 데이터
+│       ├── memory_rules.py 연습장(실험 중)의 규칙. 커서, 쓰기, 연결, 시작과 판정
+│       ├── memory_ai.py    연습장(실험 중)의 AI 함수와 프롬프트
 │       ├── memory_session.py 연습장(실험 중)의 대화 차례
 │       └── providers/
 │           ├── __init__.py
 │           └── anthropic.py  Messages API 요청·응답 어댑터
 ├── web/
-│   ├── template.html       pygbag 페이지 틀. 로그인 창, 알고리즘 보드와 시작, 메모리, 대화창
+│   ├── template.html       pygbag 페이지 틀. 로그인 창, 로직 목록과 시작, 메모리 판, 대화창
 │   ├── src/bridge.js       로그인 창, 대화창, 키, 공식 SDK로 전송, 연습장 화면
 │   ├── package.json        SDK와 esbuild 판
 │   ├── package-lock.json
@@ -80,7 +81,7 @@ AI_PyGame/
 ├── tests/
 │   ├── test_world.py
 │   ├── test_session.py
-│   ├── test_memory_level.py
+│   ├── test_memory_rules.py
 │   ├── test_memory_ai.py
 │   └── test_notebooks.py   노트북마다 코드 칸을 처음부터 끝까지 돌린다
 └── docs/
@@ -90,6 +91,7 @@ AI_PyGame/
     ├── TOOLS.md            Mermaid와 graphify 쓰는 법
     ├── STUDY.md            공부 순서, 노트북 목록, Colab 쓰는 법
     ├── PLAY.md             게임 접속, 키 넣기, 조작법
+    ├── PRACTICE.md         연습장(실험 중)의 구조: 판, 칸, 커서, 연결, AI 함수, 시작과 틱
     ├── GAME_DESIGN.md      게임 방향 설계: 스테이지, 질문과 행동, 판정, 보안
     └── diagrams/
         ├── README.md       흐름 그림 목록

@@ -1,6 +1,6 @@
 # 대화 한 차례
 
-플레이어의 메시지 하나가 AI의 도구 호출이 되어 게임을 바꾸고 답으로 돌아오기까지를 따라간다. 페이지는 지금 연습장(실험 중)을 돌려 세션은 `MemorySession`, 도구는 메모리 커서와 쓰기, 검사는 `run_memory_tool`, 한 차례 상한은 16번이다. 맵 게임의 `Session`은 이동 도구, `run_tool`, 8번이고 흐름은 같다. 따라간 코드는 `web/src/bridge.js`, `game/main.py`의 `Game.update`, `game/aipygame/memory_session.py`, `game/aipygame/memory_ai.py`이고, 경계는 [WEB](../WEB.md), 결정은 [D8, D9, D15](../ARCHITECTURE.md#결정-기록)다.
+플레이어의 메시지 하나가 AI의 도구 호출이 되어 게임을 바꾸고 답으로 돌아오기까지를 따라간다. 페이지는 지금 연습장(실험 중)을 돌려 세션은 `MemorySession`, 도구는 그 판의 [AI 함수](../PRACTICE.md#ai-함수), 검사는 `run_memory_tool`, 한 차례 상한은 16번이다. 판이 바뀌면 `Game`이 `MemorySession`을 새로 만든다. 맵 게임의 `Session`은 이동 도구, `run_tool`, 8번이고 흐름은 같다. 따라간 코드는 `web/src/bridge.js`, `game/main.py`의 `Game.update`, `game/aipygame/memory_session.py`, `game/aipygame/memory_ai.py`이고, 경계는 [WEB](../WEB.md), 결정은 [D8, D9, D15](../ARCHITECTURE.md#결정-기록)다.
 
 ## 누가 누구를 부르는가
 
@@ -14,7 +14,7 @@ sequenceDiagram
 
     P->>B: 메시지 입력
     G->>B: takePlayerMessage()
-    B-->>G: JSON "2번 칸에 6을 써 줘"
+    B-->>G: JSON "02에 6을 써 줘"
     G->>S: player_says(text)
     S-->>G: 요청 본문(프롬프트, 도구)
     G->>B: request(json)

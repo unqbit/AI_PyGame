@@ -1,5 +1,5 @@
 // Browser side of the game: the login dialog, the chat panel, sending requests to
-// the AI provider, and the practice area's memory view (experimental).
+// the AI provider, and the practice area's memory board (experimental).
 //
 // Python (running in WebAssembly) builds every request body and reads every
 // response. This file only moves strings between Python, the page and the
@@ -81,100 +81,146 @@ function send(event) {
 }
 
 // ---- Practice area (experimental) ----
-// Python owns the memory and runs the algorithm. This code draws what Python
-// sends: the hex header, the 16 cells, the cursor box and the algorithm lines.
+// Python owns the level and runs the logic. This code only draws what Python
+// sends: the memory board as one SVG grid, the cursor, the logic lines.
 
-function makeCell(address, state) {
-  const cell = document.createElement("div");
-  cell.className = "cell";
-  if (state.writable.includes(address)) {
-    cell.classList.add("writable");
-    const box = document.createElement("input");
-    box.maxLength = 2;
-    box.readOnly = true;
-    box.setAttribute("aria-label", `${address.toString(16).toUpperCase()}번 칸`);
-    box.oninput = () => practiceCommands.push({ do: "set", address, text: box.value });
-    cell.append(box);
-  } else if (address === state.result) {
-    cell.classList.add("result");
-  }
-  return cell;
+const SVG = "http://www.w3.org/2000/svg";
+const CELL = 52; // width and height of one cell
+const STRIP = 16; // height of the strip at the bottom of a cell, for the next address
+const HEAD = 22; // room for the 0~F header above the grid
+const LABEL = 34; // room for the row addresses (00, 10, ...) left of the grid
+const PER_ROW = 16;
+const GAP = 5; // how far the cursor box stays outside the cells
+
+let noKey = false;
+let levelsListed = false;
+
+const hex = (number) => number.toString(16).toUpperCase().padStart(2, "0");
+
+function svg(name, attributes, text) {
+  const element = document.createElementNS(SVG, name);
+  for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+  if (text !== undefined) element.textContent = text;
+  return element;
 }
 
-function buildRow(state) {
-  const row = $("row");
-  for (let address = 0; address < state.cells.length; address++) {
-    const head = document.createElement("div");
-    head.className = "head";
-    head.textContent = address.toString(16).toUpperCase();
-    head.style.gridRow = "1";
-    row.append(head);
-  }
-  for (let address = 0; address < state.cells.length; address++) {
-    const cell = makeCell(address, state);
-    cell.style.gridRow = "2";
-    row.append(cell);
-  }
+// Top-left corner of a cell on the board.
+function corner(address) {
+  return { x: LABEL + (address % PER_ROW) * CELL, y: HEAD + Math.floor(address / PER_ROW) * CELL };
 }
 
-function showValue(cell, address, state) {
+// The one function that draws a cell: its box, its value in the middle and,
+// on a level with links, a strip at the bottom with the address it links to.
+function drawCell(address, state, links) {
+  const { x, y } = corner(address);
+  const group = svg("g", { class: "cell", "data-address": hex(address) });
+  if (state.writable.includes(address)) group.classList.add("writable");
+  if (address === state.result) group.classList.add("result");
+  group.append(svg("rect", { class: "box", x, y, width: CELL, height: CELL }));
   const value = state.cells[address];
-  const box = cell.querySelector("input");
-  if (box) {
-    // Do not overwrite what the player is typing.
-    if (document.activeElement !== box) box.value = value === null ? "" : value;
-  } else if (address === state.result && value === null) {
-    cell.textContent = state.goal; // the goal, shown faintly until the algorithm runs
-    cell.classList.add("goal");
-  } else {
-    cell.textContent = value === null ? "" : value;
-    cell.classList.remove("goal");
+  const middle = state.has_links ? y + (CELL - STRIP) / 2 : y + CELL / 2;
+  group.append(
+    svg(
+      "text",
+      { class: "value", x: x + CELL / 2, y: middle, "text-anchor": "middle", "dominant-baseline": "central" },
+      value === null ? "" : String(value),
+    ),
+  );
+  if (state.has_links) {
+    const top = y + CELL - STRIP;
+    group.append(svg("line", { class: "strip", x1: x, y1: top, x2: x + CELL, y2: top }));
+    const target = links.has(address) ? hex(links.get(address)) : "";
+    group.append(
+      svg(
+        "text",
+        { class: "head next", x: x + CELL / 2, y: top + STRIP / 2, "text-anchor": "middle", "dominant-baseline": "central" },
+        target,
+      ),
+    );
   }
+  return group;
 }
 
-// The cursor is a box drawn around the outside of the cells it covers.
-function placeCursor(cells, cursor) {
-  const box = $("cursor");
-  box.hidden = cursor === null;
-  if (box.hidden) return;
-  const first = cells[cursor.address];
-  const last = cells[cursor.address + cursor.size - 1];
-  const gap = 5;
-  box.style.left = `${first.offsetLeft - gap}px`;
-  box.style.top = `${first.offsetTop - gap}px`;
-  box.style.width = `${last.offsetLeft + last.offsetWidth - first.offsetLeft + 2 * gap}px`;
-  box.style.height = `${first.offsetHeight + 2 * gap}px`;
+// A box around the outside of `size` cells from `address`, on one row.
+function outline(id, address, size) {
+  const { x, y } = corner(address);
+  return svg("rect", { id, x: x - GAP, y: y - GAP, width: size * CELL + 2 * GAP, height: CELL + 2 * GAP });
+}
+
+function drawMemory(state) {
+  const board = $("memory");
+  const rows = Math.ceil(state.cells.length / PER_ROW);
+  const width = LABEL + PER_ROW * CELL + GAP;
+  const height = HEAD + rows * CELL + GAP;
+  board.setAttribute("width", width);
+  board.setAttribute("height", height);
+  board.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  const parts = [];
+  for (let column = 0; column < PER_ROW; column++) {
+    const x = LABEL + column * CELL + CELL / 2;
+    parts.push(svg("text", { class: "head", x, y: HEAD / 2, "text-anchor": "middle", "dominant-baseline": "central" }, column.toString(16).toUpperCase()));
+  }
+  for (let row = 0; row < rows; row++) {
+    const y = HEAD + row * CELL + CELL / 2;
+    parts.push(svg("text", { class: "head", x: LABEL - 8, y, "text-anchor": "end", "dominant-baseline": "central" }, hex(row * PER_ROW)));
+  }
+  const links = new Map(state.links);
+  // Plain cells first, so their thin borders do not cover the thick ones drawn after.
+  const special = [...state.writable, state.result];
+  for (let address = 0; address < state.cells.length; address++) {
+    if (!special.includes(address)) parts.push(drawCell(address, state, links));
+  }
+  for (const address of special) parts.push(drawCell(address, state, links));
+  if (state.next !== null) parts.push(outline("next", state.next, 1));
+  if (state.cursor !== null) parts.push(outline("cursor", state.cursor.address, state.cursor.size));
+  board.replaceChildren(...parts);
+}
+
+function listLevels(state) {
+  if (levelsListed) return;
+  levelsListed = true;
+  $("level").replaceChildren(...state.levels.map((name, index) => new Option(name, index)));
+  $("level").onchange = () => practiceCommands.push({ do: "level", index: Number($("level").value) });
 }
 
 function renderPractice(state) {
-  if (!$("row").querySelector(".cell")) buildRow(state);
-  const cells = [...$("row").querySelectorAll(".cell")];
-  cells.forEach((cell, address) => showValue(cell, address, state));
-  placeCursor(cells, state.cursor);
-  $("algorithm").replaceChildren(
-    ...state.algorithm.map((text, line) => {
+  listLevels(state);
+  $("level").value = state.index;
+  $("level").disabled = state.playing;
+  drawMemory(state);
+  $("logic").replaceChildren(
+    ...state.logic.map((text, index) => {
       const item = document.createElement("li");
       const number = document.createElement("span");
-      number.textContent = line + 1;
+      number.textContent = index + 1;
       item.append(number, text);
-      if (line === state.line) item.className = "current";
+      if (index + 1 === state.line) item.className = "current";
       return item;
     }),
   );
-  $("prediction").textContent = state.prediction === null ? "" : `AI 예측: F = ${state.prediction}`;
+  $("goal").textContent = `원하는 결과: ${hex(state.result)} = ${state.goal}`;
+  $("ticks").textContent = `틱: ${state.ticks}`;
   $("result").textContent = state.message;
   $("start-run").disabled = state.playing;
+  $("hand").hidden = !noKey;
+  $("hand-links").hidden = !state.has_links;
 }
 
-// Without a key the AI is off, and the player types into the writable cells.
+// Without a key the AI is off, and the player changes the memory with the small form.
 function startWithoutKey() {
   $("login").close();
-  for (const box of $("row").querySelectorAll("input")) box.readOnly = false;
-  show("system", "키 없이 보기: AI는 꺼져 있어요. 흰 칸에 값을 직접 넣고 시작을 눌러 보세요.");
+  noKey = true;
+  $("hand").hidden = false;
+  show("system", "키 없이 보기: AI는 꺼져 있어요. 아래 칸에 직접 값을 쓰고 시작을 눌러 보세요.");
 }
 
 $("start-run").onclick = () => practiceCommands.push({ do: "start" });
 $("no-key").onclick = startWithoutKey;
+$("hand-write").onclick = () =>
+  practiceCommands.push({ do: "write", address: $("hand-address").value, text: $("hand-value").value });
+$("hand-connect").onclick = () =>
+  practiceCommands.push({ do: "connect", start: $("hand-start").value, end: $("hand-end").value });
+$("hand-disconnect").onclick = () => practiceCommands.push({ do: "disconnect", start: $("hand-start").value });
 
 // Called from Python. Arguments and return values are ASCII-only JSON strings
 // (or null), so nothing depends on how strings are converted at the boundary.
@@ -224,7 +270,7 @@ window.aipg = {
     const cmd = practiceCommands.shift();
     return cmd === undefined ? null : toPython(cmd);
   },
-  // {cells, writable, result, goal, algorithm, line, cursor, prediction, message, playing}
+  // The level on screen; the keys are listed in Practice.show (game/practice.py).
   showPractice(json) {
     renderPractice(JSON.parse(json));
   },
