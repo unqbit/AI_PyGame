@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-**AI_PyGame**(AI가 움직이는 Pygame 게임)는 격자 맵 위의 캐릭터를 플레이어의 말을 받은 AI만 움직이는, Python 학습용 웹 게임이다. 게임 규칙은 화면을 모르는 순수 Python에 두고, 플레이어의 AI API 키는 브라우저 밖으로 내보내지 않는다. 목표와 원칙은 [README](README.md)에 있다.
+**AI_PyGame**(AI가 움직이는 Pygame 게임)는 플레이어의 말을 받은 AI가 메모리 칸과 주소를 고치고, 판의 로직을 실행해 결과를 보는 Python 학습용 웹 게임이다. 게임 규칙은 화면을 모르는 순수 Python에 두고, 플레이어의 AI API 키는 브라우저 밖으로 내보내지 않는다. 목표와 원칙은 [README](README.md)에 있다.
 
 ## 맨 먼저 지킬 것 — 쉬운 코드
 
@@ -26,8 +26,8 @@
   | 도구 사용법 | docs/TOOLS.md |
   | 공부 순서, 노트북 목록과 Colab 배지, Colab 쓰는 법(계정, 열기, 사본, 런타임, API 키) | docs/STUDY.md |
   | 게임 접속, 플레이어의 API 키 넣기, 조작법, 대화창 안내 문구 | docs/PLAY.md |
-  | 게임 방향 설계(스테이지, 질문과 행동, 판정, 말풍선, 보안, 코드에 들어갈 자리) | docs/GAME_DESIGN.md |
-  | 연습장(실험 중)의 구조(판, 칸, 커서, 연결, 판 데이터, AI 함수, 시작과 틱) | docs/PRACTICE.md |
+  | 게임 설계 — 확정(메모리 방식, 스텝, 칸, 판정, 보안)과 아이디어를 나눠 적는다 | docs/GAME_DESIGN.md |
+  | 메모리 게임의 지금 코드 구조(판, 칸, 커서, 연결, 판 데이터, AI 함수, 실행)와 확정 설계와 다른 곳 | docs/PRACTICE.md |
   | 단계별 학습 내용 | notebooks/ |
   | 흐름 그림 | docs/diagrams/ |
 

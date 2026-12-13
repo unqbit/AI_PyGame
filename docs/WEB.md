@@ -7,9 +7,9 @@
 | 파일 | 하는 일 |
 | :--- | :--- |
 | `web/template.html` | pygbag이 `index.html`로 바꾸는 틀. 처음에는 가운데 로그인 창(`<dialog>`)에서 제공사, 모델, 키를 받는다. `키 없이 보기`로 키 없이 들어갈 수도 있다. 왼쪽은 판 고르기, 로직 목록, 원하는 결과, 틱, `시작`, 결과 한 줄이고, 가운데는 SVG 메모리 판과 키 없이 쓰는 작은 입력 칸, 가운데 아래는 대화창이다. 화면 글은 한국어다([D44](ARCHITECTURE.md)). 이 페이지에서 게임 캔버스는 숨겨 둔다 |
-| `web/src/bridge.js` | 로그인 창과 대화창을 다루고, 공식 SDK로 AI에 요청을 보낸다. 연습장의 메모리 판(SVG), 커서 네모, 다음 칸 점선, 로직 줄을 Python이 보낸 대로 그린다. esbuild가 SDK와 함께 `bridge.js` 한 파일로 묶는다 |
-| `game/main.py` | 매 프레임 대화창에서 메시지를 꺼내 세션에 넘기고, 받은 응답을 다시 세션에 넘긴다. 브라우저에서는 연습장의 `MemorySession`을 쓰고 캔버스에는 그리지 않는다 |
-| `game/practice.py`, `game/aipygame/memory_*.py` | 연습장(실험 중). 판 데이터, 규칙, AI 함수, 대화 차례. 구조는 [연습장 구조](PRACTICE.md)에 있다 |
+| `web/src/bridge.js` | 로그인 창과 대화창을 다루고, 공식 SDK로 AI에 요청을 보낸다. 메모리 게임의 판(SVG), 커서 네모, 다음 칸 점선, 로직 줄을 Python이 보낸 대로 그린다. esbuild가 SDK와 함께 `bridge.js` 한 파일로 묶는다 |
+| `game/main.py` | 매 프레임 대화창에서 메시지를 꺼내 세션에 넘기고, 받은 응답을 다시 세션에 넘긴다. 브라우저에서는 메모리 게임의 `MemorySession`을 쓰고 캔버스에는 그리지 않는다 |
+| `game/practice.py`, `game/aipygame/memory_*.py` | 메모리 게임. 판 데이터, 규칙, AI 함수, 대화 차례. 구조는 [메모리 게임 구조](PRACTICE.md)에 있다 |
 | `game/aipygame/session.py` | 한 판의 대화. 요청 본문을 만들고 응답을 읽어 이동 도구를 실행한다 |
 | `game/aipygame/rules.py` | AI에게 주는 시스템 프롬프트와 이동 도구 정의 |
 | `game/aipygame/turns.py` | 제공사와 무관한 응답 모양, 이동 도구 인자 검사와 실행 |
@@ -31,7 +31,7 @@ Python은 `platform.window.aipg`로 `bridge.js`의 함수를 부른다. 오가�
 | `takePracticeCommand()` | 페이지 → Python | `{do: "start"}`(시작), `{do: "level", index}`(판 고르기), 키 없이 보기의 `{do: "write", address, text}`, `{do: "connect", start, end}`, `{do: "disconnect", start}` 가운데 하나, 없으면 `null`. 주소는 16진수 글자 그대로 온다. 시작을 보여 주는 동안에는 꺼내지 않는다 |
 | `showPractice(json)` | Python → 페이지 | `{levels, index, cells, writable, result, goal, links, has_links, logic, cursor, line, next, ticks, message, playing}`(`Practice.show`). `links`는 `[출발, 도착]` 쌍의 목록, `cursor`는 `{address, size}`나 `null`, `next`는 다음 칸 주소나 `null`이다. 페이지는 받은 대로 그리기만 한다. 판 이름과 로직 문장은 한국어라 이 경계를 ASCII JSON으로 넘는다 |
 
-한 차례의 흐름은 [대화 한 차례](diagrams/chat-turn.md)에 그렸다. 페이지는 지금 연습장(실험 중)을 돌려, AI가 부르는 것은 [AI 함수](PRACTICE.md#ai-함수)이고 `memory_ai.run_memory_tool`이 `memory_rules`의 규칙으로 검사한 뒤에만 메모리를 바꾼다. 맵 게임(데스크톱, 노트북)에서는 AI가 이동 도구를 부르면 `turns.run_tool`이 방향과 칸 수를 규칙으로 검사한 뒤에만 캐릭터를 옮기고, 결과를 다시 AI에게 보낸다. AI가 도구를 그만 부르면 그 차례가 끝난다. 한 차례에 8번을 넘으면 멈춘다. 대화창에는 차례를 끝내는 응답의 글만 보인다. 도구를 부르는 응답에 함께 온 글은 AI의 작업 메모라 보이지 않고, 대화 기록에는 남아 AI에게 그대로 다시 간다. 시스템 프롬프트도 도구를 부르기 전과 사이에는 글을 쓰지 말고, 끝난 뒤 플레이어의 마지막 메시지와 같은 언어로 한 번만 답하라고 한다(`aipygame/rules.py`). 실제 모델이 도구를 부르며 영어 메모를 함께 써서 한국어 대화에 영어 말풍선이 하나 더 나온 일이 있었다(사용자 보고).
+한 차례의 흐름은 [대화 한 차례](diagrams/chat-turn.md)에 그렸다. 페이지는 메모리 게임을 돌려, AI가 부르는 것은 [AI 함수](PRACTICE.md#ai-함수)이고 `memory_ai.run_memory_tool`이 `memory_rules`의 규칙으로 검사한 뒤에만 메모리를 바꾼다. 맵 게임(데스크톱, 노트북)에서는 AI가 이동 도구를 부르면 `turns.run_tool`이 방향과 칸 수를 규칙으로 검사한 뒤에만 캐릭터를 옮기고, 결과를 다시 AI에게 보낸다. AI가 도구를 그만 부르면 그 차례가 끝난다. 한 차례에 8번을 넘으면 멈춘다. 대화창에는 차례를 끝내는 응답의 글만 보인다. 도구를 부르는 응답에 함께 온 글은 AI의 작업 메모라 보이지 않고, 대화 기록에는 남아 AI에게 그대로 다시 간다. 시스템 프롬프트도 도구를 부르기 전과 사이에는 글을 쓰지 말고, 끝난 뒤 플레이어의 마지막 메시지와 같은 언어로 한 번만 답하라고 한다(`aipygame/rules.py`). 실제 모델이 도구를 부르며 영어 메모를 함께 써서 한국어 대화에 영어 말풍선이 하나 더 나온 일이 있었다(사용자 보고).
 
 ## 키를 지키는 방식
 
@@ -42,7 +42,7 @@ Python은 `platform.window.aipg`로 `bridge.js`의 함수를 부른다. 오가�
 - CSP에 `'unsafe-eval'`이 들어 있다. pygame의 WebAssembly 모듈을 이을 때 Emscripten이 문자열 eval을 쓰기 때문이다. 빼면 pygame이 불러지지 않는다 (2026-12-10).
 - 페이지는 HTTPS로만 내준다. 80 포트로 오면 HTTPS로 넘긴다. nginx는 요청 로그를 남기지 않는다(`access_log off`).
 
-이 성질들은 `tools/check_web.py`가 헤드리스 Chromium과 가짜 AI 응답으로 확인한다. 페이지가 우리 서버와 AI 제공사 말고 다른 곳에 요청하지 않는 것, 키가 저장소·쿠키·다른 요청에 나타나지 않는 것, AI의 답이 보이는 것까지다 (2026-12-10). 로그인 창이 들어가기 전까지 닫히지 않는 것도 확인한다. 연습장은 이렇게 확인한다 (2026-12-13).
+이 성질들은 `tools/check_web.py`가 헤드리스 Chromium과 가짜 AI 응답으로 확인한다. 페이지가 우리 서버와 AI 제공사 말고 다른 곳에 요청하지 않는 것, 키가 저장소·쿠키·다른 요청에 나타나지 않는 것, AI의 답이 보이는 것까지다 (2026-12-10). 로그인 창이 들어가기 전까지 닫히지 않는 것도 확인한다. 메모리 게임은 이렇게 확인한다 (2026-12-13).
 
 - 1판의 SVG 판에 칸 값, 머리글 0~F, 줄 주소 00, 칸 모양, 로직 문장이 판대로 보이고 띠와 원하는 결과는 메모리에 그려지지 않는다.
 - 가짜 AI의 도구 호출로 커서 네모가 칸 바깥에 나타나고 02가 채워지며, 읽기만 하는 칸이 낀 쓰기는 거절된다.
@@ -65,7 +65,7 @@ Python은 `platform.window.aipg`로 `bridge.js`의 함수를 부른다. 오가�
 
 ## 키 입력
 
-SDL(pygame-ce)은 기본으로 브라우저 창 전체의 키 입력을 받고, 글자 키를 가로챈다. 그러면 대화창에서 영어, 띄어쓰기, 지우기가 먹지 않는다. 사용자 보고로는 한글은 입력됐다. 입력기(IME)를 거친 글자는 SDL이 가로채는 키 이벤트로 오지 않기 때문으로 본다. `game/main.py`가 `pygame.init()` 전에 SDL 힌트 `SDL_EMSCRIPTEN_KEYBOARD_ELEMENT`를 `#canvas`로 두어 SDL이 캔버스의 키만 받게 한다. 게임은 키로 조작하지 않는다([D4](ARCHITECTURE.md)). `tools/check_web.py`가 실제 키 누름으로 영어, 띄어쓰기, 지우기를 확인한다 (2026-12-12).
+SDL(pygame-ce)은 기본으로 브라우저 창 전체의 키 입력을 받고, 글자 키를 가로챈다. 그러면 대화창에서 영어, 띄어쓰기, 지우기가 먹지 않는다. 사용자 보고로는 한글은 입력됐다. 입력기(IME)를 거친 글자는 SDL이 가로채는 키 이벤트로 오지 않기 때문으로 본다. `game/main.py`가 `pygame.init()` 전에 SDL 힌트 `SDL_EMSCRIPTEN_KEYBOARD_ELEMENT`를 `#canvas`로 두어 SDL이 캔버스의 키만 받게 한다. 게임은 키로 조작하지 않는다. `tools/check_web.py`가 실제 키 누름으로 영어, 띄어쓰기, 지우기를 확인한다 (2026-12-12).
 
 ## 바탕에 기대는 것
 
