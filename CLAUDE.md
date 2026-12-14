@@ -26,7 +26,7 @@
   | 도구 사용법 | docs/TOOLS.md |
   | 공부 순서, 노트북 목록과 Colab 배지, Colab 쓰는 법(계정, 열기, 사본, 런타임, API 키) | docs/STUDY.md |
   | 게임 접속, 플레이어의 API 키 넣기, 조작법, 대화창 안내 문구 | docs/PLAY.md |
-  | 게임 설계 — 확정(메모리 방식, 스텝, 칸, 판정, 보안)과 아이디어를 나눠 적는다 | docs/GAME_DESIGN.md |
+  | 게임 설계 — 확정(메모리 방식, 스텝, 칸, 용어, 버튼, 설명서 칸, 판정, 보안)과 아이디어를 나눠 적는다 | docs/GAME_DESIGN.md |
   | 메모리 게임의 지금 코드 구조(판, 칸, 커서, 연결, 판 데이터, AI 함수, 실행)와 확정 설계와 다른 곳 | docs/PRACTICE.md |
   | 단계별 학습 내용 | notebooks/ |
   | 흐름 그림 | docs/diagrams/ |

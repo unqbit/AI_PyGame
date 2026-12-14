@@ -11,7 +11,7 @@
 | 이 게임을 따라 만들며 공부하기 | **[공부하기](docs/STUDY.md)** — 공부 순서, 노트북 00~08과 Colab 배지, Colab 쓰는 법 |
 | 게임 해 보기 | **[게임하기](docs/PLAY.md)** — 접속 주소 https://161.33.157.173/, 내 API 키 넣기, 조작법 |
 | 코드를 받아 고치고 돌리기 | [COMMANDS](docs/COMMANDS.md) — 설치, 테스트, 웹 빌드, 배포 |
-| 게임이 어디로 가는지 | [게임 설계](docs/GAME_DESIGN.md) — 확정(메모리 방식, 스텝, 칸, 판정, 보안)과 아이디어 |
+| 게임이 어디로 가는지 | [게임 설계](docs/GAME_DESIGN.md) — 확정(메모리 방식, 스텝, 칸, 용어, 버튼, 설명서 칸, 판정, 보안)과 아이디어 |
 | 메모리 게임의 지금 코드 | [메모리 게임 구조](docs/PRACTICE.md) — 판, 칸, 커서, 연결, AI 함수, 확정 설계와 다른 곳 |
 | 구조와 결정의 까닭 | [ARCHITECTURE](docs/ARCHITECTURE.md), 웹 쪽은 [WEB](docs/WEB.md) |
 | 아직 정하지 않은 것 | [QUESTIONS](QUESTIONS.md) |
@@ -76,7 +76,8 @@
 | :--- | :--- | :--- |
 | 1 | 사람이 Colab에서 노트북 00~08을 따라가 보고, 막히거나 빠진 곳을 고친다 | [공부하기](docs/STUDY.md) |
 | 2 | 코드를 확정 설계에 맞춘다 — 틱을 스텝으로, 줄 옆 스텝 수, 데이터·주소 골라 넣기, 실험 표시 빼기 | [확정 설계와 다른 곳](docs/PRACTICE.md#확정-설계와-다른-곳) |
-| — | 읽기 전용이 주소 칸에도 걸리는지, AI가 메모리를 보는지, 스텝 수를 판정에 넣는지 정한다 | [Q30](QUESTIONS.md), [Q31](QUESTIONS.md), [Q32](QUESTIONS.md) |
+| — | 새 결정(D48~D51)과 앞의 결정이 어긋나는 곳을 정한다 | [Q33](QUESTIONS.md) |
+| — | 읽기 전용이 주소 칸에도 걸리는지, AI가 메모리를 보는지 정한다 | [Q30](QUESTIONS.md), [Q31](QUESTIONS.md) |
 | — | 플레이 중에 들여다보기 창이나 프롬프트 바꿔 보기를 둘지 정한다 | [Q13](QUESTIONS.md) |
 | — | 서버 Node 판을 CI와 맞춘다 | [Q12](QUESTIONS.md) |
 | — | 다른 제공사 어댑터. 키로 시험할 수 있게 될 때 더한다 | [D16](docs/ARCHITECTURE.md) |
