@@ -119,14 +119,24 @@ npm ci --prefix web
 무엇이 바뀌는지 먼저 본다. `-n`이라 아무것도 바꾸지 않는다.
 
 ```bash
-rsync -anc --delete --itemize-changes dist/ /var/www/aipygame/
+rsync -anc --delete --exclude=/preview/ --itemize-changes dist/ /var/www/aipygame/
 ```
 
 ```bash
-rsync -a --delete --chmod=D755,F644 dist/ /var/www/aipygame/
+rsync -a --delete --exclude=/preview/ --chmod=D755,F644 dist/ /var/www/aipygame/
 ```
 
-`dist/` 끝의 `/`를 빼면 폴더째 한 단계 아래로 들어가니 그대로 적는다. `--delete`는 `dist/`에 없는 파일을 웹 루트에서 지운다. `--chmod`는 nginx(`www-data`)가 읽을 수 있게 권한을 맞춘다. 배포한 뒤에는 [브라우저 검사](#브라우저-검사)를 `https://161.33.157.173/`에 돌려 본다.
+`dist/` 끝의 `/`를 빼면 폴더째 한 단계 아래로 들어가니 그대로 적는다. `--delete`는 `dist/`에 없는 파일을 웹 루트에서 지운다. `--exclude=/preview/`는 미리보기를 지우지 않게 한다. `--chmod`는 nginx(`www-data`)가 읽을 수 있게 권한을 맞춘다. 배포한 뒤에는 [브라우저 검사](#브라우저-검사)를 `https://161.33.157.173/`에 돌려 본다.
+
+## 미리보기에 배포
+
+개발 서버의 작업 계정. 운영에 올리기 전에 브랜치의 화면을 `https://161.33.157.173/preview/`에서 보게 한다([D61](ARCHITECTURE.md)). [린트와 테스트](#린트와-테스트), [웹 빌드](#웹-빌드), 로컬 [브라우저 검사](#브라우저-검사)를 통과한 `dist/`를 올린다. 이 경로로 main 빌드를 올려 브라우저 검사가 통과했다 (2026-12-14).
+
+```bash
+mkdir -p /var/www/aipygame/preview
+rsync -a --delete --chmod=D755,F644 dist/ /var/www/aipygame/preview/
+.venv/bin/python tools/check_web.py https://161.33.157.173/preview/
+```
 
 ## nginx 설정
 
