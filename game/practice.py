@@ -1,7 +1,7 @@
 """The memory game's board: connects the page to the play and plays runs back.
 
 The AI writes the logic through the chat (aipygame.memory_session). Without a
-key, the player writes it in the page's small form instead. Whenever the logic
+key, the player builds it line by line with the page's feature buttons instead. Whenever the logic
 changes, every hidden test is run at once (memory_rules.grade). The page then
 shows one test's run a step at a time: run, stop, jump to a step, or click a
 logic line. Reaching the last step shows the grades.
@@ -68,9 +68,15 @@ class Practice:
             self.new_play()
         elif do == "retry":
             self.new_play()
-        elif do == "logic":
-            lines = [line for line in str(command["text"]).splitlines() if line.strip()]
-            self.play["logic"] = memory_rules.parse_logic(self.play["map"], lines)
+        elif do == "add":
+            line = memory_rules.parse_line(self.play["map"], str(command["text"]))
+            self.play["logic"] = self.logic + [line]
+        elif do == "remove":
+            logic = list(self.logic)
+            del logic[int(command["index"])]
+            self.play["logic"] = logic
+        elif do == "clear":
+            self.play["logic"] = []
         elif do == "run":
             if not self.logic:
                 raise ValueError("로직이 비어 있어요. 먼저 AI에게 로직을 적어 달라고 해 보세요.")
@@ -162,6 +168,13 @@ class Practice:
             )
         return shown
 
+    def features(self) -> list[dict]:
+        """The features the player may add without a key: name and whether it takes an address."""
+        shown = []
+        for feature in memory_rules.features_for(self.play["map"]["stage"]):
+            shown.append({"name": feature["name"], "address": "주소" in feature["line"].split()})
+        return shown
+
     def show(self) -> None:
         the_map = self.play["map"]
         frame = self.frames()[self.position]
@@ -180,6 +193,7 @@ class Practice:
                 "text": the_map["text"],
                 "readonly": the_map["readonly"],
                 "answers": memory_rules.answer_cells(the_map),
+                "features": self.features(),
                 "limits": the_map["limits"],
                 "left": memory_rules.messages_left(self.play),
                 "logic": self.lines(),

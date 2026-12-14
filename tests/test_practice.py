@@ -5,7 +5,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "game"))
 
 from practice import FRAMES_PER_STEP, Practice  # noqa: E402
 
-SOLUTION = "커서 00\n읽기\n이동 01\n쓰기"
+
+def lines(*texts):
+    return [{"do": "add", "text": text} for text in texts]
+
+
+SOLUTION = lines("커서 00", "읽기", "이동 01", "쓰기")
+WRONG = lines("커서 00", "읽기", "이동 02", "쓰기")
 
 
 class FakePanel:
@@ -49,14 +55,14 @@ def test_running_empty_logic_is_refused():
 
 
 def test_each_line_shows_the_steps_it_took():
-    _, panel = board({"do": "logic", "text": SOLUTION})
+    _, panel = board(*SOLUTION)
     lines = panel.shown["logic"]
     assert [(line["from"], line["to"]) for line in lines] == [(1, 1), (2, 2), (3, 3), (4, 4)]
     assert panel.shown["total"] == 4 and panel.shown["position"] == 0
 
 
 def test_run_plays_one_step_at_a_time_then_grades():
-    practice, panel = board({"do": "logic", "text": SOLUTION}, {"do": "run"})
+    practice, panel = board(*SOLUTION, {"do": "run"})
     practice.step()
     assert panel.shown["position"] == 1 and panel.shown["tests"] == []
     for _ in range(FRAMES_PER_STEP + 1):
@@ -70,7 +76,7 @@ def test_run_plays_one_step_at_a_time_then_grades():
 
 
 def test_stop_seek_and_line_clicks_move_the_playback():
-    practice, panel = board({"do": "logic", "text": SOLUTION}, {"do": "run"})
+    practice, panel = board(*SOLUTION, {"do": "run"})
     practice.step()
     panel.commands.append({"do": "stop"})
     practice.update()
@@ -85,18 +91,14 @@ def test_stop_seek_and_line_clicks_move_the_playback():
 
 
 def test_speed_changes_how_long_a_step_stays():
-    practice, panel = board(
-        {"do": "logic", "text": SOLUTION}, {"do": "speed", "value": 4}, {"do": "run"}
-    )
+    practice, panel = board(*SOLUTION, {"do": "speed", "value": 4}, {"do": "run"})
     for _ in range(round(FRAMES_PER_STEP / 4) + 2):
         practice.step()
     assert panel.shown["position"] == 2 and panel.shown["speed"] == 4
 
 
 def test_a_failed_run_marks_wrong_cells_and_is_reported_once():
-    practice, panel = board(
-        {"do": "logic", "text": "커서 00\n읽기\n이동 02\n쓰기"}, {"do": "seek", "to": 4}
-    )
+    practice, panel = board(*WRONG, {"do": "seek", "to": 4})
     assert panel.shown["tests"] == [False, False] and panel.shown["wrong"] == [1]
     assert practice.take_failure() is not None
     assert practice.take_failure() is None
@@ -106,7 +108,7 @@ def test_a_failed_run_marks_wrong_cells_and_is_reported_once():
 
 
 def test_retry_brings_back_the_first_memory_and_empty_logic():
-    practice, panel = board({"do": "logic", "text": SOLUTION}, {"do": "seek", "to": 4})
+    practice, panel = board(*SOLUTION, {"do": "seek", "to": 4})
     practice.play["used"] = 3
     old = practice.play
     panel.commands.append({"do": "retry"})
@@ -116,7 +118,25 @@ def test_retry_brings_back_the_first_memory_and_empty_logic():
     assert panel.shown["cells"][:2] == [3, 0] and panel.shown["tests"] == []
 
 
-def test_a_bad_logic_from_the_form_is_refused():
-    _, panel = board({"do": "logic", "text": "커서 00\n날기"})
-    assert panel.shown["message"] == "2줄: 이 스테이지에서 쓸 수 없는 기능이에요: 날기"
+def test_a_bad_line_from_the_buttons_is_refused():
+    _, panel = board(*lines("커서 00", "날기"))
+    assert panel.shown["message"] == "이 스테이지에서 쓸 수 없는 기능이에요: 날기"
+    assert [line["text"] for line in panel.shown["logic"]] == ["커서 00"]
+
+
+def test_lines_can_be_removed_and_cleared():
+    practice, panel = board(*SOLUTION, {"do": "remove", "index": 1})
+    assert [line["text"] for line in panel.shown["logic"]] == ["커서 00", "이동 01", "쓰기"]
+    panel.commands.append({"do": "clear"})
+    practice.update()
     assert panel.shown["logic"] == []
+
+
+def test_the_page_gets_the_features_it_may_add():
+    _, panel = board()
+    assert panel.shown["features"] == [
+        {"name": "커서", "address": True},
+        {"name": "읽기", "address": False},
+        {"name": "이동", "address": True},
+        {"name": "쓰기", "address": False},
+    ]

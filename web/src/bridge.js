@@ -135,8 +135,8 @@ function drawMemory(state) {
   const columns = Math.min(state.cells.length, PER_ROW);
   const width = LABEL + columns * CELL + GAP;
   const height = HEAD + rows * CELL + GAP;
-  memory.setAttribute("width", width);
-  memory.setAttribute("height", height);
+  // The board scales down to fit a phone, and never grows past its natural size.
+  memory.style.maxWidth = `${width}px`;
   memory.setAttribute("viewBox", `0 0 ${width} ${height}`);
   const parts = [];
   for (let column = 0; column < columns; column++) {
@@ -165,13 +165,25 @@ function listStages(state) {
   stagesListed = true;
   $("stage").replaceChildren(...state.stages.map((name, index) => new Option(name, index)));
   $("stage").onchange = () => command({ do: "stage", index: Number($("stage").value) });
-  $("speeds").replaceChildren(
-    ...state.speeds.map((speed) => {
+}
+
+// Without a key: one button per feature, and the address the address features use.
+function drawBuilder(state) {
+  $("builder").hidden = !noKey;
+  if (!noKey) return;
+  const chosen = $("address").value;
+  $("address").replaceChildren(...state.cells.map((_, address) => new Option(hex(address), hex(address))));
+  if (chosen) $("address").value = chosen;
+  $("features").replaceChildren(
+    ...state.features.map((feature) => {
       const button = document.createElement("button");
       button.type = "button";
-      button.textContent = `${speed}배`;
-      button.dataset.speed = speed;
-      button.onclick = () => command({ do: "speed", value: speed });
+      button.className = "feature";
+      button.textContent = feature.name;
+      button.onclick = () => {
+        const text = feature.address ? `${feature.name} ${$("address").value}` : feature.name;
+        command({ do: "add", text });
+      };
       return button;
     }),
   );
@@ -182,6 +194,7 @@ function drawLine(line, index, state) {
   const item = document.createElement("li");
   const button = document.createElement("button");
   button.type = "button";
+  button.className = "line";
   const number = document.createElement("span");
   number.className = "num";
   number.textContent = index + 1;
@@ -194,6 +207,15 @@ function drawLine(line, index, state) {
   button.onclick = () => command({ do: "line", index });
   if (index === state.line) item.className = "current";
   item.append(button);
+  if (noKey) {
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "remove";
+    remove.textContent = "✕";
+    remove.setAttribute("aria-label", `${index + 1}줄 지우기`);
+    remove.onclick = () => command({ do: "remove", index });
+    item.append(remove);
+  }
   return item;
 }
 
@@ -223,33 +245,40 @@ function renderPractice(state) {
   listStages(state);
   $("stage").value = state.index;
   $("title").textContent = state.title;
-  $("problem").textContent = state.text;
+  $("problem-text").textContent = state.text;
   $("limits").textContent = limitsText(state);
   drawMemory(state);
   $("logic").replaceChildren(...state.logic.map((line, index) => drawLine(line, index, state)));
   $("no-logic").hidden = state.logic.length > 0;
+  drawBuilder(state);
   drawTests(state);
+  $("no-tests").hidden = state.tests.length > 0;
   $("seek").max = state.total;
   $("seek").value = state.position;
-  $("where").textContent = `스텝 ${state.position} / ${state.total} · ${state.doing}`;
+  $("step").textContent = `스텝 ${state.position} / ${state.total}`;
+  $("held").textContent = `읽은 값 ${state.held === null ? "없음" : state.held}`;
+  $("where").textContent = state.doing;
   $("where").classList.toggle("error", state.error);
-  $("held").textContent = `읽은 값: ${state.held === null ? "없음" : state.held}`;
-  for (const button of $("speeds").children) {
-    button.classList.toggle("chosen", Number(button.dataset.speed) === state.speed);
-  }
+  $("speed").textContent = `${state.speed}배`;
+  $("speed").onclick = () => {
+    const next = state.speeds[(state.speeds.indexOf(state.speed) + 1) % state.speeds.length];
+    command({ do: "speed", value: next });
+  };
   $("result").textContent = state.message;
-  $("run").disabled = state.playing;
-  $("stop").disabled = !state.playing;
+  $("run").hidden = state.playing;
+  $("stop").hidden = !state.playing;
+  $("run").disabled = false;
   $("retry").disabled = false;
-  $("hand").hidden = !noKey;
 }
 
 // Without a key the AI is off, and the player writes the logic in the small form.
 function startWithoutKey() {
   $("login").close();
   noKey = true;
-  $("hand").hidden = false;
-  show("system", "키 없이 보기: AI는 꺼져 있어요. 아래 칸에 로직을 직접 쓰고 실행을 눌러 보세요.");
+  document.body.classList.add("no-key");
+  $("chat").querySelector(".row").hidden = true;
+  show("system", "키 없이 보기: AI는 꺼져 있어요. 로직 칸의 기능 버튼으로 줄을 더하고 실행을 눌러 보세요.");
+  if (board) renderPractice(board);
 }
 
 const seek = (to) => command({ do: "seek", to });
@@ -262,7 +291,7 @@ $("forward").onclick = () => seek(board.position + 1);
 $("last").onclick = () => seek(board.total);
 $("seek").oninput = () => seek(Number($("seek").value));
 $("no-key").onclick = startWithoutKey;
-$("hand-apply").onclick = () => command({ do: "logic", text: $("hand-logic").value });
+$("clear").onclick = () => command({ do: "clear" });
 
 // Called from Python. Arguments and return values are ASCII-only JSON strings
 // (or null), so nothing depends on how strings are converted at the boundary.

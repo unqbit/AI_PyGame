@@ -17,7 +17,7 @@ the AI, which says why. The AI then writes the right logic and at 4x both tests 
 처음, ◀, ▶, the progress bar, a line click and a test click move the playback. The
 fourth message is refused, and 다시 하기 brings back the first memory, an empty logic,
 the manual and every message. In a second tab without a key, the player writes the
-logic in the small form, and nothing is sent to the AI.
+logic with the feature buttons (adding and removing lines), and nothing is sent to the AI.
 
 The API key must appear nowhere except the Authorization header sent to the provider.
 
@@ -104,13 +104,14 @@ async def heads(page) -> list[str]:
 
 
 async def where(page) -> str:
-    return await page.inner_text("#where")
+    """The step counter and what the step does, like "스텝 2 / 4 · 읽기"."""
+    step = await page.inner_text("#step")
+    return f"{step} · {await page.inner_text('#where')}"
 
 
 async def wait_where(page, text: str) -> None:
-    await page.wait_for_function(
-        "t => document.querySelector('#where').textContent.startsWith(t)", arg=text
-    )
+    """Wait until the step counter reads `text`, like "스텝 2 / 4"."""
+    await page.wait_for_function("t => document.querySelector('#step').textContent === t", arg=text)
 
 
 async def tests_shown(page) -> list[str]:
@@ -118,7 +119,17 @@ async def tests_shown(page) -> list[str]:
 
 
 async def logic_shown(page) -> list[str]:
-    return await page.eval_on_selector_all("#logic button", "bs => bs.map(b => b.textContent)")
+    return await page.eval_on_selector_all("#logic button.line", "bs => bs.map(b => b.textContent)")
+
+
+async def add_lines(page, texts: list[str]) -> None:
+    """Build the logic with the no-key feature buttons."""
+    for text in texts:
+        name, *address = text.split()
+        if address:
+            await page.select_option("#address", address[0])
+        await page.click(f"#features button:text-is('{name}')")
+        await page.wait_for_timeout(100)
 
 
 async def say(page, text: str) -> None:
@@ -127,7 +138,7 @@ async def say(page, text: str) -> None:
 
 
 async def check_without_key(browser, url: str, failures: list[str]) -> None:
-    """A second tab: no key, the player writes the logic with the small form."""
+    """A second tab: no key, the player builds the logic with the feature buttons."""
     page = await browser.new_page(viewport={"width": 1280, "height": 800})
     page.on("pageerror", lambda e: failures.append(f"page error (no key): {e}"))
     asked_ai = []
@@ -139,16 +150,18 @@ async def check_without_key(browser, url: str, failures: list[str]) -> None:
     await page.click("#no-key")
     if await page.is_visible("#login"):
         failures.append("no-key button did not close the login dialog")
-    if await page.is_enabled("#message"):
-        failures.append("chat box is open in no-key mode")
     if "스테이지 1 · 복사하기" not in await page.inner_text(".msg.ai"):
         failures.append("no-key mode does not show the manual")
-    await page.fill("#hand-logic", "커서 00\n날기")
-    await page.click("#hand-apply")
-    await page.wait_for_selector("#result:has-text('2줄:')")
-    await page.fill("#hand-logic", "\n".join(RIGHT))
-    await page.click("#hand-apply")
+    if await page.is_visible("#message"):
+        failures.append("chat box shown in no-key mode")
+    await add_lines(page, ["커서 00", "읽기", "읽기"])
+    await page.wait_for_selector("#logic li >> nth=2")
+    await page.click("#logic li:nth-child(3) .remove")
+    await page.wait_for_function("() => document.querySelectorAll('#logic li').length === 2")
+    await add_lines(page, ["이동 01", "쓰기"])
     await page.wait_for_selector("#logic li >> nth=3")
+    if await logic_shown(page) != [f"{n}{text}스텝 {n}" for n, text in enumerate(RIGHT, 1)]:
+        failures.append(f"no-key buttons built a wrong logic: {await logic_shown(page)}")
     await page.click("#run")
     await page.wait_for_selector("#tests button >> nth=1", timeout=15_000)
     if await tests_shown(page) != ["테스트 1 ✓", "테스트 2 ✓"]:
@@ -247,7 +260,7 @@ async def main(url: str, shot: str | None) -> int:
             failures.append(f"cell kinds wrong: {kinds}")
         if await page.inner_text("#limits") != "메시지 3/3번 남음 · 메시지당 40토큰":
             failures.append(f"limits wrong: {await page.inner_text('#limits')}")
-        if await page.inner_text("#problem") != "00에 있는 값을 01에도 똑같이 만들어라":
+        if await page.inner_text("#problem-text") != "00에 있는 값을 01에도 똑같이 만들어라":
             failures.append("problem text wrong")
         if await page.locator("#memory #cursor").count():
             failures.append("cursor shown before any step")
@@ -305,7 +318,11 @@ async def main(url: str, shot: str | None) -> int:
         await say(page, FIX_TEXT)
         await page.wait_for_selector(".msg.ai:has-text('고쳤어요.')", timeout=30_000)
         await page.wait_for_function("() => !document.querySelector('#tests button')")
-        await page.click("#speeds button:has-text('4배')")
+        for _ in range(2):
+            await page.click("#speed")
+            await page.wait_for_timeout(100)
+        if await page.inner_text("#speed") != "4배":
+            failures.append(f"speed button did not reach 4x: {await page.inner_text('#speed')}")
         await page.click("#run")
         await page.wait_for_selector("#tests button >> nth=1", timeout=15_000)
         if await tests_shown(page) != ["테스트 1 ✓", "테스트 2 ✓"]:
@@ -315,10 +332,10 @@ async def main(url: str, shot: str | None) -> int:
 
         # The playback controls.
         await page.click("#first")
-        await wait_where(page, "스텝 0 / 4 · 시작 전")
+        await wait_where(page, "스텝 0 / 4")
         await page.click("#forward")
         await wait_where(page, "스텝 1 / 4")
-        await page.click("#logic li:nth-child(3) button")
+        await page.click("#logic li:nth-child(3) button.line")
         await wait_where(page, "스텝 2 / 4")
         await page.click("#back")
         await wait_where(page, "스텝 1 / 4")
