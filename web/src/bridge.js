@@ -1,5 +1,5 @@
 // Browser side of the game: the login dialog, the chat panel, sending requests to
-// the AI provider, and the practice area's memory board (experimental).
+// the AI provider, and the memory game's board and playback controls.
 //
 // Python (running in WebAssembly) builds every request body and reads every
 // response. This file only moves strings between Python, the page and the
@@ -76,26 +76,28 @@ function send(event) {
   $("message").value = "";
   // Hints only matter until the player starts talking.
   for (const hint of $("log").querySelectorAll(".msg.hint")) hint.remove();
-  show("player", text);
+  // Python shows the message once it passes the limits.
   playerMessages.push(text);
 }
 
-// ---- Practice area (experimental) ----
-// Python owns the level and runs the logic. This code only draws what Python
-// sends: the memory board as one SVG grid, the cursor, the logic lines.
+// ---- Memory game ----
+// Python owns the play, runs the logic and grades it. This code only draws what
+// Python sends (the memory board as one SVG grid, the logic, the playback) and
+// queues the player's clicks as commands.
 
 const SVG = "http://www.w3.org/2000/svg";
 const CELL = 52; // width and height of one cell
-const STRIP = 16; // height of the strip at the bottom of a cell, for the next address
 const HEAD = 22; // room for the 0~F header above the grid
 const LABEL = 34; // room for the row addresses (00, 10, ...) left of the grid
 const PER_ROW = 16;
 const GAP = 5; // how far the cursor box stays outside the cells
 
 let noKey = false;
-let levelsListed = false;
+let stagesListed = false;
+let board = null; // the last state Python sent
 
 const hex = (number) => number.toString(16).toUpperCase().padStart(2, "0");
+const command = (body) => practiceCommands.push(body);
 
 function svg(name, attributes, text) {
   const element = document.createElementNS(SVG, name);
@@ -109,54 +111,35 @@ function corner(address) {
   return { x: LABEL + (address % PER_ROW) * CELL, y: HEAD + Math.floor(address / PER_ROW) * CELL };
 }
 
-// The one function that draws a cell: its box, its value in the middle and,
-// on a level with links, a strip at the bottom with the address it links to.
-function drawCell(address, state, links) {
+// The one function that draws a cell: its box and its value in the middle.
+function drawCell(address, state) {
   const { x, y } = corner(address);
   const group = svg("g", { class: "cell", "data-address": hex(address) });
-  if (state.writable.includes(address)) group.classList.add("writable");
-  if (address === state.result) group.classList.add("result");
+  if (state.readonly.includes(address)) group.classList.add("readonly");
+  if (state.answers.includes(address)) group.classList.add("answer");
+  if (state.wrong.includes(address)) group.classList.add("wrong");
   group.append(svg("rect", { class: "box", x, y, width: CELL, height: CELL }));
-  const value = state.cells[address];
-  const middle = state.has_links ? y + (CELL - STRIP) / 2 : y + CELL / 2;
   group.append(
     svg(
       "text",
-      { class: "value", x: x + CELL / 2, y: middle, "text-anchor": "middle", "dominant-baseline": "central" },
-      value === null ? "" : String(value),
+      { class: "value", x: x + CELL / 2, y: y + CELL / 2, "text-anchor": "middle", "dominant-baseline": "central" },
+      String(state.cells[address]),
     ),
   );
-  if (state.has_links) {
-    const top = y + CELL - STRIP;
-    group.append(svg("line", { class: "strip", x1: x, y1: top, x2: x + CELL, y2: top }));
-    const target = links.has(address) ? hex(links.get(address)) : "";
-    group.append(
-      svg(
-        "text",
-        { class: "head next", x: x + CELL / 2, y: top + STRIP / 2, "text-anchor": "middle", "dominant-baseline": "central" },
-        target,
-      ),
-    );
-  }
   return group;
 }
 
-// A box around the outside of `size` cells from `address`, on one row.
-function outline(id, address, size) {
-  const { x, y } = corner(address);
-  return svg("rect", { id, x: x - GAP, y: y - GAP, width: size * CELL + 2 * GAP, height: CELL + 2 * GAP });
-}
-
 function drawMemory(state) {
-  const board = $("memory");
+  const memory = $("memory");
   const rows = Math.ceil(state.cells.length / PER_ROW);
-  const width = LABEL + PER_ROW * CELL + GAP;
+  const columns = Math.min(state.cells.length, PER_ROW);
+  const width = LABEL + columns * CELL + GAP;
   const height = HEAD + rows * CELL + GAP;
-  board.setAttribute("width", width);
-  board.setAttribute("height", height);
-  board.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  memory.setAttribute("width", width);
+  memory.setAttribute("height", height);
+  memory.setAttribute("viewBox", `0 0 ${width} ${height}`);
   const parts = [];
-  for (let column = 0; column < PER_ROW; column++) {
+  for (let column = 0; column < columns; column++) {
     const x = LABEL + column * CELL + CELL / 2;
     parts.push(svg("text", { class: "head", x, y: HEAD / 2, "text-anchor": "middle", "dominant-baseline": "central" }, column.toString(16).toUpperCase()));
   }
@@ -164,63 +147,122 @@ function drawMemory(state) {
     const y = HEAD + row * CELL + CELL / 2;
     parts.push(svg("text", { class: "head", x: LABEL - 8, y, "text-anchor": "end", "dominant-baseline": "central" }, hex(row * PER_ROW)));
   }
-  const links = new Map(state.links);
   // Plain cells first, so their thin borders do not cover the thick ones drawn after.
-  const special = [...state.writable, state.result];
+  const special = [...state.answers, ...state.wrong];
   for (let address = 0; address < state.cells.length; address++) {
-    if (!special.includes(address)) parts.push(drawCell(address, state, links));
+    if (!special.includes(address)) parts.push(drawCell(address, state));
   }
-  for (const address of special) parts.push(drawCell(address, state, links));
-  if (state.next !== null) parts.push(outline("next", state.next, 1));
-  if (state.cursor !== null) parts.push(outline("cursor", state.cursor.address, state.cursor.size));
-  board.replaceChildren(...parts);
+  for (const address of new Set(special)) parts.push(drawCell(address, state));
+  if (state.cursor !== null) {
+    const { x, y } = corner(state.cursor);
+    parts.push(svg("rect", { id: "cursor", x: x - GAP, y: y - GAP, width: CELL + 2 * GAP, height: CELL + 2 * GAP }));
+  }
+  memory.replaceChildren(...parts);
 }
 
-function listLevels(state) {
-  if (levelsListed) return;
-  levelsListed = true;
-  $("level").replaceChildren(...state.levels.map((name, index) => new Option(name, index)));
-  $("level").onchange = () => practiceCommands.push({ do: "level", index: Number($("level").value) });
+function listStages(state) {
+  if (stagesListed) return;
+  stagesListed = true;
+  $("stage").replaceChildren(...state.stages.map((name, index) => new Option(name, index)));
+  $("stage").onchange = () => command({ do: "stage", index: Number($("stage").value) });
+  $("speeds").replaceChildren(
+    ...state.speeds.map((speed) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = `${speed}배`;
+      button.dataset.speed = speed;
+      button.onclick = () => command({ do: "speed", value: speed });
+      return button;
+    }),
+  );
 }
 
-function renderPractice(state) {
-  listLevels(state);
-  $("level").value = state.index;
-  $("level").disabled = state.playing;
-  drawMemory(state);
-  $("logic").replaceChildren(
-    ...state.logic.map((text, index) => {
+// A logic line: its number, its text and the steps it took. Clicking it goes to just before it.
+function drawLine(line, index, state) {
+  const item = document.createElement("li");
+  const button = document.createElement("button");
+  button.type = "button";
+  const number = document.createElement("span");
+  number.className = "num";
+  number.textContent = index + 1;
+  const range = document.createElement("span");
+  range.className = "range";
+  if (line.from === null) range.textContent = "실행 안 됨";
+  else if (line.from === line.to) range.textContent = `스텝 ${line.from}`;
+  else range.textContent = `스텝 ${line.from}~${line.to}`;
+  button.append(number, line.text, range);
+  button.onclick = () => command({ do: "line", index });
+  if (index === state.line) item.className = "current";
+  item.append(button);
+  return item;
+}
+
+function drawTests(state) {
+  $("tests").replaceChildren(
+    ...state.tests.map((passed, index) => {
       const item = document.createElement("li");
-      const number = document.createElement("span");
-      number.textContent = index + 1;
-      item.append(number, text);
-      if (index + 1 === state.line) item.className = "current";
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = `테스트 ${index + 1} ${passed ? "✓" : "✗"}`;
+      button.className = passed ? "pass" : "fail";
+      if (index === state.test) button.classList.add("chosen");
+      button.onclick = () => command({ do: "test", index });
+      item.append(button);
       return item;
     }),
   );
-  $("goal").textContent = `원하는 결과: ${hex(state.result)} = ${state.goal}`;
-  $("ticks").textContent = `틱: ${state.ticks}`;
-  $("result").textContent = state.message;
-  $("start-run").disabled = state.playing;
-  $("hand").hidden = !noKey;
-  $("hand-links").hidden = !state.has_links;
 }
 
-// Without a key the AI is off, and the player changes the memory with the small form.
+function limitsText(state) {
+  if (state.limits === null) return "제한 없음";
+  return `메시지 ${state.left}/${state.limits.messages}번 남음 · 메시지당 ${state.limits.tokens}토큰`;
+}
+
+function renderPractice(state) {
+  board = state;
+  listStages(state);
+  $("stage").value = state.index;
+  $("title").textContent = state.title;
+  $("problem").textContent = state.text;
+  $("limits").textContent = limitsText(state);
+  drawMemory(state);
+  $("logic").replaceChildren(...state.logic.map((line, index) => drawLine(line, index, state)));
+  $("no-logic").hidden = state.logic.length > 0;
+  drawTests(state);
+  $("seek").max = state.total;
+  $("seek").value = state.position;
+  $("where").textContent = `스텝 ${state.position} / ${state.total} · ${state.doing}`;
+  $("where").classList.toggle("error", state.error);
+  $("held").textContent = `읽은 값: ${state.held === null ? "없음" : state.held}`;
+  for (const button of $("speeds").children) {
+    button.classList.toggle("chosen", Number(button.dataset.speed) === state.speed);
+  }
+  $("result").textContent = state.message;
+  $("run").disabled = state.playing;
+  $("stop").disabled = !state.playing;
+  $("retry").disabled = false;
+  $("hand").hidden = !noKey;
+}
+
+// Without a key the AI is off, and the player writes the logic in the small form.
 function startWithoutKey() {
   $("login").close();
   noKey = true;
   $("hand").hidden = false;
-  show("system", "키 없이 보기: AI는 꺼져 있어요. 아래 칸에 직접 값을 쓰고 시작을 눌러 보세요.");
+  show("system", "키 없이 보기: AI는 꺼져 있어요. 아래 칸에 로직을 직접 쓰고 실행을 눌러 보세요.");
 }
 
-$("start-run").onclick = () => practiceCommands.push({ do: "start" });
+const seek = (to) => command({ do: "seek", to });
+$("run").onclick = () => command({ do: "run" });
+$("stop").onclick = () => command({ do: "stop" });
+$("retry").onclick = () => command({ do: "retry" });
+$("first").onclick = () => seek(0);
+$("back").onclick = () => seek(board.position - 1);
+$("forward").onclick = () => seek(board.position + 1);
+$("last").onclick = () => seek(board.total);
+$("seek").oninput = () => seek(Number($("seek").value));
 $("no-key").onclick = startWithoutKey;
-$("hand-write").onclick = () =>
-  practiceCommands.push({ do: "write", address: $("hand-address").value, text: $("hand-value").value });
-$("hand-connect").onclick = () =>
-  practiceCommands.push({ do: "connect", start: $("hand-start").value, end: $("hand-end").value });
-$("hand-disconnect").onclick = () => practiceCommands.push({ do: "disconnect", start: $("hand-start").value });
+$("hand-apply").onclick = () => command({ do: "logic", text: $("hand-logic").value });
 
 // Called from Python. Arguments and return values are ASCII-only JSON strings
 // (or null), so nothing depends on how strings are converted at the boundary.
@@ -249,6 +291,11 @@ window.aipg = {
     const { speaker, text } = JSON.parse(json);
     show(speaker, text);
   },
+  clearLog: () => $("log").replaceChildren(),
+  // A refused message goes back into the chat box.
+  giveBack(json) {
+    $("message").value = JSON.parse(json);
+  },
   setBusy: (json) => setBusy(JSON.parse(json)),
   request(json) {
     response = null;
@@ -270,7 +317,7 @@ window.aipg = {
     const cmd = practiceCommands.shift();
     return cmd === undefined ? null : toPython(cmd);
   },
-  // The level on screen; the keys are listed in Practice.show (game/practice.py).
+  // The play on screen; the keys are listed in Practice.show (game/practice.py).
   showPractice(json) {
     renderPractice(JSON.parse(json));
   },

@@ -1,20 +1,24 @@
-"""Practice area (experimental): one chat where the AI works on the memory level.
+"""One chat where the AI writes the logic of the memory game.
 
-It works like session.Session, but the AI's tools read and write the memory
-instead of moving a character on the map.
+It works like session.Session, but the AI's one tool writes the logic of the
+play instead of moving a character on the map.
 """
 
-from aipygame.memory_ai import run_memory_tool, system_prompt, tools_for
+from aipygame.memory_ai import TOOLS, run_memory_tool, system_prompt
 from aipygame.session import Step
 
 # Stop a runaway tool loop if the AI keeps calling tools.
 MAX_ROUNDS = 16
+# The longest reply the AI may write, the same on every map.
+REPLY_TOKENS = 1024
 
 
 class MemorySession:
-    def __init__(self, level: dict, adapter_class, **adapter_options):
-        self.level = level
-        self.adapter = adapter_class(system_prompt(level), tools_for(level), **adapter_options)
+    def __init__(self, play: dict, adapter_class, **adapter_options):
+        self.play = play
+        self.adapter = adapter_class(
+            system_prompt(play["map"]), TOOLS, max_tokens=REPLY_TOKENS, **adapter_options
+        )
         self.rounds = 0
 
     def player_says(self, text: str) -> dict:
@@ -35,7 +39,7 @@ class MemorySession:
             return Step(tuple(say), None)
 
         self.rounds += 1
-        results = [run_memory_tool(self.level, call) for call in reply.tool_calls]
+        results = [run_memory_tool(self.play, call) for call in reply.tool_calls]
         self.adapter.add_tool_results(results)
         if self.rounds >= MAX_ROUNDS:
             say.append(("system", "한 차례에 도구를 너무 많이 불러서 멈췄어요."))

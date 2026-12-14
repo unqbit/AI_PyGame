@@ -1,127 +1,159 @@
+import json
+
 import pytest
 
 from aipygame import memory_rules
-from aipygame.memory_levels import LEVELS
-from aipygame.memory_rules import GARBAGE, MOST_TICKS, new_level, run, verdict
+from aipygame.memory_maps import FEATURES, HERE, MAPS, read_map
+from aipygame.memory_rules import (
+    check_message,
+    estimate_tokens,
+    grade,
+    messages_left,
+    new_play,
+    parse_line,
+    parse_logic,
+    run,
+)
 
-SUM, FOLLOW = 0, 1
-KEYS = {"name", "size", "cells", "writable", "links", "result", "goal", "logic"}
-
-
-@pytest.mark.parametrize("data", LEVELS)
-def test_every_level_has_the_same_shape(data):
-    assert set(data) == KEYS
-    inside = range(data["size"])
-    assert all(address in inside for address in data["cells"])
-    assert all(address in inside for address in data["writable"])
-    assert all(a in inside and b in inside for a, b in data["links"].items())
-    assert data["result"] in inside
-    assert all(set(step) >= {"text", "do"} for step in data["logic"])
+COPY = MAPS[0]
+SOLUTION = ["커서 00", "읽기", "이동 01", "쓰기"]
 
 
-def results(steps):
-    return [step["result"] for step in steps]
-
-
-def test_sum_level_fails_until_the_empty_cell_is_written():
-    level = new_level(SUM)
-    steps = run(level)
-    assert steps[-1]["result"] == GARBAGE
-    assert verdict(level, steps) == "실패: 결과 ?, 원하는 결과 20, 17틱."
-
-
-def test_sum_level_passes_with_6_in_02():
-    level = new_level(SUM)
-    memory_rules.write_cells(level, [2], 6)
-    steps = run(level)
-    # The result changes 0, 3, 8, 14, 18, 20 as the lines run.
-    assert [r for i, r in enumerate(results(steps)) if i == 0 or r != steps[i - 1]["result"]] == [
-        0,
-        3,
-        8,
-        14,
-        18,
-        20,
+def test_the_first_map_is_read_from_its_file():
+    assert COPY["stage"] == 1 and COPY["title"] == "복사하기"
+    assert COPY["size"] == 8 and COPY["readonly"] == [0x00]
+    assert COPY["limits"] == {"messages": 3, "tokens": 40}
+    assert COPY["tests"] == [
+        {"start": {0x00: 3}, "answer": {0x01: 3}},
+        {"start": {0x00: 120}, "answer": {0x01: 120}},
     ]
-    assert verdict(level, steps) == "통과: 결과 20, 원하는 결과 20, 17틱."
 
 
-def test_a_run_does_not_change_the_cells():
-    level = new_level(SUM)
-    before = list(level["cells"])
-    run(level)
-    assert level["cells"] == before
+def test_every_feature_has_its_keys_and_can_be_run():
+    for feature in FEATURES:
+        assert set(feature) == {"name", "line", "steps", "tip", "from"}
+        assert feature["name"] in memory_rules.KNOWN_FEATURES
+        assert feature["line"].split()[0] == feature["name"]
 
 
-def test_sum_level_next_cell_is_the_one_on_the_right():
-    steps = run(new_level(SUM))
-    assert steps[0]["cursor"] is None and steps[0]["next"] is None
-    assert steps[1]["cursor"] == 0 and steps[1]["next"] == 1
+def test_a_map_with_a_bad_address_or_value_is_refused(tmp_path):
+    raw = json.loads((HERE / "maps" / "01.json").read_text(encoding="utf-8"))
+    raw["tests"][0]["start"] = {"08": 1}
+    (tmp_path / "bad.json").write_text(json.dumps(raw), encoding="utf-8")
+    with pytest.raises(ValueError, match="08"):
+        read_map(tmp_path / "bad.json")
+    raw["tests"][0]["start"] = {"00": 256}
+    (tmp_path / "bad.json").write_text(json.dumps(raw), encoding="utf-8")
+    with pytest.raises(ValueError, match="256"):
+        read_map(tmp_path / "bad.json")
 
 
-def test_follow_level_without_the_last_link_misses():
-    level = new_level(FOLLOW)
-    steps = run(level)
-    assert steps[-1]["result"] == 14  # 3 + 7 + 4
-    assert verdict(level, steps).startswith("실패: 결과 14, 원하는 결과 23")
+def test_a_line_is_read_by_its_feature():
+    line = parse_line(COPY, "커서 07")
+    assert line == {"text": "커서 07", "name": "커서", "address": 7, "steps": 1}
+    assert parse_line(COPY, "읽기")["address"] is None
 
 
-@pytest.mark.parametrize("end", [0x1A, 0x1C])
-def test_follow_level_passes_with_either_9(end):
-    level = new_level(FOLLOW)
-    memory_rules.connect(level, 0x15, end)
-    steps = run(level)
-    assert steps[-1]["result"] == 23
-    assert verdict(level, steps) == "통과: 결과 23, 원하는 결과 23, 14틱."
+@pytest.mark.parametrize(
+    ("text", "error"),
+    [
+        ("", "빈 줄이에요."),
+        ("더하기 00", "이 스테이지에서 쓸 수 없는 기능이에요: 더하기"),
+        ("커서", "'커서 주소' 꼴로 써요."),
+        ("읽기 00", "'읽기' 꼴로 써요."),
+        ("커서 08", "주소는 00~07 같은 16진수 두 자리로 써요."),
+        ("커서 7", "주소는 00~07 같은 16진수 두 자리로 써요."),
+        ("커서 zz", "주소는 00~07 같은 16진수 두 자리로 써요."),
+    ],
+)
+def test_bad_lines_are_refused(text, error):
+    with pytest.raises(ValueError) as caught:
+        parse_line(COPY, text)
+    assert str(caught.value) == error
 
 
-def test_follow_level_next_cell_is_the_link_target():
-    level = new_level(FOLLOW)
-    steps = run(level)
-    assert steps[1]["cursor"] == 0x00 and steps[1]["next"] == 0x12
+def test_one_bad_line_refuses_the_logic_and_names_the_line():
+    with pytest.raises(ValueError, match="^2줄: "):
+        parse_logic(COPY, ["커서 00", "날기"])
 
 
-def test_a_loop_of_links_stops_at_the_tick_limit():
-    level = new_level(FOLLOW)
-    memory_rules.connect(level, 0x15, 0x00)
-    steps = run(level)
-    assert steps[-1]["ticks"] == MOST_TICKS
-    assert verdict(level, steps) == f"실패: {MOST_TICKS}틱 안에 끝나지 않았어요. 원하는 결과 23."
+def test_every_line_of_one_step_is_one_frame():
+    frames = run(COPY, parse_logic(COPY, SOLUTION), [3] + [0] * 7)
+    assert len(frames) == 5
+    assert [frame["line"] for frame in frames] == [None, 0, 1, 2, 3]
+    assert [frame["cursor"] for frame in frames] == [None, 0, 0, 1, 1]
+    assert [frame["held"] for frame in frames] == [None, None, 3, 3, 3]
+    assert frames[0]["cells"][:2] == [3, 0] and frames[-1]["cells"][:2] == [3, 3]
+    assert frames[-1]["doing"] == "01에 3을(를) 써요."
 
 
-def test_links_are_refused_on_a_level_without_links():
-    with pytest.raises(ValueError, match="이 판에는 연결이 없어요."):
-        memory_rules.connect(new_level(SUM), 0, 1)
+def test_a_line_of_several_steps_counts_every_step():
+    line = parse_line(COPY, "커서 00")
+    line["steps"] = 3
+    frames = run(COPY, [line], [0] * 8)
+    assert len(frames) == 4
+    assert [frame["doing"] for frame in frames[1:]] == [
+        "커서를 00에 불러요. (1/3)",
+        "커서를 00에 불러요. (2/3)",
+        "커서를 00에 불러요. (3/3)",
+    ]
 
 
-def test_cursor_calls_and_moves():
-    level = new_level(SUM)
-    with pytest.raises(ValueError, match="먼저 커서를 불러야 해요."):
-        memory_rules.next_cell(level, 1)
-    memory_rules.call_cursor(level, 0, 2)
-    memory_rules.next_cell(level, 3)
-    assert memory_rules.cursor_cells(level) == [3, 4]
-    with pytest.raises(ValueError, match="커서가 메모리 밖으로 나가요."):
-        memory_rules.move_cursor(level, 15)
+@pytest.mark.parametrize(
+    ("lines", "error"),
+    [
+        (["읽기"], "먼저 커서를 불러야 해요."),
+        (["이동 01"], "먼저 커서를 불러야 해요."),
+        (["커서 01", "쓰기"], "먼저 값을 읽어야 해요."),
+        (["커서 00", "읽기", "쓰기"], "00번 칸은 읽기 전용이라 쓸 수 없어요."),
+    ],
+)
+def test_a_refused_line_stops_the_run(lines, error):
+    frames = run(COPY, parse_logic(COPY, lines), [3] + [0] * 7)
+    assert frames[-1]["error"] and frames[-1]["doing"] == error
+    assert len(frames) == len(lines) + 1
 
 
-@pytest.mark.parametrize(("text", "address"), [("02", 2), ("f", 15), (" 0F ", 15)])
-def test_parse_address(text, address):
-    assert memory_rules.parse_address(new_level(SUM), text) == address
+def test_the_solution_passes_every_test():
+    results = grade(COPY, parse_logic(COPY, SOLUTION))
+    assert [result["passed"] for result in results] == [True, True]
+    assert [result["wrong"] for result in results] == [[], []]
 
 
-@pytest.mark.parametrize("text", ["", "10", "G", "002", "-1"])
-def test_bad_addresses_are_refused(text):
-    with pytest.raises(ValueError, match="주소는 00~0F"):
-        memory_rules.parse_address(new_level(SUM), text)
+def test_only_the_answer_cells_are_graded():
+    # Writing 3 passes the first test only; touching other cells does not matter.
+    results = grade(COPY, parse_logic(COPY, ["커서 00", "읽기", "이동 02", "쓰기"]))
+    assert [result["wrong"] for result in results] == [[1], [1]]
+    assert grade(COPY, [])[0]["frames"][-1]["cells"] == [3, 0, 0, 0, 0, 0, 0, 0]
 
 
-@pytest.mark.parametrize(("text", "value"), [("6", 6), ("99", 99), ("a", "a")])
-def test_parse_value(text, value):
-    assert memory_rules.parse_value(text) == value
+def test_a_stopped_run_never_passes():
+    results = grade(COPY, parse_logic(COPY, ["커서 00", "읽기", "쓰기"]))
+    assert [result["passed"] for result in results] == [False, False]
 
 
-@pytest.mark.parametrize("text", ["", "100", "ab", "-1", "?"])
-def test_bad_values_are_refused(text):
-    with pytest.raises(ValueError):
-        memory_rules.parse_value(text)
+def test_tokens_are_estimated_the_same_way_everywhere():
+    assert estimate_tokens("") == 0
+    assert estimate_tokens("읽기") == 2
+    assert estimate_tokens("00 01") == 2
+    assert estimate_tokens("hello, world") == 2 + 1 + 2
+    assert estimate_tokens("커서를 00에 두고 읽어서 01로 옮겨 써 줘") == 16
+
+
+def test_messages_are_limited_by_count_and_tokens():
+    play = new_play(0)
+    assert messages_left(play) == 3
+    check_message(play, "커서 00 읽기")
+    with pytest.raises(ValueError, match="41토큰이라 .* 40토큰을 넘어요. 1토큰 줄여"):
+        check_message(play, "가" * 41)
+    play["used"] = 3
+    with pytest.raises(ValueError, match="메시지를 다 썼어요"):
+        check_message(play, "안녕")
+
+
+def test_a_map_without_limits_takes_any_message():
+    play = new_play(0)
+    play["map"] = {**play["map"], "limits": None}
+    play["used"] = 100
+    assert messages_left(play) is None
+    check_message(play, "가" * 1000)

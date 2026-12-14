@@ -19,10 +19,17 @@ _FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
 
 class AnthropicAdapter:
-    def __init__(self, system: str, tools: tuple[ToolSpec, ...], model: str = DEFAULT_MODEL):
+    def __init__(
+        self,
+        system: str,
+        tools: tuple[ToolSpec, ...],
+        model: str = DEFAULT_MODEL,
+        max_tokens: int = 16000,
+    ):
         if model not in MODELS:
             raise ValueError(f"unsupported model: {model}")
         self.system = system
+        self.max_tokens = max_tokens  # the longest reply the AI may write
         self.tools = tools
         self.model = model
         self.messages: list[dict] = []
@@ -49,7 +56,7 @@ class AnthropicAdapter:
         """The body for client.beta.messages.create()."""
         body = {
             "model": self.model,
-            "max_tokens": 16000,
+            "max_tokens": self.max_tokens,
             "system": self.system,
             "tools": [
                 {

@@ -16,6 +16,9 @@ version = { file = "VERSION" }
 [tool.setuptools.packages.find]
 where = ["game"]
 
+[tool.setuptools.package-data]
+aipygame = ["features.json", "maps/*.json"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 

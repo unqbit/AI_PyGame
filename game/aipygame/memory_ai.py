@@ -1,199 +1,140 @@
-"""Practice area (experimental): what the AI may do to the memory, and running its tool calls.
+"""What the AI reads and may do in the memory game.
 
-The AI changes the level only through these tools, and each call goes through
-the checks in memory_rules. Anything outside the rules is refused with an error
-the AI can read and correct. The cursor is also how the AI reads the memory:
-every cursor result says what the cells under it hold, whether they can be
-written and, on a level with links, where each one links to.
+The AI writes the logic, only through the set_logic tool, and every line goes
+through the checks in memory_rules. Anything outside the rules is refused with
+an error the AI can read and correct. The AI never sees the memory or the tests.
+
+The manual is built from the map and features.json. The player sees it as the
+AI's first message, and the AI reads the same features in its system prompt.
 """
 
 from aipygame import memory_rules
-from aipygame.memory_rules import has_links, hex_address
+from aipygame.memory_rules import features_for, hex_address, new_features
 from aipygame.rules import ToolSpec
 from aipygame.turns import ToolCall, ToolResult
 
+HELP = "/help"
 
-def logic_for_ai(level: dict) -> str:
-    lines = []
-    for number, step in enumerate(level["data"]["logic"], start=1):
-        lines.append(f"{number} {step['text']}")
+
+def limits_text(the_map: dict) -> str:
+    limits = the_map["limits"]
+    if limits is None:
+        return "제한: 없음"
+    return f"제한: 메시지 {limits['messages']}번, 메시지당 {limits['tokens']}토큰"
+
+
+def manual(the_map: dict) -> str:
+    """The manual: the map, the features it can use, and the tips for new ones."""
+    lines = [
+        f"스테이지 {the_map['stage']} · {the_map['title']}",
+        f"문제: {the_map['text']}",
+        "",
+        "쓸 수 있는 기능 (로직 한 줄에 하나)",
+    ]
+    for feature in features_for(the_map["stage"]):
+        lines.append(f"- {feature['line']} ({feature['steps']}스텝)")
+    tips = new_features(the_map["stage"])
+    if tips:
+        lines.append("")
+        lines.append("새 기능 팁")
+        for feature in tips:
+            lines.append(f"- {feature['name']}: {feature['tip']}")
+    lines.append("")
+    lines.append(limits_text(the_map))
+    lines.append(f"{HELP}를 보내면 이 설명서를 다시 보여 줘요.")
     return "\n".join(lines)
 
 
-def links_for_ai(level: dict) -> str:
-    if not has_links(level):
-        return "This level has no links."
-    return """\
-Each cell may link to one other cell (from -> to). The player sees the link target
-in a strip at the bottom of each cell. connect links a cell, disconnect removes its link."""
+def features_for_ai(the_map: dict) -> str:
+    lines = []
+    for feature in features_for(the_map["stage"]):
+        lines.append(f'- "{feature["line"]}" ({feature["steps"]} step): {feature["tip"]}')
+    return "\n".join(lines)
 
 
-def system_prompt(level: dict) -> str:
-    """Instructions the AI reads before every conversation on this level."""
-    data = level["data"]
-    last = hex_address(data["size"] - 1)
+def system_prompt(the_map: dict) -> str:
+    """Instructions the AI reads before every conversation on this map."""
+    readonly = ", ".join(hex_address(address) for address in the_map["readonly"]) or "none"
+    last = hex_address(the_map["size"] - 1)
     return f"""\
-You work on a tiny memory in a learning game, only by calling tools.
-The level is "{data["name"]}". The memory has {data["size"]} cells, addresses 00 to {last}
-in hexadecimal. In tool arguments, write addresses as 2-digit hex strings like "0F".
-Some cells can be written; the others are read only. Cell {hex_address(data["result"])}
-is the result cell.
-{links_for_ai(level)}
+You write the logic for a tiny memory machine in a learning game, only by calling set_logic.
+The map is "{the_map["title"]}". The problem (in Korean): {the_map["text"]}
+The memory has {the_map["size"]} cells, addresses 00 to {last} in hexadecimal.
+Each cell holds one byte, 0 to 255. Read-only cells: {readonly}.
 
-The level runs this fixed logic (in Korean) when the player presses 시작 (start).
-One line run is one tick. You cannot change the logic:
-{logic_for_ai(level)}
-"커서 칸" means the cell under the cursor. An empty cell is garbage: adding it breaks the sum.
-The wanted result is {hex_address(data["result"])} = {data["goal"]}.
+The logic is a list of lines. Each line uses one feature, written exactly like
+its form below, with a real 2-digit hex address in place of 주소:
+{features_for_ai(the_map)}
+The machine also remembers one value: 읽기 sets it and 쓰기 writes it.
 
-You cannot see the memory. The player can.
-- call_cursor shows the cursor at an address with a size (how many cells it covers).
-- move_cursor, next_cell and resize_cursor move or resize it.
-- Every cursor result tells you each cell under it, so the cursor is how you read the memory.
-- write_value writes into every cell under the cursor; erase_value empties them.
-  Both are refused if any cell under the cursor is read only.
-- Only the player can press 시작.
+The game runs the logic on hidden tests. Each test sets some cells first;
+every other cell starts at 0. Only the cells the problem names are graded.
+You cannot see the memory or the tests. The player presses 실행 to run.
 
 Rules:
-- Change the memory only when the player asks for it. Otherwise just talk.
-- Only say something worked if its tool result says so.
-- If the player asks what you can do, describe your tools in plain words.
+- Write or change the logic only when the player asks for it. Otherwise just talk.
+- set_logic replaces the whole logic. Only say it worked if its result says so.
 - Do not write any text before or between tool calls. Call the tools first.
-- When you are done, reply once, in one or two short sentences, saying what happened.
+- When you are done, reply once, in one or two short sentences.
 - Always reply in the same language as the player's latest message."""
 
 
-def arguments(properties: dict) -> dict:
-    return {
-        "type": "object",
-        "properties": properties,
-        "required": list(properties),
-        "additionalProperties": False,
-    }
+LOGIC = {
+    "type": "array",
+    "items": {"type": "string", "description": 'One logic line, like "커서 00".'},
+    "description": "Every logic line, top to bottom. An empty list clears the logic.",
+}
 
-
-ADDRESS = {"type": "string", "description": 'Cell address as 2-digit hex, like "0F".'}
-SIZE = {"type": "integer", "description": "How many cells the cursor covers, 1 or more."}
-VALUE = {"type": "string", "description": "A number 0 to 99, or one letter."}
-
-CURSOR_TOOLS = (
+TOOLS = (
     ToolSpec(
-        "call_cursor",
-        "Show the cursor at an address, covering `size` cells, and read them.",
-        arguments({"address": ADDRESS, "size": SIZE}),
+        "set_logic",
+        "Replace the whole logic with these lines. Every line must use a feature of this map.",
+        {
+            "type": "object",
+            "properties": {"lines": LOGIC},
+            "required": ["lines"],
+            "additionalProperties": False,
+        },
     ),
-    ToolSpec(
-        "move_cursor", "Move the cursor to an address and read.", arguments({"address": ADDRESS})
-    ),
-    ToolSpec(
-        "next_cell",
-        "Move the cursor this many cells on (negative: back) and read.",
-        arguments({"count": {"type": "integer", "description": "How many cells to move."}}),
-    ),
-    ToolSpec(
-        "resize_cursor", "Change how many cells the cursor covers.", arguments({"size": SIZE})
-    ),
-    ToolSpec(
-        "write_value",
-        "Write a value into every cell under the cursor.",
-        arguments({"value": VALUE}),
-    ),
-    ToolSpec("erase_value", "Empty every cell under the cursor.", arguments({})),
-)
-
-LINK_TOOLS = (
-    ToolSpec(
-        "connect",
-        "Link cell `start` to cell `end`. It replaces the old link of `start`.",
-        arguments({"start": ADDRESS, "end": ADDRESS}),
-    ),
-    ToolSpec("disconnect", "Remove the link going out of `start`.", arguments({"start": ADDRESS})),
 )
 
 
-def tools_for(level: dict) -> tuple:
-    """The AI's tools on this level. Link tools only where the level has links."""
-    if has_links(level):
-        return CURSOR_TOOLS + LINK_TOOLS
-    return CURSOR_TOOLS
+def use_tool(play: dict, call: ToolCall) -> str:
+    """Apply one tool call to the play and say what happened. Refusals raise ValueError."""
+    if call.name != "set_logic":
+        raise ValueError(f"쓸 수 없는 도구예요: {call.name}")
+    lines = call.arguments.get("lines")
+    if not isinstance(lines, list) or not all(isinstance(line, str) for line in lines):
+        raise ValueError("lines는 글줄의 목록이어야 해요.")
+    logic = memory_rules.parse_logic(play["map"], lines)
+    play["logic"] = logic
+    return f"로직을 {len(logic)}줄로 바꿨어요. 모두 {memory_rules.total_steps(logic)}스텝이에요."
 
 
-def whole_number(args: dict, name: str) -> int:
-    value = args.get(name)
-    # bool is also an int in Python, so rule it out first.
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise ValueError(f"{name}은(는) 정수여야 해요.")
-    return value
-
-
-def describe_cell(level: dict, address: int) -> str:
-    value = level["cells"][address]
-    shown = "빈 칸(가비지)" if value is None else str(value)
-    if address in level["data"]["writable"]:
-        kind = "쓸 수 있음"
-    elif address == level["data"]["result"]:
-        kind = "결과 칸, 읽기만"
-    else:
-        kind = "읽기만"
-    text = f"{hex_address(address)}: {shown}, {kind}"
-    if has_links(level):
-        if address in level["links"]:
-            text += f", 연결 → {hex_address(level['links'][address])}"
-        else:
-            text += ", 연결 없음"
-    return text
-
-
-def read_text(level: dict) -> str:
-    cells = memory_rules.cursor_cells(level)
-    where = hex_address(cells[0])
-    if len(cells) > 1:
-        where += "~" + hex_address(cells[-1])
-    details = []
-    for address in cells:
-        details.append(describe_cell(level, address))
-    return f"커서가 {where}번 칸에 있어요. " + " / ".join(details)
-
-
-def use_tool(level: dict, call: ToolCall) -> str:
-    """Apply one tool call to the level and say what happened. Refusals raise ValueError."""
-    args = call.arguments
-    if call.name not in [tool.name for tool in tools_for(level)]:
-        raise ValueError(f"이 판에서 쓸 수 없는 도구예요: {call.name}")
-    if call.name == "call_cursor":
-        address = memory_rules.parse_address(level, args.get("address", ""))
-        memory_rules.call_cursor(level, address, whole_number(args, "size"))
-        return read_text(level)
-    if call.name == "move_cursor":
-        memory_rules.move_cursor(level, memory_rules.parse_address(level, args.get("address", "")))
-        return read_text(level)
-    if call.name == "next_cell":
-        memory_rules.next_cell(level, whole_number(args, "count"))
-        return read_text(level)
-    if call.name == "resize_cursor":
-        memory_rules.resize_cursor(level, whole_number(args, "size"))
-        return read_text(level)
-    if call.name == "write_value":
-        memory_rules.write(level, memory_rules.parse_value(args.get("value", "")))
-        return "썼어요. " + read_text(level)
-    if call.name == "erase_value":
-        memory_rules.erase(level)
-        return "지웠어요. " + read_text(level)
-    if call.name == "connect":
-        start = memory_rules.parse_address(level, args.get("start", ""))
-        end = memory_rules.parse_address(level, args.get("end", ""))
-        memory_rules.connect(level, start, end)
-        return f"{hex_address(start)} → {hex_address(end)}로 이었어요."
-    # The only tool left is disconnect.
-    start = memory_rules.parse_address(level, args.get("start", ""))
-    memory_rules.disconnect(level, start)
-    return f"{hex_address(start)}에서 나가는 연결을 끊었어요."
-
-
-def run_memory_tool(level: dict, call: ToolCall) -> ToolResult:
-    """Check a tool call against the rules and apply it to the level."""
+def run_memory_tool(play: dict, call: ToolCall) -> ToolResult:
+    """Check a tool call against the rules and apply it to the play."""
     try:
-        text = use_tool(level, call)
+        text = use_tool(play, call)
     except ValueError as err:
         return ToolResult(call.id, str(err), is_error=True)
     return ToolResult(call.id, text)
+
+
+def failure_report(the_map: dict, results: list[dict]) -> str:
+    """The message sent to the AI after a run fails, so it can say why."""
+    failed = [result for result in results if not result["passed"]]
+    lines = [f"[채점] 테스트 {len(results)}개 가운데 {len(failed)}개가 틀렸어요."]
+    for number, result in enumerate(results, start=1):
+        if result["passed"]:
+            continue
+        test = the_map["tests"][number - 1]
+        last = result["frames"][-1]
+        if last["error"]:
+            lines.append(f"테스트 {number}: 실행이 멈췄어요. {last['doing']}")
+        for address in result["wrong"]:
+            lines.append(
+                f"테스트 {number}: {hex_address(address)} 칸이 {test['answer'][address]}이어야 "
+                f"하는데 {last['cells'][address]}이에요."
+            )
+    lines.append("왜 틀렸는지 플레이어에게 짧게 설명해 주세요. 로직은 고치지 마세요.")
+    return "\n".join(lines)

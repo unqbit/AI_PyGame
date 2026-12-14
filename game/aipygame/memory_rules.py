@@ -1,231 +1,249 @@
-"""Practice area (experimental): the rules of one level being played.
+"""The rules of the memory game: logic lines, running them, grading, and message limits.
 
-A level being played is one plain dictionary:
+A game being played is one plain dictionary (new_play):
 
-    data         the level data from memory_levels (never changed)
-    cells        list of cell values, one per address. None is an empty cell (garbage)
-    links        {from address: to address}, starting as a copy of the level's links
-    cursor       address of the cursor's first cell, or None until it is called
-    cursor_size  how many cells the cursor covers
+    map     the map from memory_maps (never changed)
+    logic   the logic lines, each one a parsed line (parse_line). Empty at first
+    used    how many player messages were sent to the AI
 
-A cell value is a whole number 0-99, one letter, or GARBAGE ("?", what a broken
-sum turns into). Addresses are ints in the code and 2-digit hex on screen.
-Refused changes raise ValueError with a message for the player, and change nothing.
+A logic line is written like a feature's "line" in features.json, with real
+addresses in place of the word 주소: "커서 00", "읽기". Every line costs its
+feature's steps, even when one line does several things.
+
+Running the logic gives frames: frame 0 is the memory before the first step,
+and frame n is the memory after step n. Refused lines raise ValueError with a
+message for the player.
 """
 
-from aipygame.memory_levels import LEVELS
+from aipygame.memory_maps import FEATURES, MAPS
 
-GARBAGE = "?"
-BIGGEST_NUMBER = 99
-MOST_TICKS = 200  # stops logic that would run forever
-
-
-def new_level(index: int) -> dict:
-    data = LEVELS[index]
-    cells = [None] * data["size"]
-    for address, value in data["cells"].items():
-        cells[address] = value
-    return {
-        "data": data,
-        "cells": cells,
-        "links": dict(data["links"]),
-        "cursor": None,
-        "cursor_size": 1,
-    }
+# The features this file knows how to run. features.json may only list these.
+KNOWN_FEATURES = ("커서", "읽기", "이동", "쓰기")
 
 
-def has_links(level: dict) -> bool:
-    """A level with links at the start uses links: it shows next addresses and may relink."""
-    return bool(level["data"]["links"])
+def new_play(index: int) -> dict:
+    return {"map": MAPS[index], "logic": [], "used": 0}
 
 
 def hex_address(address: int) -> str:
     return format(address, "02X")
 
 
-def parse_address(level: dict, text) -> int:
-    """Read an address written as hex, like "1A". It must be inside the memory."""
-    text = str(text).strip()
-    last = hex_address(len(level["cells"]) - 1)
+def parse_address(text: str, size: int) -> int:
+    """Read an address written as 2-digit hex, like "1A". It must be inside the memory."""
+    last = hex_address(size - 1)
     try:
         address = int(text, 16)
     except ValueError:
-        raise ValueError(f"주소는 00~{last} 같은 16진수로 써요.") from None
-    if len(text) > 2 or address < 0 or address >= len(level["cells"]):
-        raise ValueError(f"주소는 00~{last} 같은 16진수로 써요.")
+        raise ValueError(f"주소는 00~{last} 같은 16진수 두 자리로 써요.") from None
+    if len(text) != 2 or address >= size:
+        raise ValueError(f"주소는 00~{last} 같은 16진수 두 자리로 써요.")
     return address
 
 
-def parse_value(text):
-    """Read a value: a number 0-99, or one letter."""
-    text = str(text).strip()
-    if text.isdigit() and int(text) <= BIGGEST_NUMBER:
-        return int(text)
-    if len(text) == 1 and text.isalpha():
-        return text
-    raise ValueError(f"값은 0~{BIGGEST_NUMBER} 숫자나 글자 하나예요.")
+# ---- Features ----
 
 
-# ---- Cursor ----
+def features_for(stage: int) -> list[dict]:
+    """The features a map of this stage can use."""
+    return [feature for feature in FEATURES if feature["from"] <= stage]
 
 
-def check_cursor_range(level: dict, address: int, size: int) -> None:
-    if size < 1:
-        raise ValueError("범위는 1칸 이상이어야 해요.")
-    if address < 0 or address + size > len(level["cells"]):
-        raise ValueError("커서가 메모리 밖으로 나가요.")
+def new_features(stage: int) -> list[dict]:
+    """The features that first appear on this stage."""
+    return [feature for feature in FEATURES if feature["from"] == stage]
 
 
-def cursor_cells(level: dict) -> list[int]:
-    if level["cursor"] is None:
+# ---- Logic lines ----
+
+
+def parse_line(the_map: dict, text: str) -> dict:
+    """Read one logic line: {"text", "name", "address", "steps"}."""
+    words = text.split()
+    if not words:
+        raise ValueError("빈 줄이에요.")
+    feature = None
+    for candidate in features_for(the_map["stage"]):
+        if candidate["name"] == words[0]:
+            feature = candidate
+    if feature is None:
+        raise ValueError(f"이 스테이지에서 쓸 수 없는 기능이에요: {words[0]}")
+    form = feature["line"].split()
+    if len(words) != len(form):
+        raise ValueError(f"'{feature['line']}' 꼴로 써요.")
+    address = None
+    if "주소" in form:
+        address = parse_address(words[form.index("주소")], the_map["size"])
+    return {
+        "text": " ".join(words),
+        "name": feature["name"],
+        "address": address,
+        "steps": feature["steps"],
+    }
+
+
+def parse_logic(the_map: dict, lines: list[str]) -> list[dict]:
+    """Read every line. One bad line refuses them all, naming the line."""
+    logic = []
+    for number, text in enumerate(lines, start=1):
+        try:
+            logic.append(parse_line(the_map, text))
+        except ValueError as err:
+            raise ValueError(f"{number}줄: {err}") from None
+    return logic
+
+
+def total_steps(logic: list[dict]) -> int:
+    return sum(line["steps"] for line in logic)
+
+
+# ---- Running ----
+
+
+def start_cells(the_map: dict, test: dict) -> list[int]:
+    """The memory at the start of a test. Cells it does not name are 0."""
+    cells = [0] * the_map["size"]
+    for address, value in test["start"].items():
+        cells[address] = value
+    return cells
+
+
+def need_cursor(machine: dict) -> int:
+    if machine["cursor"] is None:
         raise ValueError("먼저 커서를 불러야 해요.")
-    return list(range(level["cursor"], level["cursor"] + level["cursor_size"]))
+    return machine["cursor"]
 
 
-def call_cursor(level: dict, address: int, size: int) -> None:
-    check_cursor_range(level, address, size)
-    level["cursor"] = address
-    level["cursor_size"] = size
+def do_line(the_map: dict, machine: dict, line: dict) -> str:
+    """Do one line to the machine and say what it did."""
+    name = line["name"]
+    if name == "커서":
+        machine["cursor"] = line["address"]
+        return f"커서를 {hex_address(line['address'])}에 불러요."
+    if name == "이동":
+        need_cursor(machine)
+        machine["cursor"] = line["address"]
+        return f"커서를 {hex_address(line['address'])}로 옮겨요."
+    if name == "읽기":
+        cursor = need_cursor(machine)
+        machine["held"] = machine["cells"][cursor]
+        return f"{hex_address(cursor)}의 값 {machine['held']}을(를) 읽어요."
+    if name == "쓰기":
+        cursor = need_cursor(machine)
+        if machine["held"] is None:
+            raise ValueError("먼저 값을 읽어야 해요.")
+        if cursor in the_map["readonly"]:
+            raise ValueError(f"{hex_address(cursor)}번 칸은 읽기 전용이라 쓸 수 없어요.")
+        machine["cells"][cursor] = machine["held"]
+        return f"{hex_address(cursor)}에 {machine['held']}을(를) 써요."
+    raise ValueError(f"모르는 기능이에요: {name}")
 
 
-def move_cursor(level: dict, address: int) -> None:
-    cursor_cells(level)
-    check_cursor_range(level, address, level["cursor_size"])
-    level["cursor"] = address
+def frame(machine: dict, line, doing: str, error: bool = False) -> dict:
+    return {
+        "cells": list(machine["cells"]),
+        "cursor": machine["cursor"],
+        "held": machine["held"],
+        "line": line,
+        "doing": doing,
+        "error": error,
+    }
 
 
-def next_cell(level: dict, count: int) -> None:
-    """Move the cursor `count` cells on (back if negative)."""
-    cursor_cells(level)
-    move_cursor(level, level["cursor"] + count)
+def run(the_map: dict, logic: list[dict], cells: list[int]) -> list[dict]:
+    """Run the logic on a copy of the cells and return every frame.
 
-
-def resize_cursor(level: dict, size: int) -> None:
-    cursor_cells(level)
-    check_cursor_range(level, level["cursor"], size)
-    level["cursor_size"] = size
-
-
-# ---- Writing ----
-
-
-def check_writable(level: dict, addresses: list[int]) -> None:
-    for address in addresses:
-        if address not in level["data"]["writable"]:
-            raise ValueError(f"{hex_address(address)}번 칸은 읽기만 할 수 있어요.")
-
-
-def write_cells(level: dict, addresses: list[int], value) -> None:
-    """Put a value (None empties) into cells. All of them must be writable."""
-    check_writable(level, addresses)
-    for address in addresses:
-        level["cells"][address] = value
-
-
-def write(level: dict, value) -> None:
-    """Write a value into every cell under the cursor."""
-    write_cells(level, cursor_cells(level), value)
-
-
-def erase(level: dict) -> None:
-    """Empty every cell under the cursor."""
-    write_cells(level, cursor_cells(level), None)
-
-
-# ---- Links ----
-
-
-def connect(level: dict, start: int, end: int) -> None:
-    """Link `start` to `end`. A cell has at most one link out, so this replaces an old one."""
-    if not has_links(level):
-        raise ValueError("이 판에는 연결이 없어요.")
-    level["links"][start] = end
-
-
-def disconnect(level: dict, start: int) -> None:
-    if not has_links(level):
-        raise ValueError("이 판에는 연결이 없어요.")
-    if start not in level["links"]:
-        raise ValueError(f"{hex_address(start)}번 칸에서 나가는 연결이 없어요.")
-    del level["links"][start]
-
-
-# ---- Start: running the logic ----
-
-
-def add(total, value):
-    """total + value. Anything that is not a number breaks the sum into garbage."""
-    if isinstance(total, int) and isinstance(value, int):
-        return total + value
-    return GARBAGE
-
-
-def next_of(level: dict, cursor) -> int | None:
-    """Where the cursor would go next: along its link, or to the next cell."""
-    if cursor is None:
-        return None
-    if has_links(level):
-        return level["links"].get(cursor)
-    if cursor + 1 < len(level["cells"]):
-        return cursor + 1
-    return None
-
-
-def run(level: dict) -> list[dict]:
-    """Run the logic on a copy of the cells. One line run is one tick.
-
-    Returns one step per tick: {"line", "cursor", "next", "result", "ticks"},
-    where line counts from 1 and result is the result cell after that line.
+    A line of n steps adds n frames. A refused line adds one frame with the
+    reason and stops the run.
     """
-    data = level["data"]
-    cells = list(level["cells"])
-    result = data["result"]
-    cursor = None
-    moved = False
-    steps = []
-    line = 1
-    ticks = 0
-    while line <= len(data["logic"]) and ticks < MOST_TICKS:
-        step = data["logic"][line - 1]
-        ticks += 1
-        next_line = line + 1
-        if step["do"] == "clear_result":
-            cells[result] = 0
-        elif step["do"] == "cursor_to":
-            cursor = step["address"]
-        elif step["do"] == "add_to_result":
-            cells[result] = add(cells[result], cells[cursor])
-        elif step["do"] == "next_cell":
-            cursor += 1
-        elif step["do"] == "follow_link":
-            moved = cursor in level["links"]
-            if moved:
-                cursor = level["links"][cursor]
-        elif step["do"] == "back_unless_at":
-            if cursor != step["stop"]:
-                next_line = step["line"]
-        elif step["do"] == "back_if_moved":
-            if moved:
-                next_line = step["line"]
-        steps.append(
-            {
-                "line": line,
-                "cursor": cursor,
-                "next": next_of(level, cursor),
-                "result": cells[result],
-                "ticks": ticks,
-            }
+    machine = {"cells": list(cells), "cursor": None, "held": None}
+    frames = [frame(machine, None, "시작 전")]
+    for index, line in enumerate(logic):
+        try:
+            doing = do_line(the_map, machine, line)
+        except ValueError as err:
+            frames.append(frame(machine, index, str(err), error=True))
+            break
+        for part in range(1, line["steps"] + 1):
+            if line["steps"] > 1:
+                frames.append(frame(machine, index, f"{doing} ({part}/{line['steps']})"))
+            else:
+                frames.append(frame(machine, index, doing))
+    return frames
+
+
+# ---- Grading ----
+
+
+def grade(the_map: dict, logic: list[dict]) -> list[dict]:
+    """Run every test. Each result: {"passed", "wrong", "frames"}.
+
+    wrong lists the answer addresses whose value is not the answer.
+    A run stopped by a refused line never passes.
+    """
+    results = []
+    for test in the_map["tests"]:
+        frames = run(the_map, logic, start_cells(the_map, test))
+        last = frames[-1]
+        wrong = []
+        for address, value in test["answer"].items():
+            if last["cells"][address] != value:
+                wrong.append(address)
+        passed = not wrong and not last["error"]
+        results.append({"passed": passed, "wrong": wrong, "frames": frames})
+    return results
+
+
+def answer_cells(the_map: dict) -> list[int]:
+    """Every address some test grades."""
+    addresses = []
+    for test in the_map["tests"]:
+        for address in test["answer"]:
+            if address not in addresses:
+                addresses.append(address)
+    return sorted(addresses)
+
+
+# ---- Message limits ----
+
+
+def estimate_tokens(text: str) -> int:
+    """A rough token count, the same on every computer.
+
+    Every run of up to 4 ASCII letters or digits is 1, every other character is
+    1, and spaces are 0.
+    """
+    count = 0
+    word = 0
+    for char in text:
+        if char.isascii() and char.isalnum():
+            word += 1
+            continue
+        count += (word + 3) // 4
+        word = 0
+        if not char.isspace():
+            count += 1
+    return count + (word + 3) // 4
+
+
+def messages_left(play: dict):
+    """How many messages the player may still send, or None without limits."""
+    limits = play["map"]["limits"]
+    if limits is None:
+        return None
+    return limits["messages"] - play["used"]
+
+
+def check_message(play: dict, text: str) -> None:
+    """Refuse a message the limits do not allow, before it is sent."""
+    limits = play["map"]["limits"]
+    if limits is None:
+        return
+    if messages_left(play) <= 0:
+        raise ValueError("메시지를 다 썼어요. 다시 하기를 누르면 처음부터 할 수 있어요.")
+    tokens = estimate_tokens(text)
+    if tokens > limits["tokens"]:
+        raise ValueError(
+            f"이 메시지는 {tokens}토큰이라 한 번에 보낼 수 있는 {limits['tokens']}토큰을 넘어요. "
+            f"{tokens - limits['tokens']}토큰 줄여 주세요."
         )
-        line = next_line
-    return steps
-
-
-def verdict(level: dict, steps: list[dict]) -> str:
-    """One line: the result against the goal, with the ticks used."""
-    last = steps[-1]
-    goal = level["data"]["goal"]
-    if last["ticks"] >= MOST_TICKS:
-        return f"실패: {MOST_TICKS}틱 안에 끝나지 않았어요. 원하는 결과 {goal}."
-    if last["result"] == goal:
-        return f"통과: 결과 {last['result']}, 원하는 결과 {goal}, {last['ticks']}틱."
-    return f"실패: 결과 {last['result']}, 원하는 결과 {goal}, {last['ticks']}틱."

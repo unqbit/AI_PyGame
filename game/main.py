@@ -1,8 +1,8 @@
 """Game entry point: draws the screen and connects the chat panel to the AI session.
 
-In the browser (pygbag), the page runs the practice area (experimental): the AI
-works on a small memory through the chat, and the page draws the memory board
-and the logic (game/practice.py). The canvas is hidden there. The chat panel
+In the browser (pygbag), the page runs the memory game: the AI writes the
+logic through the chat, and the page draws the memory board, the logic and the
+playback of each run (game/practice.py). The canvas is hidden there. The chat panel
 lives in the web page and talks to us through window.aipg. Every value crosses
 that boundary as ASCII-only JSON, so non-ASCII text (Korean, emoji) survives
 whatever string conversion the runtime does.
@@ -17,6 +17,8 @@ import sys
 
 import pygame
 
+from aipygame import memory_rules
+from aipygame.memory_ai import HELP, failure_report, manual
 from aipygame.memory_session import MemorySession
 from aipygame.providers import anthropic
 from aipygame.world import Position, World
@@ -67,6 +69,13 @@ class ChatPanel:
     def say(self, speaker: str, text: str) -> None:
         self.page.say(to_page({"speaker": speaker, "text": text}))
 
+    def clear(self) -> None:
+        self.page.clearLog()
+
+    def give_back(self, text: str) -> None:
+        """Put a refused message back in the chat box, so the player can shorten it."""
+        self.page.giveBack(to_page(text))
+
     def set_busy(self, busy: bool) -> None:
         self.page.setBusy(to_page(busy))
 
@@ -98,58 +107,89 @@ class Game:
     def __init__(self, practice: Practice, panel: ChatPanel):
         self.practice = practice
         self.panel = panel
+        self.play = None  # the play whose manual is in the chat
         self.session = None
         self.chosen = None  # provider and model from the login dialog
         self.waiting = False
         panel.offer(OFFER)
 
     def new_session(self) -> None:
-        """Start a new conversation about the level on screen."""
+        """Start a new conversation about the play on screen."""
         adapter = ADAPTERS[self.chosen["provider"]]
-        self.session = MemorySession(self.practice.level, adapter, model=self.chosen["model"])
+        self.session = MemorySession(self.play, adapter, model=self.chosen["model"])
 
     def update(self) -> None:
+        # A new play (another map, or 다시 하기) starts a clean chat with the manual.
+        if not self.waiting and self.play is not self.practice.play:
+            self.play = self.practice.play
+            self.panel.clear()
+            self.panel.say("ai", manual(self.play["map"]))
+            if self.chosen:
+                self.new_session()
+
         if self.session is None:
             self.chosen = self.panel.settings()
             if self.chosen:
                 self.new_session()
-                self.panel.say(
-                    "hint", "준비됐어요. AI에게 커서를 부르고 칸을 채워 달라고 해 보세요."
-                )
+                self.panel.say("hint", "준비됐어요. AI에게 어떤 로직을 적을지 말해 보세요.")
             return
 
-        # A new level gets a new conversation, so the AI does not mix up levels.
-        if not self.waiting and self.session.level is not self.practice.level:
-            self.new_session()
-            self.panel.say("system", "판이 바뀌어서 대화를 새로 시작해요.")
-
         if self.waiting:
-            result = self.panel.take_response()
-            if result is None:
-                return
-            if not result["ok"]:
-                self.panel.say("system", result["error"])
-                self.finish_turn()
-                return
-            step = self.session.on_response(result["message"])
-            for speaker, text in step.say:
-                self.panel.say(speaker, text)
-            self.practice.show()  # the AI may have changed the memory
-            if step.request is None:
-                self.finish_turn()
-            else:
-                self.panel.send(step.request)
+            self.wait_for_ai()
+            return
+
+        failed = self.practice.take_failure()
+        if failed:
+            # The grades go to the AI so it can tell the player why. This is not a player message.
+            self.panel.say("system", "틀린 칸을 AI에게 알려 이유를 물어요.")
+            self.start_turn(failure_report(self.play["map"], failed))
             return
 
         text = self.panel.take_player_message()
         if text:
-            self.waiting = True
-            self.panel.set_busy(True)
-            self.panel.send(self.session.player_says(text))
+            self.player_says(text)
+
+    def player_says(self, text: str) -> None:
+        if text.strip() == HELP:
+            # /help never reaches the AI and costs nothing.
+            self.panel.say("player", text)
+            self.panel.say("ai", manual(self.play["map"]))
+            return
+        try:
+            memory_rules.check_message(self.play, text)
+        except ValueError as err:
+            self.panel.say("system", str(err))
+            self.panel.give_back(text)
+            return
+        self.play["used"] += 1
+        self.panel.say("player", text)
+        self.start_turn(text)
+
+    def start_turn(self, text: str) -> None:
+        self.waiting = True
+        self.panel.set_busy(True)
+        self.panel.send(self.session.player_says(text))
+
+    def wait_for_ai(self) -> None:
+        result = self.panel.take_response()
+        if result is None:
+            return
+        if not result["ok"]:
+            self.panel.say("system", result["error"])
+            self.finish_turn()
+            return
+        step = self.session.on_response(result["message"])
+        for speaker, text in step.say:
+            self.panel.say(speaker, text)
+        if step.request is None:
+            self.finish_turn()
+        else:
+            self.panel.send(step.request)
 
     def finish_turn(self) -> None:
         self.waiting = False
         self.panel.set_busy(False)
+        self.practice.show()  # the limits shown may have changed
 
 
 def draw(screen: pygame.Surface, world: World, shown: pygame.Vector2) -> None:

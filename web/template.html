@@ -91,6 +91,7 @@ config = {
             --text: #222428;
             --muted: #7a7d84;
             --accent: #1f8f5a;
+            --wrong: #c0392b;
         }
         * { box-sizing: border-box; }
         html, body { margin: 0; height: 100%; }
@@ -116,22 +117,33 @@ config = {
         button.plain { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 500; }
 
         #board {
-            width: 280px;
+            width: 300px;
             padding: 24px 20px;
             border-right: 1px solid var(--line);
             display: flex;
             flex-direction: column;
-            gap: 14px;
+            gap: 12px;
         }
         #board h2 { font-size: 15px; margin: 0; }
-        .note { margin: 0; color: var(--muted); font-size: 13px; }
-        #logic { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
-        #logic li { padding: 4px 8px; border-radius: 4px; }
-        #logic li span { color: var(--muted); margin-right: 10px; font-family: ui-monospace, monospace; }
-        #logic li.current { background: var(--accent); color: #fff; }
-        #logic li.current span { color: #fff; }
-        #goal, #ticks { margin: 0; }
-        #result { margin: 0; min-height: 1.5em; font-weight: 600; }
+        #board p { margin: 0; }
+        .note { color: var(--muted); font-size: 13px; }
+        #title { font-size: 17px; }
+        #logic { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+        #logic button {
+            width: 100%; display: flex; gap: 10px; text-align: left;
+            background: transparent; color: var(--text); font-weight: 500; padding: 4px 8px; border-radius: 4px;
+        }
+        #logic .num, #logic .range { color: var(--muted); font-family: ui-monospace, monospace; }
+        #logic .range { margin-left: auto; font-size: 13px; }
+        #logic li.current button { background: var(--accent); color: #fff; }
+        #logic li.current .num, #logic li.current .range { color: #fff; }
+        .buttons { display: flex; gap: 8px; }
+        #tests { margin: 0; padding: 0; list-style: none; display: flex; gap: 6px; flex-wrap: wrap; }
+        #tests button { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 500; padding: 4px 10px; }
+        #tests button.pass { color: var(--accent); }
+        #tests button.fail { color: var(--wrong); }
+        #tests button.chosen { border-color: var(--strong); border-width: 2px; }
+        #result { min-height: 1.5em; font-weight: 600; }
 
         #center { flex: 1; min-width: 0; display: flex; flex-direction: column; }
         #memory-area { padding: 24px; display: grid; gap: 12px; justify-items: start; overflow-x: auto; }
@@ -139,17 +151,21 @@ config = {
         #memory text { font-family: ui-monospace, monospace; }
         #memory .head { fill: var(--muted); font-size: 12px; }
         #memory .value { fill: var(--text); font-size: 20px; }
-        #memory .box { fill: var(--readonly); stroke: var(--line); stroke-width: 1; }
-        #memory .writable .box { fill: var(--cell); stroke: var(--strong); stroke-width: 3; }
-        #memory .result .box { fill: var(--cell); stroke: var(--strong); stroke-width: 2; stroke-dasharray: 5 4; }
-        #memory .strip { fill: none; stroke: var(--line); stroke-width: 1; }
+        #memory .box { fill: var(--cell); stroke: var(--strong); stroke-width: 1; }
+        #memory .readonly .box { fill: var(--readonly); stroke: var(--line); }
+        #memory .answer .box { stroke-width: 2; stroke-dasharray: 5 4; }
+        #memory .wrong .box { fill: #fbe3e1; stroke: var(--wrong); stroke-width: 3; stroke-dasharray: none; }
+        #memory .wrong .value { fill: var(--wrong); }
         #memory #cursor { fill: none; stroke: var(--accent); stroke-width: 3; }
-        #memory #next { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 5 4; }
-        #hand { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-        #hand[hidden], #hand [hidden] { display: none; }
-        #hand input { width: 64px; }
-        #hand span { color: var(--muted); font-size: 13px; }
-        #hand-links { display: contents; }
+        #timeline { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+        #timeline button { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 500; padding: 4px 10px; }
+        #timeline button.chosen { background: var(--strong); color: #fff; }
+        #seek { width: 260px; padding: 0; }
+        #where.error { color: var(--wrong); }
+        #where, #held { margin: 0; }
+        #hand { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+        #hand[hidden] { display: none; }
+        #hand textarea { font: 14px/1.4 ui-monospace, monospace; width: 220px; height: 96px; }
 
         #chat { flex: 1; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--line); }
         #log { flex: 1; overflow-y: auto; padding: 12px 24px; display: grid; gap: 8px; align-content: start; }
@@ -183,36 +199,48 @@ config = {
             <progress value="0" max="100" id="progress"></progress>
         </div>
         <canvas class="emscripten" id="canvas" width="1px" height="1px" tabindex=1></canvas>
-        <label>판 <select id="level"></select></label>
-        <p class="note">실험 중. 로직은 판이 정한 것이라 고칠 수 없어요.</p>
+        <label>스테이지 <select id="stage"></select></label>
+        <p id="title"></p>
+        <p id="problem"></p>
+        <p id="limits" class="note"></p>
         <h2>로직</h2>
+        <p id="no-logic" class="note">아직 로직이 없어요.</p>
         <ol id="logic"></ol>
-        <p id="goal"></p>
-        <p id="ticks"></p>
-        <button type="button" id="start-run" disabled>시작</button>
+        <div class="buttons">
+            <button type="button" id="run" disabled>실행</button>
+            <button type="button" id="stop" class="plain" disabled>중지</button>
+            <button type="button" id="retry" class="plain" disabled>다시 하기</button>
+        </div>
+        <h2>채점</h2>
+        <ul id="tests"></ul>
         <p id="result" aria-live="polite"></p>
     </aside>
 
     <div id="center">
         <section id="memory-area" aria-label="메모리">
             <svg id="memory" role="img" aria-label="메모리 판"></svg>
+            <div id="timeline">
+                <button type="button" id="first" aria-label="처음">처음</button>
+                <button type="button" id="back" aria-label="한 스텝 뒤로">◀</button>
+                <input type="range" id="seek" min="0" max="0" value="0" aria-label="진행바">
+                <button type="button" id="forward" aria-label="한 스텝 앞으로">▶</button>
+                <button type="button" id="last" aria-label="끝">끝</button>
+                <span id="speeds"></span>
+            </div>
+            <p id="where"></p>
+            <p id="held" class="note"></p>
             <form id="hand" hidden autocomplete="off">
-                <span>칸</span><input id="hand-address" placeholder="02" maxlength="2">
-                <span>값</span><input id="hand-value" placeholder="6" maxlength="2">
-                <button type="button" id="hand-write">쓰기</button>
-                <span id="hand-links">
-                    <span>연결</span><input id="hand-start" placeholder="15" maxlength="2">
-                    <span>→</span><input id="hand-end" placeholder="1A" maxlength="2">
-                    <button type="button" id="hand-connect">잇기</button>
-                    <button type="button" id="hand-disconnect" class="plain">끊기</button>
-                </span>
+                <label>로직 직접 쓰기 (한 줄에 하나)
+                    <textarea id="hand-logic" placeholder="커서 00"></textarea>
+                </label>
+                <button type="button" id="hand-apply">로직 넣기</button>
             </form>
         </section>
 
         <form id="chat" autocomplete="off">
             <div id="log" aria-live="polite"></div>
             <div class="row">
-                <input id="message" placeholder="예: 커서를 02에 불러서 값을 써 줘" maxlength="500" disabled>
+                <input id="message" placeholder="예: 00을 읽어서 01에 써 줘" maxlength="500" disabled>
                 <button id="send" disabled>보내기</button>
             </div>
         </form>
@@ -221,7 +249,7 @@ config = {
     <dialog id="login" aria-labelledby="login-title">
         <form id="setup" autocomplete="off">
             <h2 id="login-title">AI_PyGame</h2>
-            <p>AI가 대화로 메모리를 채워요. 모델을 고르고 API 키를 넣으면 시작해요. 키 없이 둘러볼 수도 있어요.</p>
+            <p>AI가 대화로 로직을 적어요. 모델을 고르고 API 키를 넣으면 시작해요. 키 없이 둘러볼 수도 있어요.</p>
             <label>제공사 <select id="provider"></select></label>
             <label>모델 <select id="model"></select></label>
             <label>API 키

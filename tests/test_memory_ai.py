@@ -1,142 +1,115 @@
 import pytest
 
-from aipygame.memory_ai import run_memory_tool, system_prompt, tools_for
-from aipygame.memory_rules import new_level
-from aipygame.memory_session import MAX_ROUNDS, MemorySession
+from aipygame.memory_ai import (
+    TOOLS,
+    failure_report,
+    manual,
+    run_memory_tool,
+    system_prompt,
+)
+from aipygame.memory_maps import MAPS
+from aipygame.memory_rules import grade, new_play, parse_logic
+from aipygame.memory_session import MAX_ROUNDS, REPLY_TOKENS, MemorySession
 from aipygame.providers.anthropic import AnthropicAdapter
 from aipygame.turns import ToolCall
 
-SUM, FOLLOW = 0, 1
+COPY = MAPS[0]
 
 
-def use(level, name, **arguments):
-    return run_memory_tool(level, ToolCall("t", name, arguments))
+def use(play, name, **arguments):
+    return run_memory_tool(play, ToolCall("t", name, arguments))
 
 
-def names(level):
-    return [tool.name for tool in tools_for(level)]
+def test_the_ai_has_one_tool_that_writes_the_logic():
+    assert [tool.name for tool in TOOLS] == ["set_logic"]
 
 
-def test_link_tools_are_offered_only_on_a_level_with_links():
-    cursor_tools = [
-        "call_cursor",
-        "move_cursor",
-        "next_cell",
-        "resize_cursor",
-        "write_value",
-        "erase_value",
-    ]
-    assert names(new_level(SUM)) == cursor_tools
-    assert names(new_level(FOLLOW)) == cursor_tools + ["connect", "disconnect"]
+def test_the_manual_lists_features_tips_and_limits():
+    text = manual(COPY)
+    assert text.startswith("스테이지 1 · 복사하기\n문제: 00에 있는 값을 01에도 똑같이 만들어라")
+    assert "- 커서 주소 (1스텝)" in text and "- 쓰기 (1스텝)" in text
+    assert "새 기능 팁\n- 커서: 커서를 그 주소 칸에 불러요. 예: 커서 00" in text
+    assert "제한: 메시지 3번, 메시지당 40토큰" in text
+    assert "/help" in text
 
 
-def test_link_tools_are_refused_on_a_level_without_links():
-    result = use(new_level(SUM), "connect", start="00", end="01")
-    assert result.is_error and result.content == "이 판에서 쓸 수 없는 도구예요: connect"
+def test_a_map_without_limits_says_so():
+    assert "제한: 없음" in manual({**COPY, "limits": None})
 
 
-def test_the_prompt_carries_the_level():
-    prompt = system_prompt(new_level(FOLLOW))
-    assert "2판 연결 따라 더하기" in prompt
-    assert "커서를 연결된 칸으로 옮긴다" in prompt
-    assert "0F = 23" in prompt
+def test_the_prompt_carries_the_map_and_its_features():
+    prompt = system_prompt(COPY)
+    assert "00에 있는 값을 01에도 똑같이 만들어라" in prompt
+    assert "addresses 00 to 07" in prompt and "Read-only cells: 00." in prompt
+    assert '- "이동 주소" (1 step): 커서를 그 주소 칸으로 옮겨요. 예: 이동 01' in prompt
 
 
-def test_cursor_results_say_what_is_there_and_if_it_can_be_written():
-    level = new_level(SUM)
-    assert use(level, "call_cursor", address="00", size=1).content == (
-        "커서가 00번 칸에 있어요. 00: 3, 읽기만"
-    )
-    assert use(level, "next_cell", count=2).content == (
-        "커서가 02번 칸에 있어요. 02: 빈 칸(가비지), 쓸 수 있음"
-    )
-    use(level, "move_cursor", address="0E")
-    assert use(level, "resize_cursor", size=2).content == (
-        "커서가 0E~0F번 칸에 있어요. 0E: 빈 칸(가비지), 읽기만 / 0F: 빈 칸(가비지), 결과 칸, 읽기만"
-    )
-
-
-def test_cursor_results_say_where_a_cell_links_to():
-    level = new_level(FOLLOW)
-    assert use(level, "call_cursor", address="12", size=2).content == (
-        "커서가 12~13번 칸에 있어요. 12: 7, 읽기만, 연결 → 15"
-        " / 13: 빈 칸(가비지), 읽기만, 연결 없음"
-    )
-
-
-def test_ai_writes_and_erases():
-    level = new_level(SUM)
-    use(level, "call_cursor", address="02", size=1)
-    assert not use(level, "write_value", value="6").is_error
-    assert level["cells"][2] == 6
-    assert not use(level, "erase_value").is_error
-    assert level["cells"][2] is None
-
-
-def test_writing_a_read_only_cell_is_refused():
-    level = new_level(SUM)
-    use(level, "call_cursor", address="01", size=2)
-    result = use(level, "write_value", value="6")
-    assert result.is_error and result.content == "01번 칸은 읽기만 할 수 있어요."
-    assert level["cells"][1:3] == [5, None]
-
-
-def test_ai_connects_and_disconnects():
-    level = new_level(FOLLOW)
-    assert use(level, "connect", start="15", end="1A").content == "15 → 1A로 이었어요."
-    assert level["links"][0x15] == 0x1A
-    assert use(level, "disconnect", start="15").content == "15에서 나가는 연결을 끊었어요."
-    assert 0x15 not in level["links"]
-    assert use(level, "disconnect", start="15").is_error
+def test_set_logic_replaces_the_logic():
+    play = new_play(0)
+    result = use(play, "set_logic", lines=["커서 00", "읽기", "이동 01", "쓰기"])
+    assert not result.is_error
+    assert result.content == "로직을 4줄로 바꿨어요. 모두 4스텝이에요."
+    assert [line["text"] for line in play["logic"]] == ["커서 00", "읽기", "이동 01", "쓰기"]
+    assert use(play, "set_logic", lines=[]).content == "로직을 0줄로 바꿨어요. 모두 0스텝이에요."
+    assert play["logic"] == []
 
 
 @pytest.mark.parametrize(
-    ("name", "arguments"),
+    ("name", "arguments", "error"),
     [
-        ("teleport", {}),
-        ("move_cursor", {"address": "G1"}),
-        ("move_cursor", {"address": "10"}),
-        ("next_cell", {"count": -1}),
-        ("next_cell", {"count": True}),
-        ("resize_cursor", {"size": 0}),
-        ("write_value", {"value": "100"}),
+        (
+            "set_logic",
+            {"lines": ["커서 00", "날기"]},
+            "2줄: 이 스테이지에서 쓸 수 없는 기능이에요: 날기",
+        ),
+        ("set_logic", {"lines": "커서 00"}, "lines는 글줄의 목록이어야 해요."),
+        ("set_logic", {"lines": [1]}, "lines는 글줄의 목록이어야 해요."),
+        ("write_value", {}, "쓸 수 없는 도구예요: write_value"),
     ],
 )
-def test_bad_calls_are_refused(name, arguments):
-    level = new_level(SUM)
-    use(level, "call_cursor", address="00", size=1)
-    assert use(level, name, **arguments).is_error
+def test_bad_calls_are_refused_and_change_nothing(name, arguments, error):
+    play = new_play(0)
+    use(play, "set_logic", lines=["커서 00"])
+    before = play["logic"]
+    result = use(play, name, **arguments)
+    assert result.is_error and result.content == error
+    assert play["logic"] is before
 
 
-def test_nothing_works_before_the_cursor_is_called():
-    level = new_level(SUM)
-    assert use(level, "write_value", value="6").content == "먼저 커서를 불러야 해요."
+def test_the_failure_report_names_each_wrong_cell():
+    results = grade(COPY, parse_logic(COPY, ["커서 00", "읽기", "이동 02", "쓰기"]))
+    assert failure_report(COPY, results) == (
+        "[채점] 테스트 2개 가운데 2개가 틀렸어요.\n"
+        "테스트 1: 01 칸이 3이어야 하는데 0이에요.\n"
+        "테스트 2: 01 칸이 120이어야 하는데 0이에요.\n"
+        "왜 틀렸는지 플레이어에게 짧게 설명해 주세요. 로직은 고치지 마세요."
+    )
 
 
 def test_session_runs_tools_and_shows_only_the_final_reply():
-    level = new_level(FOLLOW)
-    session = MemorySession(level, AnthropicAdapter)
-    body = session.player_says("커서 불러 줘")
-    assert [tool["name"] for tool in body["tools"]][-2:] == ["connect", "disconnect"]
-    call = {"address": "00", "size": 1}
+    play = new_play(0)
+    session = MemorySession(play, AnthropicAdapter)
+    body = session.player_says("00을 01에 복사해 줘")
+    assert [tool["name"] for tool in body["tools"]] == ["set_logic"]
+    assert body["max_tokens"] == REPLY_TOKENS
     content = [
         {"type": "text", "text": "Working note."},
-        {"type": "tool_use", "id": "t1", "name": "call_cursor", "input": call},
+        {"type": "tool_use", "id": "t1", "name": "set_logic", "input": {"lines": ["커서 00"]}},
     ]
     step = session.on_response({"stop_reason": "tool_use", "content": content})
     assert step.say == ()
-    assert level["cursor"] == 0
-    done = {"stop_reason": "end_turn", "content": [{"type": "text", "text": "불렀어요."}]}
+    assert [line["text"] for line in play["logic"]] == ["커서 00"]
+    done = {"stop_reason": "end_turn", "content": [{"type": "text", "text": "적었어요."}]}
     step = session.on_response(done)
-    assert step.request is None and step.say == (("ai", "불렀어요."),)
+    assert step.request is None and step.say == (("ai", "적었어요."),)
 
 
 def test_session_stops_a_runaway_tool_loop():
-    session = MemorySession(new_level(SUM), AnthropicAdapter)
+    session = MemorySession(new_play(0), AnthropicAdapter)
     session.player_says("계속해")
     looping = {
         "stop_reason": "tool_use",
-        "content": [{"type": "tool_use", "id": "t", "name": "erase_value", "input": {}}],
+        "content": [{"type": "tool_use", "id": "t", "name": "set_logic", "input": {"lines": []}}],
     }
     for _ in range(MAX_ROUNDS - 1):
         assert session.on_response(looping).request is not None
