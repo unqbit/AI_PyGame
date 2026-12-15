@@ -81,6 +81,8 @@ function start(event) {
   $("key").value = "";
   settings = { provider: $("provider").value, model: $("model").value };
   $("login").close();
+  document.body.classList.remove("no-key");
+  $("message").placeholder = "AI에게 어떻게 풀지 말해 주세요";
   setBusy(false);
 }
 
@@ -249,7 +251,6 @@ function renderPractice(state) {
   board = state;
   listStages(state);
   $("stage").value = state.index;
-  $("problem-text").textContent = state.text;
   const limited = state.limits !== null;
   $("limits").textContent = limited ? `남은 메시지 ${state.left} / ${state.limits.messages} · 메시지당 ${state.limits.tokens}토큰` : "제한 없음";
   $("left").textContent = limited ? `메시지 ${state.left}/${state.limits.messages}` : "";
@@ -261,7 +262,7 @@ function renderPractice(state) {
   $("step").textContent = `${state.position} / ${state.total}`;
   $("count").textContent = `스텝 ${state.position} / ${state.total}`;
   $("held").textContent = `읽은 값 ${state.held === null ? "없음" : state.held}`;
-  $("where").textContent = state.doing;
+  $("where").textContent = lineName(state);
   $("where").classList.toggle("error", state.error);
   $("speed").textContent = `${state.speed}×`;
   $("speed").onclick = () => {
@@ -285,9 +286,9 @@ function drawVerdict(state) {
   let kind = "";
   let word = "";
   let text = "";
-  if (state.error) [kind, word, text] = ["failed", "멈춤", state.doing];
+  if (state.error) [kind, word, text] = ["failed", "멈춤", state.stop];
   else if (state.verdict === "passed") [kind, word, text] = ["passed", "성공", "결과 줄이 목표 줄과 같아요"];
-  else if (state.verdict === "failed") [kind, word, text] = ["failed", "불일치", "결과 줄이 목표 줄과 달라요"];
+  else if (state.verdict === "failed") [kind, word] = ["failed", "일치하지 않아요"];
   $("app").classList.toggle("passed", kind === "passed");
   $("app").classList.toggle("failed", kind === "failed");
   $("app").classList.toggle("stopped", state.error);
@@ -300,23 +301,44 @@ function drawVerdict(state) {
     verdict.append(strong, text);
   }
   $("held").hidden = kind !== "";
-  $("phone-verdict").textContent = kind ? `${word} · ${text}` : "";
+  $("phone-verdict").textContent = [word, text].filter(Boolean).join(" · ");
 }
 
-// The caption: the running logic line, and on a phone what it does.
-function drawCaption(state) {
+// The running logic line as it is written, like "4 쓰기". The page never explains
+// what a line does: reading the logic is the player's and the AI's part.
+function lineName(state) {
   const line = state.line === null ? null : state.logic[state.line];
-  $("caption-line").textContent = line ? `${state.line + 1} ${line.text}` : "";
-  $("caption-doing").textContent = state.doing;
+  return line ? `${state.line + 1} ${line.text}` : "";
 }
 
-// Without a key the AI is off: the player can only look around.
+// The caption: the running logic line.
+function drawCaption(state) {
+  $("caption-line").textContent = lineName(state);
+}
+
+// Without a key the AI is off. The chat stays, but sending needs a key: trying to
+// write opens the login dialog again.
 function startWithoutKey() {
   $("login").close();
   document.body.classList.add("no-key");
-  $("chat").querySelector(".row").hidden = true;
+  $("message").disabled = false;
+  $("message").readOnly = true;
+  $("message").placeholder = "AI와 대화하려면 로그인이 필요해요";
+  $("send").disabled = true;
   show("system", "키 없이 보기: AI는 꺼져 있어요. 로직은 AI만 적을 수 있어서 화면만 둘러볼 수 있어요.");
 }
+
+function askToLogIn(event) {
+  if (!document.body.classList.contains("no-key")) return;
+  event.preventDefault();
+  $("message").blur();
+  const last = $("log").lastElementChild;
+  const notice = "AI와 대화하려면 로그인이 필요해요.";
+  if (!last || last.textContent !== notice) show("system", notice);
+  $("login").showModal();
+}
+$("message").addEventListener("pointerdown", askToLogIn);
+$("message").addEventListener("keydown", askToLogIn);
 
 // ---- Memory view: size, following the cursor, dragging, full screen ----
 // The board keeps its size on a wide screen. On a phone and in full screen it fills its
@@ -627,7 +649,10 @@ $("chat-handle").addEventListener("pointerup", (event) => {
 $("recent").onclick = () => placeSheet("half");
 
 // Typing does not open the chat: the memory, the caption and the logic stay above the keyboard.
-$("message").addEventListener("focus", () => $("app").classList.toggle("typing", phone.matches));
+$("message").addEventListener("focus", () => {
+  const typing = phone.matches && !document.body.classList.contains("no-key");
+  $("app").classList.toggle("typing", typing);
+});
 $("message").addEventListener("blur", () => $("app").classList.remove("typing"));
 // Tapping 보내기 keeps the input focused, so the keyboard stays open for the next message.
 $("send").addEventListener("pointerdown", (event) => {

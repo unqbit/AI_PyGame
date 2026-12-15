@@ -84,7 +84,7 @@ def test_every_line_of_one_step_is_one_frame():
     assert [frame["cursor"] for frame in frames] == [None, 0, 0, 1, 1]
     assert [frame["held"] for frame in frames] == [None, None, 3, 3, 3]
     assert frames[0]["cells"][:2] == [3, 0] and frames[-1]["cells"][:2] == [3, 3]
-    assert frames[-1]["doing"] == "01에 3을(를) 써요."
+    assert [frame["stop"] for frame in frames] == [""] * 5
 
 
 def test_a_line_of_several_steps_counts_every_step():
@@ -92,25 +92,21 @@ def test_a_line_of_several_steps_counts_every_step():
     line["steps"] = 3
     frames = run(COPY, [line], [0] * 8)
     assert len(frames) == 4
-    assert [frame["doing"] for frame in frames[1:]] == [
-        "커서를 00에 불러요. (1/3)",
-        "커서를 00에 불러요. (2/3)",
-        "커서를 00에 불러요. (3/3)",
-    ]
+    assert [frame["line"] for frame in frames[1:]] == [0, 0, 0]
 
 
 @pytest.mark.parametrize(
     ("lines", "error"),
     [
-        (["읽기"], "먼저 커서를 불러야 해요."),
-        (["이동 01"], "먼저 커서를 불러야 해요."),
-        (["커서 01", "쓰기"], "먼저 값을 읽어야 해요."),
-        (["커서 00", "읽기", "쓰기"], "00번 칸은 읽기 전용이라 쓸 수 없어요."),
+        (["읽기"], "커서가 없어요."),
+        (["이동 01"], "커서가 없어요."),
+        (["커서 01", "쓰기"], "읽은 값이 없어요."),
+        (["커서 00", "읽기", "쓰기"], "쓰기 금지 칸이에요."),
     ],
 )
 def test_a_refused_line_stops_the_run(lines, error):
     frames = run(COPY, parse_logic(COPY, lines), [3] + [0] * 7)
-    assert frames[-1]["error"] and frames[-1]["doing"] == error
+    assert frames[-1]["error"] and frames[-1]["stop"] == error
     assert len(frames) == len(lines) + 1
 
 

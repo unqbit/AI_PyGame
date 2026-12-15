@@ -110,43 +110,45 @@ def start_cells(the_map: dict, test: dict) -> list[int]:
 
 def need_cursor(machine: dict) -> int:
     if machine["cursor"] is None:
-        raise ValueError("먼저 커서를 불러야 해요.")
+        raise ValueError("커서가 없어요.")
     return machine["cursor"]
 
 
-def do_line(the_map: dict, machine: dict, line: dict) -> str:
-    """Do one line to the machine and say what it did."""
+def do_line(the_map: dict, machine: dict, line: dict) -> None:
+    """Do one line to the machine. A line the rules refuse raises ValueError.
+
+    The reason names only the rule that stopped the run, never what the logic does:
+    reading the logic is the player's and the AI's part.
+    """
     name = line["name"]
     if name == "커서":
         machine["cursor"] = line["address"]
-        return f"커서를 {hex_address(line['address'])}에 불러요."
-    if name == "이동":
+    elif name == "이동":
         need_cursor(machine)
         machine["cursor"] = line["address"]
-        return f"커서를 {hex_address(line['address'])}로 옮겨요."
-    if name == "읽기":
+    elif name == "읽기":
         cursor = need_cursor(machine)
         machine["held"] = machine["cells"][cursor]
-        return f"{hex_address(cursor)}의 값 {machine['held']}을(를) 읽어요."
-    if name == "쓰기":
+    elif name == "쓰기":
         cursor = need_cursor(machine)
         if machine["held"] is None:
-            raise ValueError("먼저 값을 읽어야 해요.")
+            raise ValueError("읽은 값이 없어요.")
         if cursor in the_map["readonly"]:
-            raise ValueError(f"{hex_address(cursor)}번 칸은 읽기 전용이라 쓸 수 없어요.")
+            raise ValueError("쓰기 금지 칸이에요.")
         machine["cells"][cursor] = machine["held"]
-        return f"{hex_address(cursor)}에 {machine['held']}을(를) 써요."
-    raise ValueError(f"모르는 기능이에요: {name}")
+    else:
+        raise ValueError(f"모르는 기능이에요: {name}")
 
 
-def frame(machine: dict, line, doing: str, error: bool = False) -> dict:
+def frame(machine: dict, line, stop: str = "") -> dict:
+    """One moment of the run. stop is the reason when a refused line ended it."""
     return {
         "cells": list(machine["cells"]),
         "cursor": machine["cursor"],
         "held": machine["held"],
         "line": line,
-        "doing": doing,
-        "error": error,
+        "stop": stop,
+        "error": stop != "",
     }
 
 
@@ -157,18 +159,15 @@ def run(the_map: dict, logic: list[dict], cells: list[int]) -> list[dict]:
     reason and stops the run.
     """
     machine = {"cells": list(cells), "cursor": None, "held": None}
-    frames = [frame(machine, None, "시작 전")]
+    frames = [frame(machine, None)]
     for index, line in enumerate(logic):
         try:
-            doing = do_line(the_map, machine, line)
+            do_line(the_map, machine, line)
         except ValueError as err:
-            frames.append(frame(machine, index, str(err), error=True))
+            frames.append(frame(machine, index, str(err)))
             break
-        for part in range(1, line["steps"] + 1):
-            if line["steps"] > 1:
-                frames.append(frame(machine, index, f"{doing} ({part}/{line['steps']})"))
-            else:
-                frames.append(frame(machine, index, doing))
+        for _ in range(line["steps"]):
+            frames.append(frame(machine, index))
     return frames
 
 

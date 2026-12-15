@@ -14,17 +14,18 @@ with the result row (each cell under its address) and the target row under it, a
 the limits. A message over the token limit is refused before it is sent and given back.
 The AI writes a wrong logic;
 each line shows its step, 실행 plays the steps, and at the end the result row differs
-from the target row: the verdict says 불일치, the result cell turns red, and the wrong
+from the target row: the verdict says 일치하지 않아요, the result cell turns red, and the wrong
 cell goes to the AI, which says why. The AI then writes the right logic and at 4x it
 says 성공. 처음, ◀, ▶, the progress bar and a line click move the playback. The
 fourth message is refused, and 다시 하기 brings back the first memory, an empty logic,
 the manual and every message. After the right run, full screen shows the memory with the
 running line as a caption that can be turned off, Escape leaves it, and the wheel makes
 the memory bigger. In a second tab without a key there is no way to write logic, 실행 on
-the empty logic plays nothing without a verdict, and nothing is sent to the AI.
+the empty logic plays nothing without a verdict, and nothing is sent to the AI. The
+chat stays there: trying to write says a key is needed and opens the login dialog.
 
 On a phone (390px, touch) the page is never wider than the screen. From the top come
-the memory, the caption (line and what it does), the player, the logic and the chat.
+the memory, the caption (the running line), the player, the logic and the chat.
 Typing keeps the chat folded and hides the player, and an AI reply shows over the
 input. A wrong logic turns the logic and the player red with one line of text. The
 chat opens to half and to full while the memory stays. Dragging the memory's handle
@@ -125,7 +126,7 @@ async def rows_under(page) -> list[str]:
 
 
 async def where(page) -> str:
-    """The step counter and what the step does, like "스텝 2 / 4 · 읽기"."""
+    """The step counter and the running line, like "스텝 2 / 4 · 2 읽기"."""
     step = await page.inner_text("#count")
     return f"{step} · {await page.inner_text('#where')}"
 
@@ -161,8 +162,16 @@ async def check_without_key(browser, url: str, failures: list[str]) -> None:
         failures.append("no-key button did not close the login dialog")
     if "스테이지 1 · 복사하기" not in await page.inner_text(".msg.ai"):
         failures.append("no-key mode does not show the manual")
-    if await page.is_visible("#message"):
-        failures.append("chat box shown in no-key mode")
+    # The chat stays; trying to write asks for a key and opens the login dialog again.
+    if not await page.is_visible("#message") or await page.is_enabled("#send"):
+        failures.append("no-key chat box hidden, or 보내기 enabled")
+    await page.click("#message")
+    await page.wait_for_selector(".msg.system:has-text('로그인이 필요해요')", timeout=5_000)
+    if not await page.is_visible("#login"):
+        failures.append("trying to write without a key did not open the login dialog")
+    await page.click("#no-key")
+    if await page.is_visible("#login"):
+        failures.append("키 없이 보기 did not close the login dialog again")
     if await page.locator("#builder, #features, #logic .remove").count():
         failures.append("no-key mode still offers a way to write logic")
     await page.click("#run")
@@ -269,6 +278,8 @@ async def check_phone(browser, url: str, failures: list[str]) -> None:
         if await page.is_visible(hidden):
             failures.append(f"{hidden} shown on the phone")
 
+    if "00에 있는 값을" in await page.inner_text("body"):
+        failures.append("the problem sentence is on the phone screen")
     # Typing keeps the chat folded: the memory, the caption and the logic stay.
     await page.tap("#message")
     if await page.get_attribute("#chat", "data-sheet") != "line":
@@ -285,11 +296,11 @@ async def check_phone(browser, url: str, failures: list[str]) -> None:
         failures.append("the AI reply did not show over the input")
     await page.evaluate("document.activeElement.blur()")
 
-    # A wrong logic: the logic and the player turn red with one line, and no line is red.
+    # A wrong logic: the player turns red with one line, and no line is red.
     await page.tap("#run")
     await page.wait_for_selector("#app.failed", timeout=15_000)
     verdict = await page.inner_text("#phone-verdict")
-    if verdict != "불일치 · 결과 줄이 목표 줄과 달라요":
+    if verdict != "일치하지 않아요":
         failures.append(f"phone failure line wrong: {verdict!r}")
     if await page.locator("#logic li.stopped").count():
         failures.append("a line was painted red though no line stopped the run")
@@ -432,10 +443,8 @@ async def main(url: str, shot: str | None) -> int:
             failures.append(f"target address not shown over the result: {addresses}")
         if await page.inner_text("#limits") != "남은 메시지 3 / 3 · 메시지당 40토큰":
             failures.append(f"limits wrong: {await page.inner_text('#limits')}")
-        if await page.text_content("#problem-text") != "00에 있는 값을 01에도 똑같이 만들어라":
-            failures.append("problem text wrong")
-        if await page.is_visible("#problem-text"):
-            failures.append("problem text shown on a wide screen")
+        if "00에 있는 값을" in await page.inner_text("body"):
+            failures.append("the problem sentence is on the screen")
         if await page.locator("#memory #cursor").count():
             failures.append("cursor shown before any step")
 
@@ -469,7 +478,7 @@ async def main(url: str, shot: str | None) -> int:
             failures.append(f"logic lines or step ranges wrong: {lines}")
         if await page.inner_text("#limits") != "남은 메시지 2 / 3 · 메시지당 40토큰":
             failures.append(f"limits not counted: {await page.inner_text('#limits')}")
-        if await where(page) != "스텝 0 / 4 · 시작 전":
+        if await where(page) != "스텝 0 / 4 · ":
             failures.append(f"playback not at the start: {await where(page)}")
 
         # 실행 plays one step at a time; at the end the result cell differs and turns red.
@@ -480,7 +489,7 @@ async def main(url: str, shot: str | None) -> int:
         if await page.get_attribute("#logic li:nth-child(1)", "class") != "current":
             failures.append("running line not highlighted")
         await page.wait_for_selector("#verdict.failed", timeout=15_000)
-        if await page.inner_text("#verdict b") != "불일치":
+        if await page.inner_text("#verdict") != "일치하지 않아요":
             failures.append(f"wrong logic not failed: {await page.inner_text('#verdict')!r}")
         if (await rows_under(page))[0] != "0 cell result miss zero":
             failures.append(f"wrong result cell not red: {await rows_under(page)}")
@@ -501,7 +510,7 @@ async def main(url: str, shot: str | None) -> int:
         await page.wait_for_selector("#verdict.passed", timeout=15_000)
         if (await rows_under(page))[0] != "3 cell result match":
             failures.append(f"right result cell not green: {await rows_under(page)}")
-        if await where(page) != "스텝 4 / 4 · 01에 3을(를) 써요.":
+        if await where(page) != "스텝 4 / 4 · 4 쓰기":
             failures.append(f"last step wrong: {await where(page)}")
 
         # The playback controls.

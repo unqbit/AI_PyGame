@@ -27,7 +27,6 @@ def manual(the_map: dict) -> str:
     """The manual: the map, the features it can use, and the tips for new ones."""
     lines = [
         f"스테이지 {the_map['stage']} · {the_map['title']}",
-        f"문제: {the_map['text']}",
         "",
         "쓸 수 있는 기능 (로직 한 줄에 하나)",
     ]
@@ -126,7 +125,8 @@ def failure_report(the_map: dict, result: dict) -> str:
     last = result["frames"][-1]
     lines = ["[결과] 결과 줄이 목표 줄과 달라요."]
     if last["error"]:
-        lines.append(f"실행이 멈췄어요. {last['doing']}")
+        line = last["line"]
+        lines.append(f"{line + 1}줄에서 실행이 멈췄어요: {last['stop']}")
     for address in result["wrong"]:
         lines.append(
             f"{hex_address(address)} 칸이 {test['answer'][address]}이어야 "

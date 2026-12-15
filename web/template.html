@@ -136,7 +136,7 @@ config = {
         #brand { font-size: 17px; }
         #stage { font-weight: 600; }
         #limits { margin-left: auto; color: var(--muted); font-size: 13px; }
-        #left, #problem-text { display: none; }
+        #left { display: none; }
         #retry svg { display: none; }
 
         /* Wide screen: the memory and the chat in the middle, the logic on the right. */
@@ -213,7 +213,6 @@ config = {
             max-width: 90%; padding: 6px 16px; border-radius: 6px; background: rgb(0 0 0 / 0.75); color: #fff;
             font: 600 20px/1.4 var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
         }
-        #caption-doing { display: none; }
         #screen.full.show-bar.captions #caption:not(:empty) { bottom: 124px; }
         #screen.full.show-bar #full-bar {
             display: grid; gap: 6px; position: absolute; left: 0; right: 0; bottom: 0; z-index: 3;
@@ -285,7 +284,6 @@ config = {
             #app { display: flex; flex-direction: column; padding: 0; gap: 0; overflow-y: auto; }
             #app > *, #screen, #player { flex-shrink: 0; }
             #play { display: contents; }
-            #problem-text { display: block; order: 0; margin: 0; padding: 0 12px 4px; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
             #screen { order: 1; padding: 0; background: var(--panel); border-top: 1px solid var(--line); }
             #topline { display: none; }
             #view { height: var(--screen-height, 200px); padding: 0; }
@@ -295,8 +293,7 @@ config = {
             #screen-handle::before, #chat-handle::before { content: ""; width: 40px; height: 4px; border-radius: 2px; background: var(--line); }
             #caption { display: flex; gap: 10px; align-items: baseline; margin: 0; padding: 4px 14px 8px; min-height: 40px; border-bottom: 1px solid var(--line); }
             #caption-line { font: 700 16px/1.5 var(--mono); white-space: nowrap; }
-            #caption-doing { display: inline; color: var(--muted); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-            #app.stopped #caption-doing { color: var(--wrong); font-weight: 600; }
+            #app.stopped #caption-line { color: var(--wrong); }
             #player { order: 2; padding: 8px 12px 10px; gap: 8px; border: 0; border-bottom: 1px solid var(--line); background: var(--panel); }
             #phone-verdict { display: block; margin: 0; font-weight: 700; font-size: 14px; }
             #phone-verdict:empty { display: none; }
@@ -323,7 +320,7 @@ config = {
             #chat[data-sheet="line"] #log { display: none; }
             #chat[data-sheet="half"] { height: var(--sheet-height, 50%); }
             #chat[data-sheet="full"] { flex: 1; }
-            #app.sheet-full #screen-handle, #app.sheet-full #caption, #app.sheet-full #player, #app.sheet-full #logic-card, #app.sheet-full #problem-text { display: none; }
+            #app.sheet-full #screen-handle, #app.sheet-full #caption, #app.sheet-full #player, #app.sheet-full #logic-card { display: none; }
             #recent {
                 display: flex; gap: 8px; align-items: center; width: 100%; min-height: 36px; padding: 0 16px;
                 background: transparent; color: var(--text); font-weight: 400; text-align: left; border-radius: 0;
@@ -336,14 +333,13 @@ config = {
             #message { border-radius: 999px; padding: 10px 16px; }
             /* Typing: the keyboard takes the bottom, so only the memory, the caption, the logic and the input stay.
                An AI reply shows over the input for a moment. */
-            #app.typing #problem-text, #app.typing #screen-handle, #app.typing #player, #app.typing #chat-handle { display: none; }
+            #app.typing #screen-handle, #app.typing #player, #app.typing #chat-handle { display: none; }
             #app.typing #recent:not(.fresh) { display: none; }
 
             #screen.full:not(.captions) #caption { display: none; }
             #screen.full #view { height: auto; }
             #screen.full #screen-handle { display: none; }
             #screen.full.captions #caption:not(:empty) { display: flex; flex-direction: column; align-items: center; gap: 0; border: 0; min-height: 0; font-size: 17px; white-space: normal; }
-            #screen.full #caption-doing { color: #e4e4e4; font-size: 13px; }
             #screen.full.show-bar.captions #caption:not(:empty) { bottom: 136px; }
         }
     </style>
@@ -364,7 +360,6 @@ config = {
     <canvas class="emscripten" id="canvas" width="1px" height="1px" tabindex=1></canvas>
 
     <main id="app">
-        <p id="problem-text"></p>
 
         <section id="play" class="card" aria-label="메모리">
             <div id="screen" class="captions">
@@ -379,7 +374,7 @@ config = {
                     <button type="button" id="to-cursor" class="plain" hidden>따라가기</button>
                 </div>
                 <div id="screen-handle" aria-hidden="true"></div>
-                <p id="caption"><b id="caption-line"></b><span id="caption-doing"></span></p>
+                <p id="caption"><b id="caption-line"></b></p>
                 <div id="full-bar">
                     <input type="range" id="full-seek" min="0" max="0" value="0" aria-label="진행바">
                     <div class="row">

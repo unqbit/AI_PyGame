@@ -179,7 +179,7 @@ class Practice:
                 "cursor": frame["cursor"],
                 "held": frame["held"],
                 "line": frame["line"],
-                "doing": frame["doing"],
+                "stop": frame["stop"],
                 "error": frame["error"],
                 "playing": self.playing,
                 "speed": self.speed,

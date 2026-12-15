@@ -26,7 +26,8 @@ def test_the_ai_has_one_tool_that_writes_the_logic():
 
 def test_the_manual_lists_features_tips_and_limits():
     text = manual(COPY)
-    assert text.startswith("스테이지 1 · 복사하기\n문제: 00에 있는 값을 01에도 똑같이 만들어라")
+    assert text.startswith("스테이지 1 · 복사하기\n\n쓸 수 있는 기능")
+    assert "00에 있는 값을" not in text
     assert "- 커서 주소 (1스텝)" in text and "- 쓰기 (1스텝)" in text
     assert "새 기능 팁\n- 커서: 커서를 그 주소 칸에 불러요. 예: 커서 00" in text
     assert "제한: 메시지 3번, 메시지당 40토큰" in text
@@ -84,6 +85,14 @@ def test_the_failure_report_names_each_wrong_cell():
         "[결과] 결과 줄이 목표 줄과 달라요.\n"
         "01 칸이 3이어야 하는데 0이에요.\n"
         "왜 틀렸는지 플레이어에게 짧게 설명해 주세요. 로직은 고치지 마세요."
+    )
+
+
+def test_the_failure_report_names_the_line_that_stopped():
+    result = judge(COPY, parse_logic(COPY, ["커서 00", "읽기", "쓰기"]), COPY["tests"][0])
+    assert (
+        failure_report(COPY, result).splitlines()[1]
+        == "3줄에서 실행이 멈췄어요: 쓰기 금지 칸이에요."
     )
 
 
