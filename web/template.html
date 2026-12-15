@@ -133,35 +133,26 @@ config = {
         .note { margin: 0; color: var(--muted); font-size: 12px; }
         .pill { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 2px 10px; font-size: 14px; white-space: nowrap; }
 
-        /* The bar at the top: in a stage, 뒤로 and the stage's name; on the select screen, its title. */
+        /* The bar at the top: in a stage, 뒤로 and the stage's name; on the select screen, the game's name alone. */
         #top { display: flex; align-items: center; gap: 14px; padding: 10px 24px; min-height: 61px; background: var(--panel); border-bottom: 1px solid var(--line); }
         #brand { font-size: 17px; }
         #back-select { padding: 6px 12px; }
         #stage-name { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        #select-title { font-weight: 600; }
-        body.selecting #back-select, body.selecting #stage-name, body:not(.selecting) #select-title { display: none; }
+        body.selecting #back-select, body.selecting #stage-name { display: none; }
 
-        /* The select screen: the stages as a memory board, one cell a stage. */
+        /* The select screen: the game's memory board, one cell a stage. The cursor's stage
+           shows where the caption goes in the game, like a logic line. */
         #select { flex: 1; min-height: 0; overflow: auto; padding: 20px 24px; display: none; }
         body.selecting #select { display: block; }
         body.selecting #app { display: none; }
-        #select-card { justify-items: start; gap: 18px; padding: 20px 24px; }
-        #stage-grid { display: grid; grid-template-columns: repeat(8, 112px); padding: 4px; }
-        .stage-cell {
-            position: relative; height: 84px; margin: 0 -1px -1px 0; padding: 6px; display: grid; place-content: center; gap: 2px; text-align: center;
-            background: var(--cell); color: var(--text); border: 1px solid var(--strong); border-radius: 0; font-weight: 400;
-        }
-        .stage-cell .num { font: 22px/1.2 var(--mono); }
-        .stage-cell .name { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .stage-cell.empty { border-color: var(--line); }
-        .stage-cell.locked, .stage-cell.locked:disabled { background: var(--readonly); border-color: var(--readonly); color: #fff; opacity: 1; }
-        .stage-cell.locked .name { color: #d8d9dc; }
-        .stage-cell.cleared .num { color: var(--accent); font-weight: 700; }
-        .stage-cell.cursor { z-index: 1; outline: 3px solid var(--accent); outline-offset: 3px; }
+        #select-card { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 14px 18px; }
+        #select-caption { margin: 0; display: flex; align-items: center; min-height: 44px; font: 600 15px/1.5 var(--mono); }
+        #stage-board { display: block; max-width: 100%; height: auto; }
+        .board .choosable { cursor: pointer; }
+        .board .cleared .value { fill: var(--accent); font-weight: 700; }
         #select-bar { display: flex; align-items: center; gap: 14px; }
         #enter { width: 56px; height: 56px; border-radius: 50%; padding: 0; display: grid; place-items: center; }
         #enter svg { width: 24px; height: 24px; fill: #fff; }
-        #select-name { font-weight: 600; font-size: 16px; }
 
         /* Wide screen: the memory and the chat in the middle, the logic on the right. */
         #app {
@@ -193,19 +184,19 @@ config = {
         #view.grab { cursor: grab; }
         #view.dragging { cursor: grabbing; user-select: none; }
         #memory { flex: none; display: block; }
-        #memory text { font-family: var(--mono); }
-        #memory .head, #memory .label { fill: var(--muted); font-size: 12px; }
-        #memory .label { font-family: system-ui, sans-serif; font-weight: 600; }
-        #memory .value { fill: var(--text); font-size: 20px; }
-        #memory .zero .value { fill: var(--strong); }
-        #memory .box { fill: var(--cell); stroke: var(--strong); stroke-width: 1; }
-        #memory .readonly .box { fill: var(--readonly); stroke: var(--readonly); }
-        #memory .readonly .value { fill: #fff; }
-        #memory .goal .box { fill: var(--goal); }
-        #memory .match .box { stroke: var(--accent); stroke-width: 3; }
-        #memory .miss .box, #memory .stopped .box { fill: var(--wrong-soft); stroke: var(--wrong); stroke-width: 3; }
-        #memory .miss .value, #memory .stopped .value { fill: var(--wrong); }
-        #memory #cursor { fill: none; stroke: var(--accent); stroke-width: 3; }
+        .board text { font-family: var(--mono); }
+        .board .head, .board .label { fill: var(--muted); font-size: 12px; }
+        .board .label { font-family: system-ui, sans-serif; font-weight: 600; }
+        .board .value { fill: var(--text); font-size: 20px; }
+        .board .zero .value { fill: var(--strong); }
+        .board .box { fill: var(--cell); stroke: var(--strong); stroke-width: 1; }
+        .board .readonly .box { fill: var(--readonly); stroke: var(--readonly); }
+        .board .readonly .value { fill: #fff; }
+        .board .goal .box { fill: var(--goal); }
+        .board .match .box { stroke: var(--accent); stroke-width: 3; }
+        .board .miss .box, .board .stopped .box { fill: var(--wrong-soft); stroke: var(--wrong); stroke-width: 3; }
+        .board .miss .value, .board .stopped .value { fill: var(--wrong); }
+        .board #cursor, .board .cursor-box { fill: none; stroke: var(--accent); stroke-width: 3; }
         #to-cursor { position: absolute; right: 0; bottom: 8px; z-index: 2; font-size: 13px; padding: 6px 12px; box-shadow: 0 2px 8px rgb(0 0 0 / 0.12); }
         #caption, #full-bar, #screen-handle { display: none; }
 
@@ -304,15 +295,18 @@ config = {
         @media (max-width: 900px) {
             body { position: fixed; left: 0; right: 0; top: var(--view-top, 0px); height: var(--view-height, 100dvh); overflow: hidden; }
             #top { padding: 2px 12px 2px 4px; gap: 6px; min-height: 48px; border: 0; }
-            #brand { display: none; }
+            body:not(.selecting) #brand { display: none; }
+            body.selecting #brand { padding-left: 8px; }
             #back-select { min-height: 44px; border: 0; padding: 0 10px; flex: none; }
             #stage-name { min-width: 0; }
-            #select-title { padding-left: 8px; }
             #select { padding: 12px; }
-            #select-card { padding: 14px; justify-items: stretch; }
-            #stage-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-            .stage-cell { height: 76px; }
-            /* A short screen (a phone held sideways) scrolls rather than pushing the input off the screen. */
+            #select-card { align-items: stretch; }
+            #select-caption { order: 2; padding: 4px 2px 8px; border-bottom: 1px solid var(--line); font: 700 16px/1.5 var(--mono); }
+            #stage-board { order: 1; width: 100%; }
+            #select-bar { order: 3; justify-content: center; }
+            /* Memory, logic and chat are stacked and never cover each other. Opening the chat first
+               folds the logic down to the caption line, then makes the memory smaller, never hidden.
+               A very short screen (a phone held sideways) scrolls as a last resort. */
             #app { display: flex; flex-direction: column; padding: 0; gap: 0; overflow-y: auto; }
             #app > *, #screen, #player { flex-shrink: 0; }
             #play { display: contents; }
@@ -342,20 +336,14 @@ config = {
             #full { grid-column: 5; justify-self: end; width: 44px; height: 44px; }
             #player #back, #player #forward { width: 48px; height: 48px; border: 1px solid var(--line); border-radius: 50%; }
             #app.failed #run, #app.failed #stop { background: var(--wrong); }
-            #logic-card { order: 3; flex: 1 1 0; min-height: 96px; overflow-y: auto; border: 0; border-radius: 0; padding: 6px 8px; gap: 4px; }
+            #logic-card { order: 3; flex: 1 1 0; min-height: 0; overflow-y: auto; border: 0; border-radius: 0; padding: 0 8px; gap: 4px; }
             #logic-card .head .note { display: none; }
-            #logic-card .head { padding: 0 4px; }
+            #logic-card .head { padding: 6px 4px 0; }
+            #logic { padding-bottom: 6px; }
             #logic .line { min-height: 40px; align-items: center; padding: 6px 10px; }
 
-            /* The chat is a sheet over everything under the memory. It follows the finger and
-               settles on the nearest of its three heights: one line, half, full. */
-            #app { padding-bottom: var(--folded-height, 150px); }
-            #chat {
-                position: absolute; left: 0; right: 0; bottom: 0; z-index: 20;
-                border-radius: 16px 16px 0 0; border-bottom: 0; box-shadow: 0 -4px 14px rgb(0 0 0 / 0.08);
-                transition: height 0.25s ease-out;
-            }
-            #chat.dragging { transition: none; }
+            /* The chat at the bottom follows the finger and stays where it is let go. */
+            #chat { order: 4; flex: none; border-radius: 16px 16px 0 0; border-bottom: 0; box-shadow: 0 -4px 14px rgb(0 0 0 / 0.06); }
             #chat-handle { display: grid; place-items: center; height: 20px; touch-action: none; cursor: grab; }
             #chat-head { padding: 0 4px 0 16px; border: 0; touch-action: none; }
             #limits { display: none; }
@@ -369,6 +357,7 @@ config = {
                 background: transparent; color: var(--text); font-weight: 400; text-align: left; border-radius: 0;
             }
             #chat:not([data-sheet="line"]) #recent, #chat.dragging #recent { display: none; }
+            #chat:not([data-sheet="line"]) #log, #chat.dragging #log { flex: 1; min-height: 0; }
             #recent span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); }
             #recent-who { flex: none; }
             #recent.fresh span { color: var(--text); }
@@ -393,7 +382,6 @@ config = {
         <b id="brand">AI_PyGame</b>
         <button type="button" id="back-select" class="plain">← 뒤로(포기)</button>
         <b id="stage-name"></b>
-        <span id="select-title">스테이지 고르기</span>
         <div id="transfer">
             <div id="status">내려받는 중…</div>
             <progress value="0" max="100" id="progress"></progress>
@@ -403,10 +391,10 @@ config = {
 
     <main id="select" aria-label="스테이지 고르기">
         <section id="select-card" class="card">
-            <div id="stage-grid"></div>
+            <p id="select-caption"><b id="select-line"></b></p>
+            <svg id="stage-board" class="board" role="img" aria-label="스테이지 판. 칸을 눌러 고르고 재생을 눌러 들어가요"></svg>
             <div id="select-bar">
                 <button type="button" id="enter" disabled aria-label="들어가기"><svg viewBox="0 0 24 24"><path d="M7 5v14l12-7z"/></svg></button>
-                <span id="select-name"></span>
             </div>
         </section>
     </main>
@@ -422,7 +410,7 @@ config = {
                     <span id="held" class="pill"></span>
                 </div>
                 <div id="frame">
-                    <div id="view"><svg id="memory" role="img" aria-label="메모리 판. 휠이나 두 손가락으로 크기를 바꿔요"></svg></div>
+                    <div id="view"><svg id="memory" class="board" role="img" aria-label="메모리 판. 휠이나 두 손가락으로 크기를 바꿔요"></svg></div>
                     <button type="button" id="to-cursor" class="plain" hidden>따라가기</button>
                 </div>
                 <div id="screen-handle" aria-hidden="true"></div>

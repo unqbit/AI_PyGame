@@ -28,8 +28,10 @@ On a phone (390px, touch) the page is never wider than the screen. From the top 
 the memory, the caption (the running line), the player, the logic and the chat.
 Typing keeps the chat folded and hides the player, and an AI reply shows over the
 input. A wrong logic turns the logic and the player red with one line of text. The
-chat opens to half and to full while the memory stays. Dragging the memory's handle
-up makes it smaller; dragging the board then stops following the cursor until 따라가기.
+chat opens by a tap, follows the finger and stays where it is let go; pulled all the
+way it folds the logic to the caption and makes the memory smaller without covering
+it. Dragging the board stops following the cursor until 따라가기, and the board's size
+and place stay when the memory's handle makes it smaller.
 Full screen shows the memory with a caption that can be turned off.
 
 The API key must appear nowhere except the Authorization header sent to the provider.
@@ -144,17 +146,27 @@ async def logic_shown(page) -> list[str]:
 
 async def enter_stage(page, failures: list[str], where: str, cleared: bool = False) -> None:
     """From the select screen, go into the stage under the cursor (01)."""
-    await page.wait_for_selector("#select #stage-grid .stage-cell.cursor", timeout=30_000)
+    await page.wait_for_selector("#select #stage-board .cursor-box", timeout=30_000)
     if await page.is_visible("#app"):
         failures.append(f"game shown before a stage was chosen ({where})")
+    # The top bar shows the game's name alone.
+    if not await page.is_visible("#brand") or await page.is_visible("#back-select, #stage-name"):
+        failures.append(f"select top bar is not the game's name alone ({where})")
+    # The game's memory cells: 00 empty, stage 01 in cell 01 with its number only.
     cells = await page.eval_on_selector_all(
-        "#stage-grid .stage-cell", "cs => cs.map(c => c.className + ':' + c.textContent)"
+        "#stage-board g.cell", "cs => cs.map(c => c.getAttribute('class') + ':' + c.textContent)"
     )
-    kind = "stage-cell cleared cursor" if cleared else "stage-cell cursor"
-    if cells[0] != f"{kind}:01복사하기" or len(cells) != 8:
+    first = "cell cleared choosable:01" if cleared else "cell choosable:01"
+    if cells[:2] != ["cell:", first] or len(cells) % 8:
         failures.append(f"select board wrong ({where}): {cells}")
-    if await page.inner_text("#select-name") != "01 복사하기":
-        failures.append(f"select name wrong ({where})")
+    if "복사하기" in await page.text_content("#stage-board"):
+        failures.append(f"a stage title is in a cell ({where})")
+    cursor = await page.locator("#stage-board .cursor-box").bounding_box()
+    one = await page.locator("#stage-board g.cell >> nth=1").bounding_box()
+    if abs(cursor["x"] + cursor["width"] / 2 - (one["x"] + one["width"] / 2)) > 1:
+        failures.append(f"select cursor is not on stage 01 ({where})")
+    if await page.inner_text("#select-line") != "01 복사하기":
+        failures.append(f"select caption wrong ({where})")
     await page.click("#enter")
     await page.wait_for_selector("#app", state="visible")
     if await page.is_visible("#select"):
@@ -198,6 +210,25 @@ async def check_without_key(browser, url: str, failures: list[str]) -> None:
         failures.append("키 없이 보기 did not close the login dialog again")
     if await page.locator("#builder, #features, #logic .remove").count():
         failures.append("no-key mode still offers a way to write logic")
+    # Before there is a cursor, 따라가기 goes back to the start and the default size.
+    if await page.is_visible("#to-cursor"):
+        failures.append("따라가기 shown at the start")
+    width = await page.get_attribute("#memory", "width")
+    box = await page.locator("#view").bounding_box()
+    await page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    await page.mouse.wheel(0, -300)
+    await page.wait_for_timeout(200)
+    if not await page.is_visible("#to-cursor"):
+        failures.append("따라가기 not shown after the wheel moved the view")
+    else:
+        await page.click("#to-cursor")
+        view = await page.evaluate(
+            "(v => [v.scrollLeft, v.scrollTop])(document.querySelector('#view'))"
+        )
+        if await page.get_attribute("#memory", "width") != width or view != [0, 0]:
+            failures.append(f"따라가기 without a cursor did not go back to the start: {view}")
+        if await page.is_visible("#to-cursor"):
+            failures.append("따라가기 still shown at the start")
     await page.click("#run")
     await page.wait_for_timeout(1000)
     if await page.locator("#verdict.passed, #verdict.failed, #where.error").count():
@@ -293,7 +324,7 @@ async def check_phone(browser, url: str, failures: list[str]) -> None:
     await page.click("#start")
     await enter_stage(page, failures, "phone")
     if (
-        await page.evaluate("document.querySelector('#stage-grid').getBoundingClientRect().width")
+        await page.evaluate("document.querySelector('#stage-board').getBoundingClientRect().right")
         > 390
     ):
         failures.append("select board wider than the phone")
@@ -339,13 +370,14 @@ async def check_phone(browser, url: str, failures: list[str]) -> None:
     if await page.inner_text("#caption-line") != "4 쓰기":
         failures.append(f"phone caption wrong: {await page.inner_text('#caption-line')!r}")
 
-    # The chat opens to half and to full; the memory stays. While dragged it follows the
-    # finger, and let go it settles on the nearest height.
+    # The chat opens halfway by a tap. Dragged, it follows the finger and stays where it is
+    # let go. Pulled all the way, the logic folds away, the caption stays and the memory gets
+    # smaller but stays in sight; nothing covers anything.
     await page.tap("#recent")
-    await page.wait_for_timeout(400)
+    await page.wait_for_timeout(200)
     sheet = await page.get_attribute("#chat", "data-sheet")
-    if sheet != "half" or not await page.is_visible("#log"):
-        failures.append("tapping the last line did not open the chat to half")
+    if sheet != "open" or not await page.is_visible("#log"):
+        failures.append("tapping the last line did not open the chat")
     half = (await page.locator("#chat").bounding_box())["height"]
     box = await page.locator("#chat-handle").bounding_box()
     x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
@@ -355,29 +387,46 @@ async def check_phone(browser, url: str, failures: list[str]) -> None:
     following = (await page.locator("#chat").bounding_box())["height"]
     if abs(following - (half + 60)) > 4:
         failures.append(f"the chat did not follow the finger: {half} -> {following}")
-    await page.mouse.move(x, y - 400, steps=6)
     await page.mouse.up()
-    await page.wait_for_timeout(400)
-    if await page.get_attribute("#chat", "data-sheet") != "full":
-        failures.append("pulling the chat up did not open it to full")
-    chat_top = (await page.locator("#chat").bounding_box())["y"]
-    frame = await page.locator("#frame").bounding_box()
-    if abs(chat_top - (frame["y"] + frame["height"])) > 2:
-        failures.append("the full chat does not reach the memory, or covers it")
-    await drag(page, "#chat-handle", 0, 800)
-    await page.wait_for_timeout(400)
+    await page.wait_for_timeout(300)
+    let_go = (await page.locator("#chat").bounding_box())["height"]
+    if abs(let_go - following) > 2:
+        failures.append(f"the chat did not stay where it was let go: {following} -> {let_go}")
+    await drag(page, "#chat-handle", 0, -1000)
+    parts = ["#frame", "#caption", "#player", "#logic-card", "#chat"]
+    boxes = [await page.locator(part).bounding_box() for part in parts]
+    for i in range(len(parts) - 1):
+        if boxes[i]["y"] + boxes[i]["height"] > boxes[i + 1]["y"] + 1:
+            failures.append(f"{parts[i]} and {parts[i + 1]} overlap on the phone")
+    if boxes[3]["height"] > 1 or not await page.is_visible("#caption-line"):
+        failures.append(f"the open chat did not fold the logic to the caption: {boxes[3]}")
+    if boxes[0]["height"] < 89:
+        failures.append(f"the open chat made the memory too small: {boxes[0]['height']}")
+    if boxes[4]["y"] + boxes[4]["height"] > 844 + 1:
+        failures.append("the chat goes past the bottom of the phone")
+    await drag(page, "#chat-handle", 0, 1000)
     if await page.get_attribute("#chat", "data-sheet") != "line":
         failures.append("pulling the chat down did not fold it")
 
-    # A smaller memory, then dragging the board stops following the cursor until 따라가기.
-    before = (await page.locator("#view").bounding_box())["height"]
+    # Dragging the board stops following the cursor until 따라가기. A bigger board and the
+    # place it is moved to stay when the memory's height changes.
+    await drag(page, "#view", 0, -60)
+    if not await page.is_visible("#to-cursor"):
+        failures.append("dragging the board did not stop following the cursor")
+    box = await page.locator("#view").bounding_box()
+    await page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    await page.mouse.wheel(0, -300)
+    await page.wait_for_timeout(200)
+    width = await page.get_attribute("#memory", "width")
+    left = await page.evaluate("document.querySelector('#view').scrollLeft")
+    before = box["height"]
     await drag(page, "#screen-handle", 0, -100)
     after = (await page.locator("#view").bounding_box())["height"]
     if after >= before:
         failures.append(f"dragging the handle up did not make the memory smaller: {before} {after}")
-    await drag(page, "#view", 0, -60)
-    if not await page.is_visible("#to-cursor"):
-        failures.append("dragging the board did not stop following the cursor")
+    moved = await page.evaluate("document.querySelector('#view').scrollLeft")
+    if await page.get_attribute("#memory", "width") != width or abs(moved - left) > 1:
+        failures.append(f"the memory's height reset its size or place: {left} -> {moved}")
     await page.tap("#to-cursor")
     if await page.is_visible("#to-cursor"):
         failures.append("따라가기 did not follow the cursor again")

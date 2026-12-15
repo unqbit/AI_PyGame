@@ -208,34 +208,17 @@ function drawMemory(state) {
 }
 
 // ---- The select screen ----
-// The stages drawn like a memory board, one cell a stage. Clicking a cell moves the
-// cursor to it, and ▶ goes into that stage. A stage not yet open looks like a
+// The stages on the game's memory board: stage n is in cell n, and a cell shows only
+// the stage's number. Clicking a cell moves the cursor to it, the stage's title shows
+// where the caption goes, and ▶ goes into that stage. A stage not yet open looks like a
 // read-only cell and cannot be chosen; a cleared stage has a green number.
 
-const SELECT_ROW = 8; // cells in a row of the select board; a phone shows them 4 a row
-let selectCursor = null; // the stage the cursor is on
+const SELECT_ROW = 8; // cells in a row of the select board
+let selectCursor = null; // the index of the stage the cursor is on
 
-function stageCell(stage, index) {
-  const cell = document.createElement("button");
-  cell.type = "button";
-  cell.className = "stage-cell";
-  cell.classList.toggle("locked", !stage.open);
-  cell.classList.toggle("cleared", stage.cleared);
-  cell.classList.toggle("cursor", index === selectCursor);
-  cell.disabled = !stage.open;
-  cell.setAttribute("aria-label", `${stage.number} ${stage.title}${stage.open ? "" : " (아직 열리지 않음)"}`);
-  const number = document.createElement("span");
-  number.className = "num";
-  number.textContent = stage.number;
-  const name = document.createElement("span");
-  name.className = "name";
-  name.textContent = stage.title;
-  cell.append(number, name);
-  cell.onclick = () => {
-    selectCursor = index;
-    drawSelect(board);
-  };
-  return cell;
+// Top-left corner of a cell on the select board.
+function selectCorner(address) {
+  return { x: LABEL + (address % SELECT_ROW) * CELL, y: HEAD + Math.floor(address / SELECT_ROW) * CELL };
 }
 
 function drawSelect(state) {
@@ -244,16 +227,47 @@ function drawSelect(state) {
     const next = stages.findIndex((stage) => stage.open && !stage.cleared);
     selectCursor = next >= 0 ? next : 0;
   }
-  const cells = stages.map(stageCell);
-  // Empty cells fill the last row, so the board keeps its shape.
-  while (cells.length % SELECT_ROW !== 0) {
-    const empty = document.createElement("div");
-    empty.className = "stage-cell empty";
-    cells.push(empty);
+  // Cell 00 stays empty, and empty cells fill the last row, so the board keeps its shape.
+  const count = Math.ceil((stages.length + 1) / SELECT_ROW) * SELECT_ROW;
+  const parts = [];
+  for (let column = 0; column < SELECT_ROW; column++) {
+    const x = LABEL + column * CELL + CELL / 2;
+    parts.push(svg("text", { class: "head", x, y: HEAD / 2 - 2, "text-anchor": "middle", "dominant-baseline": "central" }, column.toString(16).toUpperCase()));
   }
-  $("stage-grid").replaceChildren(...cells);
+  for (let row = 0; row < count / SELECT_ROW; row++) {
+    parts.push(label(LABEL - 10, HEAD + row * CELL + CELL / 2, hex(row * SELECT_ROW), "head"));
+  }
+  for (let address = 0; address < count; address++) {
+    const { x, y } = selectCorner(address);
+    const stage = stages[address - 1];
+    if (address === 0 || !stage) {
+      parts.push(drawBox(x, y, "", []));
+      continue;
+    }
+    const kinds = [];
+    if (!stage.open) kinds.push("readonly");
+    if (stage.cleared) kinds.push("cleared");
+    if (stage.open) kinds.push("choosable");
+    const cell = drawBox(x, y, stage.number, kinds);
+    cell.dataset.stage = stage.number;
+    cell.setAttribute("aria-label", `${stage.number} ${stage.title}${stage.open ? "" : " (아직 열리지 않음)"}`);
+    if (stage.open) {
+      cell.onclick = () => {
+        selectCursor = address - 1;
+        drawSelect(board);
+      };
+    }
+    parts.push(cell);
+  }
+  const { x, y } = selectCorner(selectCursor + 1);
+  parts.push(svg("rect", { class: "cursor-box", x: x - GAP, y: y - GAP, width: CELL + 2 * GAP, height: CELL + 2 * GAP }));
+  const width = LABEL + SELECT_ROW * CELL + GAP;
+  const height = HEAD + (count / SELECT_ROW) * CELL + GAP;
+  $("stage-board").setAttribute("viewBox", `0 0 ${width} ${height}`);
+  $("stage-board").setAttribute("width", width);
+  $("stage-board").replaceChildren(...parts);
   const chosen = stages[selectCursor];
-  $("select-name").textContent = `${chosen.number} ${chosen.title}`;
+  $("select-line").textContent = `${chosen.number} ${chosen.title}`;
   $("enter").disabled = false;
 }
 
@@ -263,8 +277,7 @@ function showSelect(on) {
     leaveFull();
     if (board) drawSelect(board);
   } else {
-    sizeBoard();
-    placeSheet("line");
+    placeChat(null);
   }
 }
 
@@ -432,7 +445,7 @@ function fitZoom() {
 // The default size: as drawn on a wide screen, filling the box on a phone and in full screen.
 function defaultZoom() {
   if (inFull()) return 0.94 * fitZoom();
-  if (phone.matches) return clamp(fitZoom(), 0.85, 2.2);
+  if (phone.matches) return clamp($("view").clientWidth / boardSize().width, 0.85, 2.2);
   return 1;
 }
 
@@ -440,7 +453,10 @@ function currentZoom() {
   return userZoom === null ? defaultZoom() : clamp(userZoom, 0.4, 3);
 }
 
-// On a phone the memory takes the top: tall enough for the whole board, at most 42% of the screen.
+const MIN_MEMORY = 90; // the phone's memory never gets smaller than this
+
+// On a phone the memory takes the top: tall enough for the whole board, at most 42% of the
+// screen. When the chat needs the room, the memory gets smaller, down to MIN_MEMORY.
 function placeScreen() {
   if (!phone.matches || !board) return;
   const { width, height } = boardSize();
@@ -448,7 +464,9 @@ function placeScreen() {
   // A short screen (sideways) gives the memory less, so the logic and the input still fit.
   const share = window.innerHeight < 520 ? 0.3 : 0.42;
   const wanted = screenHeight ?? Math.min(fill, window.innerHeight * share);
-  document.documentElement.style.setProperty("--screen-height", `${Math.round(wanted)}px`);
+  const room = $("app").clientHeight - underMemory() - $("chat").offsetHeight;
+  const memory = Math.max(MIN_MEMORY, Math.min(wanted, room));
+  document.documentElement.style.setProperty("--screen-height", `${Math.round(memory)}px`);
 }
 
 function sizeBoard() {
@@ -463,7 +481,29 @@ function sizeBoard() {
   $("memory").setAttribute("height", height * z);
   const over = view.scrollWidth > view.clientWidth + 1 || view.scrollHeight > view.clientHeight + 1;
   view.classList.toggle("grab", over);
-  $("to-cursor").hidden = following || !over;
+  showFollowButton();
+}
+
+// 따라가기 shows when the view is not where it would be by itself: not following the
+// cursor, or, before there is a cursor, moved or resized away from the start.
+function showFollowButton() {
+  const view = $("view");
+  const over = view.classList.contains("grab");
+  const atStart = userZoom === null && view.scrollLeft < 2 && view.scrollTop < 2;
+  $("to-cursor").hidden = $("cursor") ? following || !over : atStart;
+}
+
+// 따라가기 follows the cursor, or goes back to the start when there is no cursor yet.
+function followOrReset() {
+  if ($("cursor")) {
+    setFollowing(true);
+    return;
+  }
+  userZoom = null;
+  following = true;
+  sizeBoard();
+  $("view").scrollTo(0, 0);
+  showFollowButton();
 }
 
 // Scroll so the cursor's cell is in sight, in the middle of the view.
@@ -571,8 +611,9 @@ $("view").addEventListener(
 );
 $("view").addEventListener("scroll", () => {
   if (byHand && following) setFollowing(false);
+  showFollowButton();
 });
-$("to-cursor").onclick = () => setFollowing(true);
+$("to-cursor").onclick = followOrReset;
 
 // Full screen: the memory and its two rows fill the screen. The device decides the orientation.
 let barTimer = null;
@@ -673,60 +714,55 @@ $("screen-handle").addEventListener("pointerdown", (event) => {
 });
 $("screen-handle").addEventListener("pointermove", (event) => {
   if (!screenDrag) return;
-  screenHeight = clamp(screenDrag.height + event.clientY - screenDrag.y, 90, window.innerHeight * 0.6);
-  userZoom = null;
+  screenHeight = clamp(screenDrag.height + event.clientY - screenDrag.y, MIN_MEMORY, window.innerHeight * 0.6);
   sizeBoard();
   followCursor(false);
 });
 $("screen-handle").addEventListener("pointerup", () => (screenDrag = null));
 
-// The chat folds to its head, its last line and the input. It is a sheet over
-// everything under the memory: dragged, it follows the finger; let go, it settles on
-// the nearest of three heights (folded, half, everything under the memory).
-const SHEETS = ["line", "half", "full"];
-let foldedHeight = 0; // the sheet's height folded, measured whenever it is folded
+// The chat sits under the logic and folds to its head, its last line and the input.
+// Dragged, it follows the finger and stays where it is let go; let go near its folded
+// height, it folds. Taller, it first folds the logic away and then makes the memory
+// smaller, so nothing covers anything.
+let foldedHeight = 0; // the chat's height folded, measured whenever it is folded
 
-function sheetHeights() {
-  const below = document.body.getBoundingClientRect().bottom - $("frame").getBoundingClientRect().bottom;
-  const most = Math.max(foldedHeight, Math.round(below));
-  return { line: foldedHeight, half: Math.max(foldedHeight, Math.round(most / 2)), full: most };
+// The height of what always stays between the top and the chat besides the memory.
+function underMemory() {
+  return $("screen-handle").offsetHeight + $("caption").offsetHeight + $("player").offsetHeight;
 }
 
-// Move the sheet to one of its heights. Folded, it goes back to its own height at the end.
-function placeSheet(sheet) {
+// The tallest the chat may be: everything but the smallest memory.
+function chatRoom() {
+  return Math.max(foldedHeight, $("app").clientHeight - MIN_MEMORY - underMemory());
+}
+
+// Give the chat a height, or fold it (null, or close to folded).
+function placeChat(height) {
   const chat = $("chat");
-  if (!phone.matches) {
-    chat.dataset.sheet = sheet;
-    return;
+  if (!phone.matches || height === null || height < foldedHeight + 16) {
+    chat.dataset.sheet = "line";
+    chat.style.height = "";
+  } else {
+    chat.dataset.sheet = "open";
+    chat.style.height = `${Math.round(Math.min(height, chatRoom()))}px`;
+    $("log").scrollTop = $("log").scrollHeight;
   }
-  const from = chat.offsetHeight;
-  chat.dataset.sheet = sheet;
-  chat.style.height = "";
-  if (sheet === "line") foldedHeight = chat.offsetHeight;
-  const to = sheetHeights()[sheet];
-  chat.style.height = `${from}px`;
-  void chat.offsetHeight; // start the animation from where the sheet is now
-  chat.style.height = `${to}px`;
-  if (from === to && sheet === "line") chat.style.height = "";
-  if (sheet !== "line") $("log").scrollTop = $("log").scrollHeight;
+  sizeBoard();
 }
 
-$("chat").addEventListener("transitionend", () => {
-  if ($("chat").dataset.sheet === "line") $("chat").style.height = "";
-});
-
-// The page keeps room at the bottom for the folded sheet.
-new ResizeObserver(() => {
+// The memory and the chat change size together; the folded height is measured when folded.
+const sizeTogether = new ResizeObserver(() => {
   const chat = $("chat");
-  if (chat.dataset.sheet !== "line" || chat.style.height) return;
-  foldedHeight = chat.offsetHeight;
-  $("app").style.setProperty("--folded-height", `${foldedHeight}px`);
-}).observe($("chat"));
+  if (chat.dataset.sheet === "line" && !chat.style.height) foldedHeight = chat.offsetHeight;
+  if (phone.matches) sizeBoard();
+});
+sizeTogether.observe($("chat"));
+sizeTogether.observe($("app"));
 
 let sheetDrag = null;
 function startSheetDrag(event) {
   if (event.target.closest("button")) return;
-  sheetDrag = { y: event.clientY, height: $("chat").offsetHeight, moved: false, heights: sheetHeights() };
+  sheetDrag = { y: event.clientY, height: $("chat").offsetHeight, moved: false };
   $("chat").classList.add("dragging");
   event.currentTarget.setPointerCapture(event.pointerId);
 }
@@ -734,25 +770,22 @@ function moveSheet(event) {
   if (!sheetDrag) return;
   const pulled = sheetDrag.y - event.clientY;
   if (Math.abs(pulled) > 6) sheetDrag.moved = true;
-  const { line, full } = sheetDrag.heights;
-  $("chat").style.height = `${clamp(sheetDrag.height + pulled, line, full)}px`;
+  $("chat").style.height = `${clamp(sheetDrag.height + pulled, foldedHeight, chatRoom())}px`;
+  sizeBoard();
 }
 function endSheetDrag() {
   if (!sheetDrag) return;
   const chat = $("chat");
   chat.classList.remove("dragging");
-  const { heights, moved } = sheetDrag;
+  const moved = sheetDrag.moved;
   sheetDrag = null;
-  if (!moved) {
-    // A tap opens the folded sheet to half and folds an open one.
-    placeSheet(chat.dataset.sheet === "line" ? "half" : "line");
-    return;
-  }
-  const now = chat.offsetHeight;
-  const nearest = SHEETS.reduce((best, sheet) =>
-    Math.abs(heights[sheet] - now) < Math.abs(heights[best] - now) ? sheet : best,
-  );
-  placeSheet(nearest);
+  if (moved) placeChat(chat.offsetHeight);
+  else toggleChat();
+}
+// A tap opens the folded chat halfway and folds an open one.
+function toggleChat() {
+  if ($("chat").dataset.sheet === "line") placeChat((foldedHeight + chatRoom()) / 2);
+  else placeChat(null);
 }
 for (const grip of [$("chat-handle"), $("chat-head")]) {
   grip.addEventListener("pointerdown", startSheetDrag);
@@ -760,7 +793,7 @@ for (const grip of [$("chat-handle"), $("chat-head")]) {
   grip.addEventListener("pointerup", endSheetDrag);
   grip.addEventListener("pointercancel", endSheetDrag);
 }
-$("recent").onclick = () => placeSheet("half");
+$("recent").onclick = toggleChat;
 
 // Typing does not open the chat: the memory, the caption and the logic stay above the keyboard.
 $("message").addEventListener("focus", () => {
@@ -786,8 +819,8 @@ if (window.visualViewport) {
   window.visualViewport.addEventListener("scroll", fitPage);
 }
 window.addEventListener("resize", () => {
-  sizeBoard();
-  if ($("chat").dataset.sheet !== "line") placeSheet($("chat").dataset.sheet);
+  const chat = $("chat");
+  placeChat(chat.dataset.sheet === "open" ? chat.offsetHeight : null);
 });
 fitPage();
 
