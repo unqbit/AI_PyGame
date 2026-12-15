@@ -124,7 +124,7 @@ def failure_report(the_map: dict, result: dict) -> str:
     """The message sent to the AI after the run on screen fails, so it can say why."""
     test = the_map["tests"][0]
     last = result["frames"][-1]
-    lines = ["[결과] 결과 줄이 정답 줄과 달라요."]
+    lines = ["[결과] 결과 줄이 목표 줄과 달라요."]
     if last["error"]:
         lines.append(f"실행이 멈췄어요. {last['doing']}")
     for address in result["wrong"]:

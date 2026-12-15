@@ -103,13 +103,12 @@ function send(event) {
 const SVG = "http://www.w3.org/2000/svg";
 const CELL = 52; // width and height of one cell at zoom 1
 const HEAD = 28; // room for the column header above the cells
-const LABEL = 44; // room left of the cells for the row names and 결과/정답
+const LABEL = 44; // room left of the cells for the row names and 결과/목표
 const PER_ROW = 16;
 const GAP = 5; // how far the cursor box stays outside its cell; also the right margin
 const ROWS_GAP = 30; // space between the memory and the result row
 const phone = window.matchMedia("(max-width: 900px)");
 
-let noKey = false;
 let stagesListed = false;
 let board = null; // the last state Python sent
 
@@ -123,8 +122,8 @@ function svg(name, attributes, text) {
   return element;
 }
 
-// Where everything goes on the board at zoom 1. The result row and the answer row sit
-// under the memory, each answer cell under its own column.
+// Where everything goes on the board at zoom 1. The result row and the target row sit
+// under the memory, each target cell under its own column.
 function layout(state) {
   const columns = Math.min(state.cells.length, PER_ROW);
   const rows = Math.ceil(state.cells.length / PER_ROW);
@@ -184,11 +183,14 @@ function drawMemory(state) {
     cell.dataset.address = hex(address);
     parts.push(cell);
   }
-  // The result row shows the answer cells as they are now; the answer row shows what they must be.
+  // The result row shows the target cells as they are now, each with its address over it;
+  // the target row shows what they must become.
   parts.push(label(LABEL - 10, place.resultY + CELL / 2, "결과", "label"));
-  parts.push(label(LABEL - 10, place.answerY + CELL / 2, "정답", "label"));
+  parts.push(label(LABEL - 10, place.answerY + CELL / 2, "목표", "label"));
   state.answers.forEach((address, index) => {
     const x = LABEL + place.under[index] * CELL;
+    const where = { class: "head address", x: x + CELL / 2, y: place.resultY - 9, "text-anchor": "middle" };
+    parts.push(svg("text", where, hex(address)));
     const value = state.cells[address];
     const kinds = ["result"];
     if (state.verdict) kinds.push(value === state.goal[index] ? "match" : "miss");
@@ -211,28 +213,6 @@ function listStages(state) {
   $("stage").onchange = () => command({ do: "stage", index: Number($("stage").value) });
 }
 
-// Without a key: one button per feature, and the address the address features use.
-function drawBuilder(state) {
-  $("builder").hidden = !noKey;
-  if (!noKey) return;
-  const chosen = $("address").value;
-  $("address").replaceChildren(...state.cells.map((_, address) => new Option(hex(address), hex(address))));
-  if (chosen) $("address").value = chosen;
-  $("features").replaceChildren(
-    ...state.features.map((feature) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "feature";
-      button.textContent = feature.name;
-      button.onclick = () => {
-        const text = feature.address ? `${feature.name} ${$("address").value}` : feature.name;
-        command({ do: "add", text });
-      };
-      return button;
-    }),
-  );
-}
-
 // A logic line: its number, its text and the steps it took. Clicking it goes to just before it.
 function drawLine(line, index, state) {
   const item = document.createElement("li");
@@ -251,15 +231,6 @@ function drawLine(line, index, state) {
   button.onclick = () => command({ do: "line", index });
   if (index === state.line) item.classList.add(state.error ? "stopped" : "current");
   item.append(button);
-  if (noKey) {
-    const remove = document.createElement("button");
-    remove.type = "button";
-    remove.className = "remove";
-    remove.textContent = "✕";
-    remove.setAttribute("aria-label", `${index + 1}줄 지우기`);
-    remove.onclick = () => command({ do: "remove", index });
-    item.append(remove);
-  }
   return item;
 }
 
@@ -285,7 +256,6 @@ function renderPractice(state) {
   drawMemory(state);
   $("logic").replaceChildren(...state.logic.map((line, index) => drawLine(line, index, state)));
   $("no-logic").hidden = state.logic.length > 0;
-  drawBuilder(state);
   $("seek").max = state.total;
   $("seek").value = state.position;
   $("step").textContent = `${state.position} / ${state.total}`;
@@ -316,8 +286,8 @@ function drawVerdict(state) {
   let word = "";
   let text = "";
   if (state.error) [kind, word, text] = ["failed", "멈춤", state.doing];
-  else if (state.verdict === "passed") [kind, word, text] = ["passed", "성공", "결과 줄이 정답 줄과 같아요"];
-  else if (state.verdict === "failed") [kind, word, text] = ["failed", "불일치", "결과 줄이 정답 줄과 달라요"];
+  else if (state.verdict === "passed") [kind, word, text] = ["passed", "성공", "결과 줄이 목표 줄과 같아요"];
+  else if (state.verdict === "failed") [kind, word, text] = ["failed", "불일치", "결과 줄이 목표 줄과 달라요"];
   $("app").classList.toggle("passed", kind === "passed");
   $("app").classList.toggle("failed", kind === "failed");
   $("app").classList.toggle("stopped", state.error);
@@ -340,23 +310,22 @@ function drawCaption(state) {
   $("caption-doing").textContent = state.doing;
 }
 
-// Without a key the AI is off, and the player writes the logic in the small form.
+// Without a key the AI is off: the player can only look around.
 function startWithoutKey() {
   $("login").close();
-  noKey = true;
   document.body.classList.add("no-key");
   $("chat").querySelector(".row").hidden = true;
-  show("system", "키 없이 보기: AI는 꺼져 있어요. 로직 칸의 기능 버튼으로 줄을 더하고 실행을 눌러 보세요.");
-  if (board) renderPractice(board);
+  show("system", "키 없이 보기: AI는 꺼져 있어요. 로직은 AI만 적을 수 있어서 화면만 둘러볼 수 있어요.");
 }
 
 // ---- Memory view: size, following the cursor, dragging, full screen ----
 // The board keeps its size on a wide screen. On a phone and in full screen it fills its
-// box, and two fingers change its size. A board bigger than its box is dragged with the
-// mouse or moved with a finger. While the view follows the cursor, the cursor's cell is
-// kept in sight; moving the board by hand stops that until 커서로 or 실행.
+// box. The wheel (or a trackpad pinch) and two fingers change the size anywhere. A board
+// bigger than its box is dragged with the mouse or moved with a finger. While the view
+// follows the cursor, the cursor's cell is kept in sight; moving the board by hand stops
+// that until 따라가기 or 실행.
 
-let pinchZoom = null; // the size two fingers chose; null uses the size that fills the box
+let userZoom = null; // the size the wheel or two fingers chose; null uses the default size
 let following = true;
 let screenHeight = null; // the phone's memory height, once the player drags its handle
 
@@ -375,10 +344,15 @@ function fitZoom() {
   return Math.min(view.clientWidth / width, view.clientHeight / height);
 }
 
-function currentZoom() {
-  if (inFull()) return clamp(pinchZoom ?? 0.94 * fitZoom(), 0.7, 3);
-  if (phone.matches) return clamp(pinchZoom ?? fitZoom(), 0.85, 2.2);
+// The default size: as drawn on a wide screen, filling the box on a phone and in full screen.
+function defaultZoom() {
+  if (inFull()) return 0.94 * fitZoom();
+  if (phone.matches) return clamp(fitZoom(), 0.85, 2.2);
   return 1;
+}
+
+function currentZoom() {
+  return userZoom === null ? defaultZoom() : clamp(userZoom, 0.4, 3);
 }
 
 // On a phone the memory takes the top: tall enough for the whole board, at most 42% of the screen.
@@ -395,11 +369,13 @@ function placeScreen() {
 function sizeBoard() {
   if (!board) return;
   placeScreen();
-  const z = currentZoom();
   const { width, height } = boardSize();
+  const view = $("view");
+  // On a wide screen the view keeps the board's drawn height, so zooming happens inside it.
+  view.style.height = inFull() || phone.matches ? "" : `${height + 16}px`;
+  const z = currentZoom();
   $("memory").setAttribute("width", width * z);
   $("memory").setAttribute("height", height * z);
-  const view = $("view");
   const over = view.scrollWidth > view.clientWidth + 1 || view.scrollHeight > view.clientHeight + 1;
   view.classList.toggle("grab", over);
   $("to-cursor").hidden = following || !over;
@@ -424,11 +400,11 @@ function setFollowing(on) {
   if (on) followCursor(true);
 }
 
-// Change the size with two fingers, keeping the point (x, y) of the view where it was.
+// Change the size, keeping the point (x, y) of the view where it was.
 function setZoom(next, x, y) {
   const view = $("view");
   const before = currentZoom();
-  pinchZoom = next;
+  userZoom = clamp(next, 0.4, 3);
   const scale = currentZoom() / before;
   const left = (view.scrollLeft + x) * scale - x;
   const top = (view.scrollTop + y) * scale - y;
@@ -440,7 +416,7 @@ function setZoom(next, x, y) {
 const touches = new Map();
 let pinch = null;
 let press = null;
-let byHand = false; // a finger or the wheel is moving the view, so scrolling is the player's
+let byHand = false; // a finger is moving the view, so scrolling is the player's
 
 function viewPoint(x, y) {
   const rect = $("view").getBoundingClientRect();
@@ -498,10 +474,16 @@ $("view").addEventListener("pointerdown", onPointerDown);
 $("view").addEventListener("pointermove", onPointerMove);
 $("view").addEventListener("pointerup", onPointerUp);
 $("view").addEventListener("pointercancel", onPointerUp);
-$("view").addEventListener("wheel", () => {
-  byHand = true;
-  setTimeout(() => (byHand = false), 600);
-});
+// The wheel, or a trackpad pinch, changes the size around the mouse.
+$("view").addEventListener(
+  "wheel",
+  (event) => {
+    event.preventDefault();
+    const point = viewPoint(event.clientX, event.clientY);
+    setZoom(currentZoom() * (event.deltaY < 0 ? 1.1 : 1 / 1.1), point.x, point.y);
+  },
+  { passive: false },
+);
 $("view").addEventListener("scroll", () => {
   if (byHand && following) setFollowing(false);
 });
@@ -514,7 +496,7 @@ let swipe = null;
 function enterFull() {
   $("screen").classList.add("full", "show-bar");
   document.body.classList.add("in-full");
-  pinchZoom = null;
+  userZoom = null;
   const screen = $("screen");
   if (document.fullscreenEnabled && screen.requestFullscreen) screen.requestFullscreen().catch(() => {});
   sizeBoard();
@@ -527,7 +509,7 @@ function leaveFull() {
   $("screen").classList.remove("full", "show-bar", "hide-pointer");
   document.body.classList.remove("in-full");
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-  pinchZoom = null;
+  userZoom = null;
   sizeBoard();
   followCursor(false);
 }
@@ -607,7 +589,7 @@ $("screen-handle").addEventListener("pointerdown", (event) => {
 $("screen-handle").addEventListener("pointermove", (event) => {
   if (!screenDrag) return;
   screenHeight = clamp(screenDrag.height + event.clientY - screenDrag.y, 90, window.innerHeight * 0.6);
-  pinchZoom = null;
+  userZoom = null;
   sizeBoard();
   followCursor(false);
 });
@@ -684,7 +666,6 @@ $("forward").onclick = () => seek(board.position + 1);
 $("last").onclick = () => seek(board.total);
 $("seek").oninput = () => seek(Number($("seek").value));
 $("no-key").onclick = startWithoutKey;
-$("clear").onclick = () => command({ do: "clear" });
 $("full-run").onclick = () => (board && board.playing ? command({ do: "stop" }) : run());
 $("full-back").onclick = () => seek(board.position - 1);
 $("full-forward").onclick = () => seek(board.position + 1);

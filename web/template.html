@@ -248,10 +248,6 @@ config = {
         #logic li.current .num, #logic li.current .range { color: #cfd0d3; }
         #logic li.stopped .line { background: var(--wrong); color: #fff; }
         #logic li.stopped .num, #logic li.stopped .range { color: #fff; }
-        #logic .remove { background: transparent; color: var(--muted); padding: 4px 8px; font-weight: 400; }
-        #builder { display: grid; gap: 8px; border-top: 1px dashed var(--line); padding-top: 10px; }
-        #builder .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-        #builder .feature { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent); }
         #notice { margin: 0; font-weight: 600; color: var(--wrong); font-size: 13px; }
         #notice:empty { display: none; }
 
@@ -317,11 +313,7 @@ config = {
             #full { grid-column: 5; justify-self: end; width: 44px; height: 44px; }
             #player #back, #player #forward { width: 48px; height: 48px; border: 1px solid var(--line); border-radius: 50%; }
             #app.failed #run, #app.failed #stop { background: var(--wrong); }
-            #app.failed #player { box-shadow: inset 0 0 0 2px var(--wrong); }
-            #app.passed #player { box-shadow: inset 0 0 0 2px var(--accent); }
             #logic-card { order: 3; flex: 1 1 0; min-height: 96px; overflow-y: auto; border: 0; border-radius: 0; padding: 6px 8px; gap: 4px; }
-            #app.failed #logic-card { box-shadow: inset 0 0 0 2px var(--wrong); }
-            #app.passed #logic-card { box-shadow: inset 0 0 0 2px var(--accent); }
             #logic-card .head .note { display: none; }
             #logic-card .head { padding: 0 4px; }
             #logic .line { min-height: 40px; align-items: center; padding: 6px 10px; }
@@ -383,8 +375,8 @@ config = {
                     <span id="held" class="pill"></span>
                 </div>
                 <div id="frame">
-                    <div id="view"><svg id="memory" role="img" aria-label="메모리 판"></svg></div>
-                    <button type="button" id="to-cursor" class="plain" hidden>커서로</button>
+                    <div id="view"><svg id="memory" role="img" aria-label="메모리 판. 휠이나 두 손가락으로 크기를 바꿔요"></svg></div>
+                    <button type="button" id="to-cursor" class="plain" hidden>따라가기</button>
                 </div>
                 <div id="screen-handle" aria-hidden="true"></div>
                 <p id="caption"><b id="caption-line"></b><span id="caption-doing"></span></p>
@@ -421,14 +413,6 @@ config = {
             <div class="head"><h2>로직</h2><span class="note">AI가 적음 · 줄을 누르면 그 줄 직전으로</span></div>
             <p id="no-logic" class="note">아직 로직이 없어요.</p>
             <ol id="logic"></ol>
-            <div id="builder" hidden>
-                <p class="note">기능을 눌러 줄을 더해요. 주소가 필요한 기능은 고른 주소를 써요.</p>
-                <div class="row">
-                    <label>주소 <select id="address"></select></label>
-                </div>
-                <div class="row" id="features"></div>
-                <div class="row"><button type="button" id="clear" class="plain">모두 지우기</button></div>
-            </div>
             <p id="notice" aria-live="polite"></p>
         </section>
 

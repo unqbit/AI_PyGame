@@ -3,15 +3,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "game"))
 
+from aipygame.memory_rules import parse_logic  # noqa: E402
 from practice import FRAMES_PER_STEP, Practice  # noqa: E402
 
-
-def lines(*texts):
-    return [{"do": "add", "text": text} for text in texts]
-
-
-SOLUTION = lines("커서 00", "읽기", "이동 01", "쓰기")
-WRONG = lines("커서 00", "읽기", "이동 02", "쓰기")
+SOLUTION = ["커서 00", "읽기", "이동 01", "쓰기"]
+WRONG = ["커서 00", "읽기", "이동 02", "쓰기"]
 
 
 class FakePanel:
@@ -26,9 +22,13 @@ class FakePanel:
         self.shown = state
 
 
-def board(*commands):
+def board(logic, *commands):
+    """A board whose logic the AI has just written, after the page sent these commands."""
     panel = FakePanel()
     practice = Practice(panel)
+    practice.play["logic"] = parse_logic(practice.play["map"], logic)
+    practice.check_logic()
+    practice.show()
     panel.commands.extend(commands)
     practice.update()
     return practice, panel
@@ -40,7 +40,7 @@ def play_to_the_end(practice):
 
 
 def test_the_board_starts_with_the_first_test_and_no_logic():
-    _, panel = board()
+    _, panel = board([])
     state = panel.shown
     assert state["stages"] == ["01 복사하기"]
     assert state["cells"] == [3, 0, 0, 0, 0, 0, 0, 0]
@@ -49,20 +49,24 @@ def test_the_board_starts_with_the_first_test_and_no_logic():
     assert state["left"] == 3 and state["speed"] == 1
 
 
-def test_running_empty_logic_is_refused():
-    _, panel = board({"do": "run"})
-    assert panel.shown["message"].startswith("로직이 비어 있어요.")
+def test_empty_logic_plays_nothing_and_is_not_judged():
+    practice, panel = board([], {"do": "run"})
+    play_to_the_end(practice)
+    state = panel.shown
+    assert state["message"] == "" and not state["playing"]
+    assert state["position"] == 0 and state["verdict"] is None
+    assert practice.take_failure() is None
 
 
 def test_each_line_shows_the_steps_it_took():
-    _, panel = board(*SOLUTION)
+    _, panel = board(SOLUTION)
     lines = panel.shown["logic"]
     assert [(line["from"], line["to"]) for line in lines] == [(1, 1), (2, 2), (3, 3), (4, 4)]
     assert panel.shown["total"] == 4 and panel.shown["position"] == 0
 
 
 def test_run_plays_one_step_at_a_time_then_judges():
-    practice, panel = board(*SOLUTION, {"do": "run"})
+    practice, panel = board(SOLUTION, {"do": "run"})
     practice.step()
     assert panel.shown["position"] == 1 and panel.shown["verdict"] is None
     for _ in range(FRAMES_PER_STEP + 1):
@@ -76,7 +80,7 @@ def test_run_plays_one_step_at_a_time_then_judges():
 
 
 def test_stop_seek_and_line_clicks_move_the_playback():
-    practice, panel = board(*SOLUTION, {"do": "run"})
+    practice, panel = board(SOLUTION, {"do": "run"})
     practice.step()
     panel.commands.append({"do": "stop"})
     practice.update()
@@ -94,21 +98,21 @@ def test_stop_seek_and_line_clicks_move_the_playback():
 
 
 def test_speed_changes_how_long_a_step_stays():
-    practice, panel = board(*SOLUTION, {"do": "speed", "value": 4}, {"do": "run"})
+    practice, panel = board(SOLUTION, {"do": "speed", "value": 4}, {"do": "run"})
     for _ in range(round(FRAMES_PER_STEP / 4) + 2):
         practice.step()
     assert panel.shown["position"] == 2 and panel.shown["speed"] == 4
 
 
 def test_a_failed_run_is_judged_and_reported_once():
-    practice, panel = board(*WRONG, {"do": "seek", "to": 4})
+    practice, panel = board(WRONG, {"do": "seek", "to": 4})
     assert panel.shown["verdict"] == "failed" and panel.shown["cells"][:3] == [3, 0, 3]
     assert practice.take_failure()["wrong"] == [1]
     assert practice.take_failure() is None
 
 
 def test_retry_brings_back_the_first_memory_and_empty_logic():
-    practice, panel = board(*SOLUTION, {"do": "seek", "to": 4})
+    practice, panel = board(SOLUTION, {"do": "seek", "to": 4})
     practice.play["used"] = 3
     old = practice.play
     panel.commands.append({"do": "retry"})
@@ -116,27 +120,3 @@ def test_retry_brings_back_the_first_memory_and_empty_logic():
     assert practice.play is not old
     assert panel.shown["logic"] == [] and panel.shown["left"] == 3
     assert panel.shown["cells"][:2] == [3, 0] and panel.shown["verdict"] is None
-
-
-def test_a_bad_line_from_the_buttons_is_refused():
-    _, panel = board(*lines("커서 00", "날기"))
-    assert panel.shown["message"] == "이 스테이지에서 쓸 수 없는 기능이에요: 날기"
-    assert [line["text"] for line in panel.shown["logic"]] == ["커서 00"]
-
-
-def test_lines_can_be_removed_and_cleared():
-    practice, panel = board(*SOLUTION, {"do": "remove", "index": 1})
-    assert [line["text"] for line in panel.shown["logic"]] == ["커서 00", "이동 01", "쓰기"]
-    panel.commands.append({"do": "clear"})
-    practice.update()
-    assert panel.shown["logic"] == []
-
-
-def test_the_page_gets_the_features_it_may_add():
-    _, panel = board()
-    assert panel.shown["features"] == [
-        {"name": "커서", "address": True},
-        {"name": "읽기", "address": False},
-        {"name": "이동", "address": True},
-        {"name": "쓰기", "address": False},
-    ]

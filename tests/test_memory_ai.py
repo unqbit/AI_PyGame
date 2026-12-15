@@ -81,7 +81,7 @@ def test_the_failure_report_names_each_wrong_cell():
         COPY, parse_logic(COPY, ["커서 00", "읽기", "이동 02", "쓰기"]), COPY["tests"][0]
     )
     assert failure_report(COPY, result) == (
-        "[결과] 결과 줄이 정답 줄과 달라요.\n"
+        "[결과] 결과 줄이 목표 줄과 달라요.\n"
         "01 칸이 3이어야 하는데 0이에요.\n"
         "왜 틀렸는지 플레이어에게 짧게 설명해 주세요. 로직은 고치지 마세요."
     )

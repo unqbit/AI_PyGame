@@ -1,11 +1,11 @@
 """The memory game's board: connects the page to the play and plays runs back.
 
-The AI writes the logic through the chat (aipygame.memory_session). Without a
-key, the player builds it line by line with the page's feature buttons instead. Whenever the logic
-changes, it is run on the map's first test (memory_rules.judge). The page then
-shows that run a step at a time: run, stop, jump to a step, or click a logic
-line. The result row follows the answer cells, and reaching the last step shows
-whether they match the answer row.
+Only the AI writes the logic, through the chat (aipygame.memory_session).
+Whenever the logic changes, it is run on the map's first test
+(memory_rules.judge). The page then shows that run a step at a time: run, stop,
+jump to a step, or click a logic line. The result row follows the target cells,
+and reaching the last step shows whether they match the target row. Empty logic
+plays nothing and is never judged.
 """
 
 from aipygame import memory_rules
@@ -69,18 +69,7 @@ class Practice:
             self.new_play()
         elif do == "retry":
             self.new_play()
-        elif do == "add":
-            line = memory_rules.parse_line(self.play["map"], str(command["text"]))
-            self.play["logic"] = self.logic + [line]
-        elif do == "remove":
-            logic = list(self.logic)
-            del logic[int(command["index"])]
-            self.play["logic"] = logic
-        elif do == "clear":
-            self.play["logic"] = []
         elif do == "run":
-            if not self.logic:
-                raise ValueError("로직이 비어 있어요. 먼저 AI에게 로직을 적어 달라고 해 보세요.")
             if self.position >= self.last():
                 self.position = 0
             self.playing = True
@@ -164,13 +153,6 @@ class Practice:
             )
         return shown
 
-    def features(self) -> list[dict]:
-        """The features the player may add without a key: name and whether it takes an address."""
-        shown = []
-        for feature in memory_rules.features_for(self.play["map"]["stage"]):
-            shown.append({"name": feature["name"], "address": "주소" in feature["line"].split()})
-        return shown
-
     def show(self) -> None:
         the_map = self.play["map"]
         frame = self.frames()[self.position]
@@ -188,7 +170,6 @@ class Practice:
                 "readonly": the_map["readonly"],
                 "answers": sorted(answer),
                 "goal": [answer[address] for address in sorted(answer)],
-                "features": self.features(),
                 "limits": the_map["limits"],
                 "left": memory_rules.messages_left(self.play),
                 "logic": self.lines(),

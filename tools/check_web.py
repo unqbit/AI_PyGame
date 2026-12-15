@@ -10,24 +10,25 @@ cross the Python boundary unchanged both ways.
 
 Memory game, map 01 (copy). The manual is the AI's first message and /help shows it
 again without asking the AI. The board shows the first test's memory (00 read-only)
-with the result row and the answer row under it, and the limits. A message over the
-token limit is refused before it is sent and given back. The AI writes a wrong logic;
+with the result row (each cell under its address) and the target row under it, and
+the limits. A message over the token limit is refused before it is sent and given back.
+The AI writes a wrong logic;
 each line shows its step, 실행 plays the steps, and at the end the result row differs
-from the answer row: the verdict says 불일치, the result cell turns red, and the wrong
+from the target row: the verdict says 불일치, the result cell turns red, and the wrong
 cell goes to the AI, which says why. The AI then writes the right logic and at 4x it
 says 성공. 처음, ◀, ▶, the progress bar and a line click move the playback. The
 fourth message is refused, and 다시 하기 brings back the first memory, an empty logic,
-the manual and every message. In a second tab without a key, the player writes the
-logic with the feature buttons (adding and removing lines), and nothing is sent to the AI.
-There, full screen shows the memory with the running line as a caption that can be
-turned off, and Escape leaves it.
+the manual and every message. After the right run, full screen shows the memory with the
+running line as a caption that can be turned off, Escape leaves it, and the wheel makes
+the memory bigger. In a second tab without a key there is no way to write logic, 실행 on
+the empty logic plays nothing without a verdict, and nothing is sent to the AI.
 
 On a phone (390px, touch) the page is never wider than the screen. From the top come
 the memory, the caption (line and what it does), the player, the logic and the chat.
 Typing keeps the chat folded and hides the player, and an AI reply shows over the
 input. A wrong logic turns the logic and the player red with one line of text. The
 chat opens to half and to full while the memory stays. Dragging the memory's handle
-up makes it smaller; dragging the board then stops following the cursor until 커서로.
+up makes it smaller; dragging the board then stops following the cursor until 따라가기.
 Full screen shows the memory with a caption that can be turned off.
 
 The API key must appear nowhere except the Authorization header sent to the provider.
@@ -111,12 +112,12 @@ async def cell_kinds(page) -> list[str]:
 async def heads(page) -> list[str]:
     """The column header, then the row names."""
     return await page.eval_on_selector_all(
-        "#memory > text.head", "texts => texts.map(t => t.textContent)"
+        "#memory > text.head:not(.address)", "texts => texts.map(t => t.textContent)"
     )
 
 
 async def rows_under(page) -> list[str]:
-    """The result row's and the answer row's values and kinds, like "3 cell result match"."""
+    """The result row's and the target row's values and kinds, like "3 cell result match"."""
     return await page.eval_on_selector_all(
         "#memory g.result, #memory g.goal",
         "gs => gs.map(g => g.textContent + ' ' + g.getAttribute('class'))",
@@ -140,23 +141,13 @@ async def logic_shown(page) -> list[str]:
     return await page.eval_on_selector_all("#logic button.line", "bs => bs.map(b => b.textContent)")
 
 
-async def add_lines(page, texts: list[str]) -> None:
-    """Build the logic with the no-key feature buttons."""
-    for text in texts:
-        name, *address = text.split()
-        if address:
-            await page.select_option("#address", address[0])
-        await page.click(f"#features button:text-is('{name}')")
-        await page.wait_for_timeout(100)
-
-
 async def say(page, text: str) -> None:
     await page.fill("#message", text)
     await page.click("#send")
 
 
 async def check_without_key(browser, url: str, failures: list[str]) -> None:
-    """A second tab: no key, the player builds the logic with the feature buttons."""
+    """A second tab: no key, only looking. 실행 on the empty logic plays nothing."""
     page = await browser.new_page(viewport={"width": 1280, "height": 800})
     page.on("pageerror", lambda e: failures.append(f"page error (no key): {e}"))
     asked_ai = []
@@ -172,19 +163,16 @@ async def check_without_key(browser, url: str, failures: list[str]) -> None:
         failures.append("no-key mode does not show the manual")
     if await page.is_visible("#message"):
         failures.append("chat box shown in no-key mode")
-    await add_lines(page, ["커서 00", "읽기", "읽기"])
-    await page.wait_for_selector("#logic li >> nth=2")
-    await page.click("#logic li:nth-child(3) .remove")
-    await page.wait_for_function("() => document.querySelectorAll('#logic li').length === 2")
-    await add_lines(page, ["이동 01", "쓰기"])
-    await page.wait_for_selector("#logic li >> nth=3")
-    if await logic_shown(page) != [f"{n}{text}스텝 {n}" for n, text in enumerate(RIGHT, 1)]:
-        failures.append(f"no-key buttons built a wrong logic: {await logic_shown(page)}")
+    if await page.locator("#builder, #features, #logic .remove").count():
+        failures.append("no-key mode still offers a way to write logic")
     await page.click("#run")
-    await page.wait_for_selector("#verdict.passed", timeout=15_000)
+    await page.wait_for_timeout(1000)
+    if await page.locator("#verdict.passed, #verdict.failed, #where.error").count():
+        failures.append("running the empty logic gave a verdict or an error")
+    if await page.inner_text("#notice") or await page.locator("#app.failed, #app.passed").count():
+        failures.append("running the empty logic was judged")
     if asked_ai:
         failures.append("no-key mode sent a request to the AI")
-    await check_view(page, failures)
     await page.close()
 
 
@@ -209,6 +197,14 @@ async def check_view(page, failures: list[str]) -> None:
     await page.keyboard.press("Escape")
     if await page.locator("#screen.full").count():
         failures.append("Escape did not leave full screen")
+    # The wheel makes the memory bigger around the mouse.
+    before = float(await page.get_attribute("#memory", "width"))
+    box = await page.locator("#view").bounding_box()
+    await page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    await page.mouse.wheel(0, -300)
+    await page.wait_for_timeout(200)
+    if float(await page.get_attribute("#memory", "width")) <= before:
+        failures.append("the wheel did not make the memory bigger")
 
 
 async def drag(page, selector: str, dx: float, dy: float) -> None:
@@ -293,7 +289,7 @@ async def check_phone(browser, url: str, failures: list[str]) -> None:
     await page.tap("#run")
     await page.wait_for_selector("#app.failed", timeout=15_000)
     verdict = await page.inner_text("#phone-verdict")
-    if verdict != "불일치 · 결과 줄이 정답 줄과 달라요":
+    if verdict != "불일치 · 결과 줄이 목표 줄과 달라요":
         failures.append(f"phone failure line wrong: {verdict!r}")
     if await page.locator("#logic li.stopped").count():
         failures.append("a line was painted red though no line stopped the run")
@@ -314,7 +310,7 @@ async def check_phone(browser, url: str, failures: list[str]) -> None:
     if await page.get_attribute("#chat", "data-sheet") != "line":
         failures.append("pulling the chat down did not fold it")
 
-    # A smaller memory, then dragging the board stops following the cursor until 커서로.
+    # A smaller memory, then dragging the board stops following the cursor until 따라가기.
     before = (await page.locator("#view").bounding_box())["height"]
     await drag(page, "#screen-handle", 0, -100)
     after = (await page.locator("#view").bounding_box())["height"]
@@ -325,7 +321,7 @@ async def check_phone(browser, url: str, failures: list[str]) -> None:
         failures.append("dragging the board did not stop following the cursor")
     await page.tap("#to-cursor")
     if await page.is_visible("#to-cursor"):
-        failures.append("커서로 did not follow the cursor again")
+        failures.append("따라가기 did not follow the cursor again")
 
     # Full screen: the memory and the caption, which can be turned off.
     await page.tap("#full")
@@ -428,7 +424,12 @@ async def main(url: str, shot: str | None) -> int:
         if kinds[0] != "cell readonly" or kinds[1] != "cell zero":
             failures.append(f"cell kinds wrong: {kinds}")
         if await rows_under(page) != ["0 cell result zero", "3 cell goal"]:
-            failures.append(f"result or answer row wrong: {await rows_under(page)}")
+            failures.append(f"result or target row wrong: {await rows_under(page)}")
+        addresses = await page.eval_on_selector_all(
+            "#memory text.address", "ts => ts.map(t => t.textContent)"
+        )
+        if addresses != ["01"]:
+            failures.append(f"target address not shown over the result: {addresses}")
         if await page.inner_text("#limits") != "남은 메시지 3 / 3 · 메시지당 40토큰":
             failures.append(f"limits wrong: {await page.inner_text('#limits')}")
         if await page.text_content("#problem-text") != "00에 있는 값을 01에도 똑같이 만들어라":
@@ -516,6 +517,7 @@ async def main(url: str, shot: str | None) -> int:
         await wait_where(page, "스텝 3 / 4")
         await page.click("#last")
         await wait_where(page, "스텝 4 / 4")
+        await check_view(page, failures)
 
         # The third message is the last; a fourth is refused.
         await say(page, LAST_TEXT)
