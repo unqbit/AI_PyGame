@@ -142,6 +142,29 @@ async def logic_shown(page) -> list[str]:
     return await page.eval_on_selector_all("#logic button.line", "bs => bs.map(b => b.textContent)")
 
 
+async def enter_stage(page, failures: list[str], where: str, cleared: bool = False) -> None:
+    """From the select screen, go into the stage under the cursor (01)."""
+    await page.wait_for_selector("#select #stage-grid .stage-cell.cursor", timeout=30_000)
+    if await page.is_visible("#app"):
+        failures.append(f"game shown before a stage was chosen ({where})")
+    cells = await page.eval_on_selector_all(
+        "#stage-grid .stage-cell", "cs => cs.map(c => c.className + ':' + c.textContent)"
+    )
+    kind = "stage-cell cleared cursor" if cleared else "stage-cell cursor"
+    if cells[0] != f"{kind}:01복사하기" or len(cells) != 8:
+        failures.append(f"select board wrong ({where}): {cells}")
+    if await page.inner_text("#select-name") != "01 복사하기":
+        failures.append(f"select name wrong ({where})")
+    await page.click("#enter")
+    await page.wait_for_selector("#app", state="visible")
+    if await page.is_visible("#select"):
+        failures.append(f"select screen still shown in the stage ({where})")
+    if await page.inner_text("#stage-name") != "01 복사하기" or not await page.is_visible(
+        "#back-select"
+    ):
+        failures.append(f"top bar is not 뒤로 and the stage name ({where})")
+
+
 async def say(page, text: str) -> None:
     await page.fill("#message", text)
     await page.click("#send")
@@ -160,6 +183,7 @@ async def check_without_key(browser, url: str, failures: list[str]) -> None:
     await page.click("#no-key")
     if await page.is_visible("#login"):
         failures.append("no-key button did not close the login dialog")
+    await enter_stage(page, failures, "no key")
     if "스테이지 1 · 복사하기" not in await page.inner_text(".msg.ai"):
         failures.append("no-key mode does not show the manual")
     # The chat stays; trying to write asks for a key and opens the login dialog again.
@@ -267,8 +291,16 @@ async def check_phone(browser, url: str, failures: list[str]) -> None:
         failures.append(f"login dialog not centered on the phone: {box}")
     await page.fill("#key", FAKE_KEY)
     await page.click("#start")
+    await enter_stage(page, failures, "phone")
+    if (
+        await page.evaluate("document.querySelector('#stage-grid').getBoundingClientRect().width")
+        > 390
+    ):
+        failures.append("select board wider than the phone")
     await page.wait_for_selector(".msg.hint", state="attached", timeout=30_000)
-    if await page.inner_text("#left") != "메시지 3/3":
+    if await page.is_visible("#brand") or not await page.is_visible("#chat-head #retry"):
+        failures.append("phone top bar or chat head wrong")
+    if await page.inner_text("#left") != "메시지 3/3 · 40토큰":
         failures.append(f"phone message count wrong: {await page.inner_text('#left')!r}")
     order = ["#screen", "#caption", "#player", "#logic-card", "#chat"]
     tops = [(await page.locator(part).bounding_box())["y"] for part in order]
@@ -307,17 +339,33 @@ async def check_phone(browser, url: str, failures: list[str]) -> None:
     if await page.inner_text("#caption-line") != "4 쓰기":
         failures.append(f"phone caption wrong: {await page.inner_text('#caption-line')!r}")
 
-    # The chat opens to half and to full; the memory stays.
+    # The chat opens to half and to full; the memory stays. While dragged it follows the
+    # finger, and let go it settles on the nearest height.
     await page.tap("#recent")
+    await page.wait_for_timeout(400)
     sheet = await page.get_attribute("#chat", "data-sheet")
     if sheet != "half" or not await page.is_visible("#log"):
         failures.append("tapping the last line did not open the chat to half")
-    await drag(page, "#chat-handle", 0, -80)
+    half = (await page.locator("#chat").bounding_box())["height"]
+    box = await page.locator("#chat-handle").bounding_box()
+    x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x, y - 60, steps=4)
+    following = (await page.locator("#chat").bounding_box())["height"]
+    if abs(following - (half + 60)) > 4:
+        failures.append(f"the chat did not follow the finger: {half} -> {following}")
+    await page.mouse.move(x, y - 400, steps=6)
+    await page.mouse.up()
+    await page.wait_for_timeout(400)
     if await page.get_attribute("#chat", "data-sheet") != "full":
         failures.append("pulling the chat up did not open it to full")
-    if not await page.is_visible("#screen") or await page.is_visible("#logic-card"):
-        failures.append("the full chat did not keep only the memory")
-    await drag(page, "#chat-handle", 0, 120)
+    chat_top = (await page.locator("#chat").bounding_box())["y"]
+    frame = await page.locator("#frame").bounding_box()
+    if abs(chat_top - (frame["y"] + frame["height"])) > 2:
+        failures.append("the full chat does not reach the memory, or covers it")
+    await drag(page, "#chat-handle", 0, 800)
+    await page.wait_for_timeout(400)
     if await page.get_attribute("#chat", "data-sheet") != "line":
         failures.append("pulling the chat down did not fold it")
 
@@ -421,6 +469,7 @@ async def main(url: str, shot: str | None) -> int:
             failures.append("key field was not cleared")
         if await page.is_visible("#login"):
             failures.append("login dialog did not close")
+        await enter_stage(page, failures, "wide")
         await page.wait_for_selector(".msg.hint", timeout=30_000)
 
         # The manual is the AI's first message, and the board shows the first test.
@@ -528,16 +577,30 @@ async def main(url: str, shot: str | None) -> int:
         await wait_where(page, "스텝 4 / 4")
         await check_view(page, failures)
 
-        # The third message is the last; a fourth is refused.
+        # The third message is the last; its answer replays the run from the start.
+        await page.evaluate(
+            """() => {
+                window.seenSteps = [];
+                new MutationObserver((records) => {
+                    for (const r of records) {
+                        for (const n of r.addedNodes) window.seenSteps.push(n.textContent);
+                    }
+                }).observe(document.querySelector('#count'), {childList: true});
+            }"""
+        )
         await say(page, LAST_TEXT)
         await page.wait_for_selector(".msg.ai:has-text('천만에요.')", timeout=30_000)
+        await page.wait_for_function("() => window.seenSteps.includes('스텝 4 / 4')")
+        if "스텝 0 / 4" not in await page.evaluate("window.seenSteps"):
+            failures.append("the last message did not replay the run from the start")
+        # A fourth message is refused.
         await say(page, "하나 더")
         await page.wait_for_selector(".msg.system:has-text('메시지를 다 썼어요')", timeout=10_000)
 
         # 다시 하기: first memory, no logic, the manual again, every message back.
         log = await page.inner_text("#log")
-        await page.click("#retry")
-        await page.wait_for_function("() => document.querySelectorAll('#log .msg').length === 1")
+        await page.click("#chat-head #retry")
+        await page.wait_for_function("() => document.querySelectorAll('#log .msg').length === 2")
         if not (await page.inner_text(".msg.ai")).startswith("스테이지 1"):
             failures.append("retry did not show the manual")
         if await page.locator("#logic li").count():
@@ -546,6 +609,16 @@ async def main(url: str, shot: str | None) -> int:
             failures.append("retry did not bring back the first memory")
         if await page.inner_text("#limits") != "남은 메시지 3 / 3 · 메시지당 40토큰":
             failures.append("retry did not give the messages back")
+        if (
+            await page.inner_text("#chat-head")
+            != "대화\n남은 메시지 3 / 3 · 메시지당 40토큰\n다시 하기"
+        ):
+            failures.append(f"chat head wrong: {await page.inner_text('#chat-head')!r}")
+        # 뒤로 gives the stage up and goes back to the select screen; ▶ starts it again.
+        await page.click("#back-select")
+        if not await page.is_visible("#select") or await page.is_visible("#app"):
+            failures.append("뒤로 did not go back to the select screen")
+        await enter_stage(page, failures, "again", cleared=True)
 
         stored = await page.evaluate(
             "() => JSON.stringify(localStorage) + JSON.stringify(sessionStorage) + document.cookie"

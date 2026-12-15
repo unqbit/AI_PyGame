@@ -131,13 +131,35 @@ config = {
         .note { margin: 0; color: var(--muted); font-size: 12px; }
         .pill { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 2px 10px; font-size: 14px; white-space: nowrap; }
 
-        /* The bar at the top: stage, messages left, 다시 하기. */
-        #top { display: flex; align-items: center; gap: 14px; padding: 10px 24px; background: var(--panel); border-bottom: 1px solid var(--line); }
+        /* The bar at the top: in a stage, 뒤로 and the stage's name; on the select screen, its title. */
+        #top { display: flex; align-items: center; gap: 14px; padding: 10px 24px; min-height: 61px; background: var(--panel); border-bottom: 1px solid var(--line); }
         #brand { font-size: 17px; }
-        #stage { font-weight: 600; }
-        #limits { margin-left: auto; color: var(--muted); font-size: 13px; }
-        #left { display: none; }
-        #retry svg { display: none; }
+        #back-select { padding: 6px 12px; }
+        #stage-name { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        #select-title { font-weight: 600; }
+        body.selecting #back-select, body.selecting #stage-name, body:not(.selecting) #select-title { display: none; }
+
+        /* The select screen: the stages as a memory board, one cell a stage. */
+        #select { flex: 1; min-height: 0; overflow: auto; padding: 20px 24px; display: none; }
+        body.selecting #select { display: block; }
+        body.selecting #app { display: none; }
+        #select-card { justify-items: start; gap: 18px; padding: 20px 24px; }
+        #stage-grid { display: grid; grid-template-columns: repeat(8, 112px); padding: 4px; }
+        .stage-cell {
+            position: relative; height: 84px; margin: 0 -1px -1px 0; padding: 6px; display: grid; place-content: center; gap: 2px; text-align: center;
+            background: var(--cell); color: var(--text); border: 1px solid var(--strong); border-radius: 0; font-weight: 400;
+        }
+        .stage-cell .num { font: 22px/1.2 var(--mono); }
+        .stage-cell .name { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .stage-cell.empty { border-color: var(--line); }
+        .stage-cell.locked, .stage-cell.locked:disabled { background: var(--readonly); border-color: var(--readonly); color: #fff; opacity: 1; }
+        .stage-cell.locked .name { color: #d8d9dc; }
+        .stage-cell.cleared .num { color: var(--accent); font-weight: 700; }
+        .stage-cell.cursor { z-index: 1; outline: 3px solid var(--accent); outline-offset: 3px; }
+        #select-bar { display: flex; align-items: center; gap: 14px; }
+        #enter { width: 56px; height: 56px; border-radius: 50%; padding: 0; display: grid; place-items: center; }
+        #enter svg { width: 24px; height: 24px; fill: #fff; }
+        #select-name { font-weight: 600; font-size: 16px; }
 
         /* Wide screen: the memory and the chat in the middle, the logic on the right. */
         #app {
@@ -253,6 +275,12 @@ config = {
         /* The chat under the memory, like an ordinary AI chat. */
         #chat { display: flex; flex-direction: column; min-height: 0; padding: 0; gap: 0; margin: 0; }
         #chat-handle, #recent { display: none; }
+        /* The chat's head: messages left, the token limit and 다시 하기. */
+        #chat-head { display: flex; align-items: center; gap: 12px; padding: 8px 12px 8px 20px; border-bottom: 1px solid var(--line); }
+        #limits { margin-left: auto; color: var(--muted); font-size: 13px; }
+        #left { display: none; }
+        #retry { padding: 6px 12px; }
+        #retry svg { display: none; }
         #log { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 20px; display: grid; gap: 10px; align-content: start; }
         .msg { padding: 10px 14px; border-radius: 12px; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 80%; font-size: 14px; }
         .msg.player { background: var(--accent-soft); justify-self: end; }
@@ -273,13 +301,15 @@ config = {
            player, a small logic list, and the chat's last line with the input at the bottom. */
         @media (max-width: 900px) {
             body { position: fixed; left: 0; right: 0; top: var(--view-top, 0px); height: var(--view-height, 100dvh); overflow: hidden; }
-            #top { padding: 2px 4px 2px 12px; gap: 6px; border: 0; }
-            #brand, #limits { display: none; }
-            #left { display: inline; margin-left: auto; font-size: 13px; color: var(--muted); white-space: nowrap; }
-            #stage { flex: 0 1 auto; min-width: 0; border: 0; font-weight: 700; padding-left: 0; min-height: 44px; }
-            #retry { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border: 0; }
-            #retry span { display: none; }
-            #retry svg { display: block; width: 20px; height: 20px; fill: none; stroke: var(--text); stroke-width: 2; }
+            #top { padding: 2px 12px 2px 4px; gap: 6px; min-height: 48px; border: 0; }
+            #brand { display: none; }
+            #back-select { min-height: 44px; border: 0; padding: 0 10px; flex: none; }
+            #stage-name { min-width: 0; }
+            #select-title { padding-left: 8px; }
+            #select { padding: 12px; }
+            #select-card { padding: 14px; justify-items: stretch; }
+            #stage-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+            .stage-cell { height: 76px; }
             /* A short screen (a phone held sideways) scrolls rather than pushing the input off the screen. */
             #app { display: flex; flex-direction: column; padding: 0; gap: 0; overflow-y: auto; }
             #app > *, #screen, #player { flex-shrink: 0; }
@@ -315,17 +345,28 @@ config = {
             #logic-card .head { padding: 0 4px; }
             #logic .line { min-height: 40px; align-items: center; padding: 6px 10px; }
 
-            #chat { order: 4; flex: none; border-radius: 16px 16px 0 0; border-bottom: 0; box-shadow: 0 -4px 14px rgb(0 0 0 / 0.06); }
+            /* The chat is a sheet over everything under the memory. It follows the finger and
+               settles on the nearest of its three heights: one line, half, full. */
+            #app { padding-bottom: var(--folded-height, 150px); }
+            #chat {
+                position: absolute; left: 0; right: 0; bottom: 0; z-index: 20;
+                border-radius: 16px 16px 0 0; border-bottom: 0; box-shadow: 0 -4px 14px rgb(0 0 0 / 0.08);
+                transition: height 0.25s ease-out;
+            }
+            #chat.dragging { transition: none; }
             #chat-handle { display: grid; place-items: center; height: 20px; touch-action: none; cursor: grab; }
-            #chat[data-sheet="line"] #log { display: none; }
-            #chat[data-sheet="half"] { height: var(--sheet-height, 50%); }
-            #chat[data-sheet="full"] { flex: 1; }
-            #app.sheet-full #screen-handle, #app.sheet-full #caption, #app.sheet-full #player, #app.sheet-full #logic-card { display: none; }
+            #chat-head { padding: 0 4px 0 16px; border: 0; touch-action: none; }
+            #limits { display: none; }
+            #left { display: inline; margin-left: auto; font-size: 13px; color: var(--muted); white-space: nowrap; }
+            #retry { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border: 0; }
+            #retry span { display: none; }
+            #retry svg { display: block; width: 20px; height: 20px; fill: none; stroke: var(--text); stroke-width: 2; }
+            #chat[data-sheet="line"]:not(.dragging) #log { display: none; }
             #recent {
                 display: flex; gap: 8px; align-items: center; width: 100%; min-height: 36px; padding: 0 16px;
                 background: transparent; color: var(--text); font-weight: 400; text-align: left; border-radius: 0;
             }
-            #chat:not([data-sheet="line"]) #recent { display: none; }
+            #chat:not([data-sheet="line"]) #recent, #chat.dragging #recent { display: none; }
             #recent span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); }
             #recent-who { flex: none; }
             #recent.fresh span { color: var(--text); }
@@ -345,19 +386,28 @@ config = {
     </style>
 </head>
 
-<body>
+<body class="selecting">
     <header id="top">
         <b id="brand">AI_PyGame</b>
-        <select id="stage" aria-label="스테이지"></select>
+        <button type="button" id="back-select" class="plain">← 뒤로(포기)</button>
+        <b id="stage-name"></b>
+        <span id="select-title">스테이지 고르기</span>
         <div id="transfer">
             <div id="status">내려받는 중…</div>
             <progress value="0" max="100" id="progress"></progress>
         </div>
-        <span id="limits"></span>
-        <span id="left"></span>
-        <button type="button" id="retry" class="plain" disabled aria-label="다시 하기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v5h5"/></svg><span>다시 하기</span></button>
     </header>
     <canvas class="emscripten" id="canvas" width="1px" height="1px" tabindex=1></canvas>
+
+    <main id="select" aria-label="스테이지 고르기">
+        <section id="select-card" class="card">
+            <div id="stage-grid"></div>
+            <div id="select-bar">
+                <button type="button" id="enter" disabled aria-label="들어가기"><svg viewBox="0 0 24 24"><path d="M7 5v14l12-7z"/></svg></button>
+                <span id="select-name"></span>
+            </div>
+        </section>
+    </main>
 
     <main id="app">
 
@@ -413,6 +463,12 @@ config = {
 
         <form id="chat" class="card" autocomplete="off" data-sheet="line" aria-label="AI와 대화">
             <div id="chat-handle" aria-hidden="true"></div>
+            <div id="chat-head">
+                <h2>대화</h2>
+                <span id="limits"></span>
+                <span id="left"></span>
+                <button type="button" id="retry" class="plain" disabled aria-label="다시 하기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v5h5"/></svg><span>다시 하기</span></button>
+            </div>
             <button type="button" id="recent" aria-label="대화 펼치기"><b id="recent-who"></b><span id="recent-text"></span></button>
             <div id="log" aria-live="polite"></div>
             <div class="row">

@@ -31,6 +31,8 @@ LINE = (52, 56, 68)
 HERO = (88, 200, 130)
 HERO_EYE = (16, 38, 26)
 
+READY = "준비됐어요. AI에게 어떤 로직을 적을지 말해 보세요."
+
 ADAPTERS = {anthropic.PROVIDER: anthropic.AnthropicAdapter}
 OFFER = {anthropic.PROVIDER: list(anthropic.MODELS)}
 
@@ -126,12 +128,13 @@ class Game:
             self.panel.say("ai", manual(self.play["map"]))
             if self.chosen:
                 self.new_session()
+                self.panel.say("hint", READY)
 
         if self.session is None:
             self.chosen = self.panel.settings()
             if self.chosen:
                 self.new_session()
-                self.panel.say("hint", "준비됐어요. AI에게 어떤 로직을 적을지 말해 보세요.")
+                self.panel.say("hint", READY)
             return
 
         if self.waiting:
@@ -190,6 +193,10 @@ class Game:
         self.waiting = False
         self.panel.set_busy(False)
         self.practice.show()  # the limits shown may have changed
+        # With the last message used, the run plays from the start once to show the result.
+        if memory_rules.messages_left(self.play) == 0 and not self.play["replayed"]:
+            self.play["replayed"] = True
+            self.practice.replay()
 
 
 def draw(screen: pygame.Surface, world: World, shown: pygame.Vector2) -> None:

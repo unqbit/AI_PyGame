@@ -111,7 +111,6 @@ const GAP = 5; // how far the cursor box stays outside its cell; also the right 
 const ROWS_GAP = 30; // space between the memory and the result row
 const phone = window.matchMedia("(max-width: 900px)");
 
-let stagesListed = false;
 let board = null; // the last state Python sent
 
 const hex = (number) => number.toString(16).toUpperCase().padStart(2, "0");
@@ -208,12 +207,76 @@ function drawMemory(state) {
   sizeBoard();
 }
 
-function listStages(state) {
-  if (stagesListed) return;
-  stagesListed = true;
-  $("stage").replaceChildren(...state.stages.map((name, index) => new Option(name, index)));
-  $("stage").onchange = () => command({ do: "stage", index: Number($("stage").value) });
+// ---- The select screen ----
+// The stages drawn like a memory board, one cell a stage. Clicking a cell moves the
+// cursor to it, and ▶ goes into that stage. A stage not yet open looks like a
+// read-only cell and cannot be chosen; a cleared stage has a green number.
+
+const SELECT_ROW = 8; // cells in a row of the select board; a phone shows them 4 a row
+let selectCursor = null; // the stage the cursor is on
+
+function stageCell(stage, index) {
+  const cell = document.createElement("button");
+  cell.type = "button";
+  cell.className = "stage-cell";
+  cell.classList.toggle("locked", !stage.open);
+  cell.classList.toggle("cleared", stage.cleared);
+  cell.classList.toggle("cursor", index === selectCursor);
+  cell.disabled = !stage.open;
+  cell.setAttribute("aria-label", `${stage.number} ${stage.title}${stage.open ? "" : " (아직 열리지 않음)"}`);
+  const number = document.createElement("span");
+  number.className = "num";
+  number.textContent = stage.number;
+  const name = document.createElement("span");
+  name.className = "name";
+  name.textContent = stage.title;
+  cell.append(number, name);
+  cell.onclick = () => {
+    selectCursor = index;
+    drawSelect(board);
+  };
+  return cell;
 }
+
+function drawSelect(state) {
+  const stages = state.stages;
+  if (selectCursor === null || !stages[selectCursor].open) {
+    const next = stages.findIndex((stage) => stage.open && !stage.cleared);
+    selectCursor = next >= 0 ? next : 0;
+  }
+  const cells = stages.map(stageCell);
+  // Empty cells fill the last row, so the board keeps its shape.
+  while (cells.length % SELECT_ROW !== 0) {
+    const empty = document.createElement("div");
+    empty.className = "stage-cell empty";
+    cells.push(empty);
+  }
+  $("stage-grid").replaceChildren(...cells);
+  const chosen = stages[selectCursor];
+  $("select-name").textContent = `${chosen.number} ${chosen.title}`;
+  $("enter").disabled = false;
+}
+
+function showSelect(on) {
+  document.body.classList.toggle("selecting", on);
+  if (on) {
+    leaveFull();
+    if (board) drawSelect(board);
+  } else {
+    sizeBoard();
+    placeSheet("line");
+  }
+}
+
+// ▶ starts the stage from the beginning. 뒤로 gives the stage up and goes back here.
+$("enter").onclick = () => {
+  command({ do: "stage", index: selectCursor });
+  showSelect(false);
+};
+$("back-select").onclick = () => {
+  command({ do: "stop" });
+  showSelect(true);
+};
 
 // A logic line: its number, its text and the steps it took. Clicking it goes to just before it.
 function drawLine(line, index, state) {
@@ -249,11 +312,11 @@ function showCurrentLine() {
 
 function renderPractice(state) {
   board = state;
-  listStages(state);
-  $("stage").value = state.index;
+  if (document.body.classList.contains("selecting")) drawSelect(state);
+  $("stage-name").textContent = state.title;
   const limited = state.limits !== null;
   $("limits").textContent = limited ? `남은 메시지 ${state.left} / ${state.limits.messages} · 메시지당 ${state.limits.tokens}토큰` : "제한 없음";
-  $("left").textContent = limited ? `메시지 ${state.left}/${state.limits.messages}` : "";
+  $("left").textContent = limited ? `메시지 ${state.left}/${state.limits.messages} · ${state.limits.tokens}토큰` : "제한 없음";
   drawMemory(state);
   $("logic").replaceChildren(...state.logic.map((line, index) => drawLine(line, index, state)));
   $("no-logic").hidden = state.logic.length > 0;
@@ -617,35 +680,86 @@ $("screen-handle").addEventListener("pointermove", (event) => {
 });
 $("screen-handle").addEventListener("pointerup", () => (screenDrag = null));
 
-// The chat folds to its last line and the input. Pulled up it opens to half, then to
-// everything under the memory; pulled down it folds again.
+// The chat folds to its head, its last line and the input. It is a sheet over
+// everything under the memory: dragged, it follows the finger; let go, it settles on
+// the nearest of three heights (folded, half, everything under the memory).
 const SHEETS = ["line", "half", "full"];
+let foldedHeight = 0; // the sheet's height folded, measured whenever it is folded
 
+function sheetHeights() {
+  const below = document.body.getBoundingClientRect().bottom - $("frame").getBoundingClientRect().bottom;
+  const most = Math.max(foldedHeight, Math.round(below));
+  return { line: foldedHeight, half: Math.max(foldedHeight, Math.round(most / 2)), full: most };
+}
+
+// Move the sheet to one of its heights. Folded, it goes back to its own height at the end.
 function placeSheet(sheet) {
   const chat = $("chat");
-  chat.dataset.sheet = sheet;
-  $("app").classList.toggle("sheet-full", sheet === "full");
-  if (sheet === "half") {
-    const below = $("app").getBoundingClientRect().bottom - $("screen").getBoundingClientRect().bottom;
-    chat.style.setProperty("--sheet-height", `${Math.round(below / 2)}px`);
+  if (!phone.matches) {
+    chat.dataset.sheet = sheet;
+    return;
   }
+  const from = chat.offsetHeight;
+  chat.dataset.sheet = sheet;
+  chat.style.height = "";
+  if (sheet === "line") foldedHeight = chat.offsetHeight;
+  const to = sheetHeights()[sheet];
+  chat.style.height = `${from}px`;
+  void chat.offsetHeight; // start the animation from where the sheet is now
+  chat.style.height = `${to}px`;
+  if (from === to && sheet === "line") chat.style.height = "";
   if (sheet !== "line") $("log").scrollTop = $("log").scrollHeight;
 }
 
+$("chat").addEventListener("transitionend", () => {
+  if ($("chat").dataset.sheet === "line") $("chat").style.height = "";
+});
+
+// The page keeps room at the bottom for the folded sheet.
+new ResizeObserver(() => {
+  const chat = $("chat");
+  if (chat.dataset.sheet !== "line" || chat.style.height) return;
+  foldedHeight = chat.offsetHeight;
+  $("app").style.setProperty("--folded-height", `${foldedHeight}px`);
+}).observe($("chat"));
+
 let sheetDrag = null;
-$("chat-handle").addEventListener("pointerdown", (event) => {
-  sheetDrag = event.clientY;
-  $("chat-handle").setPointerCapture(event.pointerId);
-});
-$("chat-handle").addEventListener("pointerup", (event) => {
-  if (sheetDrag === null) return;
-  const moved = event.clientY - sheetDrag;
+function startSheetDrag(event) {
+  if (event.target.closest("button")) return;
+  sheetDrag = { y: event.clientY, height: $("chat").offsetHeight, moved: false, heights: sheetHeights() };
+  $("chat").classList.add("dragging");
+  event.currentTarget.setPointerCapture(event.pointerId);
+}
+function moveSheet(event) {
+  if (!sheetDrag) return;
+  const pulled = sheetDrag.y - event.clientY;
+  if (Math.abs(pulled) > 6) sheetDrag.moved = true;
+  const { line, full } = sheetDrag.heights;
+  $("chat").style.height = `${clamp(sheetDrag.height + pulled, line, full)}px`;
+}
+function endSheetDrag() {
+  if (!sheetDrag) return;
+  const chat = $("chat");
+  chat.classList.remove("dragging");
+  const { heights, moved } = sheetDrag;
   sheetDrag = null;
-  const now = SHEETS.indexOf($("chat").dataset.sheet);
-  if (moved < -30) placeSheet(SHEETS[Math.min(now + 1, 2)]);
-  else if (moved > 30) placeSheet("line");
-  else placeSheet(now === 0 ? "half" : "line");
-});
+  if (!moved) {
+    // A tap opens the folded sheet to half and folds an open one.
+    placeSheet(chat.dataset.sheet === "line" ? "half" : "line");
+    return;
+  }
+  const now = chat.offsetHeight;
+  const nearest = SHEETS.reduce((best, sheet) =>
+    Math.abs(heights[sheet] - now) < Math.abs(heights[best] - now) ? sheet : best,
+  );
+  placeSheet(nearest);
+}
+for (const grip of [$("chat-handle"), $("chat-head")]) {
+  grip.addEventListener("pointerdown", startSheetDrag);
+  grip.addEventListener("pointermove", moveSheet);
+  grip.addEventListener("pointerup", endSheetDrag);
+  grip.addEventListener("pointercancel", endSheetDrag);
+}
 $("recent").onclick = () => placeSheet("half");
 
 // Typing does not open the chat: the memory, the caption and the logic stay above the keyboard.
@@ -673,7 +787,7 @@ if (window.visualViewport) {
 }
 window.addEventListener("resize", () => {
   sizeBoard();
-  if ($("chat").dataset.sheet === "half") placeSheet("half");
+  if ($("chat").dataset.sheet !== "line") placeSheet($("chat").dataset.sheet);
 });
 fitPage();
 

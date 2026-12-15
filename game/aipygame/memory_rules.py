@@ -22,7 +22,8 @@ KNOWN_FEATURES = ("커서", "읽기", "이동", "쓰기")
 
 
 def new_play(index: int) -> dict:
-    return {"map": MAPS[index], "logic": [], "used": 0}
+    """A fresh play: no logic yet, no message used, the run not yet replayed at the end."""
+    return {"map": MAPS[index], "logic": [], "used": 0, "replayed": False}
 
 
 def hex_address(address: int) -> str:

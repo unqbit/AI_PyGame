@@ -6,6 +6,9 @@ Whenever the logic changes, it is run on the map's first test
 jump to a step, or click a logic line. The result row follows the target cells,
 and reaching the last step shows whether they match the target row. Empty logic
 plays nothing and is never judged.
+
+A stage is cleared when its run matches the target row. The first stage is open,
+and each cleared stage opens the next one. This is kept only while the page is open.
 """
 
 from aipygame import memory_rules
@@ -21,6 +24,7 @@ class Practice:
     def __init__(self, panel):
         self.panel = panel
         self.index = 0  # which map, counting from 0
+        self.cleared = set()  # indexes of the maps whose run matched the target row
         self.speed = 1
         self.message = ""
         self.new_play()
@@ -65,7 +69,10 @@ class Practice:
         """Do one page command. Refusals raise ValueError."""
         do = command.get("do")
         if do == "stage":
-            self.index = int(command["index"])
+            index = int(command["index"])
+            if not self.is_open(index):
+                raise ValueError("아직 열리지 않은 스테이지예요.")
+            self.index = index
             self.new_play()
         elif do == "retry":
             self.new_play()
@@ -86,6 +93,20 @@ class Practice:
             if command["value"] in SPEEDS:
                 self.speed = command["value"]
         self.check_logic()
+
+    def is_open(self, index: int) -> bool:
+        """The first stage is open; a cleared stage opens the next one."""
+        if index < 0 or index >= len(MAPS):
+            return False
+        return index == 0 or index - 1 in self.cleared
+
+    def replay(self) -> None:
+        """Play the run from the first step, as when the messages run out."""
+        self.check_logic()
+        self.position = 0
+        self.playing = True
+        self.wait = 0
+        self.show()
 
     def check_logic(self) -> bool:
         """Run again when the AI or the player changed the logic."""
@@ -110,6 +131,8 @@ class Practice:
         if self.position == self.last() and self.logic and not self.ended:
             self.ended = True
             self.failed_unreported = not self.result["passed"]
+            if self.result["passed"]:
+                self.cleared.add(self.index)
 
     def step(self) -> None:
         """Move the playback one step on when its time comes."""
@@ -153,6 +176,20 @@ class Practice:
             )
         return shown
 
+    def stages(self) -> list[dict]:
+        """Every stage for the select screen: number, title, open, cleared."""
+        shown = []
+        for index, the_map in enumerate(MAPS):
+            shown.append(
+                {
+                    "number": f"{the_map['stage']:02d}",
+                    "title": the_map["title"],
+                    "open": self.is_open(index),
+                    "cleared": index in self.cleared,
+                }
+            )
+        return shown
+
     def show(self) -> None:
         the_map = self.play["map"]
         frame = self.frames()[self.position]
@@ -163,9 +200,9 @@ class Practice:
             verdict = "passed" if self.result["passed"] else "failed"
         self.panel.show(
             {
-                "stages": [f"{m['stage']:02d} {m['title']}" for m in MAPS],
+                "stages": self.stages(),
                 "index": self.index,
-                "title": the_map["title"],
+                "title": f"{the_map['stage']:02d} {the_map['title']}",
                 "text": the_map["text"],
                 "readonly": the_map["readonly"],
                 "answers": sorted(answer),
