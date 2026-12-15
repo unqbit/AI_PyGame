@@ -44,8 +44,8 @@ def test_the_board_starts_with_the_first_test_and_no_logic():
     state = panel.shown
     assert state["stages"] == ["01 복사하기"]
     assert state["cells"] == [3, 0, 0, 0, 0, 0, 0, 0]
-    assert state["readonly"] == [0] and state["answers"] == [1]
-    assert state["logic"] == [] and state["total"] == 0 and state["tests"] == []
+    assert state["readonly"] == [0] and state["answers"] == [1] and state["goal"] == [3]
+    assert state["logic"] == [] and state["total"] == 0 and state["verdict"] is None
     assert state["left"] == 3 and state["speed"] == 1
 
 
@@ -61,17 +61,17 @@ def test_each_line_shows_the_steps_it_took():
     assert panel.shown["total"] == 4 and panel.shown["position"] == 0
 
 
-def test_run_plays_one_step_at_a_time_then_grades():
+def test_run_plays_one_step_at_a_time_then_judges():
     practice, panel = board(*SOLUTION, {"do": "run"})
     practice.step()
-    assert panel.shown["position"] == 1 and panel.shown["tests"] == []
+    assert panel.shown["position"] == 1 and panel.shown["verdict"] is None
     for _ in range(FRAMES_PER_STEP + 1):
         practice.step()
     assert panel.shown["position"] == 2
     play_to_the_end(practice)
     state = panel.shown
     assert state["position"] == 4 and not state["playing"]
-    assert state["tests"] == [True, True] and state["cells"][:2] == [3, 3]
+    assert state["verdict"] == "passed" and state["cells"][:2] == [3, 3]
     assert practice.take_failure() is None
 
 
@@ -87,7 +87,10 @@ def test_stop_seek_and_line_clicks_move_the_playback():
     assert panel.shown["position"] == 2 and panel.shown["line"] == 1
     panel.commands.append({"do": "seek", "to": 99})
     practice.update()
-    assert panel.shown["position"] == 4 and panel.shown["tests"] == [True, True]
+    assert panel.shown["position"] == 4 and panel.shown["verdict"] == "passed"
+    panel.commands.append({"do": "seek", "to": 3})
+    practice.update()
+    assert panel.shown["verdict"] is None
 
 
 def test_speed_changes_how_long_a_step_stays():
@@ -97,14 +100,11 @@ def test_speed_changes_how_long_a_step_stays():
     assert panel.shown["position"] == 2 and panel.shown["speed"] == 4
 
 
-def test_a_failed_run_marks_wrong_cells_and_is_reported_once():
+def test_a_failed_run_is_judged_and_reported_once():
     practice, panel = board(*WRONG, {"do": "seek", "to": 4})
-    assert panel.shown["tests"] == [False, False] and panel.shown["wrong"] == [1]
-    assert practice.take_failure() is not None
+    assert panel.shown["verdict"] == "failed" and panel.shown["cells"][:3] == [3, 0, 3]
+    assert practice.take_failure()["wrong"] == [1]
     assert practice.take_failure() is None
-    panel.commands.append({"do": "test", "index": 1})
-    practice.update()
-    assert panel.shown["test"] == 1 and panel.shown["cells"][:3] == [120, 0, 120]
 
 
 def test_retry_brings_back_the_first_memory_and_empty_logic():
@@ -115,7 +115,7 @@ def test_retry_brings_back_the_first_memory_and_empty_logic():
     practice.update()
     assert practice.play is not old
     assert panel.shown["logic"] == [] and panel.shown["left"] == 3
-    assert panel.shown["cells"][:2] == [3, 0] and panel.shown["tests"] == []
+    assert panel.shown["cells"][:2] == [3, 0] and panel.shown["verdict"] is None
 
 
 def test_a_bad_line_from_the_buttons_is_refused():

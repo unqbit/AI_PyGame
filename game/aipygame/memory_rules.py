@@ -175,33 +175,25 @@ def run(the_map: dict, logic: list[dict], cells: list[int]) -> list[dict]:
 # ---- Grading ----
 
 
-def grade(the_map: dict, logic: list[dict]) -> list[dict]:
-    """Run every test. Each result: {"passed", "wrong", "frames"}.
+def judge(the_map: dict, logic: list[dict], test: dict) -> dict:
+    """Run one test and compare: {"passed", "wrong", "frames"}.
 
     wrong lists the answer addresses whose value is not the answer.
     A run stopped by a refused line never passes.
     """
-    results = []
-    for test in the_map["tests"]:
-        frames = run(the_map, logic, start_cells(the_map, test))
-        last = frames[-1]
-        wrong = []
-        for address, value in test["answer"].items():
-            if last["cells"][address] != value:
-                wrong.append(address)
-        passed = not wrong and not last["error"]
-        results.append({"passed": passed, "wrong": wrong, "frames": frames})
-    return results
+    frames = run(the_map, logic, start_cells(the_map, test))
+    last = frames[-1]
+    wrong = []
+    for address, value in test["answer"].items():
+        if last["cells"][address] != value:
+            wrong.append(address)
+    passed = not wrong and not last["error"]
+    return {"passed": passed, "wrong": wrong, "frames": frames}
 
 
-def answer_cells(the_map: dict) -> list[int]:
-    """Every address some test grades."""
-    addresses = []
-    for test in the_map["tests"]:
-        for address in test["answer"]:
-            if address not in addresses:
-                addresses.append(address)
-    return sorted(addresses)
+def grade(the_map: dict, logic: list[dict]) -> list[dict]:
+    """Judge every test of the map."""
+    return [judge(the_map, logic, test) for test in the_map["tests"]]
 
 
 # ---- Message limits ----

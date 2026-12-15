@@ -67,9 +67,9 @@ its form below, with a real 2-digit hex address in place of 주소:
 {features_for_ai(the_map)}
 The machine also remembers one value: 읽기 sets it and 쓰기 writes it.
 
-The game runs the logic on hidden tests. Each test sets some cells first;
-every other cell starts at 0. Only the cells the problem names are graded.
-You cannot see the memory or the tests. The player presses 실행 to run.
+The game runs the logic once on the start memory: some cells are set first and
+every other cell starts at 0. At the end it compares the answer cells with the
+answer. You cannot see the memory. The player presses 실행 to run.
 
 Rules:
 - Write or change the logic only when the player asks for it. Otherwise just talk.
@@ -120,21 +120,17 @@ def run_memory_tool(play: dict, call: ToolCall) -> ToolResult:
     return ToolResult(call.id, text)
 
 
-def failure_report(the_map: dict, results: list[dict]) -> str:
-    """The message sent to the AI after a run fails, so it can say why."""
-    failed = [result for result in results if not result["passed"]]
-    lines = [f"[채점] 테스트 {len(results)}개 가운데 {len(failed)}개가 틀렸어요."]
-    for number, result in enumerate(results, start=1):
-        if result["passed"]:
-            continue
-        test = the_map["tests"][number - 1]
-        last = result["frames"][-1]
-        if last["error"]:
-            lines.append(f"테스트 {number}: 실행이 멈췄어요. {last['doing']}")
-        for address in result["wrong"]:
-            lines.append(
-                f"테스트 {number}: {hex_address(address)} 칸이 {test['answer'][address]}이어야 "
-                f"하는데 {last['cells'][address]}이에요."
-            )
+def failure_report(the_map: dict, result: dict) -> str:
+    """The message sent to the AI after the run on screen fails, so it can say why."""
+    test = the_map["tests"][0]
+    last = result["frames"][-1]
+    lines = ["[결과] 결과 줄이 정답 줄과 달라요."]
+    if last["error"]:
+        lines.append(f"실행이 멈췄어요. {last['doing']}")
+    for address in result["wrong"]:
+        lines.append(
+            f"{hex_address(address)} 칸이 {test['answer'][address]}이어야 "
+            f"하는데 {last['cells'][address]}이에요."
+        )
     lines.append("왜 틀렸는지 플레이어에게 짧게 설명해 주세요. 로직은 고치지 마세요.")
     return "\n".join(lines)

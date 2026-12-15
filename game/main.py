@@ -140,7 +140,7 @@ class Game:
 
         failed = self.practice.take_failure()
         if failed:
-            # The grades go to the AI so it can tell the player why. This is not a player message.
+            # The wrong result goes to the AI so it can say why. This is not a player message.
             self.panel.say("system", "틀린 칸을 AI에게 알려 이유를 물어요.")
             self.start_turn(failure_report(self.play["map"], failed))
             return

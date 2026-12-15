@@ -8,7 +8,7 @@ from aipygame.memory_ai import (
     system_prompt,
 )
 from aipygame.memory_maps import MAPS
-from aipygame.memory_rules import grade, new_play, parse_logic
+from aipygame.memory_rules import judge, new_play, parse_logic
 from aipygame.memory_session import MAX_ROUNDS, REPLY_TOKENS, MemorySession
 from aipygame.providers.anthropic import AnthropicAdapter
 from aipygame.turns import ToolCall
@@ -77,11 +77,12 @@ def test_bad_calls_are_refused_and_change_nothing(name, arguments, error):
 
 
 def test_the_failure_report_names_each_wrong_cell():
-    results = grade(COPY, parse_logic(COPY, ["커서 00", "읽기", "이동 02", "쓰기"]))
-    assert failure_report(COPY, results) == (
-        "[채점] 테스트 2개 가운데 2개가 틀렸어요.\n"
-        "테스트 1: 01 칸이 3이어야 하는데 0이에요.\n"
-        "테스트 2: 01 칸이 120이어야 하는데 0이에요.\n"
+    result = judge(
+        COPY, parse_logic(COPY, ["커서 00", "읽기", "이동 02", "쓰기"]), COPY["tests"][0]
+    )
+    assert failure_report(COPY, result) == (
+        "[결과] 결과 줄이 정답 줄과 달라요.\n"
+        "01 칸이 3이어야 하는데 0이에요.\n"
         "왜 틀렸는지 플레이어에게 짧게 설명해 주세요. 로직은 고치지 마세요."
     )
 

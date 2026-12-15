@@ -76,7 +76,7 @@ config = {
 </script>
 
     <title>{{cookiecutter.title}}</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
     <meta name="referrer" content="no-referrer">
     <!--CSP-->
     <link rel="icon" type="image/png" href="favicon.png">
@@ -86,15 +86,19 @@ config = {
             --bg: #f6f6f4;
             --panel: #ffffff;
             --cell: #ffffff;
-            --readonly: #e9e9e6;
+            --readonly: #6e7076;
+            --goal: #f0f0ed;
             --line: #d6d6d1;
-            --strong: #55585f;
+            --strong: #8a8d93;
             --text: #222428;
             --muted: #74777e;
+            --dark: #1c1e22;
             --accent: #1f8f5a;
             --accent-soft: #e3f2ea;
             --wrong: #c0392b;
-            --radius: 10px;
+            --wrong-soft: #fbe3e1;
+            --radius: 12px;
+            --mono: ui-monospace, "Noto Sans Mono CJK KR", monospace;
         }
         * { box-sizing: border-box; }
         html, body { margin: 0; }
@@ -102,6 +106,7 @@ config = {
             background: var(--bg);
             color: var(--text);
             font: 15px/1.5 system-ui, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Noto Sans CJK KR", sans-serif;
+            height: 100vh; display: flex; flex-direction: column;
         }
         /* The game draws nothing on this page, so the canvas stays hidden. */
         canvas.emscripten { display: none; }
@@ -118,93 +123,147 @@ config = {
         button { background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; border: 0; }
         button:disabled { opacity: 0.45; cursor: default; }
         button.plain { background: var(--panel); color: var(--text); border: 1px solid var(--line); font-weight: 500; }
-        h2 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 0; }
+        button.icon { background: transparent; border: 0; width: 40px; height: 40px; padding: 0; display: grid; place-items: center; }
+        button.icon svg { width: 18px; height: 18px; fill: var(--text); }
+        h2 { font-size: 14px; font-weight: 700; margin: 0; }
         /* minmax(0, 1fr) lets a card shrink to the screen; without it the memory board widens the page on a phone. */
         .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; display: grid; gap: 10px; align-content: start; grid-template-columns: minmax(0, 1fr); }
-        .note { margin: 0; color: var(--muted); font-size: 13px; }
+        .note { margin: 0; color: var(--muted); font-size: 12px; }
+        .pill { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 2px 10px; font-size: 14px; white-space: nowrap; }
 
-        /* Layout: three columns on a wide screen, one column on a phone. */
+        /* The bar at the top: stage, messages left, 다시 하기. */
+        #top { display: flex; align-items: center; gap: 14px; padding: 10px 24px; background: var(--panel); border-bottom: 1px solid var(--line); }
+        #brand { font-size: 17px; }
+        #stage { font-weight: 600; }
+        #limits { margin-left: auto; color: var(--muted); font-size: 13px; }
+        #left, #problem-text { display: none; }
+        #retry svg { display: none; }
+
+        /* Wide screen: the memory and the chat in the middle, the logic on the right. */
         #app {
-            display: grid;
-            gap: 12px;
-            padding: 12px;
-            grid-template-columns: 300px minmax(0, 1fr) 360px;
-            grid-template-areas: "problem play chat" "logic play chat";
-            grid-template-rows: auto 1fr;
-            height: 100vh;
+            flex: 1; min-height: 0;
+            display: grid; gap: 18px; padding: 20px 24px;
+            grid-template-columns: minmax(0, 1fr) 330px;
+            grid-template-rows: auto minmax(0, 1fr);
+            grid-template-areas: "play logic" "chat logic";
         }
-        #problem { grid-area: problem; }
+        #play { grid-area: play; padding: 0; gap: 0; }
         #logic-card { grid-area: logic; overflow-y: auto; }
-        #play { grid-area: play; }
         #chat { grid-area: chat; }
 
-        #problem .top { display: flex; gap: 8px; align-items: center; }
-        #stage { flex: 1; min-width: 0; }
-        #title { margin: 0; font-size: 18px; font-weight: 700; }
-        #problem-text { margin: 0; font-size: 16px; }
+        /* The memory, like a video: what the step does on top, the board, then the player. */
+        #screen { position: relative; padding: 14px 18px 10px; }
+        #topline { display: flex; align-items: center; gap: 10px; height: 44px; }
+        #step { font-family: var(--mono); font-weight: 600; }
+        #where { margin: 0; }
+        #where.error { color: var(--wrong); font-weight: 600; }
+        #held { margin-left: auto; }
+        #verdict { margin-left: auto; display: none; align-items: center; gap: 10px; padding: 6px 16px; border-radius: 999px; color: #fff; font-size: 14px; }
+        #verdict b { font-size: 16px; }
+        #verdict.passed { display: flex; background: var(--accent); }
+        #verdict.failed { display: flex; background: var(--wrong); }
+        #frame { position: relative; }
+        /* The board scrolls inside the view when it is bigger. A mouse drags it; scroll bars stay hidden. */
+        #view { display: flex; overflow: auto; scrollbar-width: none; overscroll-behavior: contain; touch-action: pan-x pan-y; padding: 8px 0; }
+        #view::-webkit-scrollbar { display: none; }
+        #view.grab { cursor: grab; }
+        #view.dragging { cursor: grabbing; user-select: none; }
+        #memory { flex: none; display: block; }
+        #memory text { font-family: var(--mono); }
+        #memory .head, #memory .label { fill: var(--muted); font-size: 12px; }
+        #memory .label { font-family: system-ui, sans-serif; font-weight: 600; }
+        #memory .value { fill: var(--text); font-size: 20px; }
+        #memory .zero .value { fill: var(--strong); }
+        #memory .box { fill: var(--cell); stroke: var(--strong); stroke-width: 1; }
+        #memory .readonly .box { fill: var(--readonly); stroke: var(--readonly); }
+        #memory .readonly .value { fill: #fff; }
+        #memory .goal .box { fill: var(--goal); }
+        #memory .match .box { stroke: var(--accent); stroke-width: 3; }
+        #memory .miss .box, #memory .stopped .box { fill: var(--wrong-soft); stroke: var(--wrong); stroke-width: 3; }
+        #memory .miss .value, #memory .stopped .value { fill: var(--wrong); }
+        #memory #cursor { fill: none; stroke: var(--accent); stroke-width: 3; }
+        #to-cursor { position: absolute; right: 0; bottom: 8px; z-index: 2; font-size: 13px; padding: 6px 12px; box-shadow: 0 2px 8px rgb(0 0 0 / 0.12); }
+        #caption, #full-bar, #screen-handle { display: none; }
 
+        /* The player under the memory. */
+        #player { display: grid; gap: 10px; padding: 12px 18px 14px; border-top: 1px solid var(--line); }
+        #phone-verdict { display: none; }
+        #seek { width: 100%; padding: 0; margin: 0; accent-color: var(--accent); border: 0; }
+        #controls { display: flex; align-items: center; gap: 6px; }
+        #run, #stop { width: 44px; height: 44px; border-radius: 50%; padding: 0; display: grid; place-items: center; }
+        #run svg, #stop svg { width: 20px; height: 20px; fill: #fff; }
+        #run span, #stop span { display: none; }
+        #stop { background: var(--dark); }
+        #count { margin: 0 auto 0 10px; color: var(--muted); font-size: 13px; white-space: nowrap; }
+        #speed { padding: 4px 10px; font-family: var(--mono); }
+        #full { width: 36px; height: 36px; padding: 0; display: grid; place-items: center; }
+        #full svg { width: 20px; height: 20px; fill: var(--text); }
+        #app.failed #seek { accent-color: var(--wrong); }
+
+        /* Full screen: only the memory with its result and answer rows, as big as fits.
+           The running logic line is the caption; the bar shows over it while the mouse moves. */
+        #screen.full { position: fixed; inset: 0; z-index: 100; background: var(--panel); padding: 0; display: flex; }
+        #screen.full #topline { display: none; }
+        #screen.full #frame { flex: 1; min-height: 0; display: flex; }
+        #screen.full #view { flex: 1; padding: 0; }
+        #screen.full #memory { margin: auto; }
+        #screen.full #to-cursor { right: 16px; bottom: auto; top: 16px; }
+        #screen.full.captions #caption:not(:empty) {
+            display: block; position: absolute; left: 50%; bottom: 32px; transform: translateX(-50%); z-index: 3; margin: 0;
+            max-width: 90%; padding: 6px 16px; border-radius: 6px; background: rgb(0 0 0 / 0.75); color: #fff;
+            font: 600 20px/1.4 var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        #caption-doing { display: none; }
+        #screen.full.show-bar.captions #caption:not(:empty) { bottom: 124px; }
+        #screen.full.show-bar #full-bar {
+            display: grid; gap: 6px; position: absolute; left: 0; right: 0; bottom: 0; z-index: 3;
+            padding: 12px 20px max(12px, env(safe-area-inset-bottom)); background: rgb(255 255 255 / 0.94); border-top: 1px solid var(--line);
+        }
+        #screen.full.hide-pointer { cursor: none; }
+        #full-bar .row { display: flex; align-items: center; gap: 8px; }
+        #full-bar button { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; background: transparent; }
+        #full-bar svg { width: 22px; height: 22px; fill: var(--text); }
+        #full-bar #full-run { width: 52px; height: 52px; border-radius: 50%; background: var(--accent); }
+        #full-run svg { fill: #fff; }
+        #full-run .pause, #full-run.playing .play { display: none; }
+        #full-run.playing .pause { display: block; }
+        #full-step { font-size: 14px; color: var(--muted); margin-right: auto; white-space: nowrap; }
+        #captions { width: auto !important; padding: 0 12px !important; height: 34px !important; font-size: 13px; color: var(--text); border: 1px solid var(--line) !important; border-radius: 6px; }
+        #captions[aria-pressed="true"] { background: var(--dark) !important; color: #fff; border-color: var(--dark) !important; }
+        #full-seek { width: 100%; padding: 0; margin: 0; accent-color: var(--accent); border: 0; }
+        body.in-full { overflow: hidden; }
+
+        /* The logic on the right. */
+        #logic-card .head { display: flex; align-items: baseline; gap: 8px; }
         #logic { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
         #logic li { display: flex; align-items: center; gap: 4px; }
         #logic .line {
-            flex: 1; min-width: 0; display: flex; gap: 10px; align-items: baseline; text-align: left;
-            background: transparent; color: var(--text); font-weight: 500; padding: 6px 8px; border-radius: 6px;
-            font-family: ui-monospace, "Noto Sans Mono CJK KR", monospace;
+            flex: 1; min-width: 0; display: flex; gap: 14px; align-items: baseline; text-align: left;
+            background: transparent; color: var(--text); font-weight: 500; padding: 8px 12px; border-radius: 8px;
+            font-family: var(--mono); font-size: 15px;
         }
         #logic .num, #logic .range { color: var(--muted); font-size: 12px; }
         #logic .range { margin-left: auto; font-family: system-ui, sans-serif; }
-        #logic li.current .line { background: var(--accent); color: #fff; }
-        #logic li.current .num, #logic li.current .range { color: #fff; }
+        #logic li.current .line { background: var(--dark); color: #fff; }
+        #logic li.current .num, #logic li.current .range { color: #cfd0d3; }
+        #logic li.stopped .line { background: var(--wrong); color: #fff; }
+        #logic li.stopped .num, #logic li.stopped .range { color: #fff; }
         #logic .remove { background: transparent; color: var(--muted); padding: 4px 8px; font-weight: 400; }
         #builder { display: grid; gap: 8px; border-top: 1px dashed var(--line); padding-top: 10px; }
         #builder .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
         #builder .feature { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent); }
-        #tests { margin: 0; padding: 0; list-style: none; display: flex; gap: 6px; flex-wrap: wrap; }
-        #tests button { background: var(--panel); border: 1px solid var(--line); font-weight: 600; padding: 4px 12px; }
-        #tests button.pass { color: var(--accent); }
-        #tests button.fail { color: var(--wrong); }
-        #tests button.chosen { border: 2px solid var(--strong); }
-        #result { margin: 0; min-height: 1.5em; font-weight: 600; }
-        #result:empty { display: none; }
+        #notice { margin: 0; font-weight: 600; color: var(--wrong); font-size: 13px; }
+        #notice:empty { display: none; }
 
-        #play { align-content: start; gap: 14px; }
-        /* The memory board: one SVG grid of touching cells, scaled to fit. */
-        #memory { width: 100%; height: auto; display: block; }
-        #memory text { font-family: ui-monospace, monospace; }
-        #memory .head { fill: var(--muted); font-size: 12px; }
-        #memory .value { fill: var(--text); font-size: 20px; }
-        #memory .box { fill: var(--cell); stroke: var(--strong); stroke-width: 1; }
-        #memory .readonly .box { fill: var(--readonly); stroke: var(--line); }
-        #memory .answer .box { stroke-width: 2; stroke-dasharray: 5 4; }
-        #memory .wrong .box { fill: #fbe3e1; stroke: var(--wrong); stroke-width: 3; stroke-dasharray: none; }
-        #memory .wrong .value { fill: var(--wrong); }
-        #memory #cursor { fill: none; stroke: var(--accent); stroke-width: 3; }
-        .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin: 0; }
-        .legend span::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 5px; vertical-align: -2px; border: 1px solid var(--strong); background: var(--cell); }
-        .legend .ro::before { background: var(--readonly); border-color: var(--line); }
-        .legend .ans::before { border: 2px dashed var(--strong); }
-
-        /* The player: buttons and the progress bar in one bar. */
-        #player { display: flex; gap: 6px; align-items: center; }
-        #player button { display: grid; place-items: center; min-width: 40px; height: 40px; padding: 0 10px; }
-        #player button.plain svg { fill: var(--text); }
-        #player svg { width: 18px; height: 18px; fill: #fff; }
-        #run, #stop { min-width: 84px; gap: 6px; grid-auto-flow: column; }
-        #stop { background: var(--strong); }
-        #seek { flex: 1; min-width: 0; padding: 0; accent-color: var(--accent); }
-        #speed { min-width: 56px; }
-        #now { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-        .pill { background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; font-size: 13px; white-space: nowrap; }
-        #where { margin: 0; }
-        #where.error { color: var(--wrong); font-weight: 600; }
-
+        /* The chat under the memory, like an ordinary AI chat. */
         #chat { display: flex; flex-direction: column; min-height: 0; padding: 0; gap: 0; margin: 0; }
-        #chat h2 { padding: 12px 14px 0; }
-        #log { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px; display: grid; gap: 8px; align-content: start; }
-        .msg { padding: 8px 12px; border-radius: 12px; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 88%; font-size: 14px; }
+        #chat-handle, #recent { display: none; }
+        #log { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 20px; display: grid; gap: 10px; align-content: start; }
+        .msg { padding: 10px 14px; border-radius: 12px; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 80%; font-size: 14px; }
         .msg.player { background: var(--accent-soft); justify-self: end; }
-        .msg.ai { background: var(--bg); border: 1px solid var(--line); }
-        .msg.system, .msg.hint { color: var(--muted); font-size: 12px; max-width: none; padding: 0 4px; }
-        #chat .row { display: flex; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line); background: var(--panel); border-radius: 0 0 var(--radius) var(--radius); }
+        .msg.ai { background: var(--bg); }
+        .msg.system, .msg.hint { color: var(--muted); font-size: 12px; max-width: none; padding: 0 4px; justify-self: center; }
+        #chat .row { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); }
         #message { flex: 1; min-width: 0; }
         #chat.busy .row::before { content: "…"; color: var(--muted); align-self: center; }
 
@@ -215,68 +274,151 @@ config = {
         #setup p { margin: 0; color: var(--muted); font-size: 13px; }
         label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 
-        /* Phone: one column. Problem, then memory and player, then logic, then chat. */
+        /* Phone: the memory is the video on top, the running line under it as a caption, then the
+           player, a small logic list, and the chat's last line with the input at the bottom. */
         @media (max-width: 900px) {
-            #app {
-                grid-template-columns: minmax(0, 1fr);
-                grid-template-areas: "problem" "play" "logic" "chat";
-                grid-template-rows: none;
-                height: auto;
-                padding: 8px;
-                gap: 8px;
+            body { position: fixed; left: 0; right: 0; top: var(--view-top, 0px); height: var(--view-height, 100dvh); overflow: hidden; }
+            #top { padding: 2px 4px 2px 12px; gap: 6px; border: 0; }
+            #brand, #limits { display: none; }
+            #left { display: inline; margin-left: auto; font-size: 13px; color: var(--muted); white-space: nowrap; }
+            #stage { flex: 0 1 auto; min-width: 0; border: 0; font-weight: 700; padding-left: 0; min-height: 44px; }
+            #retry { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border: 0; }
+            #retry span { display: none; }
+            #retry svg { display: block; width: 20px; height: 20px; fill: none; stroke: var(--text); stroke-width: 2; }
+            /* A short screen (a phone held sideways) scrolls rather than pushing the input off the screen. */
+            #app { display: flex; flex-direction: column; padding: 0; gap: 0; overflow-y: auto; }
+            #app > *, #screen, #player { flex-shrink: 0; }
+            #play { display: contents; }
+            #problem-text { display: block; order: 0; margin: 0; padding: 0 12px 4px; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+            #screen { order: 1; padding: 0; background: var(--panel); border-top: 1px solid var(--line); }
+            #topline { display: none; }
+            #view { height: var(--screen-height, 200px); padding: 0; }
+            #memory { margin: auto; }
+            #to-cursor { right: 8px; bottom: 8px; }
+            #screen-handle { display: grid; place-items: center; height: 18px; touch-action: none; cursor: ns-resize; border-top: 1px solid var(--line); }
+            #screen-handle::before, #chat-handle::before { content: ""; width: 40px; height: 4px; border-radius: 2px; background: var(--line); }
+            #caption { display: flex; gap: 10px; align-items: baseline; margin: 0; padding: 4px 14px 8px; min-height: 40px; border-bottom: 1px solid var(--line); }
+            #caption-line { font: 700 16px/1.5 var(--mono); white-space: nowrap; }
+            #caption-doing { display: inline; color: var(--muted); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+            #app.stopped #caption-doing { color: var(--wrong); font-weight: 600; }
+            #player { order: 2; padding: 8px 12px 10px; gap: 8px; border: 0; border-bottom: 1px solid var(--line); background: var(--panel); }
+            #phone-verdict { display: block; margin: 0; font-weight: 700; font-size: 14px; }
+            #phone-verdict:empty { display: none; }
+            #app.failed #phone-verdict { color: var(--wrong); }
+            #app.passed #phone-verdict { color: var(--accent); }
+            #controls { display: grid; grid-template-columns: 1fr 48px 60px 48px 1fr; gap: 10px; }
+            #controls > * { grid-row: 1; }
+            #player #first, #player #last, #player #speed { display: none; }
+            #count { grid-column: 1; margin: 0; }
+            #back { grid-column: 2; }
+            #run, #stop { grid-column: 3; width: 60px; height: 60px; }
+            #run svg, #stop svg { width: 24px; height: 24px; }
+            #forward { grid-column: 4; }
+            #full { grid-column: 5; justify-self: end; width: 44px; height: 44px; }
+            #player #back, #player #forward { width: 48px; height: 48px; border: 1px solid var(--line); border-radius: 50%; }
+            #app.failed #run, #app.failed #stop { background: var(--wrong); }
+            #app.failed #player { box-shadow: inset 0 0 0 2px var(--wrong); }
+            #app.passed #player { box-shadow: inset 0 0 0 2px var(--accent); }
+            #logic-card { order: 3; flex: 1 1 0; min-height: 96px; overflow-y: auto; border: 0; border-radius: 0; padding: 6px 8px; gap: 4px; }
+            #app.failed #logic-card { box-shadow: inset 0 0 0 2px var(--wrong); }
+            #app.passed #logic-card { box-shadow: inset 0 0 0 2px var(--accent); }
+            #logic-card .head .note { display: none; }
+            #logic-card .head { padding: 0 4px; }
+            #logic .line { min-height: 40px; align-items: center; padding: 6px 10px; }
+
+            #chat { order: 4; flex: none; border-radius: 16px 16px 0 0; border-bottom: 0; box-shadow: 0 -4px 14px rgb(0 0 0 / 0.06); }
+            #chat-handle { display: grid; place-items: center; height: 20px; touch-action: none; cursor: grab; }
+            #chat[data-sheet="line"] #log { display: none; }
+            #chat[data-sheet="half"] { height: var(--sheet-height, 50%); }
+            #chat[data-sheet="full"] { flex: 1; }
+            #app.sheet-full #screen-handle, #app.sheet-full #caption, #app.sheet-full #player, #app.sheet-full #logic-card, #app.sheet-full #problem-text { display: none; }
+            #recent {
+                display: flex; gap: 8px; align-items: center; width: 100%; min-height: 36px; padding: 0 16px;
+                background: transparent; color: var(--text); font-weight: 400; text-align: left; border-radius: 0;
             }
-            .card { padding: 12px; }
-            #logic-card { overflow: visible; }
-            #chat { height: 75vh; }
-            /* Without a key nothing can be typed, so the chat only needs room for the manual. */
-            .no-key #chat { height: auto; }
-            #player { gap: 4px; }
-            #player button { min-width: 36px; padding: 0 8px; }
-            #run, #stop { min-width: 0; }
-            #run span, #stop span { display: none; }
+            #chat:not([data-sheet="line"]) #recent { display: none; }
+            #recent span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); }
+            #recent-who { flex: none; }
+            #recent.fresh span { color: var(--text); }
+            #chat .row { padding: 6px 12px max(8px, env(safe-area-inset-bottom)); border-top: 0; }
+            #message { border-radius: 999px; padding: 10px 16px; }
+            /* Typing: the keyboard takes the bottom, so only the memory, the caption, the logic and the input stay.
+               An AI reply shows over the input for a moment. */
+            #app.typing #problem-text, #app.typing #screen-handle, #app.typing #player, #app.typing #chat-handle { display: none; }
+            #app.typing #recent:not(.fresh) { display: none; }
+
+            #screen.full:not(.captions) #caption { display: none; }
+            #screen.full #view { height: auto; }
+            #screen.full #screen-handle { display: none; }
+            #screen.full.captions #caption:not(:empty) { display: flex; flex-direction: column; align-items: center; gap: 0; border: 0; min-height: 0; font-size: 17px; white-space: normal; }
+            #screen.full #caption-doing { color: #e4e4e4; font-size: 13px; }
+            #screen.full.show-bar.captions #caption:not(:empty) { bottom: 136px; }
         }
     </style>
 </head>
 
 <body>
+    <header id="top">
+        <b id="brand">AI_PyGame</b>
+        <select id="stage" aria-label="스테이지"></select>
+        <div id="transfer">
+            <div id="status">내려받는 중…</div>
+            <progress value="0" max="100" id="progress"></progress>
+        </div>
+        <span id="limits"></span>
+        <span id="left"></span>
+        <button type="button" id="retry" class="plain" disabled aria-label="다시 하기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v5h5"/></svg><span>다시 하기</span></button>
+    </header>
+    <canvas class="emscripten" id="canvas" width="1px" height="1px" tabindex=1></canvas>
+
     <main id="app">
-        <section id="problem" class="card" aria-label="문제">
-            <div id="transfer">
-                <div id="status">내려받는 중…</div>
-                <progress value="0" max="100" id="progress"></progress>
-            </div>
-            <canvas class="emscripten" id="canvas" width="1px" height="1px" tabindex=1></canvas>
-            <div class="top">
-                <select id="stage" aria-label="스테이지"></select>
-                <button type="button" id="retry" class="plain" disabled>다시 하기</button>
-            </div>
-            <p id="title"></p>
-            <p id="problem-text"></p>
-            <p id="limits" class="note"></p>
-        </section>
+        <p id="problem-text"></p>
 
         <section id="play" class="card" aria-label="메모리">
-            <svg id="memory" role="img" aria-label="메모리 판"></svg>
-            <p class="legend"><span class="ro">읽기 전용</span><span class="ans">채점하는 칸</span></p>
-            <div id="player">
-                <button type="button" id="first" class="plain" aria-label="처음"><svg viewBox="0 0 24 24"><path d="M5 5h2v14H5zM19 5v14L8 12z"/></svg></button>
-                <button type="button" id="back" class="plain" aria-label="한 스텝 뒤로"><svg viewBox="0 0 24 24"><path d="M17 5v14L6 12z"/></svg></button>
-                <button type="button" id="run" disabled><svg viewBox="0 0 24 24"><path d="M7 5v14l12-7z"/></svg><span>실행</span></button>
-                <button type="button" id="stop" hidden><svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg><span>중지</span></button>
-                <button type="button" id="forward" class="plain" aria-label="한 스텝 앞으로"><svg viewBox="0 0 24 24"><path d="M7 5v14l11-7z"/></svg></button>
-                <button type="button" id="last" class="plain" aria-label="끝"><svg viewBox="0 0 24 24"><path d="M5 5v14l11-7zM17 5h2v14h-2z"/></svg></button>
-                <input type="range" id="seek" min="0" max="0" value="0" aria-label="진행바">
-                <button type="button" id="speed" class="plain" aria-label="속도">1배</button>
+            <div id="screen" class="captions">
+                <div id="topline">
+                    <span id="step" class="pill"></span>
+                    <p id="where"></p>
+                    <p id="verdict" aria-live="polite"></p>
+                    <span id="held" class="pill"></span>
+                </div>
+                <div id="frame">
+                    <div id="view"><svg id="memory" role="img" aria-label="메모리 판"></svg></div>
+                    <button type="button" id="to-cursor" class="plain" hidden>커서로</button>
+                </div>
+                <div id="screen-handle" aria-hidden="true"></div>
+                <p id="caption"><b id="caption-line"></b><span id="caption-doing"></span></p>
+                <div id="full-bar">
+                    <input type="range" id="full-seek" min="0" max="0" value="0" aria-label="진행바">
+                    <div class="row">
+                        <button type="button" id="full-back" aria-label="한 스텝 뒤로"><svg viewBox="0 0 24 24"><path d="M17 5v14L6 12z"/></svg></button>
+                        <button type="button" id="full-run" aria-label="실행"><svg class="play" viewBox="0 0 24 24"><path d="M7 5v14l12-7z"/></svg><svg class="pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button>
+                        <button type="button" id="full-forward" aria-label="한 스텝 앞으로"><svg viewBox="0 0 24 24"><path d="M7 5v14l11-7z"/></svg></button>
+                        <span id="full-step"></span>
+                        <button type="button" id="captions" aria-pressed="true">자막</button>
+                        <button type="button" id="exit" aria-label="전체 화면 나가기"><svg viewBox="0 0 24 24"><path d="M10 4v6H4V8h4V4zM14 4h2v4h4v2h-6zM4 14h6v6H8v-4H4zM14 14h6v2h-4v4h-2z"/></svg></button>
+                    </div>
+                </div>
             </div>
-            <div id="now">
-                <span id="step" class="pill"></span>
-                <span id="held" class="pill"></span>
-                <p id="where"></p>
+            <div id="player">
+                <p id="phone-verdict" aria-live="polite"></p>
+                <input type="range" id="seek" min="0" max="0" value="0" aria-label="진행바">
+                <div id="controls">
+                    <button type="button" id="first" class="icon" aria-label="처음"><svg viewBox="0 0 24 24"><path d="M5 5h2v14H5zM19 5v14L8 12z"/></svg></button>
+                    <button type="button" id="back" class="icon" aria-label="한 스텝 뒤로"><svg viewBox="0 0 24 24"><path d="M17 5v14L6 12z"/></svg></button>
+                    <button type="button" id="run" disabled aria-label="실행"><svg viewBox="0 0 24 24"><path d="M7 5v14l12-7z"/></svg><span>실행</span></button>
+                    <button type="button" id="stop" hidden aria-label="중지"><svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg><span>중지</span></button>
+                    <button type="button" id="forward" class="icon" aria-label="한 스텝 앞으로"><svg viewBox="0 0 24 24"><path d="M7 5v14l11-7z"/></svg></button>
+                    <button type="button" id="last" class="icon" aria-label="끝"><svg viewBox="0 0 24 24"><path d="M5 5v14l11-7zM17 5h2v14h-2z"/></svg></button>
+                    <span id="count"></span>
+                    <button type="button" id="speed" class="plain" aria-label="속도">1×</button>
+                    <button type="button" id="full" class="icon" aria-label="전체 화면"><svg viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4zM14 4h6v6h-2V6h-4zM4 14h2v4h4v2H4zM18 14h2v6h-6v-2h4z"/></svg></button>
+                </div>
             </div>
         </section>
 
         <section id="logic-card" class="card" aria-label="로직">
-            <h2>로직</h2>
+            <div class="head"><h2>로직</h2><span class="note">AI가 적음 · 줄을 누르면 그 줄 직전으로</span></div>
             <p id="no-logic" class="note">아직 로직이 없어요.</p>
             <ol id="logic"></ol>
             <div id="builder" hidden>
@@ -287,17 +429,15 @@ config = {
                 <div class="row" id="features"></div>
                 <div class="row"><button type="button" id="clear" class="plain">모두 지우기</button></div>
             </div>
-            <h2>채점</h2>
-            <p id="no-tests" class="note">끝까지 실행하면 테스트마다 ✓/✗가 나와요.</p>
-            <ul id="tests"></ul>
-            <p id="result" aria-live="polite"></p>
+            <p id="notice" aria-live="polite"></p>
         </section>
 
-        <form id="chat" class="card" autocomplete="off">
-            <h2>AI와 대화</h2>
+        <form id="chat" class="card" autocomplete="off" data-sheet="line" aria-label="AI와 대화">
+            <div id="chat-handle" aria-hidden="true"></div>
+            <button type="button" id="recent" aria-label="대화 펼치기"><b id="recent-who"></b><span id="recent-text"></span></button>
             <div id="log" aria-live="polite"></div>
             <div class="row">
-                <input id="message" placeholder="예: 00을 읽어서 01에 써 줘" maxlength="500" disabled>
+                <input id="message" placeholder="AI에게 어떻게 풀지 말해 주세요" maxlength="500" disabled>
                 <button id="send" disabled>보내기</button>
             </div>
         </form>

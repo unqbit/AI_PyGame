@@ -9,15 +9,26 @@ text the AI writes beside a tool call stays out of the chat. Korean and emoji te
 cross the Python boundary unchanged both ways.
 
 Memory game, map 01 (copy). The manual is the AI's first message and /help shows it
-again without asking the AI. The board shows the first test's memory (00 read-only,
-01 graded) and the limits. A message over the token limit is refused before it is
-sent and given back. The AI writes a wrong logic; each line shows its step, 실행
-plays the steps and grades: both tests fail, 01 turns red, and the wrong cells go to
-the AI, which says why. The AI then writes the right logic and at 4x both tests pass.
-처음, ◀, ▶, the progress bar, a line click and a test click move the playback. The
+again without asking the AI. The board shows the first test's memory (00 read-only)
+with the result row and the answer row under it, and the limits. A message over the
+token limit is refused before it is sent and given back. The AI writes a wrong logic;
+each line shows its step, 실행 plays the steps, and at the end the result row differs
+from the answer row: the verdict says 불일치, the result cell turns red, and the wrong
+cell goes to the AI, which says why. The AI then writes the right logic and at 4x it
+says 성공. 처음, ◀, ▶, the progress bar and a line click move the playback. The
 fourth message is refused, and 다시 하기 brings back the first memory, an empty logic,
 the manual and every message. In a second tab without a key, the player writes the
 logic with the feature buttons (adding and removing lines), and nothing is sent to the AI.
+There, full screen shows the memory with the running line as a caption that can be
+turned off, and Escape leaves it.
+
+On a phone (390px, touch) the page is never wider than the screen. From the top come
+the memory, the caption (line and what it does), the player, the logic and the chat.
+Typing keeps the chat folded and hides the player, and an AI reply shows over the
+input. A wrong logic turns the logic and the player red with one line of text. The
+chat opens to half and to full while the memory stays. Dragging the memory's handle
+up makes it smaller; dragging the board then stops following the cursor until 커서로.
+Full screen shows the memory with a caption that can be turned off.
 
 The API key must appear nowhere except the Authorization header sent to the provider.
 
@@ -82,7 +93,7 @@ CORS = {
 async def by_address(page, script: str) -> list:
     """Run `script` (cell => value) on every memory cell, in address order."""
     return await page.eval_on_selector_all(
-        "#memory g.cell",
+        "#memory g.cell[data-address]",
         f"""cells => cells
             .sort((a, b) => a.dataset.address.localeCompare(b.dataset.address))
             .map({script})""",
@@ -98,24 +109,31 @@ async def cell_kinds(page) -> list[str]:
 
 
 async def heads(page) -> list[str]:
+    """The column header, then the row names."""
     return await page.eval_on_selector_all(
         "#memory > text.head", "texts => texts.map(t => t.textContent)"
     )
 
 
+async def rows_under(page) -> list[str]:
+    """The result row's and the answer row's values and kinds, like "3 cell result match"."""
+    return await page.eval_on_selector_all(
+        "#memory g.result, #memory g.goal",
+        "gs => gs.map(g => g.textContent + ' ' + g.getAttribute('class'))",
+    )
+
+
 async def where(page) -> str:
     """The step counter and what the step does, like "스텝 2 / 4 · 읽기"."""
-    step = await page.inner_text("#step")
+    step = await page.inner_text("#count")
     return f"{step} · {await page.inner_text('#where')}"
 
 
 async def wait_where(page, text: str) -> None:
     """Wait until the step counter reads `text`, like "스텝 2 / 4"."""
-    await page.wait_for_function("t => document.querySelector('#step').textContent === t", arg=text)
-
-
-async def tests_shown(page) -> list[str]:
-    return await page.eval_on_selector_all("#tests button", "bs => bs.map(b => b.textContent)")
+    await page.wait_for_function(
+        "t => document.querySelector('#count').textContent === t", arg=text
+    )
 
 
 async def logic_shown(page) -> list[str]:
@@ -163,11 +181,162 @@ async def check_without_key(browser, url: str, failures: list[str]) -> None:
     if await logic_shown(page) != [f"{n}{text}스텝 {n}" for n, text in enumerate(RIGHT, 1)]:
         failures.append(f"no-key buttons built a wrong logic: {await logic_shown(page)}")
     await page.click("#run")
-    await page.wait_for_selector("#tests button >> nth=1", timeout=15_000)
-    if await tests_shown(page) != ["테스트 1 ✓", "테스트 2 ✓"]:
-        failures.append(f"no-key right logic did not pass: {await tests_shown(page)}")
+    await page.wait_for_selector("#verdict.passed", timeout=15_000)
     if asked_ai:
         failures.append("no-key mode sent a request to the AI")
+    await check_view(page, failures)
+    await page.close()
+
+
+async def check_view(page, failures: list[str]) -> None:
+    """Full screen and captions on a wide screen, after a run of the right logic."""
+    if await page.locator("#view.grab").count():
+        failures.append("a board that fits can be dragged")
+    await page.click("#back")
+    await wait_where(page, "스텝 3 / 4")
+    await page.click("#full")
+    if not await page.locator("#screen.full").count():
+        failures.append("full screen button did not fill the screen")
+    if not await page.is_visible("#memory g.result") or await page.is_visible("#topline"):
+        failures.append("full screen is not only the memory with its rows")
+    caption = await page.inner_text("#caption")
+    if caption != "3 이동 01" or not await page.is_visible("#caption"):
+        failures.append(f"caption not shown: {caption!r}")
+    await page.click("#captions")
+    if await page.is_visible("#caption"):
+        failures.append("caption still shown after turning captions off")
+    await page.click("#captions")
+    await page.keyboard.press("Escape")
+    if await page.locator("#screen.full").count():
+        failures.append("Escape did not leave full screen")
+
+
+async def drag(page, selector: str, dx: float, dy: float) -> None:
+    """Press in the middle of `selector` and move the mouse by (dx, dy)."""
+    box = await page.locator(selector).bounding_box()
+    x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + dx, y + dy, steps=6)
+    await page.mouse.up()
+    await page.wait_for_timeout(150)
+
+
+async def fake_phone_api(route):
+    """The phone's AI: it writes the wrong logic when asked, and otherwise just replies."""
+    if route.request.method == "OPTIONS":
+        await route.fulfill(status=204, headers=CORS)
+        return
+    body = json.loads(route.request.post_data or "{}")
+    asked = body["messages"][-1]["content"] == PLAYER_TEXT
+    reply = {"stop_reason": "tool_use", "content": [call(9, "set_logic", lines=WRONG)]}
+    message = {
+        "id": "msg_phone",
+        "type": "message",
+        "role": "assistant",
+        "model": body.get("model"),
+        "stop_sequence": None,
+        "usage": {"input_tokens": 10, "output_tokens": 10},
+        **(reply if asked else done(REPLY_TEXT)),
+    }
+    await route.fulfill(
+        status=200,
+        headers={**CORS, "content-type": "application/json; charset=utf-8"},
+        body=json.dumps(message, ensure_ascii=False).encode("utf-8"),
+    )
+
+
+async def check_phone(browser, url: str, failures: list[str]) -> None:
+    """A phone: the memory on top, the caption, the player, the logic and the chat."""
+    page = await browser.new_page(
+        viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True
+    )
+    page.on("pageerror", lambda e: failures.append(f"page error (phone): {e}"))
+    await page.route(API + "**", fake_phone_api)
+    await page.goto(url)
+    await page.wait_for_selector("#start:not([disabled])", timeout=60_000)
+    if await page.evaluate("document.documentElement.scrollWidth") > 390:
+        failures.append("page wider than the phone")
+    box = await page.locator("#login").bounding_box()
+    if abs(box["x"] - (390 - box["x"] - box["width"])) > 1:
+        failures.append(f"login dialog not centered on the phone: {box}")
+    await page.fill("#key", FAKE_KEY)
+    await page.click("#start")
+    await page.wait_for_selector(".msg.hint", state="attached", timeout=30_000)
+    if await page.inner_text("#left") != "메시지 3/3":
+        failures.append(f"phone message count wrong: {await page.inner_text('#left')!r}")
+    order = ["#screen", "#caption", "#player", "#logic-card", "#chat"]
+    tops = [(await page.locator(part).bounding_box())["y"] for part in order]
+    if tops != sorted(tops):
+        failures.append(f"phone order is not {order}: {tops}")
+    for hidden in ["#topline", "#first", "#speed", "#limits", "#log"]:
+        if await page.is_visible(hidden):
+            failures.append(f"{hidden} shown on the phone")
+
+    # Typing keeps the chat folded: the memory, the caption and the logic stay.
+    await page.tap("#message")
+    if await page.get_attribute("#chat", "data-sheet") != "line":
+        failures.append("typing opened the chat")
+    if await page.is_visible("#player") or not await page.is_visible("#logic-card"):
+        failures.append("typing did not leave the memory, the caption and the logic")
+    await page.keyboard.insert_text(PLAYER_TEXT)
+    await page.click("#send")
+    await page.wait_for_selector("#recent.fresh", timeout=30_000)
+    await page.wait_for_selector("#logic li >> nth=3")
+    if not await page.locator("#app.typing").count():
+        failures.append("sending a message closed the keyboard")
+    if not await page.is_visible("#recent") or REPLY_TEXT not in await page.inner_text("#recent"):
+        failures.append("the AI reply did not show over the input")
+    await page.evaluate("document.activeElement.blur()")
+
+    # A wrong logic: the logic and the player turn red with one line, and no line is red.
+    await page.tap("#run")
+    await page.wait_for_selector("#app.failed", timeout=15_000)
+    verdict = await page.inner_text("#phone-verdict")
+    if verdict != "불일치 · 결과 줄이 정답 줄과 달라요":
+        failures.append(f"phone failure line wrong: {verdict!r}")
+    if await page.locator("#logic li.stopped").count():
+        failures.append("a line was painted red though no line stopped the run")
+    if await page.inner_text("#caption-line") != "4 쓰기":
+        failures.append(f"phone caption wrong: {await page.inner_text('#caption-line')!r}")
+
+    # The chat opens to half and to full; the memory stays.
+    await page.tap("#recent")
+    sheet = await page.get_attribute("#chat", "data-sheet")
+    if sheet != "half" or not await page.is_visible("#log"):
+        failures.append("tapping the last line did not open the chat to half")
+    await drag(page, "#chat-handle", 0, -80)
+    if await page.get_attribute("#chat", "data-sheet") != "full":
+        failures.append("pulling the chat up did not open it to full")
+    if not await page.is_visible("#screen") or await page.is_visible("#logic-card"):
+        failures.append("the full chat did not keep only the memory")
+    await drag(page, "#chat-handle", 0, 120)
+    if await page.get_attribute("#chat", "data-sheet") != "line":
+        failures.append("pulling the chat down did not fold it")
+
+    # A smaller memory, then dragging the board stops following the cursor until 커서로.
+    before = (await page.locator("#view").bounding_box())["height"]
+    await drag(page, "#screen-handle", 0, -100)
+    after = (await page.locator("#view").bounding_box())["height"]
+    if after >= before:
+        failures.append(f"dragging the handle up did not make the memory smaller: {before} {after}")
+    await drag(page, "#view", 0, -60)
+    if not await page.is_visible("#to-cursor"):
+        failures.append("dragging the board did not stop following the cursor")
+    await page.tap("#to-cursor")
+    if await page.is_visible("#to-cursor"):
+        failures.append("커서로 did not follow the cursor again")
+
+    # Full screen: the memory and the caption, which can be turned off.
+    await page.tap("#full")
+    if not await page.locator("#screen.full").count() or not await page.is_visible("#caption"):
+        failures.append("phone full screen without the caption")
+    await page.tap("#captions")
+    if await page.is_visible("#caption"):
+        failures.append("phone caption still shown after turning captions off")
+    await page.tap("#exit")
+    if await page.locator("#screen.full").count():
+        failures.append("exit button did not leave full screen")
     await page.close()
 
 
@@ -256,12 +425,16 @@ async def main(url: str, shot: str | None) -> int:
         if await heads(page) != [*"01234567", "00"]:
             failures.append(f"header or row label wrong: {await heads(page)}")
         kinds = await cell_kinds(page)
-        if kinds[0] != "cell readonly" or kinds[1] != "cell answer" or kinds[2] != "cell":
+        if kinds[0] != "cell readonly" or kinds[1] != "cell zero":
             failures.append(f"cell kinds wrong: {kinds}")
-        if await page.inner_text("#limits") != "메시지 3/3번 남음 · 메시지당 40토큰":
+        if await rows_under(page) != ["0 cell result zero", "3 cell goal"]:
+            failures.append(f"result or answer row wrong: {await rows_under(page)}")
+        if await page.inner_text("#limits") != "남은 메시지 3 / 3 · 메시지당 40토큰":
             failures.append(f"limits wrong: {await page.inner_text('#limits')}")
-        if await page.inner_text("#problem-text") != "00에 있는 값을 01에도 똑같이 만들어라":
+        if await page.text_content("#problem-text") != "00에 있는 값을 01에도 똑같이 만들어라":
             failures.append("problem text wrong")
+        if await page.is_visible("#problem-text"):
+            failures.append("problem text shown on a wide screen")
         if await page.locator("#memory #cursor").count():
             failures.append("cursor shown before any step")
 
@@ -293,23 +466,23 @@ async def main(url: str, shot: str | None) -> int:
         lines = await logic_shown(page)
         if lines != [f"{n}{text}스텝 {n}" for n, text in enumerate(WRONG, 1)]:
             failures.append(f"logic lines or step ranges wrong: {lines}")
-        if await page.inner_text("#limits") != "메시지 2/3번 남음 · 메시지당 40토큰":
+        if await page.inner_text("#limits") != "남은 메시지 2 / 3 · 메시지당 40토큰":
             failures.append(f"limits not counted: {await page.inner_text('#limits')}")
         if await where(page) != "스텝 0 / 4 · 시작 전":
             failures.append(f"playback not at the start: {await where(page)}")
 
-        # 실행 plays one step at a time, then grades; the wrong cell turns red.
+        # 실행 plays one step at a time; at the end the result cell differs and turns red.
         await page.click("#run")
         await wait_where(page, "스텝 1 / 4")
         if await page.locator("#memory #cursor").count() != 1:
             failures.append("cursor not drawn while running")
         if await page.get_attribute("#logic li:nth-child(1)", "class") != "current":
             failures.append("running line not highlighted")
-        await page.wait_for_selector("#tests button >> nth=1", timeout=15_000)
-        if await tests_shown(page) != ["테스트 1 ✗", "테스트 2 ✗"]:
-            failures.append(f"wrong logic not failed: {await tests_shown(page)}")
-        if (await cell_kinds(page))[1] != "cell answer wrong":
-            failures.append(f"wrong cell not red: {await cell_kinds(page)}")
+        await page.wait_for_selector("#verdict.failed", timeout=15_000)
+        if await page.inner_text("#verdict b") != "불일치":
+            failures.append(f"wrong logic not failed: {await page.inner_text('#verdict')!r}")
+        if (await rows_under(page))[0] != "0 cell result miss zero":
+            failures.append(f"wrong result cell not red: {await rows_under(page)}")
         await page.wait_for_selector(f".msg.ai:has-text('{EXPLAIN_TEXT}')", timeout=30_000)
         if shot:
             await page.screenshot(path=shot)
@@ -317,16 +490,16 @@ async def main(url: str, shot: str | None) -> int:
         # The AI fixes the logic; at 4x it passes.
         await say(page, FIX_TEXT)
         await page.wait_for_selector(".msg.ai:has-text('고쳤어요.')", timeout=30_000)
-        await page.wait_for_function("() => !document.querySelector('#tests button')")
+        await page.wait_for_function("() => !document.querySelector('#verdict.failed')")
         for _ in range(2):
             await page.click("#speed")
             await page.wait_for_timeout(100)
-        if await page.inner_text("#speed") != "4배":
+        if await page.inner_text("#speed") != "4×":
             failures.append(f"speed button did not reach 4x: {await page.inner_text('#speed')}")
         await page.click("#run")
-        await page.wait_for_selector("#tests button >> nth=1", timeout=15_000)
-        if await tests_shown(page) != ["테스트 1 ✓", "테스트 2 ✓"]:
-            failures.append(f"right logic did not pass: {await tests_shown(page)}")
+        await page.wait_for_selector("#verdict.passed", timeout=15_000)
+        if (await rows_under(page))[0] != "3 cell result match":
+            failures.append(f"right result cell not green: {await rows_under(page)}")
         if await where(page) != "스텝 4 / 4 · 01에 3을(를) 써요.":
             failures.append(f"last step wrong: {await where(page)}")
 
@@ -343,12 +516,6 @@ async def main(url: str, shot: str | None) -> int:
         await wait_where(page, "스텝 3 / 4")
         await page.click("#last")
         await wait_where(page, "스텝 4 / 4")
-        await page.click("#tests button >> nth=1")
-        await page.wait_for_function(
-            "() => document.querySelector('#memory g.cell .value').textContent === '120'"
-        )
-        if (await cell_values(page))[:2] != ["120", "120"]:
-            failures.append(f"test 2 not shown: {await cell_values(page)}")
 
         # The third message is the last; a fourth is refused.
         await say(page, LAST_TEXT)
@@ -366,7 +533,7 @@ async def main(url: str, shot: str | None) -> int:
             failures.append("retry did not clear the logic")
         if await cell_values(page) != ["3"] + ["0"] * 7:
             failures.append("retry did not bring back the first memory")
-        if await page.inner_text("#limits") != "메시지 3/3번 남음 · 메시지당 40토큰":
+        if await page.inner_text("#limits") != "남은 메시지 3 / 3 · 메시지당 40토큰":
             failures.append("retry did not give the messages back")
 
         stored = await page.evaluate(
@@ -375,6 +542,7 @@ async def main(url: str, shot: str | None) -> int:
         if FAKE_KEY in stored:
             failures.append("key found in browser storage")
         await check_without_key(browser, url, failures)
+        await check_phone(browser, url, failures)
         await browser.close()
 
     if REPLY_TEXT not in log:
@@ -399,8 +567,8 @@ async def main(url: str, shot: str | None) -> int:
         if second["messages"][1]["content"][0].get("signature") != "sig":
             failures.append("thinking block was not sent back unchanged")
         report = third["messages"][-1]["content"]
-        if not report.startswith("[채점]") or "01 칸이 3이어야 하는데 0이에요." not in report:
-            failures.append(f"grades not sent to the AI: {report!r}")
+        if not report.startswith("[결과]") or "01 칸이 3이어야 하는데 0이에요." not in report:
+            failures.append(f"wrong result not sent to the AI: {report!r}")
         if sixth["messages"][-1]["content"] != LAST_TEXT:
             failures.append("third player message not sent")
     if foreign:
