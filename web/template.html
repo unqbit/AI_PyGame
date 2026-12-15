@@ -110,6 +110,8 @@ config = {
         }
         /* The game draws nothing on this page, so the canvas stays hidden. */
         canvas.emscripten { display: none; }
+        /* pygbag also adds a small canvas at the bottom left; left alone it catches clicks meant for the page. */
+        #canvas3d { pointer-events: none; opacity: 0; }
         #transfer { color: var(--muted); font-size: 13px; }
         [hidden] { display: none !important; }
         input, select, button, textarea {

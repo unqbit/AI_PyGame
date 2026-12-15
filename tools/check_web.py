@@ -497,6 +497,15 @@ async def main(url: str, shot: str | None) -> int:
         if await page.locator("#memory #cursor").count():
             failures.append("cursor shown before any step")
 
+        # Nothing covers the left end of the input (pygbag's own canvas sits at the bottom left).
+        covered = await page.evaluate(
+            """() => {
+                const r = document.querySelector('#message').getBoundingClientRect();
+                return document.elementFromPoint(r.left + 8, r.top + r.height / 2).id;
+            }"""
+        )
+        if covered != "message":
+            failures.append(f"the left end of the input is covered by #{covered}")
         # Real key presses, not fill(): the game must not swallow typing in the chat box.
         await page.click("#message")
         await page.keyboard.type("call the cursorx")
