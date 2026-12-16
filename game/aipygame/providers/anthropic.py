@@ -6,8 +6,7 @@ The conversation history is kept in Anthropic's own format so that every
 content block (thinking blocks included) is sent back unchanged.
 """
 
-from aipygame.rules import ToolSpec
-from aipygame.turns import Reply, ToolCall, ToolResult
+from aipygame.turns import Reply, ToolCall, ToolResult, ToolSpec
 
 PROVIDER = "anthropic"
 MODELS = ("claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5")

@@ -58,7 +58,7 @@ git -C ~/workspace/AI_PyGame config --local user.email "noreply@anthropic.com"
 
 ## 개발 환경 만들기
 
-개발 서버, 또는 화면이 있는 개발 기계.
+개발 서버, 또는 다른 개발 기계.
 
 ```bash
 python3 -m venv .venv
@@ -86,17 +86,7 @@ python3 -m venv .venv
 .venv/bin/pytest
 ```
 
-pytest는 `notebooks/`의 학습 노트도 코드 칸을 처음부터 끝까지 돌린다([D27](ARCHITECTURE.md)). ruff도 노트북을 린트하고 포맷한다. 포맷이 어긋났다고 나오면 `--check`를 빼고 돌려 고친다. `ruff check --fix .`는 고칠 수 있는 린트 오류를 고친다.
-
-## 게임 실행
-
-화면이 있는 기계.
-
-```bash
-.venv/bin/python game/main.py
-```
-
-개발 서버(화면 없음)에서는 앞에 `SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy`를 붙인다. 창은 보이지 않고 루프가 도는지만 확인된다. `timeout 3`을 앞에 붙이면 3초 뒤 끝나고 종료 코드 124를 낸다.
+포맷이 어긋났다고 나오면 `--check`를 빼고 돌려 고친다. `ruff check --fix .`는 고칠 수 있는 린트 오류를 고친다.
 
 ## 웹 빌드
 
@@ -216,7 +206,7 @@ node ~/.local/share/mermaid-check/check.mjs docs/diagrams/*.md
 
 ## 지식 그래프
 
-개발 서버의 Claude Code 안에서. 작업 계정에는 graphify가 아직 없다 (2026-12-12).
+개발 서버의 Claude Code 안에서.
 
 ```bash
 /graphify --update

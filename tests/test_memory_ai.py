@@ -126,3 +126,40 @@ def test_session_stops_a_runaway_tool_loop():
     step = session.on_response(looping)
     assert step.request is None
     assert ("system", "한 차례에 도구를 너무 많이 불러서 멈췄어요.") in step.say
+
+
+def test_haiku_has_no_fallback():
+    with_fallback = MemorySession(new_play(0), AnthropicAdapter).player_says("안녕")
+    assert with_fallback["model"] == "claude-opus-5-5" and with_fallback["fallbacks"] == "default"
+    haiku = MemorySession(new_play(0), AnthropicAdapter, model="claude-haiku-5-5")
+    body = haiku.player_says("안녕")
+    assert "fallbacks" not in body and "betas" not in body
+
+
+def test_the_ai_gets_its_own_response_back_unchanged():
+    session = MemorySession(new_play(0), AnthropicAdapter)
+    session.player_says("적어 줘")
+    content = [
+        {"type": "thinking", "thinking": "", "signature": "abc"},
+        {"type": "tool_use", "id": "t1", "name": "set_logic", "input": {"lines": []}},
+    ]
+    step = session.on_response({"stop_reason": "tool_use", "content": content})
+    assert step.request["messages"][1] == {"role": "assistant", "content": content}
+    assert step.request["messages"][2]["content"][0]["tool_use_id"] == "t1"
+
+
+def test_a_refusal_drops_the_whole_turn():
+    session = MemorySession(new_play(0), AnthropicAdapter)
+    session.player_says("적어 줘")
+    call = {"type": "tool_use", "id": "t1", "name": "set_logic", "input": {"lines": []}}
+    session.on_response({"stop_reason": "tool_use", "content": [call]})
+    step = session.on_response({"stop_reason": "refusal", "content": []})
+    assert step.request is None
+    assert step.say == (("system", "AI가 이 부탁을 거절했어요."),)
+    assert session.adapter.messages == []
+
+
+def test_the_prompt_asks_for_one_reply_in_the_players_language():
+    prompt = system_prompt(COPY)
+    assert "before or between tool calls" in prompt
+    assert "same language as the player's latest message" in prompt

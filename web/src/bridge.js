@@ -261,24 +261,13 @@ function selectState(state) {
   };
 }
 
-// A small lock in the top right corner of a cell, next to its number.
-function drawLock(address) {
-  const { x, y } = corner(address);
-  const lock = svg("g", { class: "lock", transform: `translate(${x + CELL - 17} ${y + 3}) scale(0.6)` });
-  lock.append(svg("path", { d: "M5 10h14v11H5z" }));
-  lock.append(svg("path", { class: "ring", d: "M8 10V7a4 4 0 0 1 8 0v3" }));
-  return lock;
-}
-
-// Cells with a stage can be clicked. Cleared ones have a green number, and the ones that
-// cannot start have a lock.
+// Cells with a stage can be clicked, and cleared ones have a green number.
 function markStages(stages) {
   const cells = $("memory").querySelectorAll("g[data-address]");
   stages.forEach((stage, index) => {
     cells[index].classList.add("choosable");
     cells[index].classList.toggle("cleared", stage.cleared);
     cells[index].onclick = () => choose(index);
-    if (!stage.open) cells[index].append(drawLock(index));
   });
 }
 
@@ -315,6 +304,14 @@ $("give-up-yes").onclick = () => {
   showSelect(true);
 };
 
+// The small lock beside a stage that cannot start.
+function drawLock() {
+  const lock = svg("svg", { class: "lock", viewBox: "0 0 24 24", "aria-hidden": "true" });
+  lock.append(svg("path", { d: "M5 10h14v11H5z" }));
+  lock.append(svg("path", { class: "ring", d: "M8 10V7a4 4 0 0 1 8 0v3" }));
+  return lock;
+}
+
 // A logic line: its number, its text and the steps it took. Clicking it goes to just before it.
 function drawLine(line, index, state) {
   const item = document.createElement("li");
@@ -331,7 +328,10 @@ function drawLine(line, index, state) {
   else if (line.from === line.to) range.textContent = `스텝 ${line.from}`;
   else range.textContent = `스텝 ${line.from}~${line.to}`;
   button.append(number, line.text, range);
-  button.classList.toggle("locked", line.note === "잠김");
+  if (line.note === "잠김") {
+    button.classList.add("locked");
+    range.prepend(drawLock());
+  }
   button.onclick = () => (selecting() ? choose(index) : command({ do: "line", index }));
   if (index === state.line) item.classList.add(state.error ? "stopped" : "current");
   item.append(button);
@@ -567,21 +567,15 @@ function resetView() {
   sizeBoard();
 }
 
-// 따라가기 shows when the view is not where it would be by itself: not following the
-// cursor, or, before there is a cursor, moved or resized away from the start. The select
-// screen always has a cursor, so there it shows for both reasons.
+// 따라가기 shows once the player moved or resized the board.
 function showFollowButton() {
-  const resized = userZoom !== null;
-  if (selecting()) $("to-cursor").hidden = following && !resized;
-  else if ($("cursor")) $("to-cursor").hidden = following;
-  else $("to-cursor").hidden = !resized && pan === null;
+  $("to-cursor").hidden = following && userZoom === null;
 }
 
-// 따라가기 follows the cursor. On the select screen, and before there is a cursor, it also
-// goes back to the usual size and place.
-function followOrReset() {
-  if (selecting() || !$("cursor")) resetView();
-  setFollowing(true);
+// 따라가기 brings everything back at once: the usual size, and the cursor in sight.
+function followAgain() {
+  resetView();
+  followCursor(true, true);
 }
 
 // Along one way: the middle of the view for a cell, without leaving an empty edge.
@@ -713,7 +707,7 @@ $("view").addEventListener(
   },
   { passive: false },
 );
-$("to-cursor").onclick = followOrReset;
+$("to-cursor").onclick = followAgain;
 
 // Full screen: the memory and its two rows fill the screen. The device decides the orientation.
 let barTimer = null;

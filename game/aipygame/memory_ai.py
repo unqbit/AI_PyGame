@@ -10,8 +10,7 @@ AI's first message, and the AI reads the same features in its system prompt.
 
 from aipygame import memory_rules
 from aipygame.memory_rules import features_for, hex_address, new_features
-from aipygame.rules import ToolSpec
-from aipygame.turns import ToolCall, ToolResult
+from aipygame.turns import ToolCall, ToolResult, ToolSpec
 
 HELP = "/help"
 

@@ -24,9 +24,9 @@
 이 게임은 플레이보다 공부가 목적이다. 플레이 자체가 공부가 되게 더할지 남은 것은 둘이다.
 
 - **고를 것** (여럿을 고를 수 있다)
-  - **들여다보기 창**: 플레이 중에 AI에게 간 요청 본문, AI의 함수 호출, 엔진이 돌려준 결과와 판정을 옆에서 보여 준다. 노트북 02~05에서 본 것을 실제 플레이에서 본다.
+  - **들여다보기 창**: 플레이 중에 AI에게 간 요청 본문, AI의 함수 호출, 엔진이 돌려준 결과와 판정을 옆에서 보여 준다.
   - **프롬프트 바꿔 보기**: 페이지에서 시스템 프롬프트를 고쳐 AI의 행동이 어떻게 바뀌는지 본다. 키를 쓰는 사람의 비용이 늘 수 있고, 규칙을 깨려는 프롬프트를 넣어도 엔진이 막는 것을 보여 줄 수 있다([D31](docs/ARCHITECTURE.md)).
-- **영향**: `web/template.html`, `web/src/bridge.js`, `game/main.py`, 학습 노트, [WEB](docs/WEB.md).
+- **영향**: `web/template.html`, `web/src/bridge.js`, `game/main.py`, [WEB](docs/WEB.md).
 
 ---
 
@@ -41,17 +41,15 @@
 
 ## Q27. 쉬운 코드 원칙에 맞춰 정리할 곳
 
-쉬운 코드 원칙([D43](docs/ARCHITECTURE.md))을 정하기 전에 쓴 코드 가운데 초보자가 따라 쓰기 어려울 수 있는 곳이다. 고칠지, 그대로 두고 노트북 설명을 늘릴지 하나씩 정한다. 고칠 때는 테스트와 노트북을 함께 고친다.
+쉬운 코드 원칙([D43](docs/ARCHITECTURE.md))을 정하기 전에 쓴 코드 가운데 초보자가 따라 쓰기 어려울 수 있는 곳이다. 고칠지 그대로 둘지 하나씩 정한다.
 
 | 곳 | 무엇이 어려운가 | 생각해 볼 길 |
 | :--- | :--- | :--- |
-| `aipygame/session.py`의 `Session(world, adapter_class, **adapter_options)` | 클래스를 인자로 받고 `**kwargs`로 넘기는 것은 초보자에게 낯설다 | 어댑터 객체를 만들어 넘기기(`Session(world, AnthropicAdapter(...))`) |
-| `aipygame/session.py`의 `Step` | 결과를 frozen dataclass와 튜플의 튜플로 돌려준다 | 딕셔너리나 평범한 리스트 |
-| `aipygame/turns.py`의 `ToolCall`, `ToolResult`, `Reply` | dataclass 셋과 `field(default_factory=tuple)` | 그대로 두되 노트북 03에서 한 칸씩 더 풀기 |
-| `aipygame/turns.py`의 `_steps` | 한 단어를 고르는 작은 도우미 함수가 따로 있다 | 그 자리에 바로 쓰기 |
-| `aipygame/world.py`의 `Direction` | `Enum`의 값이 `(dx, dy)` 튜플이다 | 그대로 두기(노트북 01이 설명한다) |
-| `aipygame/providers/anthropic.py`의 거절 처리 | `_turn_start`와 리스트 조각 지우기(`del self.messages[...]`) | 주석과 노트북 05 설명 늘리기 |
-| `game/main.py`의 `ChatPanel` | `__init__` 안의 `import platform`, `to_page`/`from_page` | 그대로 두기(노트북 07이 설명한다) |
+| `aipygame/memory_session.py`의 `MemorySession(play, adapter_class, **adapter_options)` | 클래스를 인자로 받고 `**kwargs`로 넘기는 것은 초보자에게 낯설다 | 어댑터 객체를 만들어 넘기기 |
+| `aipygame/memory_session.py`의 `Step` | 결과를 frozen dataclass와 튜플의 튜플로 돌려준다 | 딕셔너리나 평범한 리스트 |
+| `aipygame/turns.py`의 `ToolSpec`, `ToolCall`, `ToolResult`, `Reply` | dataclass 넷과 `field(default_factory=tuple)` | 그대로 두기 |
+| `aipygame/providers/anthropic.py`의 거절 처리 | `_turn_start`와 리스트 조각 지우기(`del self.messages[...]`) | 주석 늘리기 |
+| `game/main.py`의 `ChatPanel` | `__init__` 안의 `import platform`, `to_page`/`from_page` | 그대로 두기 |
 | `web/src/bridge.js`의 `toPython`과 `senders` | 정규식 이스케이프, 제공사별 함수 표 | 제공사가 하나인 동안 표 없이 함수 하나 |
 | `tools/check_web.py` | 200줄 가까운 `asyncio`와 Playwright 한 함수 | 검사 단계마다 함수로 나누기. 학습 대상이 아니라 뒤로 미뤄도 된다 |
 
@@ -160,7 +158,7 @@ D53~D59를 코드로 옮기며 결정에 적히지 않은 곳을 아래처럼 �
 | 연출만 | 글 없이 화면 연출(빛, 소리, 칸이 차례로 초록으로 바뀜)로 알린다 | 결과 칸이 하나씩 초록으로 바뀌고 목표 줄과 맞물린다 |
 
 - 고를 것: 부르는 말(`성공`, `클리어`, `완료` 등), 기록을 보이는가, 별 같은 등급을 두는가, 다음 단계로 바로 넘기는가.
-- 등급이나 기록을 두면 로그인과 DB(README의 다음에 할 것 4)와 이어진다. 깬 단계는 선택 화면에서 번호가 초록이다([D73](docs/ARCHITECTURE.md)).
+- 등급이나 기록을 두면 로그인과 DB(README의 다음에 할 것 3)와 이어진다. 깬 단계는 선택 화면에서 번호가 초록이다([D73](docs/ARCHITECTURE.md)).
 - **영향**: `web/src/bridge.js`, `web/template.html`, [게임 설계의 성공](docs/GAME_DESIGN.md#성공), [D55](docs/ARCHITECTURE.md), [D67](docs/ARCHITECTURE.md).
 
 ---

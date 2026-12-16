@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "aipygame"
 dynamic = ["version"]
-description = "A top-down grid game where only an AI can move the character, built for learning Python."
+description = "A memory puzzle game where an AI writes the logic you ask for, built for learning Python."
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
@@ -34,4 +34,3 @@ known-first-party = ["aipygame", "practice"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]
-"notebooks/**" = ["S101"]  # notebooks teach with assert

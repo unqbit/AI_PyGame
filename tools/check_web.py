@@ -23,11 +23,11 @@ running line as a caption, Escape leaves it, and the wheel makes the memory bigg
 The mouse moves the memory exactly as far as it goes, at any size, also in full screen.
 The select screen is the game's screen without the chat: the same board with the numbers
 from 00, gray where no stage can start. ◀, ▶, a cell or a line of the list move the
-cursor, and only an open stage can be played; the others have a lock. 따라가기 brings
-back the size and the place there. 포기 asks before it leaves a stage. In a second tab
-without a key there is no way to write logic, 실행 on the empty logic plays nothing
-without a verdict, and nothing is sent to the AI. The chat stays there: trying to write
-says a key is needed and opens the login dialog.
+cursor, and only an open stage can be played; the others have a lock in
+the list. 따라가기 brings back the size and the place on every screen. 포기 asks before it
+leaves a stage. In a second tab without a key there is no way to write logic, 실행 on the
+empty logic plays nothing without a verdict, and nothing is sent to the AI. The chat stays
+there: trying to write says a key is needed and opens the login dialog.
 
 On a phone (390px, touch) the page is never wider than the screen. From the top come
 the memory, the caption (the running line), the player, the logic and the chat.
@@ -360,9 +360,21 @@ async def enter_stage(page, failures: list[str], where: str, cleared: bool = Fal
         right = ["cell choosable cleared", "cell choosable"] + [gray] * 6
     if kinds != right:
         failures.append(f"select cells have the wrong colors ({where}): {kinds}")
-    locked = await by_address(page, "c => c.querySelectorAll('.lock').length")
-    if locked != [0 if "readonly" not in kind else 1 for kind in right]:
-        failures.append(f"locks are not on the gray cells ({where}): {locked}")
+    # The locks are in the list, not on the board.
+    locked = await page.eval_on_selector_all(
+        "#logic button.line", "bs => bs.map(b => b.querySelectorAll('.lock').length)"
+    )
+    if locked != [int("readonly" in kind) for kind in right]:
+        failures.append(f"locks are not on the closed stages of the list ({where}): {locked}")
+    if await page.locator("#memory .lock").count():
+        failures.append(f"a lock is drawn on the board ({where})")
+    # Gray cells side by side have a line between them.
+    fill, stroke = await page.eval_on_selector(
+        "#memory .readonly .box",
+        "box => [getComputedStyle(box).fill, getComputedStyle(box).stroke]",
+    )
+    if fill == stroke:
+        failures.append(f"no line between gray cells ({where})")
     if await heads(page) != [*"01234567", "00"] or await page.locator("#memory .goal").count():
         failures.append(f"select board is not the game's memory ({where})")
     # The cursor starts on the last cleared stage, or the first one.
@@ -476,6 +488,23 @@ async def check_without_key(browser, url: str, failures: list[str]) -> None:
     await page.close()
 
 
+async def check_followed(page, failures: list[str], width: float, where: str) -> None:
+    """After 따라가기: the usual size, the cursor in sight, and the button gone."""
+    await page.wait_for_timeout(300)
+    if abs(float(await page.get_attribute("#memory", "width")) - width) > 0.5:
+        failures.append(f"따라가기 did not bring the size back ({where})")
+    view = await page.locator("#view").bounding_box()
+    cursor = await page.locator("#memory #cursor").bounding_box()
+    middle = cursor["x"] + cursor["width"] / 2, cursor["y"] + cursor["height"] / 2
+    if not (
+        view["x"] <= middle[0] <= view["x"] + view["width"]
+        and view["y"] <= middle[1] <= view["y"] + view["height"]
+    ):
+        failures.append(f"따라가기 did not bring the cursor in sight ({where})")
+    if await page.is_visible("#to-cursor"):
+        failures.append(f"따라가기 still shown after it was used ({where})")
+
+
 async def check_view(page, failures: list[str]) -> None:
     """Full screen and captions on a wide screen, after a run of the right logic."""
     await page.click("#back")
@@ -502,8 +531,11 @@ async def check_view(page, failures: list[str]) -> None:
     await page.wait_for_timeout(200)
     if float(await page.get_attribute("#memory", "width")) <= before:
         failures.append("the wheel did not make the memory bigger")
+    if not await page.is_visible("#to-cursor"):
+        failures.append("따라가기 not shown after only the size changed")
     await check_move(page, failures, "wide")
     await page.click("#to-cursor")
+    await check_followed(page, failures, before, "wide")
 
 
 async def drag(page, selector: str, dx: float, dy: float) -> None:
@@ -653,6 +685,7 @@ async def check_phone(browser, url: str, failures: list[str]) -> None:
 
     # Dragging the board stops following the cursor until 따라가기. A bigger board and the
     # place it is moved to stay when the memory's height changes.
+    usual = float(await page.get_attribute("#memory", "width"))
     await drag(page, "#view", 0, -60)
     if not await page.is_visible("#to-cursor"):
         failures.append("dragging the board did not stop following the cursor")
@@ -672,8 +705,7 @@ async def check_phone(browser, url: str, failures: list[str]) -> None:
         failures.append(f"the memory's height reset its size or place: {left} -> {moved}")
     await check_fingers(page, failures, "phone")
     await page.tap("#to-cursor")
-    if await page.is_visible("#to-cursor"):
-        failures.append("따라가기 did not follow the cursor again")
+    await check_followed(page, failures, usual, "phone")
 
     # Full screen: the memory and the caption. A finger moves a bigger board even when it
     # goes down fast; at the first size a quick swipe down leaves full screen.

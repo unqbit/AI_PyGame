@@ -1,16 +1,29 @@
 """One chat where the AI writes the logic of the memory game.
 
-It works like session.Session, but the AI's one tool writes the logic of the
-play instead of moving a character on the map.
+The session never talks to the network. It hands out request bodies and takes
+back responses, so the same code runs in tests and in the browser.
 """
 
+from dataclasses import dataclass
+
 from aipygame.memory_ai import TOOLS, run_memory_tool, system_prompt
-from aipygame.session import Step
 
 # Stop a runaway tool loop if the AI keeps calling tools.
 MAX_ROUNDS = 16
 # The longest reply the AI may write, the same on every map.
 REPLY_TOKENS = 1024
+
+
+@dataclass(frozen=True)
+class Step:
+    """What the game should do after a response.
+
+    say: lines to show in the chat log, as (speaker, text).
+    request: the next body to send, or None when the turn is over.
+    """
+
+    say: tuple[tuple[str, str], ...]
+    request: dict | None
 
 
 class MemorySession:
