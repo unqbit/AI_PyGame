@@ -138,6 +138,12 @@ rsync -a --delete --chmod=D755,F644 dist/ /var/www/aipygame/preview/
 .venv/bin/python tools/check_web.py https://161.33.157.173/preview/
 ```
 
+그 화면이 운영에 올라가면 미리보기를 지운다.
+
+```bash
+rm -r /var/www/aipygame/preview
+```
+
 ## nginx 설정
 
 개발 서버의 관리 계정. 작업 계정은 하지 않고, 바꿀 일이 생기면 바뀐 `deploy/*.conf`와 아래 명령을 정리해 요청한다. nginx 사이트는 `deploy/nginx-aipygame-public.conf` 하나다. 공개 사이트(80 → 443)로 `/var/www/aipygame/`을 내준다. 서버에 깔린 설정은 저장소의 파일과 같다 (2026-12-12). HTTPS 전에 SSH 터널로 보던 시험용 사이트(`127.0.0.1:8080`)는 관리 계정이 지웠다 (2026-12-13).

@@ -140,19 +140,10 @@ config = {
         #stage-name { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         body.selecting #back-select, body.selecting #stage-name { display: none; }
 
-        /* The select screen: the game's memory board, one cell a stage. The cursor's stage
-           shows where the caption goes in the game, like a logic line. */
-        #select { flex: 1; min-height: 0; overflow: auto; padding: 20px 24px; display: none; }
-        body.selecting #select { display: block; }
-        body.selecting #app { display: none; }
-        #select-card { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 14px 18px; }
-        #select-caption { margin: 0; display: flex; align-items: center; min-height: 44px; font: 600 15px/1.5 var(--mono); }
-        #stage-board { display: block; max-width: 100%; height: auto; }
+        /* The select screen is the game's screen without the chat. */
+        body.selecting #chat { display: none; }
         .board .choosable { cursor: pointer; }
         .board .cleared .value { fill: var(--accent); font-weight: 700; }
-        #select-bar { display: flex; align-items: center; gap: 14px; }
-        #enter { width: 56px; height: 56px; border-radius: 50%; padding: 0; display: grid; place-items: center; }
-        #enter svg { width: 24px; height: 24px; fill: #fff; }
 
         /* Wide screen: the memory and the chat in the middle, the logic on the right. */
         #app {
@@ -178,12 +169,12 @@ config = {
         #verdict.passed { display: flex; background: var(--accent); }
         #verdict.failed { display: flex; background: var(--wrong); }
         #frame { position: relative; }
-        /* The board scrolls inside the view when it is bigger. A mouse drags it; scroll bars stay hidden. */
-        #view { display: flex; overflow: auto; scrollbar-width: none; overscroll-behavior: contain; touch-action: pan-x pan-y; padding: 8px 0; }
-        #view::-webkit-scrollbar { display: none; }
-        #view.grab { cursor: grab; }
-        #view.dragging { cursor: grabbing; user-select: none; }
-        #memory { flex: none; display: block; }
+        /* The board moves inside the view: the mouse or a finger drags it anywhere. */
+        #view { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+        #view.dragging { cursor: grabbing; }
+        #memory { position: absolute; left: 0; top: 0; display: block; }
+        #memory.glide { transition: transform 0.2s ease-out; }
+        .board { overflow: visible; }
         .board text { font-family: var(--mono); }
         .board .head, .board .label { fill: var(--muted); font-size: 12px; }
         .board .label { font-family: system-ui, sans-serif; font-weight: 600; }
@@ -196,7 +187,7 @@ config = {
         .board .match .box { stroke: var(--accent); stroke-width: 3; }
         .board .miss .box, .board .stopped .box { fill: var(--wrong-soft); stroke: var(--wrong); stroke-width: 3; }
         .board .miss .value, .board .stopped .value { fill: var(--wrong); }
-        .board #cursor, .board .cursor-box { fill: none; stroke: var(--accent); stroke-width: 3; }
+        .board #cursor { fill: none; stroke: var(--accent); stroke-width: 3; }
         #to-cursor { position: absolute; right: 0; bottom: 8px; z-index: 2; font-size: 13px; padding: 6px 12px; box-shadow: 0 2px 8px rgb(0 0 0 / 0.12); }
         #caption, #full-bar, #screen-handle { display: none; }
 
@@ -219,16 +210,16 @@ config = {
            The running logic line is the caption; the bar shows over it while the mouse moves. */
         #screen.full { position: fixed; inset: 0; z-index: 100; background: var(--panel); padding: 0; display: flex; }
         #screen.full #topline { display: none; }
-        #screen.full #frame { flex: 1; min-height: 0; display: flex; }
-        #screen.full #view { flex: 1; padding: 0; }
-        #screen.full #memory { margin: auto; }
+        #screen.full #frame { flex: 1; min-width: 0; min-height: 0; display: flex; }
+        #screen.full #view { flex: 1; min-width: 0; }
         #screen.full #to-cursor { right: 16px; bottom: auto; top: 16px; }
-        #screen.full.captions #caption:not(:empty) {
+        #screen.full #caption:not(:empty) {
             display: block; position: absolute; left: 50%; bottom: 32px; transform: translateX(-50%); z-index: 3; margin: 0;
             max-width: 90%; padding: 6px 16px; border-radius: 6px; background: rgb(0 0 0 / 0.75); color: #fff;
             font: 600 20px/1.4 var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
         }
-        #screen.full.show-bar.captions #caption:not(:empty) { bottom: 124px; }
+        #screen.full.show-bar #caption:not(:empty) { bottom: 124px; }
+        #screen.full #caption:has(#caption-line:empty) { display: none !important; }
         #screen.full.show-bar #full-bar {
             display: grid; gap: 6px; position: absolute; left: 0; right: 0; bottom: 0; z-index: 3;
             padding: 12px 20px max(12px, env(safe-area-inset-bottom)); background: rgb(255 255 255 / 0.94); border-top: 1px solid var(--line);
@@ -242,8 +233,6 @@ config = {
         #full-run .pause, #full-run.playing .play { display: none; }
         #full-run.playing .pause { display: block; }
         #full-step { font-size: 14px; color: var(--muted); margin-right: auto; white-space: nowrap; }
-        #captions { width: auto !important; padding: 0 12px !important; height: 34px !important; font-size: 13px; color: var(--text); border: 1px solid var(--line) !important; border-radius: 6px; }
-        #captions[aria-pressed="true"] { background: var(--dark) !important; color: #fff; border-color: var(--dark) !important; }
         #full-seek { width: 100%; padding: 0; margin: 0; accent-color: var(--accent); border: 0; }
         body.in-full { overflow: hidden; }
 
@@ -299,11 +288,6 @@ config = {
             body.selecting #brand { padding-left: 8px; }
             #back-select { min-height: 44px; border: 0; padding: 0 10px; flex: none; }
             #stage-name { min-width: 0; }
-            #select { padding: 12px; }
-            #select-card { align-items: stretch; }
-            #select-caption { order: 2; padding: 4px 2px 8px; border-bottom: 1px solid var(--line); font: 700 16px/1.5 var(--mono); }
-            #stage-board { order: 1; width: 100%; }
-            #select-bar { order: 3; justify-content: center; }
             /* Memory, logic and chat are stacked and never cover each other. Opening the chat first
                folds the logic down to the caption line, then makes the memory smaller, never hidden.
                A very short screen (a phone held sideways) scrolls as a last resort. */
@@ -312,8 +296,7 @@ config = {
             #play { display: contents; }
             #screen { order: 1; padding: 0; background: var(--panel); border-top: 1px solid var(--line); }
             #topline { display: none; }
-            #view { height: var(--screen-height, 200px); padding: 0; }
-            #memory { margin: auto; }
+            #view { height: var(--screen-height, 200px); }
             #to-cursor { right: 8px; bottom: 8px; }
             #screen-handle { display: grid; place-items: center; height: 18px; touch-action: none; cursor: ns-resize; border-top: 1px solid var(--line); }
             #screen-handle::before, #chat-handle::before { content: ""; width: 40px; height: 4px; border-radius: 2px; background: var(--line); }
@@ -368,11 +351,10 @@ config = {
             #app.typing #screen-handle, #app.typing #player, #app.typing #chat-handle { display: none; }
             #app.typing #recent:not(.fresh) { display: none; }
 
-            #screen.full:not(.captions) #caption { display: none; }
             #screen.full #view { height: auto; }
             #screen.full #screen-handle { display: none; }
-            #screen.full.captions #caption:not(:empty) { display: flex; flex-direction: column; align-items: center; gap: 0; border: 0; min-height: 0; font-size: 17px; white-space: normal; }
-            #screen.full.show-bar.captions #caption:not(:empty) { bottom: 136px; }
+            #screen.full #caption:not(:empty) { display: flex; flex-direction: column; align-items: center; gap: 0; border: 0; min-height: 0; font-size: 17px; white-space: normal; }
+            #screen.full.show-bar #caption:not(:empty) { bottom: 136px; }
         }
     </style>
 </head>
@@ -389,20 +371,10 @@ config = {
     </header>
     <canvas class="emscripten" id="canvas" width="1px" height="1px" tabindex=1></canvas>
 
-    <main id="select" aria-label="스테이지 고르기">
-        <section id="select-card" class="card">
-            <p id="select-caption"><b id="select-line"></b></p>
-            <svg id="stage-board" class="board" role="img" aria-label="스테이지 판. 칸을 눌러 고르고 재생을 눌러 들어가요"></svg>
-            <div id="select-bar">
-                <button type="button" id="enter" disabled aria-label="들어가기"><svg viewBox="0 0 24 24"><path d="M7 5v14l12-7z"/></svg></button>
-            </div>
-        </section>
-    </main>
-
     <main id="app">
 
         <section id="play" class="card" aria-label="메모리">
-            <div id="screen" class="captions">
+            <div id="screen">
                 <div id="topline">
                     <span id="step" class="pill"></span>
                     <p id="where"></p>
@@ -422,7 +394,6 @@ config = {
                         <button type="button" id="full-run" aria-label="실행"><svg class="play" viewBox="0 0 24 24"><path d="M7 5v14l12-7z"/></svg><svg class="pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button>
                         <button type="button" id="full-forward" aria-label="한 스텝 앞으로"><svg viewBox="0 0 24 24"><path d="M7 5v14l11-7z"/></svg></button>
                         <span id="full-step"></span>
-                        <button type="button" id="captions" aria-pressed="true">자막</button>
                         <button type="button" id="exit" aria-label="전체 화면 나가기"><svg viewBox="0 0 24 24"><path d="M10 4v6H4V8h4V4zM14 4h2v4h4v2h-6zM4 14h6v6H8v-4H4zM14 14h6v2h-4v4h-2z"/></svg></button>
                     </div>
                 </div>
@@ -445,7 +416,7 @@ config = {
         </section>
 
         <section id="logic-card" class="card" aria-label="로직">
-            <div class="head"><h2>로직</h2><span class="note">AI가 적음 · 줄을 누르면 그 줄 직전으로</span></div>
+            <div class="head"><h2 id="logic-title">로직</h2><span id="logic-note" class="note">AI가 적음 · 줄을 누르면 그 줄 직전으로</span></div>
             <p id="no-logic" class="note">아직 로직이 없어요.</p>
             <ol id="logic"></ol>
             <p id="notice" aria-live="polite"></p>

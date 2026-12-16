@@ -19,9 +19,12 @@ cell goes to the AI, which says why. The AI then writes the right logic and at 4
 says 성공. 처음, ◀, ▶, the progress bar and a line click move the playback. The
 fourth message is refused, and 다시 하기 brings back the first memory, an empty logic,
 the manual and every message. After the right run, full screen shows the memory with the
-running line as a caption that can be turned off, Escape leaves it, and the wheel makes
-the memory bigger. In a second tab without a key there is no way to write logic, 실행 on
-the empty logic plays nothing without a verdict, and nothing is sent to the AI. The
+running line as a caption, Escape leaves it, and the wheel makes the memory bigger.
+The mouse moves the memory exactly as far as it goes, at any size, also in full screen.
+The select screen is the game's screen without the chat: the same board with the numbers
+from 00, gray where no stage can start. In a second tab without a key there is no way
+to write logic, 실행 on the empty logic plays nothing without a verdict, and
+nothing is sent to the AI. The
 chat stays there: trying to write says a key is needed and opens the login dialog.
 
 On a phone (390px, touch) the page is never wider than the screen. From the top come
@@ -32,7 +35,7 @@ chat opens by a tap, follows the finger and stays where it is let go; pulled all
 way it folds the logic to the caption and makes the memory smaller without covering
 it. Dragging the board stops following the cursor until 따라가기, and the board's size
 and place stay when the memory's handle makes it smaller.
-Full screen shows the memory with a caption that can be turned off.
+Real touches make the memory bigger and move it, on the small screen and in full screen.
 
 The API key must appear nowhere except the Authorization header sent to the provider.
 
@@ -144,33 +147,111 @@ async def logic_shown(page) -> list[str]:
     return await page.eval_on_selector_all("#logic button.line", "bs => bs.map(b => b.textContent)")
 
 
+async def board_place(page) -> tuple[float, float]:
+    """Where the board's top left corner is, seen from its view."""
+    board = await page.locator("#memory").bounding_box()
+    view = await page.locator("#view").bounding_box()
+    return board["x"] - view["x"], board["y"] - view["y"]
+
+
+async def check_move(page, failures: list[str], where: str) -> None:
+    """The board follows the mouse exactly, at its first size and made bigger."""
+    for size in ["first size", "bigger"]:
+        if size == "bigger":
+            box = await page.locator("#view").bounding_box()
+            await page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+            for _ in range(4):
+                await page.mouse.wheel(0, -300)
+            await page.wait_for_timeout(200)
+        for dx, dy in [(-50, -25), (70, 35)]:
+            x, y = await board_place(page)
+            await drag(page, "#view", dx, dy)
+            now = await board_place(page)
+            if abs(now[0] - x - dx) > 1 or abs(now[1] - y - dy) > 1:
+                failures.append(f"{size} board did not move by {dx},{dy} ({where}): {x},{y} {now}")
+
+
+async def finger(page, moves: list[tuple[float, float]], wait: int = 0) -> None:
+    """One real finger: touch the first point, go through the rest, let go."""
+    touch = await page.context.new_cdp_session(page)
+    for index, (x, y) in enumerate(moves):
+        kind = "touchMove" if index else "touchStart"
+        await touch.send(
+            "Input.dispatchTouchEvent", {"type": kind, "touchPoints": [{"x": x, "y": y}]}
+        )
+        await page.wait_for_timeout(wait)
+    await touch.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    await page.wait_for_timeout(150)
+
+
+async def pinch(page, x: float, y: float, start: float, end: float) -> None:
+    """Two real fingers around (x, y), from `start` to `end` px away from it."""
+    touch = await page.context.new_cdp_session(page)
+    for index in range(6):
+        far = start + (end - start) * index / 5
+        points = [{"x": x - far, "y": y, "id": 0}, {"x": x + far, "y": y, "id": 1}]
+        kind = "touchMove" if index else "touchStart"
+        await touch.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": points})
+    await touch.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    await page.wait_for_timeout(150)
+
+
+async def check_fingers(page, failures: list[str], where: str) -> None:
+    """Two fingers make the board bigger, then one finger moves it both ways."""
+    box = await page.locator("#view").bounding_box()
+    x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    before = float(await page.get_attribute("#memory", "width"))
+    await pinch(page, x, y, 40, 90)
+    if float(await page.get_attribute("#memory", "width")) <= before * 1.5:
+        failures.append(f"two fingers did not make the memory bigger ({where})")
+    for dx, dy in [(-60, -40), (90, 50)]:
+        old = await board_place(page)
+        await finger(page, [(x + dx * n / 5, y + dy * n / 5) for n in range(6)], 10)
+        now = await board_place(page)
+        if abs(now[0] - old[0] - dx) > 1 or abs(now[1] - old[1] - dy) > 1:
+            failures.append(f"a finger did not move the memory by {dx},{dy} ({where}): {old} {now}")
+
+
 async def enter_stage(page, failures: list[str], where: str, cleared: bool = False) -> None:
     """From the select screen, go into the stage under the cursor (01)."""
-    await page.wait_for_selector("#select #stage-board .cursor-box", timeout=30_000)
-    if await page.is_visible("#app"):
-        failures.append(f"game shown before a stage was chosen ({where})")
+    await page.wait_for_selector("body.selecting #memory #cursor", timeout=30_000)
     # The top bar shows the game's name alone.
     if not await page.is_visible("#brand") or await page.is_visible("#back-select, #stage-name"):
         failures.append(f"select top bar is not the game's name alone ({where})")
-    # The game's memory cells: 00 empty, stage 01 in cell 01 with its number only.
-    cells = await page.eval_on_selector_all(
-        "#stage-board g.cell", "cs => cs.map(c => c.getAttribute('class') + ':' + c.textContent)"
-    )
-    first = "cell cleared choosable:01" if cleared else "cell choosable:01"
-    if cells[:2] != ["cell:", first] or len(cells) % 8:
-        failures.append(f"select board wrong ({where}): {cells}")
-    if "복사하기" in await page.text_content("#stage-board"):
-        failures.append(f"a stage title is in a cell ({where})")
-    cursor = await page.locator("#stage-board .cursor-box").bounding_box()
-    one = await page.locator("#stage-board g.cell >> nth=1").bounding_box()
+    # The game's screen without the chat: the same board, player and list.
+    for part in ["#memory", "#player", "#run", "#full", "#logic-card"]:
+        if not await page.is_visible(part):
+            failures.append(f"{part} not on the select screen ({where})")
+    if await page.is_visible("#chat"):
+        failures.append(f"chat shown on the select screen ({where})")
+    # Every cell shows its number from 00. Only the stage that can start is not gray.
+    values, kinds = await cell_values(page), await cell_kinds(page)
+    if values != [f"{n:02d}" for n in range(8)]:
+        failures.append(f"cells on the select board should be 00 to 07 ({where}): {values}")
+    first = "cell cleared choosable" if cleared else "cell choosable"
+    if kinds != ["cell readonly", first] + ["cell readonly"] * 6:
+        failures.append(f"select cells without a stage are not gray ({where}): {kinds}")
+    if await heads(page) != [*"01234567", "00"] or await page.locator("#memory .goal").count():
+        failures.append(f"select board is not the game's memory ({where})")
+    cursor = await page.locator("#memory #cursor").bounding_box()
+    one = await page.locator("#memory g.cell >> nth=1").bounding_box()
     if abs(cursor["x"] + cursor["width"] / 2 - (one["x"] + one["width"] / 2)) > 1:
         failures.append(f"select cursor is not on stage 01 ({where})")
-    if await page.inner_text("#select-line") != "01 복사하기":
-        failures.append(f"select caption wrong ({where})")
-    await page.click("#enter")
-    await page.wait_for_selector("#app", state="visible")
-    if await page.is_visible("#select"):
-        failures.append(f"select screen still shown in the stage ({where})")
+    # A gray cell cannot be chosen; the caption is the chosen stage, like a logic line.
+    await page.click("#memory g.cell >> nth=2")
+    await page.click("#memory g.cell >> nth=1")
+    caption = await page.text_content("#where"), await page.text_content("#caption-line")
+    if caption != ("01 복사하기", "01 복사하기"):
+        failures.append(f"select caption wrong ({where}): {caption}")
+    if await page.inner_text("#count") != "스테이지 1 / 1":
+        failures.append(f"select count wrong ({where}): {await page.inner_text('#count')!r}")
+    if await page.evaluate("document.documentElement.scrollWidth > innerWidth"):
+        failures.append(f"select screen wider than the page ({where})")
+    await check_move(page, failures, f"select, {where}")
+    await page.click("#to-cursor")
+    await page.click("#run")
+    await page.wait_for_selector("body:not(.selecting) #chat", timeout=10_000)
+    await page.wait_for_selector("#memory g.goal", timeout=10_000)
     if await page.inner_text("#stage-name") != "01 복사하기" or not await page.is_visible(
         "#back-select"
     ):
@@ -214,6 +295,7 @@ async def check_without_key(browser, url: str, failures: list[str]) -> None:
     if await page.is_visible("#to-cursor"):
         failures.append("따라가기 shown at the start")
     width = await page.get_attribute("#memory", "width")
+    start = await board_place(page)
     box = await page.locator("#view").bounding_box()
     await page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
     await page.mouse.wheel(0, -300)
@@ -222,10 +304,8 @@ async def check_without_key(browser, url: str, failures: list[str]) -> None:
         failures.append("따라가기 not shown after the wheel moved the view")
     else:
         await page.click("#to-cursor")
-        view = await page.evaluate(
-            "(v => [v.scrollLeft, v.scrollTop])(document.querySelector('#view'))"
-        )
-        if await page.get_attribute("#memory", "width") != width or view != [0, 0]:
+        view = await board_place(page)
+        if await page.get_attribute("#memory", "width") != width or view != start:
             failures.append(f"따라가기 without a cursor did not go back to the start: {view}")
         if await page.is_visible("#to-cursor"):
             failures.append("따라가기 still shown at the start")
@@ -242,8 +322,6 @@ async def check_without_key(browser, url: str, failures: list[str]) -> None:
 
 async def check_view(page, failures: list[str]) -> None:
     """Full screen and captions on a wide screen, after a run of the right logic."""
-    if await page.locator("#view.grab").count():
-        failures.append("a board that fits can be dragged")
     await page.click("#back")
     await wait_where(page, "스텝 3 / 4")
     await page.click("#full")
@@ -254,10 +332,9 @@ async def check_view(page, failures: list[str]) -> None:
     caption = await page.inner_text("#caption")
     if caption != "3 이동 01" or not await page.is_visible("#caption"):
         failures.append(f"caption not shown: {caption!r}")
-    await page.click("#captions")
-    if await page.is_visible("#caption"):
-        failures.append("caption still shown after turning captions off")
-    await page.click("#captions")
+    if await page.locator("#captions").count():
+        failures.append("there is still a button for captions")
+    await check_move(page, failures, "wide full screen")
     await page.keyboard.press("Escape")
     if await page.locator("#screen.full").count():
         failures.append("Escape did not leave full screen")
@@ -269,6 +346,8 @@ async def check_view(page, failures: list[str]) -> None:
     await page.wait_for_timeout(200)
     if float(await page.get_attribute("#memory", "width")) <= before:
         failures.append("the wheel did not make the memory bigger")
+    await check_move(page, failures, "wide")
+    await page.click("#to-cursor")
 
 
 async def drag(page, selector: str, dx: float, dy: float) -> None:
@@ -323,11 +402,6 @@ async def check_phone(browser, url: str, failures: list[str]) -> None:
     await page.fill("#key", FAKE_KEY)
     await page.click("#start")
     await enter_stage(page, failures, "phone")
-    if (
-        await page.evaluate("document.querySelector('#stage-board').getBoundingClientRect().right")
-        > 390
-    ):
-        failures.append("select board wider than the phone")
     await page.wait_for_selector(".msg.hint", state="attached", timeout=30_000)
     if await page.is_visible("#brand") or not await page.is_visible("#chat-head #retry"):
         failures.append("phone top bar or chat head wrong")
@@ -418,29 +492,38 @@ async def check_phone(browser, url: str, failures: list[str]) -> None:
     await page.mouse.wheel(0, -300)
     await page.wait_for_timeout(200)
     width = await page.get_attribute("#memory", "width")
-    left = await page.evaluate("document.querySelector('#view').scrollLeft")
+    left = (await board_place(page))[0]
     before = box["height"]
     await drag(page, "#screen-handle", 0, -100)
     after = (await page.locator("#view").bounding_box())["height"]
     if after >= before:
         failures.append(f"dragging the handle up did not make the memory smaller: {before} {after}")
-    moved = await page.evaluate("document.querySelector('#view').scrollLeft")
+    moved = (await board_place(page))[0]
     if await page.get_attribute("#memory", "width") != width or abs(moved - left) > 1:
         failures.append(f"the memory's height reset its size or place: {left} -> {moved}")
+    await check_fingers(page, failures, "phone")
     await page.tap("#to-cursor")
     if await page.is_visible("#to-cursor"):
         failures.append("따라가기 did not follow the cursor again")
 
-    # Full screen: the memory and the caption, which can be turned off.
+    # Full screen: the memory and the caption. A finger moves a bigger board even when it
+    # goes down fast; at the first size a quick swipe down leaves full screen.
     await page.tap("#full")
     if not await page.locator("#screen.full").count() or not await page.is_visible("#caption"):
         failures.append("phone full screen without the caption")
-    await page.tap("#captions")
-    if await page.is_visible("#caption"):
-        failures.append("phone caption still shown after turning captions off")
+    await check_fingers(page, failures, "phone full screen")
+    await finger(page, [(195, 300), (195, 360), (195, 450)])
+    if not await page.locator("#screen.full").count():
+        failures.append("moving a bigger board down left full screen")
+    if not await page.is_visible("#exit"):
+        await page.touchscreen.tap(195, 300)
     await page.tap("#exit")
     if await page.locator("#screen.full").count():
         failures.append("exit button did not leave full screen")
+    await page.tap("#full")
+    await finger(page, [(195, 300), (195, 360), (195, 450)])
+    if await page.locator("#screen.full").count():
+        failures.append("a quick swipe down did not leave full screen")
     await page.close()
 
 
@@ -674,7 +757,7 @@ async def main(url: str, shot: str | None) -> int:
             failures.append(f"chat head wrong: {await page.inner_text('#chat-head')!r}")
         # 뒤로 gives the stage up and goes back to the select screen; ▶ starts it again.
         await page.click("#back-select")
-        if not await page.is_visible("#select") or await page.is_visible("#app"):
+        if not await page.locator("body.selecting").count() or await page.is_visible("#chat"):
             failures.append("뒤로 did not go back to the select screen")
         await enter_stage(page, failures, "again", cleared=True)
 
