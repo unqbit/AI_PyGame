@@ -291,6 +291,8 @@ function choose(index) {
 function showSelect(on) {
   document.body.classList.toggle("selecting", on);
   if (on) chosen = null;
+  // The two screens have boards of different heights, so a dragged height stays on its own.
+  screenHeight = null;
   leaveFull();
   resetView();
   if (latest) renderPractice(latest);
@@ -853,7 +855,10 @@ sizeTogether.observe($("app"));
 let sheetDrag = null;
 function startSheetDrag(event) {
   if (event.target.closest("button")) return;
-  sheetDrag = { y: event.clientY, height: $("chat").offsetHeight, moved: false };
+  const height = $("chat").offsetHeight;
+  sheetDrag = { y: event.clientY, height, moved: false };
+  // Keep this height while the messages appear; without it the chat jumps to its full height.
+  $("chat").style.height = `${height}px`;
   $("chat").classList.add("dragging");
   event.currentTarget.setPointerCapture(event.pointerId);
 }

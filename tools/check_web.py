@@ -227,9 +227,10 @@ async def check_page_still(page, failures: list[str], where: str) -> None:
     for part in ["#top", "#caption", "#player", "#logic-card", "#chat-head", "#recent", "#message"]:
         if not await page.is_visible(part):
             continue
-        box = await page.locator(part).bounding_box()
-        x, y = box["x"] + box["width"] * 0.4, box["y"] + box["height"] / 2
-        for way in [1, -1]:
+        # Up, then down: the chat follows its head, so it ends folded again.
+        for way in [-1, 1]:
+            box = await page.locator(part).bounding_box()
+            x, y = box["x"] + box["width"] * 0.4, box["y"] + box["height"] / 2
             await page.evaluate("window.taken = 0")
             await finger(page, [(x, y + way * 12 * n) for n in range(8)], 10)
             if await page.evaluate("window.taken"):
@@ -251,6 +252,32 @@ async def check_list_scrolls(page, failures: list[str]) -> None:
         if style != "none":
             failures.append(f"the end of {part} lets the page move: {style}")
     await page.evaluate("document.querySelector('#logic').style.paddingBottom = ''")
+
+
+async def check_chat_drag(page, failures: list[str]) -> None:
+    """A real finger drags the folded chat up and down again; it follows all the way."""
+    touch = await page.context.new_cdp_session(page)
+
+    async def send(kind: str, *points: dict) -> None:
+        await touch.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [*points]})
+        await page.wait_for_timeout(50)
+
+    folded = (await page.locator("#chat").bounding_box())["height"]
+    for grip in ["#chat-handle", "#chat-head"]:
+        box = await page.locator(grip).bounding_box()
+        x, y = box["x"] + box["width"] * 0.3, box["y"] + box["height"] / 2
+        await send("touchStart", {"x": x, "y": y})
+        for pulled in [20, 60, 120, 180, 90, 40]:
+            await send("touchMove", {"x": x, "y": y - pulled})
+            height = (await page.locator("#chat").bounding_box())["height"]
+            if abs(height - folded - pulled) > 2:
+                failures.append(
+                    f"{grip} pulled {pulled}px made the chat {height - folded}px taller"
+                )
+        await send("touchMove", {"x": x, "y": y})
+        await send("touchEnd")
+        if await page.get_attribute("#chat", "data-sheet") != "line":
+            failures.append(f"{grip} pulled back down did not fold the chat")
 
 
 async def check_home_screen(page, failures: list[str]) -> None:
@@ -535,9 +562,15 @@ async def check_phone(browser, url: str, failures: list[str]) -> None:
     await check_page_still(page, failures, "select screen")
     await check_list_scrolls(page, failures)
     await page.evaluate("document.activeElement.blur()")
+    # The height dragged on the select screen stays there.
+    await drag(page, "#screen-handle", 0, 150)
+    tall = (await page.locator("#view").bounding_box())["height"]
     await enter_stage(page, failures, "phone")
+    if (await page.locator("#view").bounding_box())["height"] >= tall:
+        failures.append("the select screen's memory height went along into the stage")
     await check_page_still(page, failures, "stage")
     await page.evaluate("document.activeElement.blur()")
+    await check_chat_drag(page, failures)
     await page.wait_for_selector(".msg.hint", state="attached", timeout=30_000)
     if await page.is_visible("#brand") or not await page.is_visible("#chat-head #retry"):
         failures.append("phone top bar or chat head wrong")
