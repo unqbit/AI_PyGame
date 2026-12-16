@@ -44,10 +44,11 @@ def play_to_the_end(practice):
 def test_the_board_starts_with_the_first_test_and_no_logic():
     _, panel = board([])
     state = panel.shown
-    assert state["stages"] == [
-        {"number": "01", "title": "복사하기", "open": True, "cleared": False}
-    ]
-    assert state["title"] == "01 복사하기"
+    stages = state["stages"]
+    assert stages[0] == {"number": "00", "title": "복사하기", "open": True, "cleared": False}
+    assert [stage["open"] for stage in stages[1:]] == [False] * 7
+    assert state["lastCleared"] is None
+    assert state["title"] == "00 복사하기"
     assert state["cells"] == [3, 0, 0, 0, 0, 0, 0, 0]
     assert state["readonly"] == [0] and state["answers"] == [1] and state["goal"] == [3]
     assert state["logic"] == [] and state["total"] == 0 and state["verdict"] is None
@@ -129,7 +130,7 @@ def test_retry_brings_back_the_first_memory_and_empty_logic():
 
 def test_clearing_a_stage_opens_the_next(monkeypatch):
     first = practice_module.MAPS[0]
-    maps = [first, {**first, "stage": 2}]
+    maps = [first, {**first, "stage": 1}]
     monkeypatch.setattr(practice_module, "MAPS", maps)
     monkeypatch.setattr(memory_rules, "MAPS", maps)
     practice, panel = board(SOLUTION, {"do": "stage", "index": 1})
@@ -142,7 +143,23 @@ def test_clearing_a_stage_opens_the_next(monkeypatch):
     assert stages[0]["cleared"] and stages[1]["open"] and not stages[1]["cleared"]
     panel.commands.append({"do": "stage", "index": 1})
     practice.update()
-    assert practice.index == 1 and panel.shown["title"] == "02 복사하기"
+    assert practice.index == 1 and panel.shown["title"] == "01 복사하기"
+
+
+def test_a_map_that_needs_a_missing_feature_stays_locked():
+    practice, _ = board([])
+    practice.cleared = [0, 1, 2, 3]
+    assert [practice.is_open(index) for index in range(8)] == [True] * 4 + [False] * 4
+
+
+def test_the_last_cleared_map_is_the_latest_one():
+    practice, panel = board(SOLUTION, {"do": "seek", "to": 4})
+    assert panel.shown["lastCleared"] == 0
+    practice.index = 1
+    practice.remember_cleared()
+    practice.index = 0
+    practice.remember_cleared()
+    assert practice.cleared == [1, 0]
 
 
 def test_replay_plays_the_run_from_the_first_step():

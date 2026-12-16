@@ -118,7 +118,7 @@ D53~D59를 코드로 옮기며 결정에 적히지 않은 곳을 아래처럼 �
 - 틀렸을 때 부르는 말은 `일치하지 않아요`로 정했다([D67](docs/ARCHITECTURE.md)).
 - **지금 코드(임시)**: 2는 건너뛰어 끝에 닿아도 판정한다. 3은 목록 꼴을 두고 첫 테스트만 재생하고 판정한다. 4의 정보 창은 아직 없다.
 
-- **영향**: `web/template.html`, `web/src/bridge.js`, `game/practice.py`, `game/aipygame/memory_rules.py`, `game/aipygame/maps/01.json`, `tools/check_web.py`, [게임 설계](docs/GAME_DESIGN.md), [PLAY](docs/PLAY.md).
+- **영향**: `web/template.html`, `web/src/bridge.js`, `game/practice.py`, `game/aipygame/memory_rules.py`, `game/aipygame/maps/*.json`, `tools/check_web.py`, [게임 설계](docs/GAME_DESIGN.md), [PLAY](docs/PLAY.md).
 
 ---
 
@@ -178,3 +178,23 @@ D53~D59를 코드로 옮기며 결정에 적히지 않은 곳을 아래처럼 �
 지금 `다시 하기`는 몇 번이든 된다([D57](docs/ARCHITECTURE.md)). 사용자가 나중에 다시 정하기로 했다(2026-12-15).
 
 - **영향**: `game/practice.py`, `game/aipygame/memory_rules.py`, 맵 파일의 `limits`, [게임 설계의 다시 하기](docs/GAME_DESIGN.md#다시-하기).
+
+---
+
+## Q44. "스테이지" 대신 무엇이라 부르는가
+
+화면에는 "스테이지"가 선택 화면의 목록 제목, 재생 막대의 `스테이지 1 / 8`, 설명서의 첫 줄에 나온다. 파일과 코드는 "맵"이다.
+
+- **후보**: 맵(파일과 코드의 말과 같아져 말이 하나로 준다), 퍼즐(푸는 게임이라는 것이 바로 읽힌다), 레벨(짧고 게임에서 흔하지만 어려운 차례라는 뜻이 붙는다).
+- **영향**: `web/src/bridge.js`, `game/aipygame/memory_ai.py`, `game/practice.py`, [PLAY](docs/PLAY.md), [게임 설계](docs/GAME_DESIGN.md).
+
+---
+
+## Q45. 선택 화면의 수는 무엇을 세는가
+
+선택 화면의 재생 막대는 지금 `스테이지 1 / 8`처럼 고른 차례와 전체 수를 보인다.
+
+- **고를 것**
+  - **연 수 / 전체 수**: 얼마나 왔는지 보인다. 고른 것은 커서와 자막이 이미 보인다. 커서를 옮겨도 수가 그대로다.
+  - **고른 차례 / 전체 수**: 게임의 `스텝 n / N`과 뜻이 같고 진행 막대와 맞는다. 번호가 00부터라 `00`에서 `1 / 8`이 보여 헷갈린다.
+- **영향**: `web/src/bridge.js`, `tools/check_web.py`.

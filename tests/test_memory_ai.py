@@ -26,7 +26,7 @@ def test_the_ai_has_one_tool_that_writes_the_logic():
 
 def test_the_manual_lists_features_tips_and_limits():
     text = manual(COPY)
-    assert text.startswith("스테이지 1 · 복사하기\n\n쓸 수 있는 기능")
+    assert text.startswith("스테이지 00 · 복사하기\n\n쓸 수 있는 기능")
     assert "00에 있는 값을" not in text
     assert "- 커서 주소 (1스텝)" in text and "- 쓰기 (1스텝)" in text
     assert "새 기능 팁\n- 커서: 커서를 그 주소 칸에 불러요. 예: 커서 00" in text

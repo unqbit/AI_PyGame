@@ -26,7 +26,7 @@ def limits_text(the_map: dict) -> str:
 def manual(the_map: dict) -> str:
     """The manual: the map, the features it can use, and the tips for new ones."""
     lines = [
-        f"스테이지 {the_map['stage']} · {the_map['title']}",
+        f"스테이지 {hex_address(the_map['stage'])} · {the_map['title']}",
         "",
         "쓸 수 있는 기능 (로직 한 줄에 하나)",
     ]

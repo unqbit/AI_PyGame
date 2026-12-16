@@ -213,29 +213,26 @@ function drawMemory(state) {
 
 // ---- The select screen ----
 // The game's own screen without the chat: the same board, cursor, caption, player and
-// list, drawn from the stages instead of a run. Stage n is in cell n and every cell shows
-// its number. A number without a stage, or a stage not yet open, is gray like a read-only
-// cell. Nothing can be changed here: a cell, a line or the player only moves the cursor,
-// and ▶ goes into the stage under it.
+// list, drawn from the stages instead of a run. The first stage is in cell 00 and every
+// cell shows its number. A number without a stage, or a stage that cannot start, is gray
+// like a read-only cell. Nothing can be changed here: a cell, a line or the player only
+// moves the cursor, and ▶ goes into the stage under it when that stage is open.
 
 const STAGE_ROW = 8; // the board has whole rows of this many cells
-let chosen = null; // the index of the stage the cursor is on
+let chosen = null; // the stage the cursor is on; null puts it on the last cleared one
 
 const selecting = () => document.body.classList.contains("selecting");
 
 // The select screen in the shape of a game state, so the same code draws both.
 function selectState(state) {
   const stages = state.stages;
-  if (chosen === null || !stages[chosen].open) {
-    const next = stages.findIndex((stage) => stage.open && !stage.cleared);
-    chosen = next >= 0 ? next : 0;
-  }
-  const count = Math.ceil((stages.length + 1) / STAGE_ROW) * STAGE_ROW;
+  if (chosen === null) chosen = state.lastCleared ?? 0;
+  const count = Math.ceil(stages.length / STAGE_ROW) * STAGE_ROW;
   const cells = [];
   const gray = [];
   for (let address = 0; address < count; address++) {
-    const stage = stages[address - 1];
-    cells.push(String(address).padStart(2, "0"));
+    const stage = stages[address];
+    cells.push(hex(address));
     if (!stage || !stage.open) gray.push(address);
   }
   const logic = stages.map((stage) => {
@@ -250,7 +247,7 @@ function selectState(state) {
     readonly: gray,
     answers: [],
     goal: [],
-    cursor: chosen + 1,
+    cursor: chosen,
     held: null,
     logic,
     line: chosen,
@@ -264,27 +261,25 @@ function selectState(state) {
   };
 }
 
-// Open stages can be clicked, and cleared ones have a green number.
+// Cells with a stage can be clicked, and cleared ones have a green number.
 function markStages(stages) {
   const cells = $("memory").querySelectorAll("g[data-address]");
   stages.forEach((stage, index) => {
-    const cell = cells[index + 1];
-    cell.classList.toggle("cleared", stage.cleared);
-    if (!stage.open) return;
-    cell.classList.add("choosable");
-    cell.onclick = () => choose(index);
+    cells[index].classList.add("choosable");
+    cells[index].classList.toggle("cleared", stage.cleared);
+    cells[index].onclick = () => choose(index);
   });
 }
 
-// Move the cursor to a stage. A stage that is not open cannot be chosen.
+// Move the cursor to a stage. The ends of the board stop it.
 function choose(index) {
-  const stage = latest.stages[index];
-  if (stage && stage.open) chosen = index;
+  chosen = clamp(index, 0, latest.stages.length - 1);
   renderPractice(latest);
 }
 
 function showSelect(on) {
   document.body.classList.toggle("selecting", on);
+  if (on) chosen = null;
   leaveFull();
   resetView();
   if (latest) renderPractice(latest);
@@ -293,6 +288,7 @@ function showSelect(on) {
 
 // ▶ starts the stage from the beginning. 뒤로 gives the stage up and goes back here.
 function enterStage() {
+  if (!latest.stages[chosen].open) return;
   command({ do: "stage", index: chosen });
   showSelect(false);
 }
@@ -317,7 +313,7 @@ function drawLine(line, index, state) {
   else if (line.from === line.to) range.textContent = `스텝 ${line.from}`;
   else range.textContent = `스텝 ${line.from}~${line.to}`;
   button.append(number, line.text, range);
-  button.disabled = line.note === "잠김";
+  button.classList.toggle("locked", line.note === "잠김");
   button.onclick = () => (selecting() ? choose(index) : command({ do: "line", index }));
   if (index === state.line) item.classList.add(state.error ? "stopped" : "current");
   item.append(button);
@@ -365,7 +361,9 @@ function renderPractice(sent) {
   $("notice").textContent = state.message;
   $("run").hidden = state.playing;
   $("stop").hidden = !state.playing;
-  $("run").disabled = false;
+  const canRun = !selecting() || state.stages[chosen].open;
+  $("run").disabled = !canRun;
+  $("full-run").disabled = !canRun;
   $("retry").disabled = false;
   drawVerdict(state);
   drawCaption(state);

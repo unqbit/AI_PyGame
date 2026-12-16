@@ -22,7 +22,8 @@ the manual and every message. After the right run, full screen shows the memory 
 running line as a caption, Escape leaves it, and the wheel makes the memory bigger.
 The mouse moves the memory exactly as far as it goes, at any size, also in full screen.
 The select screen is the game's screen without the chat: the same board with the numbers
-from 00, gray where no stage can start. In a second tab without a key there is no way
+from 00, gray where no stage can start. ◀, ▶, a cell or a line of the list move the
+cursor, and only an open stage can be played. In a second tab without a key there is no way
 to write logic, 실행 on the empty logic plays nothing without a verdict, and
 nothing is sent to the AI. The
 chat stays there: trying to write says a key is needed and opens the login dialog.
@@ -212,8 +213,26 @@ async def check_fingers(page, failures: list[str], where: str) -> None:
             failures.append(f"a finger did not move the memory by {dx},{dy} ({where}): {old} {now}")
 
 
+async def check_chosen(
+    page, failures: list[str], index: int, caption: str, can_play: bool, where: str
+) -> None:
+    """The select cursor, the caption, the list and the play button agree on one stage."""
+    cursor = await page.locator("#memory #cursor").bounding_box()
+    cell = await page.locator(f"#memory g.cell >> nth={index}").bounding_box()
+    if abs(cursor["x"] + cursor["width"] / 2 - (cell["x"] + cell["width"] / 2)) > 1:
+        failures.append(f"select cursor is not on cell {index} ({where})")
+    shown = await page.text_content("#where"), await page.text_content("#caption-line")
+    if shown != (caption, caption):
+        failures.append(f"select caption is not {caption!r} ({where}): {shown}")
+    line = await page.get_attribute(f"#logic li:nth-child({index + 1})", "class")
+    if line != "current":
+        failures.append(f"line {index + 1} of the list is not the chosen one ({where}): {line}")
+    if await page.is_enabled("#run") != can_play:
+        failures.append(f"play button enabled should be {can_play} ({where})")
+
+
 async def enter_stage(page, failures: list[str], where: str, cleared: bool = False) -> None:
-    """From the select screen, go into the stage under the cursor (01)."""
+    """From the select screen, go into the stage under the cursor (00)."""
     await page.wait_for_selector("body.selecting #memory #cursor", timeout=30_000)
     # The top bar shows the game's name alone.
     if not await page.is_visible("#brand") or await page.is_visible("#back-select, #stage-name"):
@@ -228,22 +247,34 @@ async def enter_stage(page, failures: list[str], where: str, cleared: bool = Fal
     values, kinds = await cell_values(page), await cell_kinds(page)
     if values != [f"{n:02d}" for n in range(8)]:
         failures.append(f"cells on the select board should be 00 to 07 ({where}): {values}")
-    first = "cell cleared choosable" if cleared else "cell choosable"
-    if kinds != ["cell readonly", first] + ["cell readonly"] * 6:
-        failures.append(f"select cells without a stage are not gray ({where}): {kinds}")
+    # A cleared stage is green and opens the next one; the rest are gray.
+    gray = "cell readonly choosable"
+    right = ["cell choosable"] + [gray] * 7
+    if cleared:
+        right = ["cell choosable cleared", "cell choosable"] + [gray] * 6
+    if kinds != right:
+        failures.append(f"select cells have the wrong colors ({where}): {kinds}")
     if await heads(page) != [*"01234567", "00"] or await page.locator("#memory .goal").count():
         failures.append(f"select board is not the game's memory ({where})")
-    cursor = await page.locator("#memory #cursor").bounding_box()
-    one = await page.locator("#memory g.cell >> nth=1").bounding_box()
-    if abs(cursor["x"] + cursor["width"] / 2 - (one["x"] + one["width"] / 2)) > 1:
-        failures.append(f"select cursor is not on stage 01 ({where})")
-    # A gray cell cannot be chosen; the caption is the chosen stage, like a logic line.
-    await page.click("#memory g.cell >> nth=2")
-    await page.click("#memory g.cell >> nth=1")
-    caption = await page.text_content("#where"), await page.text_content("#caption-line")
-    if caption != ("01 복사하기", "01 복사하기"):
-        failures.append(f"select caption wrong ({where}): {caption}")
-    if await page.inner_text("#count") != "스테이지 1 / 1":
+    # The cursor starts on the last cleared stage, or the first one.
+    await check_chosen(page, failures, 0, "00 복사하기", True, where)
+    # ◀ and ▶ move it to the next cell, also a gray one, and stop at the ends.
+    await page.click("#back")
+    await check_chosen(page, failures, 0, "00 복사하기", True, f"◀ at the end, {where}")
+    await page.click("#forward")
+    await check_chosen(page, failures, 1, "01 두 칸에 복사하기", cleared, f"▶, {where}")
+    await page.click("#forward")
+    await check_chosen(page, failures, 2, "02 한 칸씩 밀기", False, f"▶ again, {where}")
+    await page.click("#back")
+    await check_chosen(page, failures, 1, "01 두 칸에 복사하기", cleared, f"◀, {where}")
+    # A line of the list and a cell choose a stage too.
+    if len(await logic_shown(page)) != 8:
+        failures.append(f"the list does not show every stage ({where})")
+    await page.click("#logic li:nth-child(8) button.line")
+    await check_chosen(page, failures, 7, "07 개수 세기", False, f"list, {where}")
+    await page.click("#memory g.cell >> nth=0")
+    await check_chosen(page, failures, 0, "00 복사하기", True, f"cell, {where}")
+    if await page.inner_text("#count") != "스테이지 1 / 8":
         failures.append(f"select count wrong ({where}): {await page.inner_text('#count')!r}")
     if await page.evaluate("document.documentElement.scrollWidth > innerWidth"):
         failures.append(f"select screen wider than the page ({where})")
@@ -252,7 +283,7 @@ async def enter_stage(page, failures: list[str], where: str, cleared: bool = Fal
     await page.click("#run")
     await page.wait_for_selector("body:not(.selecting) #chat", timeout=10_000)
     await page.wait_for_selector("#memory g.goal", timeout=10_000)
-    if await page.inner_text("#stage-name") != "01 복사하기" or not await page.is_visible(
+    if await page.inner_text("#stage-name") != "00 복사하기" or not await page.is_visible(
         "#back-select"
     ):
         failures.append(f"top bar is not 뒤로 and the stage name ({where})")
@@ -277,7 +308,7 @@ async def check_without_key(browser, url: str, failures: list[str]) -> None:
     if await page.is_visible("#login"):
         failures.append("no-key button did not close the login dialog")
     await enter_stage(page, failures, "no key")
-    if "스테이지 1 · 복사하기" not in await page.inner_text(".msg.ai"):
+    if "스테이지 00 · 복사하기" not in await page.inner_text(".msg.ai"):
         failures.append("no-key mode does not show the manual")
     # The chat stays; trying to write asks for a key and opens the login dialog again.
     if not await page.is_visible("#message") or await page.is_enabled("#send"):
@@ -606,7 +637,7 @@ async def main(url: str, shot: str | None) -> int:
 
         # The manual is the AI's first message, and the board shows the first test.
         manual = await page.inner_text(".msg.ai")
-        if not manual.startswith("스테이지 1 · 복사하기") or "- 커서 주소 (1스텝)" not in manual:
+        if not manual.startswith("스테이지 00 · 복사하기") or "- 커서 주소 (1스텝)" not in manual:
             failures.append(f"manual not shown first: {manual!r}")
         if await cell_values(page) != ["3"] + ["0"] * 7:
             failures.append(f"memory not drawn from the first test: {await cell_values(page)}")
@@ -742,7 +773,7 @@ async def main(url: str, shot: str | None) -> int:
         log = await page.inner_text("#log")
         await page.click("#chat-head #retry")
         await page.wait_for_function("() => document.querySelectorAll('#log .msg').length === 2")
-        if not (await page.inner_text(".msg.ai")).startswith("스테이지 1"):
+        if not (await page.inner_text(".msg.ai")).startswith("스테이지 00"):
             failures.append("retry did not show the manual")
         if await page.locator("#logic li").count():
             failures.append("retry did not clear the logic")
@@ -760,6 +791,22 @@ async def main(url: str, shot: str | None) -> int:
         if not await page.locator("body.selecting").count() or await page.is_visible("#chat"):
             failures.append("뒤로 did not go back to the select screen")
         await enter_stage(page, failures, "again", cleared=True)
+        # The stage that the cleared one opened is chosen in the list and played.
+        await page.click("#back-select")
+        await page.click("#logic li:nth-child(2) button.line")
+        await page.click("#run")
+        await page.wait_for_function(
+            "() => document.querySelector('#stage-name').textContent === '01 두 칸에 복사하기'"
+        )
+        if await rows_under(page) != [
+            "0 cell result zero",
+            "5 cell goal",
+            "0 cell result zero",
+            "5 cell goal",
+        ]:
+            failures.append(f"stage 01 not drawn: {await rows_under(page)}")
+        await page.click("#back-select")
+        await check_chosen(page, failures, 0, "00 복사하기", True, "back to the last cleared one")
 
         stored = await page.evaluate(
             "() => JSON.stringify(localStorage) + JSON.stringify(sessionStorage) + document.cookie"

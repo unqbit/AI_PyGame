@@ -1,0 +1,13 @@
+{
+  "stage": 5,
+  "title": "두 배 만들기",
+  "text": "00에 있는 값의 두 배를 01에 만들어라",
+  "needs": ["더하기"],
+  "size": 8,
+  "readonly": ["00"],
+  "limits": {"messages": 3, "tokens": 60},
+  "tests": [
+    {"start": {"00": 6}, "answer": {"01": 12}},
+    {"start": {"00": 40}, "answer": {"01": 80}}
+  ]
+}

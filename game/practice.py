@@ -8,7 +8,8 @@ and reaching the last step shows whether they match the target row. Empty logic
 plays nothing and is never judged.
 
 A stage is cleared when its run matches the target row. The first stage is open,
-and each cleared stage opens the next one. This is kept only while the page is open.
+and each cleared stage opens the next one, unless it needs a feature the game does
+not have yet. This is kept only while the page is open.
 """
 
 from aipygame import memory_rules
@@ -24,7 +25,7 @@ class Practice:
     def __init__(self, panel):
         self.panel = panel
         self.index = 0  # which map, counting from 0
-        self.cleared = set()  # indexes of the maps whose run matched the target row
+        self.cleared = []  # indexes of the maps whose run matched the target row, latest last
         self.speed = 1
         self.message = ""
         self.new_play()
@@ -95,8 +96,11 @@ class Practice:
         self.check_logic()
 
     def is_open(self, index: int) -> bool:
-        """The first stage is open; a cleared stage opens the next one."""
-        if index < 0 or index >= len(MAPS):
+        """The first stage is open; a cleared stage opens the next one.
+
+        A map that needs a feature the game does not have yet stays closed.
+        """
+        if index < 0 or index >= len(MAPS) or not memory_rules.is_ready(MAPS[index]):
             return False
         return index == 0 or index - 1 in self.cleared
 
@@ -132,7 +136,13 @@ class Practice:
             self.ended = True
             self.failed_unreported = not self.result["passed"]
             if self.result["passed"]:
-                self.cleared.add(self.index)
+                self.remember_cleared()
+
+    def remember_cleared(self) -> None:
+        """Put this map at the end of the cleared list, even when it was cleared before."""
+        if self.index in self.cleared:
+            self.cleared.remove(self.index)
+        self.cleared.append(self.index)
 
     def step(self) -> None:
         """Move the playback one step on when its time comes."""
@@ -182,7 +192,7 @@ class Practice:
         for index, the_map in enumerate(MAPS):
             shown.append(
                 {
-                    "number": f"{the_map['stage']:02d}",
+                    "number": memory_rules.hex_address(the_map["stage"]),
                     "title": the_map["title"],
                     "open": self.is_open(index),
                     "cleared": index in self.cleared,
@@ -201,8 +211,9 @@ class Practice:
         self.panel.show(
             {
                 "stages": self.stages(),
+                "lastCleared": self.cleared[-1] if self.cleared else None,
                 "index": self.index,
-                "title": f"{the_map['stage']:02d} {the_map['title']}",
+                "title": f"{memory_rules.hex_address(the_map['stage'])} {the_map['title']}",
                 "text": the_map["text"],
                 "readonly": the_map["readonly"],
                 "answers": sorted(answer),

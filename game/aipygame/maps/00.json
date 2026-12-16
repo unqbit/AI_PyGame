@@ -1,0 +1,12 @@
+{
+  "stage": 0,
+  "title": "복사하기",
+  "text": "00에 있는 값을 01에도 똑같이 만들어라",
+  "size": 8,
+  "readonly": ["00"],
+  "limits": {"messages": 3, "tokens": 40},
+  "tests": [
+    {"start": {"00": 3}, "answer": {"01": 3}},
+    {"start": {"00": 120}, "answer": {"01": 120}}
+  ]
+}

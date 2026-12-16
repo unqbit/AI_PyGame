@@ -1,13 +1,15 @@
 """The maps and the feature list, read from the JSON files beside this module.
 
-    maps/01.json   one map (stage) per file, played in file name order
+    maps/00.json   one map (stage) per file, played in file name order
     features.json  every feature a logic line can use
 
 A map file has these keys:
 
-    stage     the stage number; features with "from" up to it can be used
+    stage     the stage number, from 0; features with "from" up to it can be used
     title     what the map is called on screen
     text      the problem, in plain Korean
+    needs     features the map cannot be solved without. Left out when the basic ones do.
+              The map stays locked until features.json has them all.
     size      how many cells the memory has (16 per row)
     readonly  addresses that can never be written
     limits    {"messages": how many, "tokens": per message}, or null for no limits
@@ -64,6 +66,7 @@ def read_map(path: Path) -> dict:
         "stage": raw["stage"],
         "title": raw["title"],
         "text": raw["text"],
+        "needs": raw.get("needs", []),
         "size": size,
         "readonly": readonly,
         "limits": raw["limits"],

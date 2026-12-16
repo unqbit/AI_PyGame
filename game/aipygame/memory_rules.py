@@ -55,6 +55,12 @@ def new_features(stage: int) -> list[dict]:
     return [feature for feature in FEATURES if feature["from"] == stage]
 
 
+def is_ready(the_map: dict) -> bool:
+    """A map can be played once every feature it needs is in features.json."""
+    names = [feature["name"] for feature in FEATURES]
+    return all(name in names for name in the_map["needs"])
+
+
 # ---- Logic lines ----
 
 
