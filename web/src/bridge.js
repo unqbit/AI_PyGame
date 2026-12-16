@@ -107,7 +107,8 @@ const CELL = 52; // width and height of one cell at zoom 1
 const HEAD = 28; // room for the column header above the cells
 const LABEL = 44; // room left of the cells for the row names and 결과/목표
 const PER_ROW = 16;
-const GAP = 5; // how far the cursor box stays outside its cell; also the right margin
+const CORNER = 14; // length of each arm of the cursor's corner brackets
+const GAP = 5; // margin right of and under the board, so the cursor is not cut off there
 const ROWS_GAP = 30; // space between the memory and the result row
 const phone = window.matchMedia("(max-width: 900px)");
 
@@ -165,6 +166,20 @@ function label(x, y, text, kind) {
   return svg("text", { class: kind, x, y, "text-anchor": "end", "dominant-baseline": "central" }, text);
 }
 
+// The cursor: a bracket on each corner of its cell, so it never looks like the full
+// frame of a matching result cell.
+function drawCursor(x, y) {
+  const right = x + CELL;
+  const bottom = y + CELL;
+  const corners = [
+    `M${x} ${y + CORNER}V${y}H${x + CORNER}`,
+    `M${right - CORNER} ${y}H${right}V${y + CORNER}`,
+    `M${right} ${bottom - CORNER}V${bottom}H${right - CORNER}`,
+    `M${x + CORNER} ${bottom}H${x}V${bottom - CORNER}`,
+  ];
+  return svg("path", { id: "cursor", d: corners.join("") });
+}
+
 function drawMemory(state) {
   const place = layout(state);
   const parts = [];
@@ -181,6 +196,7 @@ function drawMemory(state) {
     const kinds = [];
     if (state.readonly.includes(address)) kinds.push("readonly");
     if (address === stopped) kinds.push("stopped");
+    if (address === state.cursor) kinds.push("pointed");
     const { x, y } = corner(address);
     const cell = drawBox(x, y, state.cells[address], kinds);
     cell.dataset.address = hex(address);
@@ -204,7 +220,7 @@ function drawMemory(state) {
   });
   if (state.cursor !== null) {
     const { x, y } = corner(state.cursor);
-    parts.push(svg("rect", { id: "cursor", x: x - GAP, y: y - GAP, width: CELL + 2 * GAP, height: CELL + 2 * GAP }));
+    parts.push(drawCursor(x, y));
   }
   $("memory").setAttribute("viewBox", `0 0 ${place.width} ${place.height}`);
   $("memory").replaceChildren(...parts);
@@ -486,7 +502,7 @@ function fitZoom() {
 // The default size: as drawn on a wide screen, filling the box on a phone and in full screen.
 function defaultZoom() {
   if (inFull()) return 0.94 * fitZoom();
-  if (phone.matches) return clamp($("view").clientWidth / boardSize().width, 0.85, 2.2);
+  if (phone.matches) return clamp($("view").clientWidth / boardSize().width, 0.7, 2.2);
   return 1;
 }
 

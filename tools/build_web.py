@@ -77,7 +77,7 @@ def main() -> int:
         "--cdn",
         PYGBAG_CDN,
         "--title",
-        "AI_PyGame",
+        "Explain It to Me",
         "--icon",
         str(ROOT / "game" / "favicon.png"),
         "game",

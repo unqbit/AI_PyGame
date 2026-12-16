@@ -55,6 +55,7 @@ from urllib.parse import urlsplit
 
 from playwright.async_api import async_playwright
 
+NAME = "Explain It to Me"
 FAKE_KEY = "sk-ant-fake-key-for-checking-0000"
 API = "https://api.anthropic.com/"
 PLAYER_TEXT = "00을 읽어서 01에 써 줘"
@@ -322,6 +323,11 @@ async def check_chosen(
     page, failures: list[str], index: int, caption: str, can_play: bool, where: str
 ) -> None:
     """The select cursor, the caption, the list and the play button agree on one stage."""
+    if await page.text_content("#brand") != NAME or await page.title() != NAME:
+        failures.append(f"the game's name is not {NAME!r} ({where})")
+    pointed = await page.eval_on_selector_all("#memory g.pointed", "cells => cells.length")
+    if pointed != 1:
+        failures.append(f"{pointed} cells are marked under the cursor ({where})")
     cursor = await page.locator("#memory #cursor").bounding_box()
     cell = await page.locator(f"#memory g.cell >> nth={index}").bounding_box()
     if abs(cursor["x"] + cursor["width"] / 2 - (cell["x"] + cell["width"] / 2)) > 1:
@@ -355,9 +361,9 @@ async def enter_stage(page, failures: list[str], where: str, cleared: bool = Fal
         failures.append(f"cells on the select board should be 00 to 07 ({where}): {values}")
     # A cleared stage is green and opens the next one; the rest are gray.
     gray = "cell readonly choosable"
-    right = ["cell choosable"] + [gray] * 7
+    right = ["cell pointed choosable"] + [gray] * 7
     if cleared:
-        right = ["cell choosable cleared", "cell choosable"] + [gray] * 6
+        right = ["cell pointed choosable cleared", "cell choosable"] + [gray] * 6
     if kinds != right:
         failures.append(f"select cells have the wrong colors ({where}): {kinds}")
     # The locks are in the list, not on the board.

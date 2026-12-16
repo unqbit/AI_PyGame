@@ -199,6 +199,8 @@ async def main() -> None:
     os.environ["SDL_EMSCRIPTEN_KEYBOARD_ELEMENT"] = "#canvas"
     pygame.init()
     # The page hides this canvas and draws everything itself, so nothing is drawn here.
+    # The browser tab shows this name; without it pygame writes "pygame window" there.
+    pygame.display.set_caption("Explain It to Me")
     pygame.display.set_mode((1, 1))
     clock = pygame.time.Clock()
     practice = Practice(PracticePanel())
