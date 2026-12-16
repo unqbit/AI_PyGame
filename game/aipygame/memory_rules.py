@@ -74,7 +74,7 @@ def parse_line(the_map: dict, text: str) -> dict:
         if candidate["name"] == words[0]:
             feature = candidate
     if feature is None:
-        raise ValueError(f"이 스테이지에서 쓸 수 없는 기능이에요: {words[0]}")
+        raise ValueError(f"이 단계에서 쓸 수 없는 기능이에요: {words[0]}")
     form = feature["line"].split()
     if len(words) != len(form):
         raise ValueError(f"'{feature['line']}' 꼴로 써요.")

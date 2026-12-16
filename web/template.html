@@ -80,6 +80,9 @@ config = {
     <meta name="referrer" content="no-referrer">
     <!--CSP-->
     <link rel="icon" type="image/png" href="favicon.png">
+    <!-- For adding the game to a phone's home screen. -->
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 
     <style>
         :root {
@@ -133,7 +136,7 @@ config = {
         .note { margin: 0; color: var(--muted); font-size: 12px; }
         .pill { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 2px 10px; font-size: 14px; white-space: nowrap; }
 
-        /* The bar at the top: in a stage, 뒤로 and the stage's name; on the select screen, the game's name alone. */
+        /* The bar at the top: in a stage, 포기 and the stage's name; on the select screen, the game's name alone. */
         #top { display: flex; align-items: center; gap: 14px; padding: 10px 24px; min-height: 61px; background: var(--panel); border-bottom: 1px solid var(--line); }
         #brand { font-size: 17px; }
         #back-select { padding: 6px 12px; }
@@ -144,6 +147,8 @@ config = {
         body.selecting #chat { display: none; }
         .board .choosable { cursor: pointer; }
         .board .cleared .value { fill: var(--accent); font-weight: 700; }
+        .board .lock { fill: #fff; stroke: #fff; stroke-width: 2.5; }
+        .board .lock .ring { fill: none; }
 
         /* Wide screen: the memory and the chat in the middle, the logic on the right. */
         #app {
@@ -278,11 +283,25 @@ config = {
         #login h2 { font-size: 18px; margin: 0; color: var(--text); }
         #setup { padding: 20px; display: grid; gap: 12px; }
         #setup p { margin: 0; color: var(--muted); font-size: 13px; }
+
+        /* Asking before a stage is given up. */
+        #give-up { width: min(320px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 12px; padding: 20px; color: var(--text); }
+        #give-up::backdrop { background: rgb(0 0 0 / 0.35); }
+        #give-up h2 { font-size: 16px; text-align: center; margin-bottom: 16px; }
+        #give-up .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        #give-up button { min-height: 44px; }
+        #give-up-yes { background: var(--wrong); }
         label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 
         /* Phone: the memory is the video on top, the running line under it as a caption, then the
            player, a small logic list, and the chat's last line with the input at the bottom. */
         @media (max-width: 900px) {
+            /* The page stays still: only the logic and the chat scroll, and reaching their end
+               moves nothing else. */
+            html { height: 100%; overflow: hidden; overscroll-behavior: none; }
+            #app, #logic-card, #log { overscroll-behavior: none; }
+            input { touch-action: pan-x; }
+            #seek, #full-seek { touch-action: none; }
             body { position: fixed; left: 0; right: 0; top: var(--view-top, 0px); height: var(--view-height, 100dvh); overflow: hidden; }
             #top { padding: 2px 12px 2px 4px; gap: 6px; min-height: 48px; border: 0; }
             body:not(.selecting) #brand { display: none; }
@@ -363,7 +382,7 @@ config = {
 <body class="selecting">
     <header id="top">
         <b id="brand">AI_PyGame</b>
-        <button type="button" id="back-select" class="plain">← 뒤로(포기)</button>
+        <button type="button" id="back-select" class="plain">포기</button>
         <b id="stage-name"></b>
         <div id="transfer">
             <div id="status">내려받는 중…</div>
@@ -453,6 +472,14 @@ config = {
             <button id="start" disabled>불러오는 중…</button>
             <button type="button" id="no-key" class="plain" disabled>키 없이 보기</button>
         </form>
+    </dialog>
+
+    <dialog id="give-up" aria-labelledby="give-up-question">
+        <h2 id="give-up-question">정말 포기하시겠습니까?</h2>
+        <div class="row">
+            <button type="button" id="give-up-no" class="plain">취소</button>
+            <button type="button" id="give-up-yes">포기</button>
+        </div>
     </dialog>
 
     <script type="module" src="bridge.js"></script>

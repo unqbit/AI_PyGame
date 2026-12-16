@@ -134,7 +134,7 @@ def test_clearing_a_stage_opens_the_next(monkeypatch):
     monkeypatch.setattr(practice_module, "MAPS", maps)
     monkeypatch.setattr(memory_rules, "MAPS", maps)
     practice, panel = board(SOLUTION, {"do": "stage", "index": 1})
-    assert panel.shown["message"] == "아직 열리지 않은 스테이지예요."
+    assert panel.shown["message"] == "아직 열리지 않은 단계예요."
     assert [stage["open"] for stage in panel.shown["stages"]] == [True, False]
     panel.commands.append({"do": "run"})
     practice.update()

@@ -261,13 +261,24 @@ function selectState(state) {
   };
 }
 
-// Cells with a stage can be clicked, and cleared ones have a green number.
+// A small lock in the top right corner of a cell, next to its number.
+function drawLock(address) {
+  const { x, y } = corner(address);
+  const lock = svg("g", { class: "lock", transform: `translate(${x + CELL - 17} ${y + 3}) scale(0.6)` });
+  lock.append(svg("path", { d: "M5 10h14v11H5z" }));
+  lock.append(svg("path", { class: "ring", d: "M8 10V7a4 4 0 0 1 8 0v3" }));
+  return lock;
+}
+
+// Cells with a stage can be clicked. Cleared ones have a green number, and the ones that
+// cannot start have a lock.
 function markStages(stages) {
   const cells = $("memory").querySelectorAll("g[data-address]");
   stages.forEach((stage, index) => {
     cells[index].classList.add("choosable");
     cells[index].classList.toggle("cleared", stage.cleared);
     cells[index].onclick = () => choose(index);
+    if (!stage.open) cells[index].append(drawLock(index));
   });
 }
 
@@ -286,13 +297,18 @@ function showSelect(on) {
   placeChat(null);
 }
 
-// ▶ starts the stage from the beginning. 뒤로 gives the stage up and goes back here.
+// ▶ starts the stage from the beginning.
 function enterStage() {
   if (!latest.stages[chosen].open) return;
   command({ do: "stage", index: chosen });
   showSelect(false);
 }
-$("back-select").onclick = () => {
+
+// 포기 asks first. Only a yes gives the stage up and goes back to the select screen.
+$("back-select").onclick = () => $("give-up").showModal();
+$("give-up-no").onclick = () => $("give-up").close();
+$("give-up-yes").onclick = () => {
+  $("give-up").close();
   command({ do: "stop" });
   showSelect(true);
 };
@@ -341,7 +357,7 @@ function renderPractice(sent) {
   $("left").textContent = limited ? `메시지 ${state.left}/${state.limits.messages} · ${state.limits.tokens}토큰` : "제한 없음";
   drawMemory(state);
   if (selecting()) markStages(state.stages);
-  $("logic-title").textContent = selecting() ? "스테이지" : "로직";
+  $("logic-title").textContent = selecting() ? "단계" : "로직";
   $("logic-note").textContent = selecting() ? "고르고 ▶를 누르면 시작" : "AI가 적음 · 줄을 누르면 그 줄 직전으로";
   $("run").setAttribute("aria-label", selecting() ? "들어가기" : "실행");
   $("logic").replaceChildren(...state.logic.map((line, index) => drawLine(line, index, state)));
@@ -377,7 +393,7 @@ function progressText(state) {
   if (selecting()) return `${state.position + 1} / ${state.stages.length}`;
   return `${state.position} / ${state.total}`;
 }
-const countText = (state) => `${selecting() ? "스테이지" : "스텝"} ${progressText(state)}`;
+const countText = (state) => `${selecting() ? "단계" : "스텝"} ${progressText(state)}`;
 
 // The end of a run, the way a game shows it, with no score: one line, green or red.
 function drawVerdict(state) {
@@ -550,16 +566,20 @@ function resetView() {
 }
 
 // 따라가기 shows when the view is not where it would be by itself: not following the
-// cursor, or, before there is a cursor, moved or resized away from the start.
+// cursor, or, before there is a cursor, moved or resized away from the start. The select
+// screen always has a cursor, so there it shows for both reasons.
 function showFollowButton() {
-  const atStart = userZoom === null && pan === null;
-  $("to-cursor").hidden = $("cursor") ? following : atStart;
+  const resized = userZoom !== null;
+  if (selecting()) $("to-cursor").hidden = following && !resized;
+  else if ($("cursor")) $("to-cursor").hidden = following;
+  else $("to-cursor").hidden = !resized && pan === null;
 }
 
-// 따라가기 follows the cursor, or goes back to the start when there is no cursor yet.
+// 따라가기 follows the cursor. On the select screen, and before there is a cursor, it also
+// goes back to the usual size and place.
 function followOrReset() {
-  if ($("cursor")) setFollowing(true);
-  else resetView();
+  if (selecting() || !$("cursor")) resetView();
+  setFollowing(true);
 }
 
 // Along one way: the middle of the view for a cell, without leaving an empty edge.
@@ -876,6 +896,26 @@ $("message").addEventListener("blur", () => $("app").classList.remove("typing"))
 $("send").addEventListener("pointerdown", (event) => {
   if (phone.matches && document.activeElement === $("message")) event.preventDefault();
 });
+
+// On a phone the page itself never scrolls. Without this, a finger on a part with nothing
+// to scroll moves the page: the address bar comes down and covers the top bar.
+function canScroll(element) {
+  for (let box = element; box; box = box.parentElement) {
+    const scrolls = ["auto", "scroll"].includes(getComputedStyle(box).overflowY);
+    if (scrolls && box.scrollHeight > box.clientHeight) return true;
+  }
+  return false;
+}
+
+function holdPage(event) {
+  // Two fingers, or a page already made bigger, belong to the browser's own zoom.
+  const zooming = event.touches.length > 1 || (window.visualViewport?.scale ?? 1) > 1;
+  if (!phone.matches || zooming || !event.cancelable) return;
+  // Inputs need the finger: the progress bar is dragged and a long text slides sideways.
+  if (event.target.closest("input") || canScroll(event.target)) return;
+  event.preventDefault();
+}
+document.addEventListener("touchmove", holdPage, { passive: false });
 
 // The page fits the part of the screen the keyboard leaves.
 function fitPage() {

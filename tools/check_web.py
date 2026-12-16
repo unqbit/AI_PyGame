@@ -23,10 +23,11 @@ running line as a caption, Escape leaves it, and the wheel makes the memory bigg
 The mouse moves the memory exactly as far as it goes, at any size, also in full screen.
 The select screen is the game's screen without the chat: the same board with the numbers
 from 00, gray where no stage can start. ◀, ▶, a cell or a line of the list move the
-cursor, and only an open stage can be played. In a second tab without a key there is no way
-to write logic, 실행 on the empty logic plays nothing without a verdict, and
-nothing is sent to the AI. The
-chat stays there: trying to write says a key is needed and opens the login dialog.
+cursor, and only an open stage can be played; the others have a lock. 따라가기 brings
+back the size and the place there. 포기 asks before it leaves a stage. In a second tab
+without a key there is no way to write logic, 실행 on the empty logic plays nothing
+without a verdict, and nothing is sent to the AI. The chat stays there: trying to write
+says a key is needed and opens the login dialog.
 
 On a phone (390px, touch) the page is never wider than the screen. From the top come
 the memory, the caption (the running line), the player, the logic and the chat.
@@ -37,6 +38,8 @@ way it folds the logic to the caption and makes the memory smaller without cover
 it. Dragging the board stops following the cursor until 따라가기, and the board's size
 and place stay when the memory's handle makes it smaller.
 Real touches make the memory bigger and move it, on the small screen and in full screen.
+A finger on any other part never moves the page, so the address bar stays where it is;
+the logic list still scrolls. The manifest and its icons load for the home screen.
 
 The API key must appear nowhere except the Authorization header sent to the provider.
 
@@ -213,6 +216,81 @@ async def check_fingers(page, failures: list[str], where: str) -> None:
             failures.append(f"a finger did not move the memory by {dx},{dy} ({where}): {old} {now}")
 
 
+async def check_page_still(page, failures: list[str], where: str) -> None:
+    """A finger going down or up moves the page nowhere: the browser never takes it over."""
+    await page.evaluate(
+        """() => {
+            window.taken = 0;
+            document.addEventListener('pointercancel', () => window.taken++);
+        }"""
+    )
+    for part in ["#top", "#caption", "#player", "#logic-card", "#chat-head", "#recent", "#message"]:
+        if not await page.is_visible(part):
+            continue
+        box = await page.locator(part).bounding_box()
+        x, y = box["x"] + box["width"] * 0.4, box["y"] + box["height"] / 2
+        for way in [1, -1]:
+            await page.evaluate("window.taken = 0")
+            await finger(page, [(x, y + way * 12 * n) for n in range(8)], 10)
+            if await page.evaluate("window.taken"):
+                failures.append(f"a finger on {part} moved the page ({where})")
+    if await page.evaluate("scrollY || document.querySelector('#app').scrollTop"):
+        failures.append(f"the page scrolled ({where})")
+
+
+async def check_list_scrolls(page, failures: list[str]) -> None:
+    """A list longer than its box still scrolls by a finger, and its end moves nothing else."""
+    await page.evaluate("document.querySelector('#logic').style.paddingBottom = '900px'")
+    box = await page.locator("#logic-card").bounding_box()
+    x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] - 20
+    await finger(page, [(x, y - 12 * n) for n in range(10)], 10)
+    if not await page.evaluate("document.querySelector('#logic-card').scrollTop"):
+        failures.append("a long list does not scroll by a finger")
+    for part in ["html", "#app", "#logic-card", "#log"]:
+        style = await page.eval_on_selector(part, "e => getComputedStyle(e).overscrollBehaviorY")
+        if style != "none":
+            failures.append(f"the end of {part} lets the page move: {style}")
+    await page.evaluate("document.querySelector('#logic').style.paddingBottom = ''")
+
+
+async def check_home_screen(page, failures: list[str]) -> None:
+    """The browser reads the manifest without errors, and the icons have the size they say."""
+    devtools = await page.context.new_cdp_session(page)
+    found = await devtools.send("Page.getAppManifest")
+    if found["errors"] or not found.get("data"):
+        failures.append(f"manifest not read: {found['errors']}")
+        return
+    icons = [(icon["src"], icon["sizes"]) for icon in json.loads(found["data"])["icons"]]
+    for src, size in [*icons, ("icons/apple-touch-icon.png", "180x180")]:
+        real = await page.evaluate(
+            """async (src) => {
+                const image = new Image();
+                image.src = src;
+                await image.decode().catch(() => {});
+                return `${image.naturalWidth}x${image.naturalHeight}`;
+            }""",
+            src,
+        )
+        if real != size:
+            failures.append(f"{src} should be {size}: {real}")
+
+
+async def give_up(page, failures: list[str]) -> None:
+    """포기 asks first: 취소 stays in the stage, 포기 goes back to the select screen."""
+    if await page.inner_text("#back-select") != "포기":
+        failures.append(f"포기 button wrong: {await page.inner_text('#back-select')!r}")
+    await page.click("#back-select")
+    if await page.inner_text("#give-up h2") != "정말 포기하시겠습니까?":
+        failures.append("포기 did not ask first")
+    await page.click("#give-up-no")
+    if await page.is_visible("#give-up") or await page.locator("body.selecting").count():
+        failures.append("취소 did not stay in the stage")
+    await page.click("#back-select")
+    await page.click("#give-up-yes")
+    if await page.is_visible("#give-up") or not await page.locator("body.selecting").count():
+        failures.append("포기 did not go back to the select screen")
+
+
 async def check_chosen(
     page, failures: list[str], index: int, caption: str, can_play: bool, where: str
 ) -> None:
@@ -234,6 +312,7 @@ async def check_chosen(
 async def enter_stage(page, failures: list[str], where: str, cleared: bool = False) -> None:
     """From the select screen, go into the stage under the cursor (00)."""
     await page.wait_for_selector("body.selecting #memory #cursor", timeout=30_000)
+    size, place = await page.get_attribute("#memory", "width"), await board_place(page)
     # The top bar shows the game's name alone.
     if not await page.is_visible("#brand") or await page.is_visible("#back-select, #stage-name"):
         failures.append(f"select top bar is not the game's name alone ({where})")
@@ -254,6 +333,9 @@ async def enter_stage(page, failures: list[str], where: str, cleared: bool = Fal
         right = ["cell choosable cleared", "cell choosable"] + [gray] * 6
     if kinds != right:
         failures.append(f"select cells have the wrong colors ({where}): {kinds}")
+    locked = await by_address(page, "c => c.querySelectorAll('.lock').length")
+    if locked != [0 if "readonly" not in kind else 1 for kind in right]:
+        failures.append(f"locks are not on the gray cells ({where}): {locked}")
     if await heads(page) != [*"01234567", "00"] or await page.locator("#memory .goal").count():
         failures.append(f"select board is not the game's memory ({where})")
     # The cursor starts on the last cleared stage, or the first one.
@@ -274,19 +356,35 @@ async def enter_stage(page, failures: list[str], where: str, cleared: bool = Fal
     await check_chosen(page, failures, 7, "07 개수 세기", False, f"list, {where}")
     await page.click("#memory g.cell >> nth=0")
     await check_chosen(page, failures, 0, "00 복사하기", True, f"cell, {where}")
-    if await page.inner_text("#count") != "스테이지 1 / 8":
+    if await page.inner_text("#count") != "단계 1 / 8":
         failures.append(f"select count wrong ({where}): {await page.inner_text('#count')!r}")
     if await page.evaluate("document.documentElement.scrollWidth > innerWidth"):
         failures.append(f"select screen wider than the page ({where})")
-    await check_move(page, failures, f"select, {where}")
-    await page.click("#to-cursor")
+    # 따라가기 brings back the size and the place, also when only the size was changed.
+    if await page.is_visible("#to-cursor"):
+        failures.append(f"따라가기 shown before the board was moved ({where})")
+    box = await page.locator("#view").bounding_box()
+    await page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    await page.mouse.wheel(0, -300)
+    await page.wait_for_timeout(200)
+    for change in ["bigger", "bigger and moved"]:
+        if change == "bigger and moved":
+            await check_move(page, failures, f"select, {where}")
+        await page.click("#to-cursor")
+        await page.wait_for_timeout(300)
+        now = await board_place(page)
+        away = max(abs(now[0] - place[0]), abs(now[1] - place[1]))
+        if await page.get_attribute("#memory", "width") != size or away > 1:
+            failures.append(f"따라가기 did not undo {change} ({where}): {place} {now}")
+        if await page.is_visible("#to-cursor"):
+            failures.append(f"따라가기 still shown on the select screen ({where})")
     await page.click("#run")
     await page.wait_for_selector("body:not(.selecting) #chat", timeout=10_000)
     await page.wait_for_selector("#memory g.goal", timeout=10_000)
     if await page.inner_text("#stage-name") != "00 복사하기" or not await page.is_visible(
         "#back-select"
     ):
-        failures.append(f"top bar is not 뒤로 and the stage name ({where})")
+        failures.append(f"top bar is not 포기 and the stage name ({where})")
 
 
 async def say(page, text: str) -> None:
@@ -308,7 +406,7 @@ async def check_without_key(browser, url: str, failures: list[str]) -> None:
     if await page.is_visible("#login"):
         failures.append("no-key button did not close the login dialog")
     await enter_stage(page, failures, "no key")
-    if "스테이지 00 · 복사하기" not in await page.inner_text(".msg.ai"):
+    if "단계 00 · 복사하기" not in await page.inner_text(".msg.ai"):
         failures.append("no-key mode does not show the manual")
     # The chat stays; trying to write asks for a key and opens the login dialog again.
     if not await page.is_visible("#message") or await page.is_enabled("#send"):
@@ -431,8 +529,15 @@ async def check_phone(browser, url: str, failures: list[str]) -> None:
     if abs(box["x"] - (390 - box["x"] - box["width"])) > 1:
         failures.append(f"login dialog not centered on the phone: {box}")
     await page.fill("#key", FAKE_KEY)
+    await check_home_screen(page, failures)
     await page.click("#start")
+    await page.wait_for_selector("body.selecting #memory #cursor", timeout=30_000)
+    await check_page_still(page, failures, "select screen")
+    await check_list_scrolls(page, failures)
+    await page.evaluate("document.activeElement.blur()")
     await enter_stage(page, failures, "phone")
+    await check_page_still(page, failures, "stage")
+    await page.evaluate("document.activeElement.blur()")
     await page.wait_for_selector(".msg.hint", state="attached", timeout=30_000)
     if await page.is_visible("#brand") or not await page.is_visible("#chat-head #retry"):
         failures.append("phone top bar or chat head wrong")
@@ -637,7 +742,7 @@ async def main(url: str, shot: str | None) -> int:
 
         # The manual is the AI's first message, and the board shows the first test.
         manual = await page.inner_text(".msg.ai")
-        if not manual.startswith("스테이지 00 · 복사하기") or "- 커서 주소 (1스텝)" not in manual:
+        if not manual.startswith("단계 00 · 복사하기") or "- 커서 주소 (1스텝)" not in manual:
             failures.append(f"manual not shown first: {manual!r}")
         if await cell_values(page) != ["3"] + ["0"] * 7:
             failures.append(f"memory not drawn from the first test: {await cell_values(page)}")
@@ -773,7 +878,7 @@ async def main(url: str, shot: str | None) -> int:
         log = await page.inner_text("#log")
         await page.click("#chat-head #retry")
         await page.wait_for_function("() => document.querySelectorAll('#log .msg').length === 2")
-        if not (await page.inner_text(".msg.ai")).startswith("스테이지 00"):
+        if not (await page.inner_text(".msg.ai")).startswith("단계 00"):
             failures.append("retry did not show the manual")
         if await page.locator("#logic li").count():
             failures.append("retry did not clear the logic")
@@ -786,13 +891,11 @@ async def main(url: str, shot: str | None) -> int:
             != "대화\n남은 메시지 3 / 3 · 메시지당 40토큰\n다시 하기"
         ):
             failures.append(f"chat head wrong: {await page.inner_text('#chat-head')!r}")
-        # 뒤로 gives the stage up and goes back to the select screen; ▶ starts it again.
-        await page.click("#back-select")
-        if not await page.locator("body.selecting").count() or await page.is_visible("#chat"):
-            failures.append("뒤로 did not go back to the select screen")
+        # 포기 gives the stage up and goes back to the select screen; ▶ starts it again.
+        await give_up(page, failures)
         await enter_stage(page, failures, "again", cleared=True)
         # The stage that the cleared one opened is chosen in the list and played.
-        await page.click("#back-select")
+        await give_up(page, failures)
         await page.click("#logic li:nth-child(2) button.line")
         await page.click("#run")
         await page.wait_for_function(
@@ -805,7 +908,7 @@ async def main(url: str, shot: str | None) -> int:
             "5 cell goal",
         ]:
             failures.append(f"stage 01 not drawn: {await rows_under(page)}")
-        await page.click("#back-select")
+        await give_up(page, failures)
         await check_chosen(page, failures, 0, "00 복사하기", True, "back to the last cleared one")
 
         stored = await page.evaluate(

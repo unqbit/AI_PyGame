@@ -72,7 +72,7 @@ class Practice:
         if do == "stage":
             index = int(command["index"])
             if not self.is_open(index):
-                raise ValueError("아직 열리지 않은 스테이지예요.")
+                raise ValueError("아직 열리지 않은 단계예요.")
             self.index = index
             self.new_play()
         elif do == "retry":

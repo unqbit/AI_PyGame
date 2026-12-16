@@ -41,6 +41,7 @@ def content_security_policy(html: str) -> str:
             "connect-src 'self' " + " ".join(AI_HOSTS),
             "style-src 'self' 'unsafe-inline'",
             "img-src 'self' data: blob:",
+            "manifest-src 'self'",
             "media-src 'self' data: blob:",
             "font-src 'self' data:",
             "worker-src 'self' blob:",
@@ -93,6 +94,9 @@ def main() -> int:
     )
     (DIST / "index.html").write_text(html)
     shutil.copy2(ROOT / "web" / "dist" / "bridge.js", DIST / "bridge.js")
+    # What a phone needs to add the game to its home screen.
+    shutil.copy2(ROOT / "web" / "manifest.json", DIST / "manifest.json")
+    shutil.copytree(ROOT / "web" / "icons", DIST / "icons")
     shutil.copytree(ROOT / ".cache" / "runtime", DIST / CDN_DIR)
 
     size = sum(f.stat().st_size for f in DIST.rglob("*") if f.is_file())
