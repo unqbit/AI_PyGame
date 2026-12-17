@@ -653,14 +653,17 @@ function twoFingers() {
 }
 
 // One finger or the mouse starts moving the board from where it is now.
-function startPress(x, y, time, dragging) {
-  press = { x, y, time, dragging, from: boardPlace() };
+function startPress(x, y, dragging) {
+  press = { x, y, dragging, from: boardPlace() };
 }
 
 function onPointerDown(event) {
   if (event.button !== 0) return;
+  // A first finger starts afresh, so a finger whose end was missed is not kept.
+  if (event.isPrimary) touches.clear();
   touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
-  startPress(event.clientX, event.clientY, event.timeStamp, false);
+  startPress(event.clientX, event.clientY, false);
+  if (event.pointerType !== "mouse") hideBarWhileTouching();
   if (touches.size === 2) {
     pinch = { ...twoFingers(), zoom: currentZoom() };
     press = null;
@@ -698,21 +701,20 @@ function onPointerUp(event) {
   if (pinch && touches.size === 1) {
     // The finger that stays goes on moving the board.
     const [rest] = [...touches.values()];
-    startPress(rest.x, rest.y, event.timeStamp, true);
+    startPress(rest.x, rest.y, true);
   }
   if (touches.size < 2) pinch = null;
   if (touches.size > 0) return;
   $("view").classList.remove("dragging");
-  const tapped = press && !press.dragging && event.timeStamp - press.time < 300;
   press = null;
-  // A tap in full screen shows or hides the bar.
-  if (tapped && event.type === "pointerup" && inFull() && event.pointerType !== "mouse") toggleBar();
+  if (event.pointerType !== "mouse") showBarAfterTouch();
 }
 
 $("view").addEventListener("pointerdown", onPointerDown);
 $("view").addEventListener("pointermove", onPointerMove);
-$("view").addEventListener("pointerup", onPointerUp);
-$("view").addEventListener("pointercancel", onPointerUp);
+// The whole page, because the board may be drawn again under a finger that is still down.
+document.addEventListener("pointerup", onPointerUp);
+document.addEventListener("pointercancel", onPointerUp);
 // The wheel, or a trackpad pinch, changes the size around the mouse.
 $("view").addEventListener(
   "wheel",
@@ -741,7 +743,7 @@ function enterFull() {
 
 function leaveFull() {
   if (!inFull()) return;
-  $("screen").classList.remove("full", "show-bar", "hide-pointer");
+  $("screen").classList.remove("full", "show-bar", "hide-pointer", "touching");
   document.body.classList.remove("in-full");
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   resetView();
@@ -750,23 +752,32 @@ function leaveFull() {
 
 function showBar() {
   $("screen").classList.add("show-bar");
-  $("screen").classList.remove("hide-pointer");
+  $("screen").classList.remove("hide-pointer", "touching");
   hideBarSoon();
 }
 
-function toggleBar() {
-  if ($("screen").classList.contains("show-bar")) $("screen").classList.remove("show-bar");
-  else showBar();
-}
-
-// The bar gets out of the way when the mouse rests, or after a moment while the logic plays.
+// The bar gets out of the way when the mouse rests.
 function hideBarSoon() {
   clearTimeout(barTimer);
   barTimer = setTimeout(() => {
-    if (!inFull() || $("full-bar").matches(":hover")) return;
-    if (mouseInFull || (board && board.playing)) $("screen").classList.remove("show-bar");
-    if (mouseInFull) $("screen").classList.add("hide-pointer");
+    if (!inFull() || !mouseInFull || $("full-bar").matches(":hover")) return;
+    $("screen").classList.remove("show-bar");
+    $("screen").classList.add("hide-pointer");
   }, 2500);
+}
+
+// With fingers there is no resting mouse: the bar is there unless the memory is touched.
+// It comes back a moment after the last finger, so tapping cell after cell does not blink.
+function hideBarWhileTouching() {
+  if (!inFull()) return;
+  clearTimeout(barTimer);
+  mouseInFull = false;
+  $("screen").classList.add("show-bar", "touching");
+}
+
+function showBarAfterTouch() {
+  clearTimeout(barTimer);
+  barTimer = setTimeout(() => $("screen").classList.remove("touching"), 700);
 }
 
 let mouseInFull = false;
@@ -870,7 +881,8 @@ sizeTogether.observe($("app"));
 
 let sheetDrag = null;
 function startSheetDrag(event) {
-  if (event.target.closest("button")) return;
+  // On a wide screen the chat has its own place and is not dragged.
+  if (!phone.matches || event.target.closest("button")) return;
   const height = $("chat").offsetHeight;
   sheetDrag = { y: event.clientY, height, moved: false };
   // Keep this height while the messages appear; without it the chat jumps to its full height.

@@ -219,7 +219,9 @@ config = {
         #screen.full #topline { display: none; }
         #screen.full #frame { flex: 1; min-width: 0; min-height: 0; display: flex; }
         #screen.full #view { flex: 1; min-width: 0; }
-        #screen.full #to-cursor { right: 16px; bottom: auto; top: 16px; }
+        /* In the lower right corner as on the small screen, over the bar while it shows. */
+        #screen.full #to-cursor { right: 16px; bottom: 16px; }
+        #screen.full.show-bar #to-cursor { bottom: 124px; }
         #screen.full #caption:not(:empty) {
             display: block; position: absolute; left: 50%; bottom: 32px; transform: translateX(-50%); z-index: 3; margin: 0;
             max-width: 90%; padding: 6px 16px; border-radius: 6px; background: rgb(0 0 0 / 0.75); color: #fff;
@@ -230,6 +232,13 @@ config = {
         #screen.full.show-bar #full-bar {
             display: grid; gap: 6px; position: absolute; left: 0; right: 0; bottom: 0; z-index: 3;
             padding: 12px 20px max(12px, env(safe-area-inset-bottom)); background: rgb(255 255 255 / 0.94); border-top: 1px solid var(--line);
+        }
+        /* While a finger is on the memory only the bar goes; the rest keeps its place. */
+        #full-bar { transition: opacity 0.15s, visibility 0.15s; }
+        #screen.full.touching #full-bar { opacity: 0; visibility: hidden; }
+        /* With fingers the bar is always there, so the memory stays over it. */
+        @media (hover: none) {
+            #screen.full #view { margin-bottom: calc(88px + max(12px, env(safe-area-inset-bottom))); }
         }
         #screen.full.hide-pointer { cursor: none; }
         #full-bar .row { display: flex; align-items: center; gap: 8px; }
@@ -321,9 +330,9 @@ config = {
             #to-cursor { right: 8px; bottom: 8px; }
             #screen-handle { display: grid; place-items: center; height: 18px; touch-action: none; cursor: ns-resize; border-top: 1px solid var(--line); }
             #screen-handle::before, #chat-handle::before { content: ""; width: 40px; height: 4px; border-radius: 2px; background: var(--line); }
-            /* A held handle turns green, so the finger's hold is seen. */
-            #screen-handle.held, #chat-handle.held { background: var(--accent-soft); }
-            #screen-handle.held::before, #chat-handle.held::before { width: 64px; background: var(--accent); }
+            /* A held handle is green from edge to edge: the finger covers its middle. */
+            #screen-handle.held, #chat-handle.held { background: var(--accent); }
+            #screen-handle.held::before, #chat-handle.held::before { background: #fff; }
             #caption { display: flex; gap: 10px; align-items: baseline; margin: 0; padding: 4px 14px 8px; min-height: 40px; border-bottom: 1px solid var(--line); }
             #caption-line { font: 700 16px/1.5 var(--mono); white-space: nowrap; }
             #app.stopped #caption-line { color: var(--wrong); }

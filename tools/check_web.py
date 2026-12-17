@@ -40,7 +40,9 @@ and place stay when the memory's handle makes it smaller.
 Real touches make the memory bigger and move it, on the small screen and in full screen.
 A finger on any other part never moves the page, so the address bar stays where it is;
 the logic list still scrolls. A handle keeps every move of the finger that holds it, also
-past its end and back, and is green meanwhile. The manifest and its icons load for the home screen.
+past its end and back, and is green beside the finger meanwhile. In full screen the bar is
+there unless a finger is on the memory, also sideways without covering the memory, and
+따라가기 is in the lower right corner. The manifest and its icons load for the home screen.
 
 The API key must appear nowhere except the Authorization header sent to the provider.
 
@@ -57,6 +59,7 @@ from urllib.parse import urlsplit
 from playwright.async_api import async_playwright
 
 NAME = "Explain It to Me"
+GREEN = "rgb(31, 143, 90)"
 FAKE_KEY = "sk-ant-fake-key-for-checking-0000"
 API = "https://api.anthropic.com/"
 PLAYER_TEXT = "00을 읽어서 01에 써 줘"
@@ -285,7 +288,7 @@ async def check_chat_drag(page, failures: list[str]) -> None:
 async def check_handles(page, failures: list[str], where: str) -> None:
     """A finger takes each handle to the top end, past it and back down: every move is
     the handle's own, so the browser never gets one to bring its address bar down with.
-    The handle is green while it is held."""
+    The handle is green beside the finger while it is held."""
     touch = await page.context.new_cdp_session(page)
 
     async def send(kind: str, *points: dict) -> None:
@@ -299,7 +302,7 @@ async def check_handles(page, failures: list[str], where: str) -> None:
             window.addEventListener('pointercancel', () => window.given++);
         }"""
     )
-    color = "e => getComputedStyle(e, '::before').backgroundColor"
+    color = "e => getComputedStyle(e).backgroundColor"
     for grip in ["#screen-handle", "#chat-handle"]:
         if not await page.is_visible(grip):
             continue
@@ -314,7 +317,7 @@ async def check_handles(page, failures: list[str], where: str) -> None:
         await send("touchEnd")
         if given := await page.evaluate("window.given"):
             failures.append(f"{given} moves of {grip} went to the browser ({where})")
-        if held == plain or await page.eval_on_selector(grip, color) != plain:
+        if held != GREEN or await page.eval_on_selector(grip, color) != plain:
             failures.append(f"{grip} does not show that it is held ({where})")
 
 
@@ -558,6 +561,69 @@ async def check_followed(page, failures: list[str], width: float, where: str) ->
         failures.append(f"따라가기 still shown after it was used ({where})")
 
 
+async def check_full_button(page, failures: list[str], where: str) -> None:
+    """In full screen 따라가기 is in the lower right corner, clear of the bar and the caption."""
+    button = await page.locator("#to-cursor").bounding_box()
+    screen = await page.locator("#screen").bounding_box()
+    if not button:
+        failures.append(f"따라가기 not shown in full screen ({where})")
+        return
+    right, bottom = button["x"] + button["width"], button["y"] + button["height"]
+    if screen["width"] - right > 20 or button["y"] < screen["height"] / 2:
+        failures.append(f"따라가기 is not in the lower right corner ({where}): {button}")
+    for other in ["#full-bar", "#caption"]:
+        box = await page.locator(other).bounding_box()
+        if not box:
+            continue
+        beside = right <= box["x"] or box["x"] + box["width"] <= button["x"]
+        if not beside and bottom > box["y"] and button["y"] < box["y"] + box["height"]:
+            failures.append(f"따라가기 is over {other} in full screen ({where})")
+
+
+async def check_touch_bar(page, failures: list[str], where: str) -> None:
+    """In a phone's full screen the bar goes while a finger is on the memory and comes back."""
+    await page.wait_for_timeout(1000)
+    if not await page.is_visible("#full-bar"):
+        failures.append(f"no bar in full screen ({where})")
+    caption = await page.locator("#caption").bounding_box()
+    touch = await page.context.new_cdp_session(page)
+    x, y = 195, 300
+    for kind in ["touchStart", "touchMove"]:
+        points = [{"x": x, "y": y}]
+        await touch.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": points})
+        await page.wait_for_timeout(1000)
+        if await page.is_visible("#full-bar"):
+            failures.append(f"the bar stays while the memory is touched ({where}, {kind})")
+        y += 30
+    if await page.locator("#caption").bounding_box() != caption:
+        failures.append(f"the caption jumped with the bar ({where})")
+    await touch.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    await page.wait_for_timeout(1000)
+    # Tap after tap: the bar stays away in between.
+    for _ in range(3):
+        await page.touchscreen.tap(195, 200)
+        await page.wait_for_timeout(300)
+        if await page.is_visible("#full-bar"):
+            failures.append(f"the bar blinks between taps ({where})")
+    await page.wait_for_timeout(1000)
+    if not await page.is_visible("#full-bar"):
+        failures.append(f"the bar did not come back after the finger left ({where})")
+
+
+async def check_chat_stays(page, failures: list[str]) -> None:
+    """On a wide screen the mouse cannot drag the chat by its head."""
+    before = await page.locator("#chat").bounding_box()
+    head = await page.locator("#chat-head").bounding_box()
+    x, y = head["x"] + 40, head["y"] + head["height"] / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x, y - 80, steps=6)
+    held = await page.locator("#chat").bounding_box()
+    await page.mouse.up()
+    if held != before or await page.locator("#chat").bounding_box() != before:
+        failures.append(f"dragging the chat's head changed the chat: {before} {held}")
+
+
 async def check_view(page, failures: list[str]) -> None:
     """Full screen and captions on a wide screen, after a run of the right logic."""
     await page.click("#back")
@@ -573,6 +639,11 @@ async def check_view(page, failures: list[str]) -> None:
     if await page.locator("#captions").count():
         failures.append("there is still a button for captions")
     await check_move(page, failures, "wide full screen")
+    await check_full_button(page, failures, "wide, bar shown")
+    await page.wait_for_timeout(3000)
+    if await page.is_visible("#full-bar"):
+        failures.append("the bar stayed after the mouse rested")
+    await check_full_button(page, failures, "wide, bar hidden")
     await page.keyboard.press("Escape")
     if await page.locator("#screen.full").count():
         failures.append("Escape did not leave full screen")
@@ -589,6 +660,7 @@ async def check_view(page, failures: list[str]) -> None:
     await check_move(page, failures, "wide")
     await page.click("#to-cursor")
     await check_followed(page, failures, before, "wide")
+    await check_chat_stays(page, failures)
 
 
 async def drag(page, selector: str, dx: float, dy: float) -> None:
@@ -648,6 +720,9 @@ async def check_phone(browser, url: str, failures: list[str]) -> None:
     await check_handles(page, failures, "select screen")
     await check_list_scrolls(page, failures)
     await page.evaluate("document.activeElement.blur()")
+    await page.tap("#full")
+    await check_touch_bar(page, failures, "select screen")
+    await page.tap("#exit")
     # The height dragged on the select screen stays there.
     await drag(page, "#screen-handle", 0, 150)
     tall = (await page.locator("#view").bounding_box())["height"]
@@ -767,12 +842,13 @@ async def check_phone(browser, url: str, failures: list[str]) -> None:
     await page.tap("#full")
     if not await page.locator("#screen.full").count() or not await page.is_visible("#caption"):
         failures.append("phone full screen without the caption")
+    await check_touch_bar(page, failures, "stage")
     await check_fingers(page, failures, "phone full screen")
+    await page.wait_for_timeout(1000)
+    await check_full_button(page, failures, "phone")
     await finger(page, [(195, 300), (195, 360), (195, 450)])
     if not await page.locator("#screen.full").count():
         failures.append("moving a bigger board down left full screen")
-    if not await page.is_visible("#exit"):
-        await page.touchscreen.tap(195, 300)
     await page.tap("#exit")
     if await page.locator("#screen.full").count():
         failures.append("exit button did not leave full screen")
@@ -780,6 +856,14 @@ async def check_phone(browser, url: str, failures: list[str]) -> None:
     await finger(page, [(195, 300), (195, 360), (195, 450)])
     if await page.locator("#screen.full").count():
         failures.append("a quick swipe down did not leave full screen")
+    # Held sideways, the bar does not cover the target row.
+    await page.set_viewport_size({"width": 844, "height": 390})
+    await page.eval_on_selector("#full", "e => e.click()")
+    await page.wait_for_timeout(1000)
+    board = await page.locator("#memory").bounding_box()
+    bar = await page.locator("#full-bar").bounding_box()
+    if not bar or board["y"] + board["height"] > bar["y"] + 1:
+        failures.append(f"the bar covers the memory sideways: {board} {bar}")
     await page.close()
 
 
