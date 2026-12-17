@@ -29,9 +29,9 @@ def manual(the_map: dict) -> str:
         "",
         "쓸 수 있는 기능 (로직 한 줄에 하나)",
     ]
-    for feature in features_for(the_map["stage"]):
+    for feature in features_for(the_map):
         lines.append(f"- {feature['line']} ({feature['steps']}스텝)")
-    tips = new_features(the_map["stage"])
+    tips = new_features(the_map)
     if tips:
         lines.append("")
         lines.append("새 기능 팁")
@@ -45,7 +45,7 @@ def manual(the_map: dict) -> str:
 
 def features_for_ai(the_map: dict) -> str:
     lines = []
-    for feature in features_for(the_map["stage"]):
+    for feature in features_for(the_map):
         lines.append(f'- "{feature["line"]}" ({feature["steps"]} step): {feature["tip"]}')
     return "\n".join(lines)
 

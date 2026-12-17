@@ -2,7 +2,7 @@
 
 아직 정하지 않은 것들. 대화 중 언제든 `Q37: A`처럼 번호와 함께 답하면 된다. 답이 정해지면 [ARCHITECTURE 결정 기록](docs/ARCHITECTURE.md)으로 옮기고 여기서 지운다.
 
-새 질문은 지금 문서에 있는 가장 큰 번호 다음을 받는다(Q46). 답한 질문의 번호는 다시 쓰지 않는다.
+새 질문은 지금 문서에 있는 가장 큰 번호 다음을 받는다(Q48). 답한 질문의 번호는 다시 쓰지 않는다.
 
 ---
 
@@ -116,7 +116,7 @@ D53~D59를 코드로 옮기며 결정에 적히지 않은 곳을 아래처럼 �
 - 틀렸을 때 부르는 말은 `일치하지 않아요`로 정했다([D67](docs/ARCHITECTURE.md)).
 - **지금 코드(임시)**: 2는 건너뛰어 끝에 닿아도 판정한다. 3은 목록 꼴을 두고 첫 테스트만 재생하고 판정한다. 4의 정보 창은 아직 없다.
 
-- **영향**: `web/template.html`, `web/src/bridge.js`, `game/practice.py`, `game/aipygame/memory_rules.py`, `game/aipygame/maps/*.json`, `tools/check_web.py`, [게임 설계](docs/GAME_DESIGN.md), [PLAY](docs/PLAY.md).
+- **영향**: `web/template.html`, `web/src/bridge.js`, `game/practice.py`, `game/aipygame/memory_rules.py`, `game/aipygame/maps/`, `tools/check_web.py`, [게임 설계](docs/GAME_DESIGN.md), [PLAY](docs/PLAY.md).
 
 ---
 
@@ -158,7 +158,7 @@ D53~D59를 코드로 옮기며 결정에 적히지 않은 곳을 아래처럼 �
 | 연출만 | 글 없이 화면 연출(빛, 소리, 칸이 차례로 초록으로 바뀜)로 알린다 | 결과 칸이 하나씩 초록으로 바뀌고 목표 줄과 맞물린다 |
 
 - 고를 것: 부르는 말(`성공`, `클리어`, `완료` 등), 기록을 보이는가, 별 같은 등급을 두는가, 다음 단계로 바로 넘기는가.
-- 등급이나 기록을 두면 로그인과 DB(README의 다음에 할 것 3)와 이어진다. 깬 단계는 선택 화면에서 번호가 초록이다([D73](docs/ARCHITECTURE.md)).
+- 서버에는 기록을 두지 않는다([D33](docs/ARCHITECTURE.md)). 등급이나 기록을 남긴다면 브라우저 안이고 [Q22](#q22-단계-진행을-기억하는가)와 이어진다. 깬 단계는 선택 화면에서 번호가 초록이다([D73](docs/ARCHITECTURE.md)).
 - **영향**: `web/src/bridge.js`, `web/template.html`, [게임 설계의 성공](docs/GAME_DESIGN.md#성공), [D55](docs/ARCHITECTURE.md), [D67](docs/ARCHITECTURE.md).
 
 ---
@@ -179,3 +179,20 @@ D53~D59를 코드로 옮기며 결정에 적히지 않은 곳을 아래처럼 �
   - **연 수 / 전체 수**: 얼마나 왔는지 보인다. 고른 것은 커서와 자막이 이미 보인다. 커서를 옮겨도 수가 그대로다.
   - **고른 차례 / 전체 수**: 게임의 `스텝 n / N`과 뜻이 같고 진행 막대와 맞는다. 번호가 00부터라 `00`에서 `1 / 8`이 보여 헷갈린다.
 - **영향**: `web/src/bridge.js`, `tools/check_web.py`.
+
+---
+
+## Q46. 잠금 없이 추천 순서만 두는가
+
+지금은 단계를 깨야 다음 단계가 열린다([D73](docs/ARCHITECTURE.md)).
+
+- **고를 것**: 지금처럼 차례로 연다, 모두 열어 두고 추천 순서만 보인다. 필요한 기능이 없는 맵([D80](docs/ARCHITECTURE.md))은 어느 쪽이든 풀 수 없다.
+- **영향**: `game/practice.py`, `web/src/bridge.js`, `tools/check_web.py`, [게임 설계](docs/GAME_DESIGN.md).
+
+---
+
+## Q47. 플레이어가 만든 맵을 나누게 하는가
+
+서버에는 아무것도 올리지 않는다([D33](docs/ARCHITECTURE.md)). 플레이어가 만든 맵을 다른 사람과 나누게 할지, 한다면 어떤 길로 할지 정하지 않았다.
+
+- **영향**: `game/aipygame/memory_maps.py`, `web/src/bridge.js`, [게임 설계](docs/GAME_DESIGN.md).

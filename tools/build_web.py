@@ -1,7 +1,7 @@
 """Build the web version of the game into dist/.
 
-Steps: bundle web/src/bridge.js with esbuild, verify the pinned pygbag runtime,
-package game/ with pygbag using web/template.html, then put everything that the
+Steps: check every map file, bundle web/src/bridge.js with esbuild, verify the pinned
+pygbag runtime, package game/ with pygbag using web/template.html, then put everything that the
 page loads into dist/ so one static web server can serve it all.
 
     python tools/build_web.py
@@ -9,6 +9,7 @@ page loads into dist/ so one static web server can serve it all.
 
 import base64
 import hashlib
+import json
 import re
 import shutil
 import subprocess  # noqa: S404 - runs fixed build commands only
@@ -22,9 +23,10 @@ PYGBAG_CDN = CDN_DIR + "0.9.3/"
 
 # Where the page may load from and connect to. Scripts come only from this site
 # (plus the inline scripts of index.html, allowed by hash); network requests go
-# only to this site and the AI providers. The Python runtime needs eval to link
-# compiled modules such as pygame, so 'unsafe-eval' cannot be left out.
-AI_HOSTS = ["https://api.anthropic.com"]
+# only to this site (the game's own files) and the AI providers. The Python runtime
+# needs eval to link compiled modules such as pygame, so 'unsafe-eval' cannot be left
+# out. The page sends to the same list, so a new provider's address is added only there.
+AI_HOSTS = list(json.loads((ROOT / "web" / "ai-hosts.json").read_text()).values())
 
 
 def content_security_policy(html: str) -> str:
@@ -58,6 +60,7 @@ def run(*cmd: str, cwd: Path = ROOT) -> None:
 
 
 def main() -> int:
+    run(sys.executable, "-m", "pytest", "-q", "tests/test_maps.py")
     npm = shutil.which("npm")
     if npm is None:
         print("npm is required to bundle web/src/bridge.js")

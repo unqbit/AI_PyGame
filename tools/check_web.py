@@ -46,6 +46,11 @@ a tap on a cell of the select screen only picks it. 따라가기 is in the lower
 right corner. The manifest and its icons load for the home screen.
 
 The API key must appear nowhere except the Authorization header sent to the provider.
+Its field is an ordinary text field that shows dots, so no browser offers to save it, and
+붙여 넣기 fills it. 키 지우기 is there on every screen while the page holds a key: it ends a
+request on its way, locks the chat and asks for a key again, and a new key goes on from
+there. The page runs no script from another site and connects only to this site and the
+providers in web/ai-hosts.json.
 
     python tools/check_web.py http://127.0.0.1:8090/ [screenshot.png]
 
@@ -54,7 +59,9 @@ Needs Playwright with Chromium (not a project dependency).
 
 import asyncio
 import json
+import re
 import sys
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from playwright.async_api import async_playwright
@@ -62,7 +69,12 @@ from playwright.async_api import async_playwright
 NAME = "Explain It to Me"
 GREEN = "rgb(31, 143, 90)"
 FAKE_KEY = "sk-ant-fake-key-for-checking-0000"
-API = "https://api.anthropic.com/"
+AI_HOSTS = json.loads((Path(__file__).parent.parent / "web" / "ai-hosts.json").read_text())
+API = AI_HOSTS["anthropic"] + "/"
+ADVICE = (
+    "이 게임 전용 키(워크스페이스)를 만들고 월 사용 한도를 걸어 주세요. "
+    "키는 이 탭에만 있고 닫으면 사라져요."
+)
 PLAYER_TEXT = "00을 읽어서 01에 써 줘"
 FIX_TEXT = "02가 아니라 01로 옮겨 줘"
 LAST_TEXT = "고마워"
@@ -477,6 +489,8 @@ async def enter_stage(page, failures: list[str], where: str, cleared: bool = Fal
         failures.append(f"the game's name is shown in a stage ({where})")
     name = await page.locator("#stage-name").bounding_box()
     button = await page.locator("#back-select").bounding_box()
+    if await page.is_visible("#forget-key") != (where != "no key"):
+        failures.append(f"키 지우기 should be there only with a key ({where})")
     if abs(name["x"] - brand["x"]) > 0.5:
         failures.append(f"names start at {brand['x']} and {name['x']} ({where})")
     if page.viewport_size["width"] - button["x"] - button["width"] > 24:
@@ -579,6 +593,123 @@ async def check_full_button(page, failures: list[str], where: str) -> None:
         beside = right <= box["x"] or box["x"] + box["width"] <= button["x"]
         if not beside and bottom > box["y"] and button["y"] < box["y"] + box["height"]:
             failures.append(f"따라가기 is over {other} in full screen ({where})")
+
+
+async def check_key_field(page, failures: list[str]) -> None:
+    """The login dialog: the advice on top, a text field that shows dots, and 붙여 넣기."""
+    first = await page.eval_on_selector("#setup", "form => form.firstElementChild.textContent")
+    if first != ADVICE or not await page.is_visible("#key-advice"):
+        failures.append(f"the advice is not on top of the login dialog: {first!r}")
+    look = await page.eval_on_selector(
+        "#key", "e => [e.type, e.autocomplete, getComputedStyle(e).webkitTextSecurity, e.name]"
+    )
+    if look != ["text", "off", "disc", ""]:
+        failures.append(f"key field is not a masked text field: {look}")
+    if await page.locator("input[type=password]").count():
+        failures.append("there is a password field, so the browser offers to save the key")
+    await page.evaluate("key => navigator.clipboard.writeText(key)", f" {FAKE_KEY}\n")
+    await page.click("#paste-key")
+    await page.wait_for_function("() => document.querySelector('#key').value")
+    if await page.input_value("#key") != FAKE_KEY:
+        failures.append("붙여 넣기 did not fill the key field")
+    await page.evaluate(
+        "() => { navigator.clipboard.readText = () => Promise.reject(new Error('no')); }"
+    )
+    await page.click("#paste-key")
+    if not await page.locator("#key-problem:has-text('직접 붙여 넣어')").count():
+        failures.append("no word about a paste the browser refused")
+
+
+async def check_connections(page, failures: list[str]) -> None:
+    """The page's own policy lets nothing in from, or out to, any other site."""
+    policy = await page.get_attribute("meta[http-equiv=Content-Security-Policy]", "content")
+    rules = {rule.split()[0]: rule.split()[1:] for rule in policy.split(";")}
+    if rules["connect-src"] != ["'self'", *AI_HOSTS.values()]:
+        failures.append(f"the page may connect to: {rules['connect-src']}")
+    if re.search(r"https?:|\*", " ".join(rules["script-src"])):
+        failures.append(f"scripts may come from: {rules['script-src']}")
+    blocked = await page.evaluate(
+        """async () => {
+            const blocked = [];
+            document.addEventListener('securitypolicyviolation',
+                e => blocked.push(e.effectiveDirective));
+            await fetch('https://example.com/').catch(() => {});
+            const script = document.createElement('script');
+            script.src = 'https://example.com/x.js';
+            document.head.append(script);
+            await new Promise(done => setTimeout(done, 500));
+            return blocked.sort();
+        }"""
+    )
+    if blocked != ["connect-src", "script-src-elem"]:
+        failures.append(f"another site was not blocked: {blocked}")
+
+
+async def check_key(browser, url: str, failures: list[str]) -> None:
+    """A key from its field to 키 지우기, with an AI that does not answer the first time."""
+    context = await browser.new_context(viewport={"width": 1280, "height": 800})
+    await context.grant_permissions(["clipboard-read", "clipboard-write"])
+    page = await context.new_page()
+    page.on("pageerror", lambda e: failures.append(f"page error (key): {e}"))
+    asked, ended, unanswered = [], [], []
+    page.on("requestfailed", lambda request: ended.append(request.url))
+
+    async def silent_then_fine(route):
+        if route.request.method == "OPTIONS":
+            await route.fulfill(status=204, headers=CORS)
+            return
+        asked.append(route.request.url)
+        if len(asked) == 1:
+            unanswered.append(route)
+        else:
+            message = {"id": "m", "type": "message", "role": "assistant", "model": "m"}
+            await route.fulfill(json={**message, **done("네.")}, headers=CORS)
+
+    await page.route(API + "**", silent_then_fine)
+    await page.goto(url)
+    await page.wait_for_selector("#start:not([disabled])", timeout=60_000)
+    if await page.is_visible("#forget-key"):
+        failures.append("키 지우기 shown before there is a key")
+    await check_key_field(page, failures)
+    await page.click("#start")
+    await page.wait_for_selector("body.selecting #memory #cursor", timeout=30_000)
+    if not await page.is_visible("#forget-key"):
+        failures.append("no 키 지우기 on the select screen")
+    await page.click("#run")
+    await page.wait_for_selector(".msg.hint", timeout=10_000)
+    await say(page, PLAYER_TEXT)
+    await page.wait_for_selector("#chat.busy")
+    while not asked:
+        await page.wait_for_timeout(50)
+    await page.click("#forget-key")
+    if not await page.is_visible("#login") or await page.is_visible("#forget-key"):
+        failures.append("키 지우기 did not go back to asking for a key")
+    await page.wait_for_selector(".msg.system:has-text('키를 지워서')", timeout=5_000)
+    if not [address for address in ended if address.startswith(API)]:
+        failures.append("the request on its way went on after 키 지우기")
+    await page.click("#no-key")
+    await page.wait_for_timeout(300)
+    if await page.is_enabled("#send") or not await page.locator("body.no-key").count():
+        failures.append("the chat is open after 키 지우기")
+    if len(asked) != 1:
+        failures.append(f"{len(asked)} requests to the AI after 키 지우기")
+    # A new key goes on in the same stage.
+    await page.click("#message")
+    await page.fill("#key", FAKE_KEY)
+    await page.click("#start")
+    await page.wait_for_selector(".msg.hint", timeout=5_000)
+    await say(page, FIX_TEXT)
+    await page.wait_for_selector(".msg.ai:has-text('네.')", timeout=10_000)
+    kept = await page.evaluate(
+        """() => location.href + document.cookie + document.documentElement.outerHTML
+            + JSON.stringify(localStorage) + JSON.stringify(sessionStorage)"""
+    )
+    if FAKE_KEY in kept:
+        failures.append("key found in the address, the storage, the cookies or the page")
+    await check_connections(page, failures)
+    # Playwright waits for every request it holds, and warns at the end about one left open.
+    await unanswered[0].abort()
+    await context.close()
 
 
 async def check_touch_bar(page, failures: list[str], where: str) -> None:
@@ -920,7 +1051,7 @@ async def main(url: str, shot: str | None) -> int:
         page.on("pageerror", lambda e: failures.append(f"page error: {e}"))
 
         def watch(request):
-            if not request.url.startswith((origin, API, "blob:", "data:")):
+            if not request.url.startswith((origin, *AI_HOSTS.values(), "blob:", "data:")):
                 foreign.append(request.url)
             if request.url.startswith(API):
                 return
@@ -1161,6 +1292,7 @@ async def main(url: str, shot: str | None) -> int:
         )
         if FAKE_KEY in stored:
             failures.append("key found in browser storage")
+        await check_key(browser, url, failures)
         await check_without_key(browser, url, failures)
         await check_phone(browser, url, failures)
         await browser.close()

@@ -102,7 +102,7 @@ class Game:
         self.panel = panel
         self.play = None  # the play whose manual is in the chat
         self.session = None
-        self.chosen = None  # provider and model from the login dialog
+        self.chosen = None  # provider and model from the login dialog, None without a key
         self.waiting = False
         panel.offer(OFFER)
 
@@ -112,24 +112,26 @@ class Game:
         self.session = MemorySession(self.play, adapter, model=self.chosen["model"])
 
     def update(self) -> None:
+        if self.waiting:
+            self.wait_for_ai()
+            return
+
         # A new play (another map, or 다시 하기) starts a clean chat with the manual.
-        if not self.waiting and self.play is not self.practice.play:
+        new_play = self.play is not self.practice.play
+        if new_play:
             self.play = self.practice.play
             self.panel.clear()
             self.panel.say("ai", manual(self.play["map"]))
-            if self.chosen:
+
+        # A new play, or a key put in or erased, starts a new conversation.
+        chosen = self.panel.settings()
+        if new_play or chosen != self.chosen:
+            self.chosen = chosen
+            self.session = None
+            if chosen:
                 self.new_session()
                 self.panel.say("hint", READY)
-
         if self.session is None:
-            self.chosen = self.panel.settings()
-            if self.chosen:
-                self.new_session()
-                self.panel.say("hint", READY)
-            return
-
-        if self.waiting:
-            self.wait_for_ai()
             return
 
         failed = self.practice.take_failure()

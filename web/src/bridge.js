@@ -8,6 +8,8 @@
 // never handed to Python, stored in the browser, or sent anywhere but the provider.
 
 import Anthropic from "@anthropic-ai/sdk";
+// The address of each provider. The build allows the page to connect to these only.
+import AI_HOSTS from "../ai-hosts.json";
 
 const $ = (id) => document.getElementById(id);
 
@@ -15,17 +17,20 @@ let apiKey = null;
 let settings = null;
 const playerMessages = [];
 let response = null;
+let stopRequest = null; // ends the request on its way, when its key is erased
 const practiceCommands = [];
 
 // One sender per provider. Each takes a request body and resolves to a response object.
+// `signal` stops the request.
 const senders = {
-  anthropic: async (body) => {
-    const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
-    return client.beta.messages.create(body);
+  anthropic: async (body, signal) => {
+    const client = new Anthropic({ apiKey, baseURL: AI_HOSTS.anthropic, dangerouslyAllowBrowser: true });
+    return client.beta.messages.create(body, { signal });
   },
 };
 
 function describeError(err) {
+  if (err instanceof Anthropic.APIUserAbortError) return "키를 지워서 AI에게 보내던 것을 멈췄어요.";
   if (err instanceof Anthropic.AuthenticationError) return "API 키가 거절됐어요.";
   if (err instanceof Anthropic.PermissionDeniedError) return "이 API 키로는 그 모델을 쓸 수 없어요.";
   if (err instanceof Anthropic.RateLimitError) return "요청이 너무 잦아요. 잠시 뒤 다시 보내 주세요.";
@@ -64,11 +69,13 @@ function show(speaker, text) {
 }
 
 function setBusy(busy) {
+  $("chat").classList.toggle("busy", busy);
+  // Without a key the chat stays locked.
+  if (!apiKey) return;
   // Read-only rather than disabled, so a phone keeps its keyboard open while the AI answers.
   $("message").disabled = false;
   $("message").readOnly = busy;
   $("send").disabled = busy;
-  $("chat").classList.toggle("busy", busy);
   // On a phone focusing would open the keyboard over the board, so the player taps the input.
   if (!busy && !phone.matches) $("message").focus();
 }
@@ -81,9 +88,35 @@ function start(event) {
   $("key").value = "";
   settings = { provider: $("provider").value, model: $("model").value };
   $("login").close();
+  $("key-problem").textContent = "";
+  $("forget-key").hidden = false;
   document.body.classList.remove("no-key");
   $("message").placeholder = "AI에게 어떻게 풀지 말해 주세요";
   setBusy(false);
+}
+
+// The button only fills the field; the player still presses 들어가기.
+async function pasteKey() {
+  $("key-problem").textContent = "";
+  try {
+    $("key").value = (await navigator.clipboard.readText()).trim();
+  } catch {
+    $("key-problem").textContent = "브라우저가 붙여 넣기를 막았어요. 키 칸에 직접 붙여 넣어 주세요.";
+    $("key").focus();
+  }
+}
+
+// Erase the key at once, also from a request on its way, and ask for a key again.
+// Everything the player did in the stage stays.
+function forgetKey() {
+  apiKey = null;
+  settings = null;
+  playerMessages.length = 0;
+  if (stopRequest) stopRequest.abort();
+  $("key").value = "";
+  $("forget-key").hidden = true;
+  lockChat();
+  $("login").showModal();
 }
 
 function send(event) {
@@ -450,13 +483,19 @@ function drawCaption(state) {
 
 // Without a key the AI is off. The chat stays, but sending needs a key: trying to
 // write opens the login dialog again.
-function startWithoutKey() {
-  $("login").close();
+function lockChat() {
   document.body.classList.add("no-key");
   $("message").disabled = false;
   $("message").readOnly = true;
   $("message").placeholder = "AI와 대화하려면 로그인이 필요해요";
   $("send").disabled = true;
+}
+
+function startWithoutKey() {
+  // A key typed but not used does not stay in the field.
+  $("key").value = "";
+  $("login").close();
+  lockChat();
   show("system", "키 없이 보기: AI는 꺼져 있어요. 로직은 AI만 적을 수 있어서 화면만 둘러볼 수 있어요.");
 }
 
@@ -995,6 +1034,8 @@ $("forward").onclick = () => seek(board.position + 1);
 $("last").onclick = () => seek(board.total);
 $("seek").oninput = () => seek(Number($("seek").value));
 $("no-key").onclick = startWithoutKey;
+$("paste-key").onclick = pasteKey;
+$("forget-key").onclick = forgetKey;
 $("full-run").onclick = () => (board && board.playing ? command({ do: "stop" }) : run());
 $("full-back").onclick = () => seek(board.position - 1);
 $("full-forward").onclick = () => seek(board.position + 1);
@@ -1035,7 +1076,12 @@ window.aipg = {
   setBusy: (json) => setBusy(JSON.parse(json)),
   request(json) {
     response = null;
-    senders[settings.provider](JSON.parse(json))
+    if (!apiKey) {
+      response = toPython({ ok: false, error: "API 키가 없어서 AI에게 보내지 않았어요." });
+      return;
+    }
+    stopRequest = new AbortController();
+    senders[settings.provider](JSON.parse(json), stopRequest.signal)
       .then((message) => {
         response = toPython({ ok: true, message });
       })

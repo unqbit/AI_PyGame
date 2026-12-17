@@ -137,10 +137,12 @@ config = {
         .note { margin: 0; color: var(--muted); font-size: 12px; }
         .pill { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 2px 10px; font-size: 14px; white-space: nowrap; }
 
-        /* The bar at the top: in a stage, the stage's name and 포기 at the right end; on the select screen, the game's name alone. */
+        /* The bar at the top: in a stage, the stage's name and 포기 at the right end; on the select screen, the game's name.
+           키 지우기 is there on both while the page holds a key. */
         #top { display: flex; align-items: center; gap: 14px; padding: 10px 24px; min-height: 61px; background: var(--panel); border-bottom: 1px solid var(--line); }
         #brand, #stage-name { font-size: 17px; }
-        #back-select { margin-left: auto; flex: none; padding: 6px 12px; }
+        #back-select, #forget-key { flex: none; padding: 6px 12px; }
+        #top-buttons { margin-left: auto; flex: none; display: flex; gap: 8px; }
         #stage-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         body:not(.selecting) #brand, body.selecting #back-select, body.selecting #stage-name { display: none; }
 
@@ -292,6 +294,18 @@ config = {
         #setup { padding: 20px; display: grid; gap: 12px; }
         #setup p { margin: 0; color: var(--muted); font-size: 13px; }
 
+        #setup #key-advice { padding: 10px 12px; border-radius: 8px; background: var(--accent-soft); color: var(--text); }
+        #setup #key-problem { color: var(--wrong); }
+        #setup #key-problem:empty { display: none; }
+        #key-row { display: flex; gap: 8px; }
+        /* An ordinary text field that shows dots: a password field makes the browser offer to save the key. */
+        #key { flex: 1; min-width: 0; -webkit-text-security: disc; }
+        #paste-key { flex: none; }
+        /* A browser that cannot show dots shows nothing. */
+        @supports not (-webkit-text-security: disc) {
+            #key, #key::selection { color: transparent; caret-color: var(--text); }
+        }
+
         /* Asking before a stage is given up. */
         #give-up { width: min(320px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 12px; padding: 20px; color: var(--text); }
         #give-up::backdrop { background: rgb(0 0 0 / 0.35); }
@@ -312,7 +326,8 @@ config = {
             #seek, #full-seek { touch-action: none; }
             body { position: fixed; left: 0; right: 0; top: var(--view-top, 0px); height: var(--view-height, 100dvh); overflow: hidden; }
             #top { padding: 2px 4px 2px 12px; gap: 6px; min-height: 48px; border: 0; }
-            #back-select { min-height: 44px; border: 0; padding: 0 10px; }
+            #back-select, #forget-key { min-height: 44px; border: 0; padding: 0 10px; }
+            #top-buttons { gap: 0; }
             /* Memory, logic and chat are stacked and never cover each other. Opening the chat first
                folds the logic down to the caption line, then makes the memory smaller, never hidden.
                A very short screen (a phone held sideways) scrolls as a last resort. */
@@ -391,7 +406,10 @@ config = {
     <header id="top">
         <b id="brand">Explain It to Me</b>
         <b id="stage-name"></b>
-        <button type="button" id="back-select" class="plain">포기</button>
+        <div id="top-buttons">
+            <button type="button" id="forget-key" class="plain" hidden>키 지우기</button>
+            <button type="button" id="back-select" class="plain">포기</button>
+        </div>
         <div id="transfer">
             <div id="status">내려받는 중…</div>
             <progress value="0" max="100" id="progress"></progress>
@@ -469,14 +487,18 @@ config = {
 
     <dialog id="login" aria-labelledby="login-title">
         <form id="setup" autocomplete="off">
+            <p id="key-advice">이 게임 전용 키(워크스페이스)를 만들고 월 사용 한도를 걸어 주세요. 키는 이 탭에만 있고 닫으면 사라져요.</p>
             <h2 id="login-title">Explain It to Me</h2>
             <p>AI가 대화로 로직을 적어요. 모델을 고르고 API 키를 넣으면 시작해요. 키 없이 둘러볼 수도 있어요.</p>
             <label>제공사 <select id="provider"></select></label>
             <label>모델 <select id="model"></select></label>
-            <label>API 키
-                <input id="key" type="password" autocomplete="off" spellcheck="false" required>
-            </label>
-            <p>키는 이 탭의 메모리에만 있어요. AI 제공사에만 보내고 저장하지 않아요.</p>
+            <label for="key">API 키</label>
+            <div id="key-row">
+                <input id="key" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="key-advice" required>
+                <button type="button" id="paste-key" class="plain">붙여 넣기</button>
+            </div>
+            <p id="key-problem" aria-live="polite"></p>
+            <p>키는 AI 제공사에만 보내고 저장하지 않아요.</p>
             <button id="start" disabled>불러오는 중…</button>
             <button type="button" id="no-key" class="plain" disabled>키 없이 보기</button>
         </form>

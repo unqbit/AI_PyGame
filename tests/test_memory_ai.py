@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 import pytest
 
 from aipygame.memory_ai import (
@@ -10,10 +13,11 @@ from aipygame.memory_ai import (
 from aipygame.memory_maps import MAPS
 from aipygame.memory_rules import judge, new_play, parse_logic
 from aipygame.memory_session import MAX_ROUNDS, REPLY_TOKENS, MemorySession
-from aipygame.providers.anthropic import AnthropicAdapter
+from aipygame.providers.anthropic import PROVIDER, AnthropicAdapter
 from aipygame.turns import ToolCall
 
 COPY = MAPS[0]
+AI_HOSTS = Path(__file__).parent.parent / "web" / "ai-hosts.json"
 
 
 def use(play, name, **arguments):
@@ -126,6 +130,17 @@ def test_session_stops_a_runaway_tool_loop():
     step = session.on_response(looping)
     assert step.request is None
     assert ("system", "한 차례에 도구를 너무 많이 불러서 멈췄어요.") in step.say
+
+
+def test_the_page_may_connect_to_the_provider():
+    hosts = json.loads(AI_HOSTS.read_text(encoding="utf-8"))
+    assert PROVIDER in hosts
+    assert all(host.startswith("https://") and not host.endswith("/") for host in hosts.values())
+
+
+def test_the_ai_never_sees_the_note_or_the_solution():
+    for the_map in MAPS:
+        assert "설명" not in the_map and "solution" not in the_map
 
 
 def test_haiku_has_no_fallback():

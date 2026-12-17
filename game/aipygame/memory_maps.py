@@ -1,13 +1,18 @@
 """The maps and the feature list, read from the JSON files beside this module.
 
-    maps/00.json   one map (stage) per file, played in file name order
-    features.json  every feature a logic line can use
+    maps/01-copy/01-one-cell.json   one map (stage) per file, one folder per topic
+    features.json                   every feature a logic line can use
+
+The numbers in front of the folder and file names are the learning order: there is
+no list of maps anywhere else. The first map is stage 0, the next one stage 1.
 
 A map file has these keys:
 
-    stage     the stage number, from 0; features with "from" up to it can be used
     title     what the map is called on screen
+    설명      a note for whoever writes maps. The game never shows it
     text      the problem, in plain Korean
+    new       features this map introduces. It and every later map can use them.
+              Left out when there are none
     needs     features the map cannot be solved without. Left out when the basic ones do.
               The map stays locked until features.json has them all.
     size      how many cells the memory has (16 per row)
@@ -15,6 +20,8 @@ A map file has these keys:
     limits    {"messages": how many, "tokens": per message}, or null for no limits
     tests     [{"start": {address: value}, "answer": {address: value}}, ...]
               Cells not in "start" are 0. Only the "answer" cells are graded.
+    solution  logic lines that solve the map, for tests/test_maps.py only. Left out
+              while the map is locked
 
 Addresses are 2-digit hex strings in the files ("0F") and plain ints in the code.
 Values are whole numbers 0-255 (one byte).
@@ -49,6 +56,7 @@ def cells_in(values: dict, size: int, where: str) -> dict:
 
 
 def read_map(path: Path) -> dict:
+    """One map file. The note and the solution stay behind, so the AI never sees them."""
     raw = read_json(path)
     size = raw["size"]
     tests = []
@@ -63,9 +71,9 @@ def read_map(path: Path) -> dict:
     for text in raw["readonly"]:
         readonly.append(address_in(text, size, path.name))
     return {
-        "stage": raw["stage"],
         "title": raw["title"],
         "text": raw["text"],
+        "new": raw.get("new", []),
         "needs": raw.get("needs", []),
         "size": size,
         "readonly": readonly,
@@ -74,10 +82,20 @@ def read_map(path: Path) -> dict:
     }
 
 
+def map_files() -> list[Path]:
+    """Every map file in learning order: by folder name, then by file name."""
+    return sorted((HERE / "maps").glob("*/*.json"))
+
+
 def load_maps() -> list[dict]:
     maps = []
-    for path in sorted((HERE / "maps").glob("*.json")):
-        maps.append(read_map(path))
+    introduced = []
+    for stage, path in enumerate(map_files()):
+        the_map = read_map(path)
+        introduced = introduced + the_map["new"]
+        the_map["stage"] = stage
+        the_map["features"] = introduced  # every feature name met so far
+        maps.append(the_map)
     return maps
 
 

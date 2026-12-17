@@ -45,14 +45,14 @@ def parse_address(text: str, size: int) -> int:
 # ---- Features ----
 
 
-def features_for(stage: int) -> list[dict]:
-    """The features a map of this stage can use."""
-    return [feature for feature in FEATURES if feature["from"] <= stage]
+def features_for(the_map: dict) -> list[dict]:
+    """The features this map can use: its own new ones and those of earlier maps."""
+    return [feature for feature in FEATURES if feature["name"] in the_map["features"]]
 
 
-def new_features(stage: int) -> list[dict]:
-    """The features that first appear on this stage."""
-    return [feature for feature in FEATURES if feature["from"] == stage]
+def new_features(the_map: dict) -> list[dict]:
+    """The features that first appear on this map."""
+    return [feature for feature in FEATURES if feature["name"] in the_map["new"]]
 
 
 def is_ready(the_map: dict) -> bool:
@@ -70,7 +70,7 @@ def parse_line(the_map: dict, text: str) -> dict:
     if not words:
         raise ValueError("빈 줄이에요.")
     feature = None
-    for candidate in features_for(the_map["stage"]):
+    for candidate in features_for(the_map):
         if candidate["name"] == words[0]:
             feature = candidate
     if feature is None:

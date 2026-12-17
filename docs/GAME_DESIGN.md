@@ -25,11 +25,11 @@ AI는 [AI 함수](PRACTICE.md#ai-함수)로만 로직을 바꾸고, 게임이 �
 
 맵과 기능은 코드 밖의 JSON 파일이다([D53](ARCHITECTURE.md#결정-기록)).
 
-- **맵**: `game/aipygame/maps/` 아래 파일 하나에 맵 하나다. 열쇠는 `stage, title, text, needs, size, readonly, limits: {messages, tokens}, tests: [{start: {주소: 값}, answer: {주소: 값}}]`다.
+- **맵**: `game/aipygame/maps/` 아래 주제 폴더에 파일 하나가 맵 하나다. 폴더와 파일 이름의 번호가 학습 순서다([D53](ARCHITECTURE.md#결정-기록)). 열쇠는 [메모리 게임 구조](PRACTICE.md#맵)에 있다.
   - 테스트의 `start`에 적지 않은 칸은 0이다.
   - `answer`에 적은 주소가 목표 칸이다.
   - 숨은 테스트는 두지 않는다([D55](ARCHITECTURE.md#결정-기록)). `tests` 목록을 처음 메모리와 목표 한 쌍으로 줄이는 꼴은 [Q36](../QUESTIONS.md)이다.
-- **기능 목록**: `game/aipygame/features.json` 하나다. 기능마다 `name, line, steps, tip, from`이 있다.
+- **기능 목록**: `game/aipygame/features.json` 하나다. 기능마다 `name, line, steps, tip`이 있다.
   - 설명서, 새 기능 팁, AI 규칙이 모두 여기서 나온다.
 
 ### 스텝
