@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-**AI_PyGame**(AI가 움직이는 Pygame 게임)는 플레이어의 말을 받은 AI가 메모리를 다루는 로직을 적고, 그 로직을 한 스텝씩 실행해 결과를 목표와 맞춰 보는 Python 학습용 웹 게임이다. 게임 규칙은 화면을 모르는 순수 Python에 두고, 플레이어의 AI API 키는 브라우저 밖으로 내보내지 않는다. 목표와 원칙은 [README](README.md)에 있다.
+**AI_PyGame**(AI가 움직이는 Pygame 게임)는 플레이어의 말을 받은 AI가 메모리를 다루는 로직을 적고, 그 로직을 한 스텝씩 실행해 결과를 목표와 맞춰 보는 Python 학습용 웹 게임이다. 게임 규칙은 화면을 모르는 순수 Python에 두고, 플레이어의 AI API 키는 우리 서버로 보내지 않는다. 목표와 원칙은 [README](README.md)에 있다.
 
 ## 맨 먼저 지킬 것 — 쉬운 코드
 
@@ -19,7 +19,7 @@
   | 프로젝트 소개, 전체 흐름, 원칙, 현재 상태, 다음에 할 것, 문서 안내 | README.md |
   | 이름, 전체 디렉터리 트리, 책임 경계, 결정 기록 | docs/ARCHITECTURE.md |
   | 미결정 질문 | QUESTIONS.md |
-  | 웹 페이지, Python과 페이지 사이, 키를 지키는 방식 | docs/WEB.md |
+  | 웹 페이지, Python과 페이지 사이, 키를 지키는 방식, AI 연결에서 바꿀 곳 | docs/WEB.md |
   | 바탕에 기대는 것 | docs/WEB.md의 "바탕에 기대는 것" |
   | 명령 모음 | docs/COMMANDS.md |
   | 도구 사용법 | docs/TOOLS.md |
@@ -45,12 +45,14 @@
 
 - 코드, 문서, 서버 관리, GitHub `unqbit/AI_PyGame`은 AI가 처음부터 만들고 다룬다. 사람은 흐름과 뼈대를 알려 주고 피드백한다. 따로 지시가 없으면 다루는 저장소는 이것 하나다([D14](docs/ARCHITECTURE.md)).
 - 개발 서버에서는 sudo가 없는 작업 계정 `claude`로 일한다([D23](docs/ARCHITECTURE.md)). 의존성은 저장소 안(`.venv`, `web/node_modules`)에만 설치한다. 서버 쪽에서 쓰는 곳은 웹 루트 `/var/www/aipygame/` 하나다([D25](docs/ARCHITECTURE.md)). nginx 설정, 인증서, `/var/www/acme`, 방화벽, 시스템 패키지, 다른 계정의 파일은 사람이 관리한다. sudo나 권한 변경이 필요하면 하지 말고, 명령과 이유를 정리해 사람에게 요청한다.
-- **main과 배포까지 AI가 맡는다**([D26](docs/ARCHITECTURE.md)). 작업은 브랜치에서 하고, 린트·테스트·웹 빌드·브라우저 검사가 통과하면 AI가 main에 합쳐 push한다. PR은 열지 않는다. 합친 main이 다시 같은 검사를 통과하면 AI가 웹 루트에 배포하고, 공개 주소에서 브라우저 검사를 한 번 더 돌린다. 사람에게 허락을 묻지 않는다. 검사가 하나라도 실패하면 합치지도 배포하지도 않는다.
+- **main과 배포까지 AI가 맡는다**([D26](docs/ARCHITECTURE.md)). 작업은 브랜치에서 하고, 린트·테스트·웹 빌드·브라우저 검사가 통과하면 AI가 main에 합쳐 push한다. PR은 열지 않는다. 합친 main이 다시 같은 검사를 통과하면 AI가 웹 루트에 배포하고, 공개 주소에서 브라우저 검사를 한 번 더 돌린다. 사람에게 허락을 묻지 않는다. 검사가 하나라도 실패하면 합치지도 배포하지도 않는다. 문서만 바꿨으면 린트와 테스트만 돌려 main에 합쳐 push하고, 웹 빌드와 브라우저 검사, 배포는 하지 않는다.
+- 자동 검사는 가짜 AI로만 한다. 실제 API 키로 하는 시험은 사용자가 직접 한다([D22](docs/ARCHITECTURE.md)).
+- 서버 DB, 로그인, 계정, API를 만들지 않는다. 사이트는 정적 파일만 내준다([D33](docs/ARCHITECTURE.md)).
 - GitHub에는 이 저장소 전용 deploy key와 별칭 호스트 `github-ai-pygame`으로 접근한다([D24](docs/ARCHITECTURE.md)). 키 파일의 내용은 어디에도 옮겨 적지 않는다.
 - 원칙은 현대성, 표준적, 초경량 순이고 보안과 안전을 늘 함께 본다([README](README.md#설계개발-3원칙)). 공식 방식에서 억지로 벗어나는 우회를 쓰지 않는다.
 - `game/aipygame/`에서 pygame을 import하지 않는다([D5](docs/ARCHITECTURE.md)).
 - 새 의존성은 `requirements*.txt`에 `==`로 판을 고정해 들인다([D12](docs/ARCHITECTURE.md)).
-- 플레이어의 API 키를 저장하거나 기록하거나 우리 서버로 보내는 코드를 쓰지 않는다([D8](docs/ARCHITECTURE.md)). 우리 서버가 내주지 않는 스크립트를 웹 페이지에 들이지 않는다([D11](docs/ARCHITECTURE.md)).
+- 플레이어의 API 키를 저장하거나 기록하거나 우리 서버로 보내는 코드를 쓰지 않는다([D8](docs/ARCHITECTURE.md)). 우리 서버가 내주지 않는 스크립트를 웹 페이지에 들이지 않는다([D11](docs/ARCHITECTURE.md)). 아이콘도 CDN이나 패키지로 들이지 않고 우리 코드에 SVG로 그려 넣는다([D96](docs/ARCHITECTURE.md)).
 - 비밀값, 계정, 개인 경로를 코드와 문서에 박지 않는다.
 
 ## 도구
