@@ -40,9 +40,10 @@ and place stay when the memory's handle makes it smaller.
 Real touches make the memory bigger and move it, on the small screen and in full screen.
 A finger on any other part never moves the page, so the address bar stays where it is;
 the logic list still scrolls. A handle keeps every move of the finger that holds it, also
-past its end and back, and is green beside the finger meanwhile. In full screen the bar is
-there unless a finger is on the memory, also sideways without covering the memory, and
-따라가기 is in the lower right corner. The manifest and its icons load for the home screen.
+past its end and back, and is green beside the finger meanwhile. In full screen a tap shows
+or hides the bar, a drag and a pinch do not, and it goes by itself only while the logic plays;
+a tap on a cell of the select screen only picks it. 따라가기 is in the lower
+right corner. The manifest and its icons load for the home screen.
 
 The API key must appear nowhere except the Authorization header sent to the provider.
 
@@ -581,33 +582,72 @@ async def check_full_button(page, failures: list[str], where: str) -> None:
 
 
 async def check_touch_bar(page, failures: list[str], where: str) -> None:
-    """In a phone's full screen the bar goes while a finger is on the memory and comes back."""
-    await page.wait_for_timeout(1000)
-    if not await page.is_visible("#full-bar"):
-        failures.append(f"no bar in full screen ({where})")
-    caption = await page.locator("#caption").bounding_box()
-    touch = await page.context.new_cdp_session(page)
-    x, y = 195, 300
-    for kind in ["touchStart", "touchMove"]:
-        points = [{"x": x, "y": y}]
-        await touch.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": points})
-        await page.wait_for_timeout(1000)
-        if await page.is_visible("#full-bar"):
-            failures.append(f"the bar stays while the memory is touched ({where}, {kind})")
-        y += 30
-    if await page.locator("#caption").bounding_box() != caption:
-        failures.append(f"the caption jumped with the bar ({where})")
-    await touch.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
-    await page.wait_for_timeout(1000)
-    # Tap after tap: the bar stays away in between.
-    for _ in range(3):
-        await page.touchscreen.tap(195, 200)
+    """In a phone's full screen only a tap shows or hides the bar, and time does not.
+    Moving and resizing leave it alone. On the select screen a cell is picked instead."""
+
+    async def expect(shown: bool, after: str) -> None:
+        if await page.is_visible("#full-bar") != shown:
+            failures.append(f"the bar is {'hidden' if shown else 'shown'} after {after} ({where})")
+
+    async def tap_cell(address: int) -> None:
+        box = await page.locator(f"#memory g[data-address='{address:02X}']").bounding_box()
+        x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+        await page.touchscreen.tap(x, y)
+        await page.wait_for_timeout(150)
+
+    await page.wait_for_timeout(3000)
+    await expect(True, "a rest")
+    for shown in [True, False]:
+        await finger(page, [(195, 150), (195, 130), (180, 120)], 30)
+        await expect(shown, "a drag")
+        await pinch(page, 195, 150, 60, 50)
+        await expect(shown, "a pinch")
+        await page.tap("#to-cursor")
         await page.wait_for_timeout(300)
-        if await page.is_visible("#full-bar"):
-            failures.append(f"the bar blinks between taps ({where})")
-    await page.wait_for_timeout(1000)
+        if where == "select screen":
+            for address in [2, 0]:
+                await tap_cell(address)
+                await expect(shown, "picking a cell")
+                if f"{address:02X}" not in await page.inner_text("#caption"):
+                    failures.append(f"a tap did not pick cell {address} ({where})")
+        else:
+            for now in [not shown, shown]:
+                await tap_cell(2)
+                await expect(now, "a tap on a cell")
+        await page.touchscreen.tap(195, 120)
+        await page.wait_for_timeout(150)
+        await expect(not shown, "a tap beside the cells")
+        await page.wait_for_timeout(3000)
+        await expect(not shown, "a tap and a rest")
+
+
+async def check_bar_playing(page, failures: list[str]) -> None:
+    """While the logic plays, the bar goes by itself after a moment; stopped, it stays."""
+    while await page.eval_on_selector("#speed", "e => e.textContent") != "0.5×":
+        await page.eval_on_selector("#speed", "e => e.click()")
+        await page.wait_for_timeout(200)
+    await page.tap("#full-run")
+    await page.wait_for_selector("#full-run.playing")
+    await page.wait_for_timeout(1500)
     if not await page.is_visible("#full-bar"):
-        failures.append(f"the bar did not come back after the finger left ({where})")
+        failures.append("the bar went at once when the logic started to play (phone)")
+    # A drag leaves the bar alone and stops following the cursor.
+    await finger(page, [(195, 150), (195, 130), (180, 120)], 30)
+    if not await page.is_visible("#to-cursor") or not await page.is_visible("#full-bar"):
+        failures.append("a drag while playing hid the bar or kept following (phone)")
+    await page.wait_for_selector("#full-bar", state="hidden", timeout=2000)
+    if not await page.locator("#full-run.playing").count():
+        failures.append("the run was too short to see the bar go (phone)")
+    # Once the run ended, a tap brings the bar back. Play again and stop in the middle.
+    await page.wait_for_selector("#full-run:not(.playing)", state="attached")
+    await page.touchscreen.tap(195, 120)
+    await page.tap("#full-run")
+    await page.wait_for_selector("#full-run.playing")
+    await page.tap("#full-run")
+    await page.wait_for_selector("#full-run:not(.playing)")
+    await page.wait_for_timeout(3000)
+    if not await page.is_visible("#full-bar"):
+        failures.append("the bar went by itself after 중지 (phone)")
 
 
 async def check_chat_stays(page, failures: list[str]) -> None:
@@ -660,6 +700,14 @@ async def check_view(page, failures: list[str]) -> None:
     await check_move(page, failures, "wide")
     await page.click("#to-cursor")
     await check_followed(page, failures, before, "wide")
+    # Dragging while the logic plays stops following the cursor.
+    await page.click("#first")
+    await page.click("#run")
+    await drag(page, "#view", 30, 10)
+    if not await page.is_visible("#to-cursor"):
+        failures.append("dragging while playing did not stop following the cursor (wide)")
+    await page.wait_for_selector("#run:not([hidden])")
+    await page.click("#to-cursor")
     await check_chat_stays(page, failures)
 
 
@@ -843,6 +891,7 @@ async def check_phone(browser, url: str, failures: list[str]) -> None:
     if not await page.locator("#screen.full").count() or not await page.is_visible("#caption"):
         failures.append("phone full screen without the caption")
     await check_touch_bar(page, failures, "stage")
+    await check_bar_playing(page, failures)
     await check_fingers(page, failures, "phone full screen")
     await page.wait_for_timeout(1000)
     await check_full_button(page, failures, "phone")
@@ -856,14 +905,6 @@ async def check_phone(browser, url: str, failures: list[str]) -> None:
     await finger(page, [(195, 300), (195, 360), (195, 450)])
     if await page.locator("#screen.full").count():
         failures.append("a quick swipe down did not leave full screen")
-    # Held sideways, the bar does not cover the target row.
-    await page.set_viewport_size({"width": 844, "height": 390})
-    await page.eval_on_selector("#full", "e => e.click()")
-    await page.wait_for_timeout(1000)
-    board = await page.locator("#memory").bounding_box()
-    bar = await page.locator("#full-bar").bounding_box()
-    if not bar or board["y"] + board["height"] > bar["y"] + 1:
-        failures.append(f"the bar covers the memory sideways: {board} {bar}")
     await page.close()
 
 

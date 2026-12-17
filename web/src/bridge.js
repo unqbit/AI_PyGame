@@ -663,7 +663,8 @@ function onPointerDown(event) {
   if (event.isPrimary) touches.clear();
   touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
   startPress(event.clientX, event.clientY, false);
-  if (event.pointerType !== "mouse") hideBarWhileTouching();
+  // On the select screen a cell is a button of its own.
+  press.onCell = selecting() && event.target.closest("g[data-address]") !== null;
   if (touches.size === 2) {
     pinch = { ...twoFingers(), zoom: currentZoom() };
     press = null;
@@ -706,8 +707,10 @@ function onPointerUp(event) {
   if (touches.size < 2) pinch = null;
   if (touches.size > 0) return;
   $("view").classList.remove("dragging");
+  const tapped = press && !press.dragging && !press.onCell && event.type === "pointerup";
   press = null;
-  if (event.pointerType !== "mouse") showBarAfterTouch();
+  // A finger's tap in full screen shows or hides the bar. Moving and resizing leave it alone.
+  if (tapped && inFull() && event.pointerType !== "mouse") toggleBar();
 }
 
 $("view").addEventListener("pointerdown", onPointerDown);
@@ -743,7 +746,7 @@ function enterFull() {
 
 function leaveFull() {
   if (!inFull()) return;
-  $("screen").classList.remove("full", "show-bar", "hide-pointer", "touching");
+  $("screen").classList.remove("full", "show-bar", "hide-pointer");
   document.body.classList.remove("in-full");
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   resetView();
@@ -752,35 +755,32 @@ function leaveFull() {
 
 function showBar() {
   $("screen").classList.add("show-bar");
-  $("screen").classList.remove("hide-pointer", "touching");
+  $("screen").classList.remove("hide-pointer");
   hideBarSoon();
 }
 
-// The bar gets out of the way when the mouse rests.
+function toggleBar() {
+  if ($("screen").classList.contains("show-bar")) $("screen").classList.remove("show-bar");
+  else showBar();
+}
+
+// The bar gets out of the way when the mouse rests. With fingers it does so only while the
+// logic plays; otherwise it changes only by a tap.
 function hideBarSoon() {
   clearTimeout(barTimer);
   barTimer = setTimeout(() => {
-    if (!inFull() || !mouseInFull || $("full-bar").matches(":hover")) return;
+    if (!inFull()) return;
+    // A tapped button keeps :hover after the finger left, so only the mouse asks for it.
+    if (mouseInFull ? $("full-bar").matches(":hover") : !board.playing) return;
     $("screen").classList.remove("show-bar");
-    $("screen").classList.add("hide-pointer");
+    $("screen").classList.toggle("hide-pointer", mouseInFull);
   }, 2500);
 }
 
-// With fingers there is no resting mouse: the bar is there unless the memory is touched.
-// It comes back a moment after the last finger, so tapping cell after cell does not blink.
-function hideBarWhileTouching() {
-  if (!inFull()) return;
-  clearTimeout(barTimer);
-  mouseInFull = false;
-  $("screen").classList.add("show-bar", "touching");
-}
-
-function showBarAfterTouch() {
-  clearTimeout(barTimer);
-  barTimer = setTimeout(() => $("screen").classList.remove("touching"), 700);
-}
-
 let mouseInFull = false;
+$("screen").addEventListener("pointerdown", (event) => {
+  mouseInFull = event.pointerType === "mouse";
+});
 $("screen").addEventListener("pointermove", (event) => {
   if (!inFull() || event.pointerType !== "mouse") return;
   mouseInFull = true;
