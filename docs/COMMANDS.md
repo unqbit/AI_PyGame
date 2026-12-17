@@ -152,7 +152,7 @@ rm -r /var/www/aipygame/preview
 
 ## nginx 설정
 
-개발 서버의 관리 계정. 작업 계정은 하지 않고, 바꿀 일이 생기면 바뀐 `deploy/*.conf`와 아래 명령을 정리해 요청한다. nginx 사이트는 `deploy/nginx-aipygame-public.conf` 하나다. 공개 사이트(80 → 443)로 `/var/www/aipygame/`을 내준다. 서버에 깔린 설정에는 저장소 파일의 `Cache-Control` 줄이 아직 없고 나머지는 같다 (2026-12-17). 이 줄이 없으면 브라우저가 옛 파일을 확인 없이 다시 써서, 배포하거나 지운 뒤에도 옛 화면이 보인다. 같은 줄을 넣은 시험용 nginx에서는 지운 페이지가 바로 404로 바뀌고, 안 바뀐 파일은 304로 끝났다 (2026-12-16). 아래 명령으로 넣는다.
+개발 서버의 관리 계정. 작업 계정은 하지 않고, 바꿀 일이 생기면 바뀐 `deploy/*.conf`와 아래 명령을 정리해 요청한다. nginx 사이트는 `deploy/nginx-aipygame-public.conf` 하나다. 공개 사이트(80 → 443)로 `/var/www/aipygame/`을 내준다. `gzip_*` 줄은 wasm과 엔진 데이터까지 압축해, 처음 열 때 받는 양을 약 23MB에서 약 11MB로 줄인다. 공개 주소에 적용돼 있다 (2026-12-17). 서버에 깔린 설정에는 저장소 파일의 `Cache-Control` 줄이 아직 없고, 주석을 빼면 나머지는 같다 (2026-12-17). 이 줄이 없으면 브라우저가 옛 파일을 확인 없이 다시 써서, 배포하거나 지운 뒤에도 옛 화면이 보인다. 같은 줄을 넣은 시험용 nginx에서는 지운 페이지가 바로 404로 바뀌고, 안 바뀐 파일은 304로 끝났다 (2026-12-16). 아래 명령으로 넣는다.
 
 ```bash
 sudo cp deploy/nginx-aipygame-public.conf /etc/nginx/sites-available/aipygame-public
