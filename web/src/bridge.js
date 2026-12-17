@@ -813,6 +813,7 @@ $("screen").addEventListener("touchend", (event) => {
 let screenDrag = null;
 $("screen-handle").addEventListener("pointerdown", (event) => {
   screenDrag = { y: event.clientY, height: $("view").clientHeight };
+  $("screen-handle").classList.add("held");
   $("screen-handle").setPointerCapture(event.pointerId);
 });
 $("screen-handle").addEventListener("pointermove", (event) => {
@@ -821,7 +822,12 @@ $("screen-handle").addEventListener("pointermove", (event) => {
   sizeBoard();
   followCursor(false);
 });
-$("screen-handle").addEventListener("pointerup", () => (screenDrag = null));
+function endScreenDrag() {
+  screenDrag = null;
+  $("screen-handle").classList.remove("held");
+}
+$("screen-handle").addEventListener("pointerup", endScreenDrag);
+$("screen-handle").addEventListener("pointercancel", endScreenDrag);
 
 // The chat sits under the logic and folds to its head, its last line and the input.
 // Dragged, it follows the finger and stays where it is let go; let go near its folded
@@ -870,6 +876,7 @@ function startSheetDrag(event) {
   // Keep this height while the messages appear; without it the chat jumps to its full height.
   $("chat").style.height = `${height}px`;
   $("chat").classList.add("dragging");
+  $("chat-handle").classList.add("held");
   event.currentTarget.setPointerCapture(event.pointerId);
 }
 function moveSheet(event) {
@@ -883,6 +890,7 @@ function endSheetDrag() {
   if (!sheetDrag) return;
   const chat = $("chat");
   chat.classList.remove("dragging");
+  $("chat-handle").classList.remove("held");
   const moved = sheetDrag.moved;
   sheetDrag = null;
   if (moved) placeChat(chat.offsetHeight);
@@ -917,12 +925,18 @@ $("send").addEventListener("pointerdown", (event) => {
 function canScroll(element) {
   for (let box = element; box; box = box.parentElement) {
     const scrolls = ["auto", "scroll"].includes(getComputedStyle(box).overflowY);
-    if (scrolls && box.scrollHeight > box.clientHeight) return true;
+    // One pixel over is only rounding: there is nothing to scroll to.
+    if (scrolls && box.scrollHeight > box.clientHeight + 1) return true;
   }
   return false;
 }
 
 function holdPage(event) {
+  // While a handle is held, the whole gesture is its own, also past its end and back.
+  if (screenDrag || sheetDrag) {
+    if (event.cancelable) event.preventDefault();
+    return;
+  }
   // Two fingers, or a page already made bigger, belong to the browser's own zoom.
   const zooming = event.touches.length > 1 || (window.visualViewport?.scale ?? 1) > 1;
   if (!phone.matches || zooming || !event.cancelable) return;

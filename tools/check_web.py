@@ -39,7 +39,8 @@ it. Dragging the board stops following the cursor until 따라가기, and the bo
 and place stay when the memory's handle makes it smaller.
 Real touches make the memory bigger and move it, on the small screen and in full screen.
 A finger on any other part never moves the page, so the address bar stays where it is;
-the logic list still scrolls. The manifest and its icons load for the home screen.
+the logic list still scrolls. A handle keeps every move of the finger that holds it, also
+past its end and back, and is green meanwhile. The manifest and its icons load for the home screen.
 
 The API key must appear nowhere except the Authorization header sent to the provider.
 
@@ -279,6 +280,42 @@ async def check_chat_drag(page, failures: list[str]) -> None:
         await send("touchEnd")
         if await page.get_attribute("#chat", "data-sheet") != "line":
             failures.append(f"{grip} pulled back down did not fold the chat")
+
+
+async def check_handles(page, failures: list[str], where: str) -> None:
+    """A finger takes each handle to the top end, past it and back down: every move is
+    the handle's own, so the browser never gets one to bring its address bar down with.
+    The handle is green while it is held."""
+    touch = await page.context.new_cdp_session(page)
+
+    async def send(kind: str, *points: dict) -> None:
+        await touch.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [*points]})
+        await page.wait_for_timeout(20)
+
+    await page.evaluate(
+        """() => {
+            window.given = 0;
+            window.addEventListener('touchmove', e => window.given += !e.defaultPrevented);
+            window.addEventListener('pointercancel', () => window.given++);
+        }"""
+    )
+    color = "e => getComputedStyle(e, '::before').backgroundColor"
+    for grip in ["#screen-handle", "#chat-handle"]:
+        if not await page.is_visible(grip):
+            continue
+        box = await page.locator(grip).bounding_box()
+        x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+        plain = await page.eval_on_selector(grip, color)
+        await page.evaluate("window.given = 0")
+        await send("touchStart", {"x": x, "y": y})
+        held = await page.eval_on_selector(grip, color)
+        for step in [*range(1, 13), *range(11, -1, -1)]:
+            await send("touchMove", {"x": x, "y": y + (3 - y) * step / 12})
+        await send("touchEnd")
+        if given := await page.evaluate("window.given"):
+            failures.append(f"{given} moves of {grip} went to the browser ({where})")
+        if held == plain or await page.eval_on_selector(grip, color) != plain:
+            failures.append(f"{grip} does not show that it is held ({where})")
 
 
 async def check_home_screen(page, failures: list[str]) -> None:
@@ -598,6 +635,7 @@ async def check_phone(browser, url: str, failures: list[str]) -> None:
     await page.click("#start")
     await page.wait_for_selector("body.selecting #memory #cursor", timeout=30_000)
     await check_page_still(page, failures, "select screen")
+    await check_handles(page, failures, "select screen")
     await check_list_scrolls(page, failures)
     await page.evaluate("document.activeElement.blur()")
     # The height dragged on the select screen stays there.
@@ -607,6 +645,7 @@ async def check_phone(browser, url: str, failures: list[str]) -> None:
     if (await page.locator("#view").bounding_box())["height"] >= tall:
         failures.append("the select screen's memory height went along into the stage")
     await check_page_still(page, failures, "stage")
+    await check_handles(page, failures, "stage")
     await page.evaluate("document.activeElement.blur()")
     await check_chat_drag(page, failures)
     await page.wait_for_selector(".msg.hint", state="attached", timeout=30_000)

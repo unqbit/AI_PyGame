@@ -324,6 +324,9 @@ config = {
             #to-cursor { right: 8px; bottom: 8px; }
             #screen-handle { display: grid; place-items: center; height: 18px; touch-action: none; cursor: ns-resize; border-top: 1px solid var(--line); }
             #screen-handle::before, #chat-handle::before { content: ""; width: 40px; height: 4px; border-radius: 2px; background: var(--line); }
+            /* A held handle turns green, so the finger's hold is seen. */
+            #screen-handle.held, #chat-handle.held { background: var(--accent-soft); }
+            #screen-handle.held::before, #chat-handle.held::before { width: 64px; background: var(--accent); }
             #caption { display: flex; gap: 10px; align-items: baseline; margin: 0; padding: 4px 14px 8px; min-height: 40px; border-bottom: 1px solid var(--line); }
             #caption-line { font: 700 16px/1.5 var(--mono); white-space: nowrap; }
             #app.stopped #caption-line { color: var(--wrong); }
@@ -351,7 +354,7 @@ config = {
 
             /* The chat at the bottom follows the finger and stays where it is let go. */
             #chat { order: 4; flex: none; border-radius: 16px 16px 0 0; border-bottom: 0; box-shadow: 0 -4px 14px rgb(0 0 0 / 0.06); }
-            #chat-handle { display: grid; place-items: center; height: 20px; touch-action: none; cursor: grab; }
+            #chat-handle { display: grid; place-items: center; height: 20px; border-radius: 16px 16px 0 0; touch-action: none; cursor: grab; }
             #chat-head { padding: 0 4px 0 16px; border: 0; touch-action: none; }
             #limits { display: none; }
             #left { display: inline; margin-left: auto; font-size: 13px; color: var(--muted); white-space: nowrap; }

@@ -60,13 +60,14 @@ Python은 `platform.window.aipg`로 `bridge.js`의 함수를 부른다. 오가�
 
 ## 폰에서 페이지를 고정하는 방식
 
-손가락을 댄 곳에 스크롤할 것이 없으면 브라우저는 그 손짓으로 페이지를 움직이고, 그때 주소창이 내려온다. 세 가지로 막는다([D83](ARCHITECTURE.md)). 모두 900px 이하에서만 듣는다.
+손가락을 댄 곳에 스크롤할 것이 없으면 브라우저는 그 손짓으로 페이지를 움직이고, 그때 주소창이 내려온다. 네 가지로 막는다([D83](ARCHITECTURE.md)). 모두 900px 이하에서만 듣는다.
 
 | 무엇 | 하는 일 |
 | :--- | :--- |
 | `html`의 `overflow: hidden`, `overscroll-behavior: none` | 페이지 자체가 스크롤되지 않고, 당겨서 새로 고침도 일어나지 않는다 |
 | `#app`, `#logic-card`, `#log`의 `overscroll-behavior: none` | 넘친 목록을 끝까지 밀어도 페이지로 이어지지 않는다 |
-| `bridge.js`의 `holdPage` | 손가락을 댄 곳에 스크롤할 것이 없으면 `touchmove`를 막는다. `overscroll-behavior`는 넘치지 않은 칸에서 듣지 않을 수 있어 따로 둔다 |
+| `bridge.js`의 `holdPage` | 손가락을 댄 곳에 스크롤할 것이 없으면 `touchmove`를 막는다. `overscroll-behavior`는 넘치지 않은 칸에서 듣지 않을 수 있어 따로 둔다. 1px 넘친 것은 반올림이므로 스크롤할 것으로 보지 않는다 |
+| 손잡이를 잡고 있는 동안의 `holdPage` | 그 손짓의 `touchmove`를 모두 막는다. 손잡이가 끝에 닿아 로직 칸이 다 접히면 `#app`이 1px 넘쳐, 이것이 없으면 다시 내릴 때 손짓이 브라우저로 넘어간다 |
 
 메모리 손잡이와 대화창 손잡이, 대화창 머리, 메모리 판은 `touch-action: none`이다. 헤드리스 Chromium에는 주소창이 없어 주소창 자체는 확인하지 못했고, 브라우저가 손짓을 가져갈 때 나는 `pointercancel`이 없는 것으로 확인한다 (2026-12-16). 실제 폰에서는 확인하지 않았다.
 
