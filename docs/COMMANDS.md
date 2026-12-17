@@ -120,34 +120,44 @@ git clone https://github.com/unqbit/AI_PyGame.git
 
 ## 개발 서버에 배포
 
-개발 서버의 작업 계정. 웹 루트 `/var/www/aipygame/`은 작업 계정 소유라 sudo가 필요 없다([D25](ARCHITECTURE.md)). 작업 계정이 이 폴더에 파일을 만들고 지울 수 있다 (2026-12-12). main에 합친 커밋에서 한다([D26](ARCHITECTURE.md)). 먼저 [린트와 테스트](#린트와-테스트)를 통과시키고, [웹 빌드](#웹-빌드)로 `dist/`를 만들어 [브라우저 검사](#브라우저-검사)를 통과시킨다. 되돌릴 때는 이전 main 커밋을 받아 같은 순서로 다시 빌드해 올린다.
+준비는 작업 계정이, 배포는 관리 계정 `ubuntu`가 한다([D100](ARCHITECTURE.md)).
 
-무엇이 바뀌는지 먼저 본다. `-n`이라 아무것도 바꾸지 않는다.
+**1. 준비 — 작업 계정.** main에 합친 커밋에서 한다([D26](ARCHITECTURE.md)). [린트와 테스트](#린트와-테스트)를 통과시키고, [웹 빌드](#웹-빌드)로 `dist/`를 만들어 [브라우저 검사](#브라우저-검사)를 통과시킨 뒤 준비 폴더에 복사한다. 판 번호와 바뀌는 파일을 사용자에게 알린다.
 
 ```bash
-rsync -anc --delete --exclude=/preview/ --itemize-changes dist/ /var/www/aipygame/
+rsync -a --delete --chmod=D755,F644 dist/ ~/aipygame-ready/
 ```
 
 ```bash
-rsync -a --delete --exclude=/preview/ --chmod=D755,F644 dist/ /var/www/aipygame/
+rsync -rcn --delete --itemize-changes ~/aipygame-ready/ /var/www/aipygame/
 ```
 
-`dist/` 끝의 `/`를 빼면 폴더째 한 단계 아래로 들어가니 그대로 적는다. `--delete`는 `dist/`에 없는 파일을 웹 루트에서 지운다. `--exclude=/preview/`는 미리보기를 지우지 않게 한다. `--chmod`는 nginx(`www-data`)가 읽을 수 있게 권한을 맞춘다. 배포한 뒤에는 [브라우저 검사](#브라우저-검사)를 `https://161.33.157.173/`에 돌려 본다.
+두 번째 줄은 무엇이 바뀌는지 보기만 한다. `dist/` 끝의 `/`를 빼면 폴더째 한 단계 아래로 들어가니 그대로 적는다.
 
-## 미리보기에 배포
-
-개발 서버의 작업 계정. 운영에 올리기 전에 브랜치의 화면을 `https://161.33.157.173/preview/`에서 보게 한다([D61](ARCHITECTURE.md)). [린트와 테스트](#린트와-테스트), [웹 빌드](#웹-빌드), 로컬 [브라우저 검사](#브라우저-검사)를 통과한 `dist/`를 올린다. 이 경로로 main 빌드를 올려 브라우저 검사가 통과했다 (2026-12-14).
+**2. 배포 — `ubuntu`.** `sudo`를 앞에 붙이지 않는다. 바뀌는 파일을 `바뀜`, `새로`, `지움`, `권한`으로 보여 주고, `y`를 넣어야 올라간다. 바뀐 것이 없으면 `바뀐 파일이 없어요.`로 끝난다. 준비 폴더에 꼭 있어야 할 파일이 없으면 멈춘다.
 
 ```bash
-mkdir -p /var/www/aipygame/preview
-rsync -a --delete --chmod=D755,F644 dist/ /var/www/aipygame/preview/
-.venv/bin/python tools/check_web.py https://161.33.157.173/preview/
+aipygame-publish
 ```
 
-그 화면이 운영에 올라가면 미리보기를 지운다.
+같은 내용을 준비해 돌리면 `바뀐 파일이 없어요.`가 나온다 (2026-12-17). 목록, 거절, 올리기, 되돌리기는 임시 폴더에서 확인했고 (2026-12-17), 실제 사이트에 `y`로 올려 보지는 않았다.
+
+**3. 공개 검사 — 작업 계정.** [브라우저 검사](#브라우저-검사)를 `https://161.33.157.173/`에 돌린다.
+
+**되돌리기 — `ubuntu`.** 바로 전 사이트로 돌린다. 더 앞으로 가려면 그 main 커밋을 다시 빌드해 1번부터 한다.
 
 ```bash
-rm -r /var/www/aipygame/preview
+rsync -rpc --delete --chmod=D755,F644 ~/aipygame-prev/ /var/www/aipygame/
+```
+
+**배포 명령 설치 — `ubuntu`.** `deploy/aipygame-publish`를 고쳤을 때만 한다. 관리 계정은 작업 계정의 홈을 바로 읽지 못하므로, 작업 계정의 권한으로 읽어 넣는다. 넣기 전에 내용을 읽어 본다.
+
+```bash
+sudo -u claude cat /home/claude/workspace/AI_PyGame/deploy/aipygame-publish
+```
+
+```bash
+sudo -u claude cat /home/claude/workspace/AI_PyGame/deploy/aipygame-publish | sudo install -o root -g root -m 755 /dev/stdin /usr/local/bin/aipygame-publish
 ```
 
 ## nginx 설정

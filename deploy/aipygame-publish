@@ -1,0 +1,28 @@
+#!/bin/bash
+# Deploy the checked site that claude prepared, after showing what changes.
+set -euo pipefail
+cd /
+ready=/home/claude/aipygame-ready
+root=/var/www/aipygame
+prev=$HOME/aipygame-prev
+
+new=$(mktemp -d)
+trap 'rm -rf "$new"' EXIT
+# Read it as claude, so a link in the folder cannot pull in files only root can read.
+sudo -u claude tar -C "$ready" -cf - . | tar -x -C "$new" -f -
+for f in index.html bridge.js game.tar.gz cdn/0.9.3/pythons.js; do
+    test -s "$new/$f" || { echo "멈췄어요. 준비된 폴더에 $f 파일이 없어요."; exit 1; }
+done
+
+# Links are left out: nginx would follow them to files outside the site.
+copy=(rsync -rpc --delete --chmod=D755,F644)
+changes=$("${copy[@]}" -n --itemize-changes "$new"/ "$root"/)
+if [ -z "$changes" ]; then echo "바뀐 파일이 없어요."; exit 0; fi
+echo "바뀌는 파일:"
+echo "$changes" | sed -E 's/^\*deleting +/  지움   /; s/^[>c][fd]\++ /  새로   /; s/^>f[^ ]* /  바뀜   /; s/^\.[^ ]* /  권한   /'
+read -rp "배포할까요? (y를 누르면 배포) " answer
+if [ "$answer" != y ]; then echo "배포하지 않았어요."; exit 0; fi
+
+rsync -a --delete "$root"/ "$prev"/
+"${copy[@]}" "$new"/ "$root"/
+echo "배포했어요. 바로 전 사이트는 $prev 에 있어요."
