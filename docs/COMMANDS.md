@@ -102,6 +102,22 @@ npm ci --prefix web
 
 먼저 모든 맵 파일을 검사하고([D92](ARCHITECTURE.md)), 틀린 맵이 있으면 빌드하지 않고 멈춘다. `dist/`에 페이지 전체가 생긴다(약 23MB, 대부분 pygbag 런타임). 런타임은 처음에 `pygame-web.github.io`에서 받아 `.cache/runtime/`에 두고, `web/runtime.lock`의 해시와 다르면 `MISMATCH`를 찍고 멈춘다. pygbag을 올린 뒤에는 `tools/fetch_runtime.py --relock`으로 해시를 새로 적고, 바뀐 파일이 무엇인지 확인한다.
 
+## 내 컴퓨터에 띄우기
+
+Python 3.12 이상과 Node.js가 있는 기계. 저장소는 공개라 키 없이 받는다.
+
+```bash
+git clone https://github.com/unqbit/AI_PyGame.git
+```
+
+받은 폴더에서 [개발 환경 만들기](#개발-환경-만들기)와 [웹 빌드](#웹-빌드)를 한 뒤 `dist/`를 띄운다.
+
+```bash
+.venv/bin/python -m http.server 8090 --bind 127.0.0.1 --directory dist
+```
+
+브라우저에서 `http://localhost:8090/`을 연다. AI 요청이 가는 길은 공개 사이트와 같다([D33](ARCHITECTURE.md)). 개발 서버에서는 이렇게 띄운 페이지로 브라우저 검사가 통과한다 (2026-12-17). 다른 컴퓨터에서는 해 보지 않았다.
+
 ## 개발 서버에 배포
 
 개발 서버의 작업 계정. 웹 루트 `/var/www/aipygame/`은 작업 계정 소유라 sudo가 필요 없다([D25](ARCHITECTURE.md)). 작업 계정이 이 폴더에 파일을 만들고 지울 수 있다 (2026-12-12). main에 합친 커밋에서 한다([D26](ARCHITECTURE.md)). 먼저 [린트와 테스트](#린트와-테스트)를 통과시키고, [웹 빌드](#웹-빌드)로 `dist/`를 만들어 [브라우저 검사](#브라우저-검사)를 통과시킨다. 되돌릴 때는 이전 main 커밋을 받아 같은 순서로 다시 빌드해 올린다.
@@ -136,7 +152,7 @@ rm -r /var/www/aipygame/preview
 
 ## nginx 설정
 
-개발 서버의 관리 계정. 작업 계정은 하지 않고, 바꿀 일이 생기면 바뀐 `deploy/*.conf`와 아래 명령을 정리해 요청한다. nginx 사이트는 `deploy/nginx-aipygame-public.conf` 하나다. 공개 사이트(80 → 443)로 `/var/www/aipygame/`을 내준다. 서버에 깔린 설정에는 저장소 파일의 `Cache-Control` 줄이 아직 없고 나머지는 같다 (2026-12-16). 이 줄이 없으면 브라우저가 옛 파일을 확인 없이 다시 써서, 배포하거나 지운 뒤에도 옛 화면이 보인다. 같은 줄을 넣은 시험용 nginx에서는 지운 페이지가 바로 404로 바뀌고, 안 바뀐 파일은 304로 끝났다 (2026-12-16). 아래 명령으로 넣는다. HTTPS 전에 SSH 터널로 보던 시험용 사이트(`127.0.0.1:8080`)는 관리 계정이 지웠다 (2026-12-13).
+개발 서버의 관리 계정. 작업 계정은 하지 않고, 바꿀 일이 생기면 바뀐 `deploy/*.conf`와 아래 명령을 정리해 요청한다. nginx 사이트는 `deploy/nginx-aipygame-public.conf` 하나다. 공개 사이트(80 → 443)로 `/var/www/aipygame/`을 내준다. 서버에 깔린 설정에는 저장소 파일의 `Cache-Control` 줄이 아직 없고 나머지는 같다 (2026-12-17). 이 줄이 없으면 브라우저가 옛 파일을 확인 없이 다시 써서, 배포하거나 지운 뒤에도 옛 화면이 보인다. 같은 줄을 넣은 시험용 nginx에서는 지운 페이지가 바로 404로 바뀌고, 안 바뀐 파일은 304로 끝났다 (2026-12-16). 아래 명령으로 넣는다.
 
 ```bash
 sudo cp deploy/nginx-aipygame-public.conf /etc/nginx/sites-available/aipygame-public
@@ -156,7 +172,7 @@ sudo nginx -t && sudo systemctl reload nginx
 
 ## 브라우저 검사
 
-어디서든. CI도 같은 검사를 돌린다. 처음 한 번은 Playwright와 Chromium을 설치한다. 브라우저는 계정 홈의 `~/.cache/ms-playwright/`에 받아져 sudo가 필요 없다. Ubuntu에서 Chromium이 쓰는 시스템 라이브러리가 없으면 관리 계정이 `sudo .venv/bin/playwright install-deps chromium-headless-shell`을 한다. 개발 서버에는 이미 있어 작업 계정에서 검사가 통과한다 (2026-12-12).
+어디서든. CI도 같은 검사를 돌린다. AI는 가짜 응답이라 키가 필요 없다. 실제 키로 하는 시험은 사용자가 한다([D22](ARCHITECTURE.md)). 처음 한 번은 Playwright와 Chromium을 설치한다. 브라우저는 계정 홈의 `~/.cache/ms-playwright/`에 받아져 sudo가 필요 없다. Ubuntu에서 Chromium이 쓰는 시스템 라이브러리가 없으면 관리 계정이 `sudo .venv/bin/playwright install-deps chromium-headless-shell`을 한다. 개발 서버에는 이미 있어 작업 계정에서 검사가 통과한다 (2026-12-12).
 
 ```bash
 .venv/bin/pip install -r requirements-check.txt

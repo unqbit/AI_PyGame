@@ -2,7 +2,7 @@
 
 아직 정하지 않은 것들. 대화 중 언제든 `Q37: A`처럼 번호와 함께 답하면 된다. 답이 정해지면 [ARCHITECTURE 결정 기록](docs/ARCHITECTURE.md)으로 옮기고 여기서 지운다.
 
-새 질문은 지금 문서에 있는 가장 큰 번호 다음을 받는다(Q48). 답한 질문의 번호는 다시 쓰지 않는다.
+새 질문은 지금 문서에 있는 가장 큰 번호 다음을 받는다(Q49). 답한 질문의 번호는 다시 쓰지 않는다.
 
 ---
 
@@ -24,7 +24,7 @@
 이 게임은 플레이보다 공부가 목적이다. 플레이 자체가 공부가 되게 더할지 남은 것은 둘이다.
 
 - **고를 것** (여럿을 고를 수 있다)
-  - **들여다보기 창**: 플레이 중에 AI에게 간 요청 본문, AI의 함수 호출, 엔진이 돌려준 결과와 판정을 옆에서 보여 준다.
+  - **들여다보기 창**: 플레이 중에 AI에게 간 요청 본문, AI의 답, 엔진이 돌려준 결과와 판정을 옆에서 보여 준다.
   - **프롬프트 바꿔 보기**: 페이지에서 시스템 프롬프트를 고쳐 AI의 행동이 어떻게 바뀌는지 본다. 키를 쓰는 사람의 비용이 늘 수 있고, 규칙을 깨려는 프롬프트를 넣어도 엔진이 막는 것을 보여 줄 수 있다([D31](docs/ARCHITECTURE.md)).
 - **영향**: `web/template.html`, `web/src/bridge.js`, `game/main.py`, [WEB](docs/WEB.md).
 
@@ -47,11 +47,10 @@
 | :--- | :--- | :--- |
 | `aipygame/memory_session.py`의 `MemorySession(play, adapter_class, **adapter_options)` | 클래스를 인자로 받고 `**kwargs`로 넘기는 것은 초보자에게 낯설다 | 어댑터 객체를 만들어 넘기기 |
 | `aipygame/memory_session.py`의 `Step` | 결과를 frozen dataclass와 튜플의 튜플로 돌려준다 | 딕셔너리나 평범한 리스트 |
-| `aipygame/turns.py`의 `ToolSpec`, `ToolCall`, `ToolResult`, `Reply` | dataclass 넷과 `field(default_factory=tuple)` | 그대로 두기 |
+| `aipygame/turns.py`의 `ToolSpec`, `ToolCall`, `ToolResult`, `Reply` | dataclass 넷과 `field(default_factory=tuple)` | 답을 글 형식으로 받으면([D16](docs/ARCHITECTURE.md)) 도구 모양 셋이 필요 없어진다. 그때 함께 줄이기 |
 | `aipygame/providers/anthropic.py`의 거절 처리 | `_turn_start`와 리스트 조각 지우기(`del self.messages[...]`) | 주석 늘리기 |
 | `game/main.py`의 `ChatPanel` | `__init__` 안의 `import platform`, `to_page`/`from_page` | 그대로 두기 |
-| `web/src/bridge.js`의 `toPython`과 `senders` | 정규식 이스케이프, 제공사별 함수 표 | 제공사가 하나인 동안 표 없이 함수 하나 |
-| `tools/check_web.py` | 200줄 가까운 `asyncio`와 Playwright 한 함수 | 검사 단계마다 함수로 나누기. 학습 대상이 아니라 뒤로 미뤄도 된다 |
+| `web/src/bridge.js`의 `toPython`과 `senders` | 정규식 이스케이프, 제공사별 함수 표 | 말하는 방식이 둘이 되므로([D16](docs/ARCHITECTURE.md)) 표는 두고 주석 늘리기 |
 
 ---
 
@@ -61,28 +60,29 @@
 
 - **고를 것**
   - **보지 않는다**: 지금 그대로다. 플레이어가 무엇이 어디 있는지 말해 줘야 한다.
-  - **화면의 메모리를 알려 준다**: 시스템 프롬프트나 도구 결과에 테스트 1의 처음 메모리를 넣는다. 요청이 길어진다.
+  - **화면의 메모리를 알려 준다**: 시스템 프롬프트나 검사 결과에 테스트 1의 처음 메모리를 넣는다. 요청이 길어진다.
 - **영향**: `game/aipygame/memory_ai.py`, [메모리 게임 구조](docs/PRACTICE.md#ai-함수).
 
 ---
 
 ## Q33. 칸과 블록은 같은 말인가
 
-D48은 값 하나를 담는 칸을 "블록"이라 부르는데, 문서와 화면은 "칸"이라 부른다. 칸 구성과 문자는 [D47](docs/ARCHITECTURE.md)로 정했다. "판"은 화면에서 "단계", 파일에서 "맵"으로 맞췄다.
+D48은 값 하나를 담는 칸을 "블록"이라 부르는데, 문서와 화면은 "칸"이라 부른다. 칸에 무엇이 들어가는지는 [D47](docs/ARCHITECTURE.md)에 있다.
 
 - **고를 것**: 칸과 블록이 같은 것인가. 같으면 어느 말로 맞추는가.
 - **영향**: [게임 설계](docs/GAME_DESIGN.md), [결정 기록](docs/ARCHITECTURE.md), [메모리 게임 구조](docs/PRACTICE.md).
 
 ---
 
-## Q34. 메시지 토큰을 어떻게 세는가
+## Q34. 메시지 제한을 무엇으로 세는가
 
-메시지당 토큰 제한([D56](docs/ARCHITECTURE.md))은 지금 어림 셈(`memory_rules.estimate_tokens`)으로 센다. 띄어쓰기 0, ASCII 글자·숫자 4개까지 1, 다른 글자 하나에 1이다. 보내기 전에 막아야 하니 네트워크 없이 바로 센다. 실제 모델의 토큰 수와는 다르다.
+메시지당 토큰 제한([D56](docs/ARCHITECTURE.md))은 지금 어림 셈(`memory_rules.estimate_tokens`)으로 센다. 띄어쓰기 0, ASCII 글자·숫자 4개까지 1, 다른 글자 하나에 1이다. 토큰을 세는 법은 회사와 모델마다 달라서, 고를 수 있는 AI가 늘면([D97](docs/ARCHITECTURE.md)) 같은 메시지의 실제 토큰 수도 AI마다 다르다.
 
 - **고를 것**
-  - **어림 셈**: 지금 그대로다. 어디서나 같고 빠르다. 숫자가 실제 청구와 다르다.
-  - **제공사의 토큰 세기 API**: Anthropic의 `count_tokens`로 보내기 전에 센다. 실제와 맞지만 메시지마다 요청이 하나 더 가고, 키가 없으면 셀 수 없다.
-- **영향**: `memory_rules.py`, `web/src/bridge.js`, [메모리 게임 구조](docs/PRACTICE.md#제한).
+  - **응답의 사용량**: AI가 응답에 적어 주는 사용량으로 센다. 그 AI의 실제 수다. 보낸 뒤에만 알 수 있어 긴 메시지를 미리 막지 못하고, 규칙과 앞선 대화까지 함께 세어진다. 어느 AI를 고르느냐에 따라 같은 맵의 난이도가 달라진다.
+  - **글자 수**: 제한을 토큰이 아니라 글자 수로 바꾼다. 어느 AI에서나 같고, 보내기 전에 막을 수 있고, 플레이어가 바로 이해한다. 맵의 `limits.tokens`와 화면의 "토큰"을 바꿔야 한다.
+  - **어림 셈**: 지금 그대로다. 어느 AI에서나 같지만 숫자가 실제 청구와 다르다.
+- **영향**: 맵 파일의 `limits`, `memory_rules.py`, `tests/test_maps.py`, `web/src/bridge.js`, [메모리 게임 구조](docs/PRACTICE.md#제한), [게임 설계](docs/GAME_DESIGN.md#제한).
 
 ---
 
@@ -136,7 +136,6 @@ D53~D59를 코드로 옮기며 결정에 적히지 않은 곳을 아래처럼 �
 | | 정할 것 | 지금 코드(임시) |
 | :--- | :--- | :--- |
 | 1 | 성공했을 때 폰에서 어떻게 보이는가 | 재생 막대 위에 초록 글 "성공 · 결과 줄이 목표 줄과 같아요". 점수와 ✓는 없다. 클리어 표시 전체는 Q40에서 정한다 |
-| 5 | 재생 막대에 처음·끝 버튼과 속도 버튼을 두는가 | ◀, 실행/중지, ▶, 전체 화면만 둔다 |
 | 6 | 대화가 전체일 때 맨 윗줄도 남기는가 | 맨 윗줄과 메모리를 남긴다 |
 | 7 | 폰에서 칸을 눌렀을 때 정보 창([D62](docs/ARCHITECTURE.md))의 모양과 자리 | 없다 |
 | 8 | 메모리를 밀 수 있다는 것을 어떻게 알리는가 | 따로 알리지 않는다. 밀면 `따라가기` 버튼이 나온다 |
@@ -196,3 +195,21 @@ D53~D59를 코드로 옮기며 결정에 적히지 않은 곳을 아래처럼 �
 서버에는 아무것도 올리지 않는다([D33](docs/ARCHITECTURE.md)). 플레이어가 만든 맵을 다른 사람과 나누게 할지, 한다면 어떤 길로 할지 정하지 않았다.
 
 - **영향**: `game/aipygame/memory_maps.py`, `web/src/bridge.js`, [게임 설계](docs/GAME_DESIGN.md).
+
+---
+
+## Q48. AI 연결을 코드로 옮기기 전에 정할 것
+
+AI 연결 설계([D16](docs/ARCHITECTURE.md), [D97~D99](docs/ARCHITECTURE.md))에서 아직 답이나 확인이 필요한 곳이다. 알아본 사실은 [WEB](docs/WEB.md#알아본-것)에 있다.
+
+| | 정할 것 | 무엇이 걸리나 |
+| :--- | :--- | :--- |
+| 1 | OpenRouter `키 받기`에서 어떻게 게임으로 돌아오는가 | 주소로 돌아오는 방식은 페이지가 새로 열려 하던 단계가 사라지고, 확인용 값(`code_verifier`, 키가 아니다)을 그동안 `sessionStorage` 같은 곳에 두어야 한다. OpenRouter 화면에 뜬 코드를 붙여 넣는 방식은 둘 다 필요 없지만 한 번 더 손이 간다. IP 주소로 돌아올 수 있는지는 문서에 없다 |
+| 2 | `내 컴퓨터`가 되지 않는 브라우저를 어떻게 하는가 | Safari는 HTTPS 페이지에서 `http://localhost`로 가는 요청을 막는 것으로 보이고, Chrome은 142부터 허락을 묻는다. 실제 브라우저로 확인하지 않았다 |
+| 3 | 모델 목록에서 무엇을 먼저 고른 채로 두고, 무엇을 거르는가 | OpenRouter의 목록은 길다. 글을 쓰지 못하는 모델도 섞일 수 있다 |
+| 4 | 로직을 받는 글 형식의 꼴, 형식이 어긋났을 때 다시 묻는 횟수 | 다시 물을 때마다 플레이어의 비용이 든다. 지금 한 차례 상한은 16번이다 |
+| 5 | 주소를 직접 넣는 페이지에서 게임까지 하는가 | 키는 탭의 메모리에만 있고 CSP는 페이지마다 따로라, 기본 페이지로 옮겨 가면 키와 넓힌 CSP가 함께 사라진다 |
+| 6 | 맨 위 안내([D94](docs/ARCHITECTURE.md))를 AI마다 다르게 적는가 | "워크스페이스"는 Anthropic의 말이다. `내 컴퓨터`에는 키가 없다 |
+| 7 | 화면의 "로그인"이라는 말을 바꾸는가 | 계정이 없는데 키 없이 들어가 입력칸을 누르면 `AI와 대화하려면 로그인이 필요해요.`가 나온다. 예: `AI와 대화하려면 키가 필요해요.` |
+
+- **영향**: `web/template.html`, `web/src/bridge.js`, `web/ai-hosts.json`, `tools/build_web.py`, `tools/check_web.py`, `game/main.py`, `game/aipygame/`, [WEB](docs/WEB.md), [PLAY](docs/PLAY.md).
