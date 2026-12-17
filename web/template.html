@@ -137,12 +137,12 @@ config = {
         .note { margin: 0; color: var(--muted); font-size: 12px; }
         .pill { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 2px 10px; font-size: 14px; white-space: nowrap; }
 
-        /* The bar at the top: in a stage, 포기 and the stage's name; on the select screen, the game's name alone. */
+        /* The bar at the top: in a stage, the stage's name and 포기 at the right end; on the select screen, the game's name alone. */
         #top { display: flex; align-items: center; gap: 14px; padding: 10px 24px; min-height: 61px; background: var(--panel); border-bottom: 1px solid var(--line); }
-        #brand { font-size: 17px; }
-        #back-select { padding: 6px 12px; }
-        #stage-name { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        body.selecting #back-select, body.selecting #stage-name { display: none; }
+        #brand, #stage-name { font-size: 17px; }
+        #back-select { margin-left: auto; flex: none; padding: 6px 12px; }
+        #stage-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        body:not(.selecting) #brand, body.selecting #back-select, body.selecting #stage-name { display: none; }
 
         /* The select screen is the game's screen without the chat. */
         body.selecting #chat { display: none; }
@@ -307,11 +307,8 @@ config = {
             input { touch-action: pan-x; }
             #seek, #full-seek { touch-action: none; }
             body { position: fixed; left: 0; right: 0; top: var(--view-top, 0px); height: var(--view-height, 100dvh); overflow: hidden; }
-            #top { padding: 2px 12px 2px 4px; gap: 6px; min-height: 48px; border: 0; }
-            body:not(.selecting) #brand { display: none; }
-            body.selecting #brand { padding-left: 8px; }
-            #back-select { min-height: 44px; border: 0; padding: 0 10px; flex: none; }
-            #stage-name { min-width: 0; }
+            #top { padding: 2px 4px 2px 12px; gap: 6px; min-height: 48px; border: 0; }
+            #back-select { min-height: 44px; border: 0; padding: 0 10px; }
             /* Memory, logic and chat are stacked and never cover each other. Opening the chat first
                folds the logic down to the caption line, then makes the memory smaller, never hidden.
                A very short screen (a phone held sideways) scrolls as a last resort. */
@@ -389,8 +386,8 @@ config = {
 <body class="selecting">
     <header id="top">
         <b id="brand">Explain It to Me</b>
-        <button type="button" id="back-select" class="plain">포기</button>
         <b id="stage-name"></b>
+        <button type="button" id="back-select" class="plain">포기</button>
         <div id="transfer">
             <div id="status">내려받는 중…</div>
             <progress value="0" max="100" id="progress"></progress>

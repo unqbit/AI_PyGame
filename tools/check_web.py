@@ -460,13 +460,23 @@ async def enter_stage(page, failures: list[str], where: str, cleared: bool = Fal
             failures.append(f"따라가기 did not undo {change} ({where}): {place} {now}")
         if await page.is_visible("#to-cursor"):
             failures.append(f"따라가기 still shown on the select screen ({where})")
+    brand = await page.locator("#brand").bounding_box()
     await page.click("#run")
     await page.wait_for_selector("body:not(.selecting) #chat", timeout=10_000)
     await page.wait_for_selector("#memory g.goal", timeout=10_000)
     if await page.inner_text("#stage-name") != "00 복사하기" or not await page.is_visible(
         "#back-select"
     ):
-        failures.append(f"top bar is not 포기 and the stage name ({where})")
+        failures.append(f"top bar is not the stage name and 포기 ({where})")
+    # The stage's name takes the place of the game's name, and 포기 is at the right end.
+    if await page.is_visible("#brand"):
+        failures.append(f"the game's name is shown in a stage ({where})")
+    name = await page.locator("#stage-name").bounding_box()
+    button = await page.locator("#back-select").bounding_box()
+    if abs(name["x"] - brand["x"]) > 0.5:
+        failures.append(f"names start at {brand['x']} and {name['x']} ({where})")
+    if page.viewport_size["width"] - button["x"] - button["width"] > 24:
+        failures.append(f"포기 is not at the right end ({where}): {button}")
 
 
 async def say(page, text: str) -> None:
