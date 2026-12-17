@@ -8,7 +8,7 @@ goes in and the chat box is locked until then, the chat box takes real key press
 text the AI writes beside a tool call stays out of the chat. Korean and emoji text
 cross the Python boundary unchanged both ways.
 
-Memory game, map 01 (copy). The manual is the AI's first message and /help shows it
+Memory game, map 00 (copy). The manual is the AI's first message and /help shows it
 again without asking the AI. The board shows the first test's memory (00 read-only)
 with the result row (each cell under its address) and the target row under it, and
 the limits. A message over the token limit is refused before it is sent and given back.
@@ -32,7 +32,7 @@ there: trying to write says a key is needed and opens the login dialog.
 On a phone (390px, touch) the page is never wider than the screen. From the top come
 the memory, the caption (the running line), the player, the logic and the chat.
 Typing keeps the chat folded and hides the player, and an AI reply shows over the
-input. A wrong logic turns the logic and the player red with one line of text. The
+input. A wrong logic turns the player red with one line of text. The
 chat opens by a tap, follows the finger and stays where it is let go; pulled all the
 way it folds the logic to the caption and makes the memory smaller without covering
 it. Dragging the board stops following the cursor until 따라가기, and the board's size

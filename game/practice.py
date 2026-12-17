@@ -179,7 +179,6 @@ class Practice:
             shown.append(
                 {
                     "text": line["text"],
-                    "steps": line["steps"],
                     "from": steps[0] if steps else None,
                     "to": steps[-1] if steps else None,
                 }
@@ -212,9 +211,7 @@ class Practice:
             {
                 "stages": self.stages(),
                 "lastCleared": self.cleared[-1] if self.cleared else None,
-                "index": self.index,
                 "title": f"{memory_rules.hex_address(the_map['stage'])} {the_map['title']}",
-                "text": the_map["text"],
                 "readonly": the_map["readonly"],
                 "answers": sorted(answer),
                 "goal": [answer[address] for address in sorted(answer)],

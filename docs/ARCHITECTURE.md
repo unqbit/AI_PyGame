@@ -31,6 +31,7 @@ AI_PyGame/
 ├── README.md               소개, 전체 흐름, 원칙, 현재 상태, 문서 안내
 ├── CLAUDE.md               문서 규칙, 작업 경계, 도구
 ├── QUESTIONS.md            아직 정하지 않은 것
+├── LICENSE                 MIT 라이선스
 ├── VERSION                 판 번호. pyproject.toml이 읽는다
 ├── pyproject.toml          패키지 정보, ruff·pytest 설정
 ├── requirements.txt        실행 의존성

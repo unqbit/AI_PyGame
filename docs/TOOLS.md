@@ -32,18 +32,6 @@
 - 노드 라벨 안의 `<`, `>`는 `&lt;`, `&gt;`로 적는다.
 - 다 쓰면 모든 블록을 `mermaid.parse()`에 돌려 문법을 확인한다([명령](COMMANDS.md#흐름-그림-문법-검사)). 하나라도 실패하면 그 자리에서 고친다.
 
-### 판과 무게
-
-MIT이다. 개발 서버의 문법 검사기에는 12.4.1이 들어 있다 (2026-12-10). 검사 명령은 [COMMANDS](COMMANDS.md#흐름-그림-문법-검사)에 있다.
-
-| 파일 | 원본 | brotli | 어떻게 쓰나 |
-| :--- | ---: | ---: | :--- |
-| `mermaid.min.js` | 5.5MB | 1.5MB | `<script>` 한 줄, `window.mermaid` |
-| `@mermaid-js/tiny` `mermaid.tiny.js` | 2.85MB | 557KB | `<script>` 한 줄, `globalThis.mermaid` |
-| `mermaid.esm.min.mjs` | 31KB | 10KB | `import`, 나머지는 쓸 때마다 조각으로 |
-
-ESM 입구가 31KB인 것에 속지 않는다. 그림 두 장을 그리면 조각을 31번 받아 749KiB가 된다. 오프라인이거나 요청 수가 아까우면 **tiny 한 파일**을 저장소에 넣는 쪽이 낫다.
-
 ## graphify — 지식 그래프
 
 폴더를 통째로 읽어 노드와 엣지로 만든다. 코드는 AST로 뽑고(LLM 없이, 공짜), 문서는 LLM이 읽어서 뽑는다.
