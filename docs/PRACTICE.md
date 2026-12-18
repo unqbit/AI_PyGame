@@ -11,7 +11,7 @@
 | `game/aipygame/memory_maps.py` | 두 JSON을 읽어 `MAPS`와 `FEATURES`를 만든다. 단계 번호는 차례대로 00부터 붙인다. 주소와 값이 범위를 벗어나면 맵을 거절한다. `설명`과 `solution`은 `MAPS`에 넣지 않아 AI와 화면에 가지 않는다 |
 | `game/aipygame/memory_rules.py` | 규칙. 로직 줄 읽기, 실행, 판정, 메시지 제한 |
 | `game/aipygame/memory_ai.py` | AI 함수(`set_logic`), 시스템 프롬프트, 설명서, 결과 보고 |
-| `game/aipygame/memory_session.py` | AI와의 대화 한 차례(`MemorySession`). AI 답 길이 상한 `REPLY_TOKENS` |
+| `game/aipygame/ai_chat.py` | AI와의 대화(`AIChat`). AI 답 길이 상한 `REPLY_TOKENS` |
 | `game/practice.py` | 페이지의 명령을 하고 있는 맵에 적용하고, 실행을 한 스텝씩 재생한다(`Practice`) |
 | `game/main.py`의 `Game` | 설명서, `/help`, 메시지 제한, 결과 보고를 대화창과 AI 사이에서 다룬다 |
 | `web/src/bridge.js` | `Practice.show`가 보낸 값을 SVG 메모리 판(결과 줄과 목표 줄 포함), 로직 목록, 재생 막대, 자막, 판정으로 그린다 |

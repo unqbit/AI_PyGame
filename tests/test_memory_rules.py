@@ -117,7 +117,7 @@ def test_the_solution_passes_every_test():
 
 
 def test_only_the_answer_cells_are_graded():
-    # Writing 3 passes the first test only; touching other cells does not matter.
+    # 3을 쓰면 첫 테스트만 통과한다. 다른 칸을 건드려도 상관없다.
     results = grade(COPY, parse_logic(COPY, ["커서 00", "읽기", "이동 02", "쓰기"]))
     assert [result["wrong"] for result in results] == [[1], [1]]
     assert grade(COPY, [])[0]["frames"][-1]["cells"] == [3, 0, 0, 0, 0, 0, 0, 0]

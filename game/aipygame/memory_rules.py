@@ -1,37 +1,38 @@
-"""The rules of the memory game: logic lines, running them, grading, and message limits.
+"""메모리 게임의 규칙: 로직 줄 읽기, 실행, 판정, 메시지 제한.
 
-A game being played is one plain dictionary (new_play):
+한 판의 플레이는 평범한 딕셔너리 하나다(new_play).
 
-    map     the map from memory_maps (never changed)
-    logic   the logic lines, each one a parsed line (parse_line). Empty at first
-    used    how many player messages were sent to the AI
+    map       memory_maps의 맵 (바꾸지 않는다)
+    logic     로직 줄 목록. 줄마다 parse_line이 읽은 딕셔너리다. 처음에는 비어 있다
+    used      AI에게 보낸 플레이어 메시지 수
+    replayed  메시지를 다 쓴 뒤 실행을 처음부터 다시 보여 줬는가
 
-A logic line is written like a feature's "line" in features.json, with real
-addresses in place of the word 주소: "커서 00", "읽기". Every line costs its
-feature's steps, even when one line does several things.
+로직 한 줄은 features.json의 "line"처럼 쓰고, "주소" 자리에 진짜 주소를 넣는다:
+"커서 00", "읽기". 한 줄은 그 기능의 스텝 수만큼 든다.
 
-Running the logic gives frames: frame 0 is the memory before the first step,
-and frame n is the memory after step n. Refused lines raise ValueError with a
-message for the player.
+로직을 돌리면 프레임 목록이 나온다. 프레임 0은 첫 스텝 전의 메모리이고,
+프레임 n은 스텝 n 뒤의 메모리다. 규칙에 어긋난 줄은 플레이어에게 보일
+글과 함께 ValueError를 낸다.
 """
 
 from aipygame.memory_maps import FEATURES, MAPS
 
-# The features this file knows how to run. features.json may only list these.
+# 이 파일이 실행할 줄 아는 기능. features.json에는 이것만 올 수 있다.
 KNOWN_FEATURES = ("커서", "읽기", "이동", "쓰기")
 
 
 def new_play(index: int) -> dict:
-    """A fresh play: no logic yet, no message used, the run not yet replayed at the end."""
+    """새 플레이: 로직 없음, 쓴 메시지 없음."""
     return {"map": MAPS[index], "logic": [], "used": 0, "replayed": False}
 
 
 def hex_address(address: int) -> str:
+    """주소를 16진수 두 자리 글로 쓴다. 예: 15는 "0F"."""
     return format(address, "02X")
 
 
 def parse_address(text: str, size: int) -> int:
-    """Read an address written as 2-digit hex, like "1A". It must be inside the memory."""
+    """16진수 두 자리로 쓴 주소("1A")를 읽는다. 메모리 안이어야 한다."""
     last = hex_address(size - 1)
     try:
         address = int(text, 16)
@@ -42,30 +43,30 @@ def parse_address(text: str, size: int) -> int:
     return address
 
 
-# ---- Features ----
+# ---- 기능 ----
 
 
 def features_for(the_map: dict) -> list[dict]:
-    """The features this map can use: its own new ones and those of earlier maps."""
+    """이 맵에서 쓸 수 있는 기능: 이 맵의 새 기능과 앞 맵들의 기능."""
     return [feature for feature in FEATURES if feature["name"] in the_map["features"]]
 
 
 def new_features(the_map: dict) -> list[dict]:
-    """The features that first appear on this map."""
+    """이 맵에서 처음 나오는 기능."""
     return [feature for feature in FEATURES if feature["name"] in the_map["new"]]
 
 
 def is_ready(the_map: dict) -> bool:
-    """A map can be played once every feature it needs is in features.json."""
+    """맵에 필요한 기능이 모두 features.json에 있으면 플레이할 수 있다."""
     names = [feature["name"] for feature in FEATURES]
     return all(name in names for name in the_map["needs"])
 
 
-# ---- Logic lines ----
+# ---- 로직 줄 ----
 
 
 def parse_line(the_map: dict, text: str) -> dict:
-    """Read one logic line: {"text", "name", "address", "steps"}."""
+    """로직 한 줄을 읽는다: {"text", "name", "address", "steps"}."""
     words = text.split()
     if not words:
         raise ValueError("빈 줄이에요.")
@@ -90,7 +91,7 @@ def parse_line(the_map: dict, text: str) -> dict:
 
 
 def parse_logic(the_map: dict, lines: list[str]) -> list[dict]:
-    """Read every line. One bad line refuses them all, naming the line."""
+    """모든 줄을 읽는다. 한 줄이라도 틀리면 줄 번호와 함께 모두 거절한다."""
     logic = []
     for number, text in enumerate(lines, start=1):
         try:
@@ -101,14 +102,15 @@ def parse_logic(the_map: dict, lines: list[str]) -> list[dict]:
 
 
 def total_steps(logic: list[dict]) -> int:
+    """로직 전체의 스텝 수."""
     return sum(line["steps"] for line in logic)
 
 
-# ---- Running ----
+# ---- 실행 ----
 
 
 def start_cells(the_map: dict, test: dict) -> list[int]:
-    """The memory at the start of a test. Cells it does not name are 0."""
+    """테스트를 시작할 때의 메모리. 테스트가 정하지 않은 칸은 0이다."""
     cells = [0] * the_map["size"]
     for address, value in test["start"].items():
         cells[address] = value
@@ -116,16 +118,17 @@ def start_cells(the_map: dict, test: dict) -> list[int]:
 
 
 def need_cursor(machine: dict) -> int:
+    """커서가 있는 칸의 주소. 커서가 없으면 거절한다."""
     if machine["cursor"] is None:
         raise ValueError("커서가 없어요.")
     return machine["cursor"]
 
 
 def do_line(the_map: dict, machine: dict, line: dict) -> None:
-    """Do one line to the machine. A line the rules refuse raises ValueError.
+    """기계(machine)에 로직 한 줄을 한다. 규칙이 거절하면 ValueError를 낸다.
 
-    The reason names only the rule that stopped the run, never what the logic does:
-    reading the logic is the player's and the AI's part.
+    거절 이유는 멈춘 규칙만 말하고 로직이 무엇을 하려 했는지는 말하지 않는다.
+    로직을 읽는 것은 플레이어와 AI의 몫이다.
     """
     name = line["name"]
     if name == "커서":
@@ -148,7 +151,7 @@ def do_line(the_map: dict, machine: dict, line: dict) -> None:
 
 
 def frame(machine: dict, line, stop: str = "") -> dict:
-    """One moment of the run. stop is the reason when a refused line ended it."""
+    """실행의 한 순간. stop은 거절된 줄이 실행을 멈췄을 때의 이유다."""
     return {
         "cells": list(machine["cells"]),
         "cursor": machine["cursor"],
@@ -160,10 +163,10 @@ def frame(machine: dict, line, stop: str = "") -> dict:
 
 
 def run(the_map: dict, logic: list[dict], cells: list[int]) -> list[dict]:
-    """Run the logic on a copy of the cells and return every frame.
+    """칸의 복사본에 로직을 돌려 모든 프레임을 돌려준다.
 
-    A line of n steps adds n frames. A refused line adds one frame with the
-    reason and stops the run.
+    n스텝짜리 줄은 프레임을 n개 더한다. 거절된 줄은 이유를 담은 프레임 하나를
+    더하고 실행을 멈춘다.
     """
     machine = {"cells": list(cells), "cursor": None, "held": None}
     frames = [frame(machine, None)]
@@ -178,14 +181,14 @@ def run(the_map: dict, logic: list[dict], cells: list[int]) -> list[dict]:
     return frames
 
 
-# ---- Grading ----
+# ---- 판정 ----
 
 
 def judge(the_map: dict, logic: list[dict], test: dict) -> dict:
-    """Run one test and compare: {"passed", "wrong", "frames"}.
+    """테스트 하나를 돌려 답과 맞춰 본다: {"passed", "wrong", "frames"}.
 
-    wrong lists the answer addresses whose value is not the answer.
-    A run stopped by a refused line never passes.
+    wrong은 답과 값이 다른 칸의 주소 목록이다.
+    거절된 줄로 멈춘 실행은 통과하지 못한다.
     """
     frames = run(the_map, logic, start_cells(the_map, test))
     last = frames[-1]
@@ -198,18 +201,17 @@ def judge(the_map: dict, logic: list[dict], test: dict) -> dict:
 
 
 def grade(the_map: dict, logic: list[dict]) -> list[dict]:
-    """Judge every test of the map."""
+    """맵의 모든 테스트를 판정한다."""
     return [judge(the_map, logic, test) for test in the_map["tests"]]
 
 
-# ---- Message limits ----
+# ---- 메시지 제한 ----
 
 
 def estimate_tokens(text: str) -> int:
-    """A rough token count, the same on every computer.
+    """어느 컴퓨터에서나 같은 대강의 토큰 수.
 
-    Every run of up to 4 ASCII letters or digits is 1, every other character is
-    1, and spaces are 0.
+    이어진 영문자와 숫자는 4글자까지 1, 그 밖의 글자는 하나에 1, 빈칸은 0이다.
     """
     count = 0
     word = 0
@@ -225,7 +227,7 @@ def estimate_tokens(text: str) -> int:
 
 
 def messages_left(play: dict):
-    """How many messages the player may still send, or None without limits."""
+    """플레이어가 더 보낼 수 있는 메시지 수. 제한이 없으면 None이다."""
     limits = play["map"]["limits"]
     if limits is None:
         return None
@@ -233,7 +235,7 @@ def messages_left(play: dict):
 
 
 def check_message(play: dict, text: str) -> None:
-    """Refuse a message the limits do not allow, before it is sent."""
+    """제한을 넘는 메시지를 보내기 전에 거절한다."""
     limits = play["map"]["limits"]
     if limits is None:
         return

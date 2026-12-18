@@ -8,10 +8,9 @@
 | :--- | :--- |
 | `web/template.html` | pygbag이 `index.html`로 바꾸는 틀. 처음에는 가운데 키 입력 창(`<dialog>`)에서 제공사, 모델, 키를 받는다. `키 없이 보기`로 키 없이 들어갈 수도 있다. 들어가면 단계 선택 화면(대화창만 없는 게임 화면)이 먼저 보인다([D73](ARCHITECTURE.md), [D76](ARCHITECTURE.md)). 넓은 화면은 PC 시안 배치다 — 맨 윗줄(왼쪽에 단계 이름, 오른쪽 끝에 `포기`), 가운데 위의 재생 화면(SVG 메모리 판과 결과 줄·목표 줄)과 재생 막대, 가운데 아래 대화창(머리에 남은 메시지와 다시 하기), 오른쪽 로직 목록([D69](ARCHITECTURE.md), [D74](ARCHITECTURE.md)). 폰(900px 이하)은 메모리, 자막, 재생 막대, 로직, 대화창을 위에서 아래로 쌓고 겹치지 않는다([D71](ARCHITECTURE.md), [D77](ARCHITECTURE.md)). 전체 화면은 재생 화면을 화면에 꽉 채운다([D70](ARCHITECTURE.md)). 키 없이 보기에서는 대화창이 그대로 있고 `보내기`만 꺼지며, 입력칸을 누르면 키 입력 창이 다시 열린다. 로직을 쓰는 기능은 없다([D60](ARCHITECTURE.md)). 화면 글은 한국어다([D44](ARCHITECTURE.md)). 이 페이지에서 게임 캔버스는 숨겨 둔다 |
 | `web/src/bridge.js` | 키 입력 창과 대화창을 다루고, 공식 SDK로 AI에 요청을 보낸다. 단계 선택 화면, 메모리 게임의 판(SVG, 결과 줄과 목표 줄 포함), 커서, 로직 줄과 스텝 범위, 재생 막대, 자막, 판정을 Python이 보낸 대로 그리고, 누른 것을 명령으로 쌓는다. 커서 따라가기, 끌기, 휠과 두 손가락 크기 바꾸기, 전체 화면, 폰의 대화창 높이와 메모리 손잡이는 페이지 안에서만 하고 Python에 알리지 않는다. esbuild가 SDK와 함께 `bridge.js` 한 파일로 묶는다 |
-| `game/main.py` | 매 프레임 대화창에서 메시지를 꺼내 세션에 넘기고, 받은 응답을 다시 세션에 넘긴다. 브라우저에서는 메모리 게임의 `MemorySession`을 쓰고 캔버스에는 그리지 않는다 |
+| `game/main.py` | 매 프레임 대화창에서 메시지를 꺼내 `AIChat`에 넘기고, 받은 응답을 다시 `AIChat`에 넘긴다. 페이지와는 `Page` 하나로 주고받고, 캔버스에는 그리지 않는다 |
 | `game/practice.py`, `game/aipygame/memory_*.py`, `maps/`, `features.json` | 메모리 게임. 맵과 기능 목록, 규칙, AI 함수, 대화 차례. 구조는 [메모리 게임 구조](PRACTICE.md)에 있다 |
-| `game/aipygame/turns.py` | 제공사와 무관한 도구와 응답 모양 |
-| `game/aipygame/providers/anthropic.py` | 위 모양을 Anthropic Messages API 요청·응답으로 바꾼다 |
+| `game/aipygame/ai_chat.py` | AI와의 대화(`AIChat`). Anthropic Messages API의 요청을 만들고 응답을 읽어, 도구를 돌리고 대화창에 보일 줄을 정한다. 네트워크에는 보내지 않는다 |
 | `web/manifest.json`, `web/icons/` | 폰의 홈 화면에 추가할 때 쓰는 이름, 여는 방식(`standalone`), 아이콘([D84](ARCHITECTURE.md)). 빌드가 `dist/`에 그대로 옮긴다. 이름을 `.webmanifest`가 아니라 `.json`으로 두어 nginx가 설정을 바꾸지 않고도 JSON으로 내준다 |
 | `web/ai-hosts.json` | 제공사마다 요청을 보낼 주소. 빌드가 CSP에 넣고 `bridge.js`가 SDK에 넘긴다([D11](ARCHITECTURE.md)). 제공사를 더할 때 주소는 여기에만 적는다 |
 | `web/runtime.lock` | 우리 서버가 내주는 pygbag 런타임 파일 7개와 SHA-256 |
@@ -32,7 +31,7 @@ Python은 `platform.window.aipg`로 `bridge.js`의 함수를 부른다. 오가�
 | `takePracticeCommand()` | 페이지 → Python | `{do: "run"}`, `{do: "stop"}`, `{do: "seek", to}`, `{do: "line", index}`, `{do: "speed", value}`, `{do: "stage", index}`, `{do: "retry"}` 가운데 하나, 없으면 `null`. 처음, ◀, ▶, 끝, 진행바는 모두 `seek`이다. Python은 매 프레임 쌓인 명령을 모두 꺼낸다 |
 | `showPractice(json)` | Python → 페이지 | `{stages, lastCleared, title, readonly, answers, goal, limits, left, logic, position, total, cells, cursor, held, line, stop, error, playing, speed, speeds, verdict, message}`(`Practice.show`). `logic`은 줄마다 `{text, from, to}`(스텝 범위), `stages`는 선택 화면의 단계(`{number, title, open, cleared}`), `lastCleared`는 마지막으로 깬 단계의 차례(0부터, 없으면 `null`), `title`은 `00 복사하기` 꼴, `answers`와 `goal`은 목표 칸의 주소와 값, `verdict`는 마지막 스텝에서 `passed`나 `failed`이고 그 밖에는 `null`이다. 페이지는 받은 대로 그리기만 한다. 맵 이름과 로직 줄은 한국어라 이 경계를 ASCII JSON으로 넘는다 |
 
-한 차례의 흐름은 [대화 한 차례](diagrams/chat-turn.md)에 그렸다. 페이지는 메모리 게임을 돌려, AI가 부르는 것은 [AI 함수](PRACTICE.md#ai-함수)이고 `memory_ai.run_memory_tool`이 `memory_rules`의 규칙으로 줄마다 검사한 뒤에만 로직을 바꾼다. 결과는 다시 AI에게 보낸다. AI가 도구를 그만 부르면 그 차례가 끝난다. 한 차례에 16번을 넘으면 멈춘다. 대화창에는 차례를 끝내는 응답의 글만 보인다. 도구를 부르는 응답에 함께 온 글은 AI의 작업 메모라 보이지 않고, 대화 기록에는 남아 AI에게 그대로 다시 간다. 시스템 프롬프트도 도구를 부르기 전과 사이에는 글을 쓰지 말고, 끝난 뒤 플레이어의 마지막 메시지와 같은 언어로 한 번만 답하라고 한다(`memory_ai.system_prompt`). 실제 모델이 도구를 부르며 영어 메모를 함께 써서 한국어 대화에 영어 말풍선이 하나 더 나온 일이 있었다(사용자 보고).
+한 차례의 흐름은 [대화 한 차례](diagrams/chat-turn.md)에 그렸다. 페이지는 메모리 게임을 돌려, AI가 부르는 것은 [AI 함수](PRACTICE.md#ai-함수)이고 `memory_ai.use_tool`이 `memory_rules`의 규칙으로 줄마다 검사한 뒤에만 로직을 바꾼다. 결과는 다시 AI에게 보낸다. AI가 도구를 그만 부르면 그 차례가 끝난다. 한 차례에 16번을 넘으면 멈춘다. 대화창에는 차례를 끝내는 응답의 글만 보인다. 도구를 부르는 응답에 함께 온 글은 AI의 작업 메모라 보이지 않고, 대화 기록에는 남아 AI에게 그대로 다시 간다. 시스템 프롬프트도 도구를 부르기 전과 사이에는 글을 쓰지 말고, 끝난 뒤 플레이어의 마지막 메시지와 같은 언어로 한 번만 답하라고 한다(`memory_ai.system_prompt`). 실제 모델이 도구를 부르며 영어 메모를 함께 써서 한국어 대화에 영어 말풍선이 하나 더 나온 일이 있었다(사용자 보고).
 
 ## 키를 지키는 방식
 
@@ -68,7 +67,7 @@ Python은 `platform.window.aipg`로 `bridge.js`의 함수를 부른다. 오가�
 | 무엇 | 정한 것 | 지금 코드 |
 | :--- | :--- | :--- |
 | 고르는 AI | [D97](ARCHITECTURE.md) | `anthropic` 하나다 |
-| 말하는 방식 | [D16](ARCHITECTURE.md)의 두 가지 | Anthropic 방식 하나다. `providers/anthropic.py`와 `bridge.js`의 `senders` |
+| 말하는 방식 | [D16](ARCHITECTURE.md)의 두 가지 | Anthropic 방식 하나다. `ai_chat.py`와 `bridge.js`의 `senders` |
 | 모델 | 키를 넣으면 목록을 받아 고른다([D16](ARCHITECTURE.md)) | 모델 셋이 코드에 적혀 있고, 키보다 먼저 고른다 |
 | AI의 답 | 정해진 글 형식([D16](ARCHITECTURE.md)) | 도구 `set_logic`의 호출([AI 함수](PRACTICE.md#ai-함수)) |
 | 키 받기 | OpenRouter의 OAuth PKCE([D97](ARCHITECTURE.md)) | 없다. 키를 직접 넣는다 |

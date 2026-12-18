@@ -1,14 +1,14 @@
-// Browser side of the game: the login dialog, the chat panel, sending requests to
-// the AI provider, and the memory game's board and playback controls.
+// 게임의 브라우저 쪽이다. 로그인 창, 대화창, AI 제공사에 요청 보내기,
+// 메모리 게임의 판과 재생 버튼을 맡는다.
 //
-// Python (running in WebAssembly) builds every request body and reads every
-// response. This file only moves strings between Python, the page and the
-// provider's official SDK. Every value crossing to or from Python is JSON with
-// only ASCII characters, so non-ASCII text cannot be garbled on the way. The API key lives in this module's memory and is
-// never handed to Python, stored in the browser, or sent anywhere but the provider.
+// Python(WebAssembly에서 돈다)이 요청 본문을 모두 만들고 응답을 모두 읽는다.
+// 이 파일은 Python, 페이지, 제공사의 공식 SDK 사이에서 문자열을 옮기기만 한다.
+// Python과 주고받는 값은 모두 ASCII 문자만 쓴 JSON이라서 한글이 가는 길에 깨지지 않는다.
+// API 키는 이 모듈의 메모리에만 있다. Python에 넘기지 않고, 브라우저에 저장하지 않고,
+// 제공사 말고는 어디에도 보내지 않는다.
 
 import Anthropic from "@anthropic-ai/sdk";
-// The address of each provider. The build allows the page to connect to these only.
+// 제공사마다의 주소다. 빌드는 페이지가 이 주소에만 연결하게 한다.
 import AI_HOSTS from "../ai-hosts.json";
 
 const $ = (id) => document.getElementById(id);
@@ -17,11 +17,11 @@ let apiKey = null;
 let settings = null;
 const playerMessages = [];
 let response = null;
-let stopRequest = null; // ends the request on its way, when its key is erased
+let stopRequest = null; // 키를 지우면 보내던 요청을 멈춘다
 const practiceCommands = [];
 
-// One sender per provider. Each takes a request body and resolves to a response object.
-// `signal` stops the request.
+// 제공사마다 보내는 함수가 하나씩 있다. 요청 본문을 받아 응답 객체를 돌려준다.
+// `signal`로 요청을 멈춘다.
 const senders = {
   anthropic: async (body, signal) => {
     const client = new Anthropic({ apiKey, baseURL: AI_HOSTS.anthropic, dangerouslyAllowBrowser: true });
@@ -39,8 +39,8 @@ function describeError(err) {
   return "AI와 이야기하다 문제가 생겼어요.";
 }
 
-// JSON with every non-ASCII UTF-16 unit written as \uXXXX. Surrogate pairs stay
-// pairs of escapes, which JSON decoders join back into one character.
+// ASCII가 아닌 UTF-16 단위를 모두 \uXXXX로 적은 JSON을 만든다. surrogate pair는
+// escape 두 개로 남고, JSON decoder가 다시 한 글자로 합친다.
 function toPython(value) {
   return JSON.stringify(value).replace(
     /[\u007f-\uffff]/g,
@@ -57,8 +57,8 @@ function show(speaker, text) {
   line.textContent = text;
   $("log").append(line);
   $("log").scrollTop = $("log").scrollHeight;
-  // The phone's chat shows the last message in one line while it is folded. A new
-  // AI reply also shows for a moment over the input while the player types.
+  // 휴대폰의 대화창은 접혀 있을 때 마지막 메시지를 한 줄로 보여 준다.
+  // 새 AI 답은 플레이어가 입력하는 동안에도 입력칸 위에 잠깐 보인다.
   $("recent-who").textContent = SPEAKERS[speaker] ?? "";
   $("recent-text").textContent = text;
   if (speaker === "ai") {
@@ -70,13 +70,13 @@ function show(speaker, text) {
 
 function setBusy(busy) {
   $("chat").classList.toggle("busy", busy);
-  // Without a key the chat stays locked.
+  // 키가 없으면 대화창은 잠긴 채로 둔다.
   if (!apiKey) return;
-  // Read-only rather than disabled, so a phone keeps its keyboard open while the AI answers.
+  // disabled 대신 readOnly로 막는다. 그래야 AI가 답하는 동안 휴대폰 키보드가 닫히지 않는다.
   $("message").disabled = false;
   $("message").readOnly = busy;
   $("send").disabled = busy;
-  // On a phone focusing would open the keyboard over the board, so the player taps the input.
+  // 휴대폰에서 focus하면 키보드가 판을 가리므로, 플레이어가 직접 입력칸을 누르게 둔다.
   if (!busy && !phone.matches) $("message").focus();
 }
 
@@ -95,7 +95,7 @@ function start(event) {
   setBusy(false);
 }
 
-// The button only fills the field; the player still presses 들어가기.
+// 이 버튼은 칸을 채우기만 한다. 들어가기는 플레이어가 직접 누른다.
 async function pasteKey() {
   $("key-problem").textContent = "";
   try {
@@ -106,8 +106,8 @@ async function pasteKey() {
   }
 }
 
-// Erase the key at once, also from a request on its way, and ask for a key again.
-// Everything the player did in the stage stays.
+// 키를 바로 지운다. 보내던 요청도 멈추고, 키를 다시 묻는다.
+// 플레이어가 단계에서 한 것은 모두 남는다.
 function forgetKey() {
   apiKey = null;
   settings = null;
@@ -124,29 +124,29 @@ function send(event) {
   const text = $("message").value.trim();
   if (!text || $("send").disabled) return;
   $("message").value = "";
-  // Hints only matter until the player starts talking.
+  // 힌트는 플레이어가 말을 꺼내기 전까지만 필요하다.
   for (const hint of $("log").querySelectorAll(".msg.hint")) hint.remove();
-  // Python shows the message once it passes the limits.
+  // 메시지가 제한을 통과하면 Python이 화면에 보여 준다.
   playerMessages.push(text);
 }
 
-// ---- Memory game ----
-// Python owns the play, runs the logic and judges it. This code only draws what
-// Python sends (the memory board as one SVG picture, the logic, the playback) and
-// queues the player's clicks as commands.
+// ---- 메모리 게임 ----
+// 놀이는 Python이 쥐고, 로직을 실행하고 판정한다. 이 코드는 Python이 보낸 것
+// (SVG 그림 하나로 된 메모리 판, 로직, 재생)을 그리고, 플레이어의 클릭을
+// 명령으로 쌓아 두기만 한다.
 
 const SVG = "http://www.w3.org/2000/svg";
-const CELL = 52; // width and height of one cell at zoom 1
-const HEAD = 28; // room for the column header above the cells
-const LABEL = 44; // room left of the cells for the row names and 결과/목표
+const CELL = 52; // 배율 1에서 칸 하나의 너비와 높이
+const HEAD = 28; // 칸 위에 열 머리글을 적을 자리
+const LABEL = 44; // 칸 왼쪽에 행 이름과 결과/목표를 적을 자리
 const PER_ROW = 16;
-const CORNER = 14; // length of each arm of the cursor's corner brackets
-const GAP = 5; // margin right of and under the board, so the cursor is not cut off there
-const ROWS_GAP = 30; // space between the memory and the result row
+const CORNER = 14; // 커서 모서리 꺾쇠의 팔 길이
+const GAP = 5; // 판 오른쪽과 아래의 여백. 없으면 그쪽에서 커서가 잘린다
+const ROWS_GAP = 30; // 메모리와 결과 줄 사이 간격
 const phone = window.matchMedia("(max-width: 900px)");
 
-let latest = null; // the last state Python sent
-let board = null; // what the screen shows: that state, or the select screen made from it
+let latest = null; // Python이 마지막으로 보낸 상태
+let board = null; // 화면이 보여 주는 것. 그 상태, 또는 그것으로 만든 고르기 화면
 
 const hex = (number) => number.toString(16).toUpperCase().padStart(2, "0");
 const command = (body) => practiceCommands.push(body);
@@ -158,8 +158,8 @@ function svg(name, attributes, text) {
   return element;
 }
 
-// Where everything goes on the board at zoom 1. The result row and the target row sit
-// under the memory, each target cell under its own column.
+// 배율 1에서 판 위 모든 것의 자리를 정한다. 결과 줄과 목표 줄은 메모리 아래에
+// 있고, 목표 칸은 저마다 자기 열 아래에 놓인다.
 function layout(state) {
   const columns = Math.min(state.cells.length, PER_ROW);
   const rows = Math.ceil(state.cells.length / PER_ROW);
@@ -175,12 +175,12 @@ function layout(state) {
   return { columns, rows, resultY, answerY, under, width: LABEL + columns * CELL + GAP, height: bottom + GAP };
 }
 
-// Top-left corner of a memory cell.
+// 메모리 칸의 왼쪽 위 모서리를 돌려준다.
 function corner(address) {
   return { x: LABEL + (address % PER_ROW) * CELL, y: HEAD + Math.floor(address / PER_ROW) * CELL };
 }
 
-// The one function that draws a box with a value in the middle.
+// 가운데에 값이 있는 상자를 그린다. 상자는 모두 이 함수로 그린다.
 function drawBox(x, y, value, kinds) {
   const group = svg("g", { class: ["cell", ...kinds].join(" ") });
   if (value === 0) group.classList.add("zero");
@@ -199,8 +199,8 @@ function label(x, y, text, kind) {
   return svg("text", { class: kind, x, y, "text-anchor": "end", "dominant-baseline": "central" }, text);
 }
 
-// The cursor: a bracket on each corner of its cell, so it never looks like the full
-// frame of a matching result cell.
+// 커서를 그린다. 칸의 네 모서리에 꺾쇠만 그려서, 맞은 결과 칸의 테두리와
+// 헷갈리지 않게 한다.
 function drawCursor(x, y) {
   const right = x + CELL;
   const bottom = y + CELL;
@@ -223,7 +223,7 @@ function drawMemory(state) {
   for (let row = 0; row < place.rows; row++) {
     parts.push(label(LABEL - 10, HEAD + row * CELL + CELL / 2, hex(row * PER_ROW), "head"));
   }
-  // A refused write stops on its cell, and that cell turns red.
+  // 쓰기가 거절되면 그 칸에서 멈추고, 그 칸이 빨개진다.
   const stopped = state.error && state.cursor !== null ? state.cursor : null;
   for (let address = 0; address < state.cells.length; address++) {
     const kinds = [];
@@ -235,8 +235,8 @@ function drawMemory(state) {
     cell.dataset.address = hex(address);
     parts.push(cell);
   }
-  // The result row shows the target cells as they are now, each with its address over it;
-  // the target row shows what they must become.
+  // 결과 줄은 목표 칸의 지금 값을 위에 주소를 달아 보여 주고,
+  // 목표 줄은 그 칸이 되어야 할 값을 보여 준다.
   if (state.answers.length > 0) {
     parts.push(label(LABEL - 10, place.resultY + CELL / 2, "결과", "label"));
     parts.push(label(LABEL - 10, place.answerY + CELL / 2, "목표", "label"));
@@ -260,19 +260,19 @@ function drawMemory(state) {
   sizeBoard();
 }
 
-// ---- The select screen ----
-// The game's own screen without the chat: the same board, cursor, caption, player and
-// list, drawn from the stages instead of a run. The first stage is in cell 00 and every
-// cell shows its number. A number without a stage, or a stage that cannot start, is gray
-// like a read-only cell. Nothing can be changed here: a cell, a line or the player only
-// moves the cursor, and ▶ goes into the stage under it when that stage is open.
+// ---- 고르기 화면 ----
+// 대화창만 뺀 게임 화면이다. 같은 판, 커서, 자막, 재생 막대, 목록을 실행 대신
+// 단계 목록으로 그린다. 첫 단계는 00 칸에 있고, 칸마다 자기 번호를 보여 준다.
+// 단계가 없는 번호나 시작할 수 없는 단계는 읽기 전용 칸처럼 회색이다.
+// 여기서는 아무것도 바꿀 수 없다. 칸, 줄, 재생 막대는 커서만 옮기고,
+// ▶는 커서 아래 단계가 열려 있으면 그 단계로 들어간다.
 
-const STAGE_ROW = 8; // the board has whole rows of this many cells
-let chosen = null; // the stage the cursor is on; null puts it on the last cleared one
+const STAGE_ROW = 8; // 판은 한 줄을 이만큼의 칸으로 꽉 채운다
+let chosen = null; // 커서가 있는 단계. null이면 마지막으로 성공한 단계에 둔다
 
 const selecting = () => document.body.classList.contains("selecting");
 
-// The select screen in the shape of a game state, so the same code draws both.
+// 고르기 화면을 게임 상태 모양으로 만든다. 그래서 같은 코드가 둘 다 그린다.
 function selectState(state) {
   const stages = state.stages;
   if (chosen === null) chosen = state.lastCleared ?? 0;
@@ -310,7 +310,7 @@ function selectState(state) {
   };
 }
 
-// Cells with a stage can be clicked, and cleared ones have a green number.
+// 단계가 있는 칸은 누를 수 있고, 성공한 단계는 번호가 초록색이다.
 function markStages(stages) {
   const cells = $("memory").querySelectorAll("g[data-address]");
   stages.forEach((stage, index) => {
@@ -320,7 +320,7 @@ function markStages(stages) {
   });
 }
 
-// Move the cursor to a stage. The ends of the board stop it.
+// 커서를 단계로 옮긴다. 판의 끝을 넘어가지 않는다.
 function choose(index) {
   chosen = clamp(index, 0, latest.stages.length - 1);
   renderPractice(latest);
@@ -329,7 +329,7 @@ function choose(index) {
 function showSelect(on) {
   document.body.classList.toggle("selecting", on);
   if (on) chosen = null;
-  // The two screens have boards of different heights, so a dragged height stays on its own.
+  // 두 화면은 판 높이가 달라서, 끌어서 바꾼 높이는 그 화면에만 둔다.
   screenHeight = null;
   leaveFull();
   resetView();
@@ -337,14 +337,14 @@ function showSelect(on) {
   placeChat(null);
 }
 
-// ▶ starts the stage from the beginning.
+// ▶는 단계를 처음부터 시작한다.
 function enterStage() {
   if (!latest.stages[chosen].open) return;
   command({ do: "stage", index: chosen });
   showSelect(false);
 }
 
-// 포기 asks first. Only a yes gives the stage up and goes back to the select screen.
+// 포기는 먼저 묻는다. 예라고 해야만 단계를 포기하고 고르기 화면으로 돌아간다.
 $("back-select").onclick = () => $("give-up").showModal();
 $("give-up-no").onclick = () => $("give-up").close();
 $("give-up-yes").onclick = () => {
@@ -353,7 +353,7 @@ $("give-up-yes").onclick = () => {
   showSelect(true);
 };
 
-// The small lock beside a stage that cannot start.
+// 시작할 수 없는 단계 옆에 그리는 작은 자물쇠.
 function drawLock() {
   const lock = svg("svg", { class: "lock", viewBox: "0 0 24 24", "aria-hidden": "true" });
   lock.append(svg("path", { d: "M5 10h14v11H5z" }));
@@ -361,7 +361,7 @@ function drawLock() {
   return lock;
 }
 
-// A logic line: its number, its text and the steps it took. Clicking it goes to just before it.
+// 로직 한 줄. 번호, 글, 그 줄이 걸린 스텝을 보여 준다. 누르면 그 줄 바로 앞으로 간다.
 function drawLine(line, index, state) {
   const item = document.createElement("li");
   const button = document.createElement("button");
@@ -387,7 +387,7 @@ function drawLine(line, index, state) {
   return item;
 }
 
-// Keep the running line in sight inside the logic list.
+// 로직 목록 안에서 실행 중인 줄이 보이게 스크롤한다.
 function showCurrentLine() {
   const item = $("logic").querySelector("li.current, li.stopped");
   if (!item) return;
@@ -433,20 +433,20 @@ function renderPractice(sent) {
   $("full-run").disabled = !canRun;
   $("retry").disabled = false;
   drawVerdict(state);
-  drawCaption(state);
+  $("caption-line").textContent = lineName(state); // 자막에 실행 중인 로직 줄
   drawFullBar(state);
   followCursor(state.playing);
   showCurrentLine();
 }
 
-// Where the player is: the step of the run, or the stage on the select screen.
+// 지금 어디에 있는지 알려 준다. 실행의 스텝, 또는 고르기 화면의 단계.
 function progressText(state) {
   if (selecting()) return `${state.position + 1} / ${state.stages.length}`;
   return `${state.position} / ${state.total}`;
 }
 const countText = (state) => `${selecting() ? "단계" : "스텝"} ${progressText(state)}`;
 
-// The end of a run, the way a game shows it, with no score: one line, green or red.
+// 실행이 끝난 결과를 게임처럼 점수 없이 보여 준다. 초록이나 빨강의 한 줄이다.
 function drawVerdict(state) {
   let kind = "";
   let word = "";
@@ -469,20 +469,15 @@ function drawVerdict(state) {
   $("phone-verdict").textContent = [word, text].filter(Boolean).join(" · ");
 }
 
-// The running logic line as it is written, like "4 쓰기". The page never explains
-// what a line does: reading the logic is the player's and the AI's part.
+// 실행 중인 로직 줄을 적힌 그대로 돌려준다("4 쓰기" 꼴). 페이지는 줄이 무엇을
+// 하는지 풀어 주지 않는다. 로직을 읽는 것은 플레이어와 AI의 몫이다.
 function lineName(state) {
   const line = state.line === null ? null : state.logic[state.line];
   return line ? `${line.number ?? state.line + 1} ${line.text}` : "";
 }
 
-// The caption: the running logic line.
-function drawCaption(state) {
-  $("caption-line").textContent = lineName(state);
-}
-
-// Without a key the AI is off. The chat stays, but sending needs a key: trying to
-// write opens the login dialog again.
+// 키가 없으면 AI는 꺼진다. 대화창은 남지만 보내려면 키가 있어야 해서,
+// 입력하려 하면 로그인 창을 다시 연다.
 function lockChat() {
   document.body.classList.add("no-key");
   $("message").disabled = false;
@@ -492,7 +487,7 @@ function lockChat() {
 }
 
 function startWithoutKey() {
-  // A key typed but not used does not stay in the field.
+  // 입력만 하고 쓰지 않은 키는 칸에 남기지 않는다.
   $("key").value = "";
   $("login").close();
   lockChat();
@@ -511,17 +506,16 @@ function askToLogIn(event) {
 $("message").addEventListener("pointerdown", askToLogIn);
 $("message").addEventListener("keydown", askToLogIn);
 
-// ---- Memory view: size, following the cursor, dragging, full screen ----
-// The board keeps its size on a wide screen. On a phone and in full screen it fills its
-// box. The wheel (or a trackpad pinch) and two fingers change the size, and the mouse or
-// one finger moves the board anywhere, whatever its size. While the view follows the
-// cursor, the cursor's cell is kept in sight; moving the board by hand stops that until
-// 따라가기 or 실행.
+// ---- 메모리 보기: 크기, 커서 따라가기, 끌기, 전체 화면 ----
+// 넓은 화면에서는 판이 크기를 그대로 지킨다. 휴대폰과 전체 화면에서는 상자를 채운다.
+// 휠(또는 트랙패드 핀치)과 두 손가락은 크기를 바꾸고, 마우스나 한 손가락은 크기와
+// 상관없이 판을 어디로든 옮긴다. 커서를 따라가는 동안에는 커서 칸이 늘 보인다.
+// 손으로 판을 옮기면 따라가기나 실행을 누를 때까지 따라가지 않는다.
 
-let userZoom = null; // the size the wheel or two fingers chose; null uses the default size
-let pan = null; // where the board's top left corner was moved to; null is its usual place
+let userZoom = null; // 휠이나 두 손가락으로 고른 크기. null이면 기본 크기를 쓴다
+let pan = null; // 판의 왼쪽 위 모서리를 옮긴 자리. null이면 원래 자리다
 let following = true;
-let screenHeight = null; // the phone's memory height, once the player drags its handle
+let screenHeight = null; // 플레이어가 손잡이를 끈 뒤의 휴대폰 메모리 높이
 
 const inFull = () => $("screen").classList.contains("full");
 const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
@@ -531,14 +525,14 @@ function boardSize() {
   return { width: box.width, height: box.height };
 }
 
-// The size that shows the whole board in its box.
+// 판 전체가 상자 안에 다 보이는 크기.
 function fitZoom() {
   const { width, height } = boardSize();
   const view = $("view");
   return Math.min(view.clientWidth / width, view.clientHeight / height);
 }
 
-// The default size: as drawn on a wide screen, filling the box on a phone and in full screen.
+// 기본 크기. 넓은 화면에서는 그린 그대로, 휴대폰과 전체 화면에서는 상자를 채운다.
 function defaultZoom() {
   if (inFull()) return 0.94 * fitZoom();
   if (phone.matches) return clamp($("view").clientWidth / boardSize().width, 0.7, 2.2);
@@ -549,15 +543,15 @@ function currentZoom() {
   return userZoom === null ? defaultZoom() : clamp(userZoom, 0.4, 3);
 }
 
-const MIN_MEMORY = 90; // the phone's memory never gets smaller than this
+const MIN_MEMORY = 90; // 휴대폰의 메모리는 이보다 작아지지 않는다
 
-// On a phone the memory takes the top: tall enough for the whole board, at most 42% of the
-// screen. When the chat needs the room, the memory gets smaller, down to MIN_MEMORY.
+// 휴대폰에서는 메모리가 위쪽을 차지한다. 판 전체가 들어갈 만큼 높되 화면의 42%를
+// 넘지 않는다. 대화창이 자리를 쓰면 메모리는 MIN_MEMORY까지 작아진다.
 function placeScreen() {
   if (!phone.matches || !board) return;
   const { width, height } = boardSize();
   const fill = height * Math.min($("view").clientWidth / width, 2.2);
-  // A short screen (sideways) gives the memory less, so the logic and the input still fit.
+  // 짧은 화면(가로로 든 휴대폰)에서는 메모리를 줄여, 로직과 입력칸이 들어가게 한다.
   const share = window.innerHeight < 520 ? 0.3 : 0.42;
   const wanted = screenHeight ?? Math.min(fill, window.innerHeight * share);
   const room = $("app").clientHeight - underMemory() - $("chat").offsetHeight;
@@ -569,7 +563,7 @@ function sizeBoard() {
   if (!board) return;
   placeScreen();
   const { width, height } = boardSize();
-  // On a wide screen the view keeps the board's drawn height, so zooming happens inside it.
+  // 넓은 화면에서는 보기 영역이 판의 그린 높이를 지켜서, 확대가 그 안에서 일어난다.
   $("view").style.height = inFull() || phone.matches ? "" : `${height + 2 * TOP}px`;
   const z = currentZoom();
   $("memory").setAttribute("width", width * z);
@@ -577,9 +571,9 @@ function sizeBoard() {
   placeBoard(false);
 }
 
-const TOP = 8; // space over the board on a wide screen
+const TOP = 8; // 넓은 화면에서 판 위의 여백
 
-// The size of the board and of its view, across and down.
+// 판과 보기 영역의 가로세로 크기.
 function sizes() {
   const { width, height } = boardSize();
   const z = currentZoom();
@@ -587,14 +581,14 @@ function sizes() {
   return { width: width * z, height: height * z, viewWidth: view.clientWidth, viewHeight: view.clientHeight };
 }
 
-// The board's usual place: the top left on a wide screen, else the middle if it fits.
+// 판의 원래 자리. 넓은 화면에서는 왼쪽 위, 아니면 들어갈 때 가운데다.
 function home() {
   if (!phone.matches && !inFull()) return { x: 0, y: TOP };
   const { width, height, viewWidth, viewHeight } = sizes();
   return { x: Math.max(0, (viewWidth - width) / 2), y: Math.max(0, (viewHeight - height) / 2) };
 }
 
-// The board goes anywhere, as long as a cell's width of it stays in the view.
+// 판은 어디로든 갈 수 있지만, 칸 하나만큼은 보기 영역 안에 남긴다.
 function keepInView({ x, y }) {
   const { width, height, viewWidth, viewHeight } = sizes();
   return { x: clamp(x, CELL - width, viewWidth - CELL), y: clamp(y, CELL - height, viewHeight - CELL) };
@@ -614,7 +608,7 @@ function moveBoard(x, y) {
   placeBoard(false);
 }
 
-// Back to the usual size and place.
+// 원래 크기와 자리로 되돌린다.
 function resetView() {
   userZoom = null;
   pan = null;
@@ -622,24 +616,24 @@ function resetView() {
   sizeBoard();
 }
 
-// 따라가기 shows once the player moved or resized the board.
+// 플레이어가 판을 옮기거나 크기를 바꾸면 따라가기 버튼이 나온다.
 function showFollowButton() {
   $("to-cursor").hidden = following && userZoom === null;
 }
 
-// 따라가기 brings everything back at once: the usual size, and the cursor in sight.
+// 따라가기는 한 번에 다 되돌린다. 원래 크기로 돌리고 커서가 보이게 한다.
 function followAgain() {
   resetView();
   followCursor(true, true);
 }
 
-// Along one way: the middle of the view for a cell, without leaving an empty edge.
+// 한 방향으로, 빈 가장자리를 남기지 않고 칸을 보기 영역 가운데에 둔다.
 function centered(cell, size, view, usual) {
   return size > view ? clamp(view / 2 - cell, view - size, 0) : usual;
 }
 
-// Move the board so the cursor's cell is in sight, in the middle of the view. `always`
-// tidies the board's place even when the cell is already in sight.
+// 커서 칸이 보기 영역 가운데에 보이게 판을 옮긴다. `always`면 칸이 이미 보여도
+// 판 자리를 다시 맞춘다.
 function followCursor(smooth, always = false) {
   if (!following || !$("cursor")) return;
   const z = currentZoom();
@@ -658,13 +652,14 @@ function followCursor(smooth, always = false) {
   placeBoard(smooth);
 }
 
-function setFollowing(on) {
-  following = on;
-  if (on) followCursor(true, true);
+// 커서를 다시 따라간다. 실행을 누를 때 쓴다.
+function startFollowing() {
+  following = true;
+  followCursor(true, true);
   showFollowButton();
 }
 
-// Change the size, keeping the point (x, y) of the view where it was.
+// 보기 영역의 점 (x, y)를 제자리에 둔 채 크기를 바꾼다.
 function setZoom(next, x, y) {
   const before = currentZoom();
   const now = boardPlace();
@@ -675,7 +670,7 @@ function setZoom(next, x, y) {
   pan = boardPlace();
 }
 
-// Fingers, mouse drags and taps on the view.
+// 보기 영역 위의 손가락, 마우스 끌기, 탭을 다룬다.
 const touches = new Map();
 let pinch = null;
 let press = null;
@@ -685,24 +680,24 @@ function viewPoint(x, y) {
   return { x: x - rect.left, y: y - rect.top };
 }
 
-// The distance between two fingers and the point between them.
+// 두 손가락 사이 거리와 그 가운데 점.
 function twoFingers() {
   const [a, b] = [...touches.values()];
   return { distance: Math.hypot(a.x - b.x, a.y - b.y), middle: viewPoint((a.x + b.x) / 2, (a.y + b.y) / 2) };
 }
 
-// One finger or the mouse starts moving the board from where it is now.
+// 한 손가락이나 마우스가 판의 지금 자리에서 옮기기를 시작한다.
 function startPress(x, y, dragging) {
   press = { x, y, dragging, from: boardPlace() };
 }
 
 function onPointerDown(event) {
   if (event.button !== 0) return;
-  // A first finger starts afresh, so a finger whose end was missed is not kept.
+  // 첫 손가락이면 새로 시작한다. 그래야 떼는 것을 놓친 손가락이 남지 않는다.
   if (event.isPrimary) touches.clear();
   touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
   startPress(event.clientX, event.clientY, false);
-  // On the select screen a cell is a button of its own.
+  // 고르기 화면에서는 칸이 따로 버튼 노릇을 한다.
   press.onCell = selecting() && event.target.closest("g[data-address]") !== null;
   if (touches.size === 2) {
     pinch = { ...twoFingers(), zoom: currentZoom() };
@@ -714,7 +709,7 @@ function onPointerMove(event) {
   if (!touches.has(event.pointerId)) return;
   touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
   if (pinch && touches.size === 2) {
-    // Two fingers change the size and carry the board along.
+    // 두 손가락은 크기를 바꾸고 판도 함께 옮긴다.
     const { distance, middle } = twoFingers();
     setZoom((pinch.zoom * distance) / pinch.distance, pinch.middle.x, pinch.middle.y);
     const now = boardPlace();
@@ -726,7 +721,7 @@ function onPointerMove(event) {
   const dx = event.clientX - press.x;
   const dy = event.clientY - press.y;
   if (!press.dragging) {
-    // A small shake is still a click or a tap.
+    // 조금 흔들린 것은 아직 클릭이나 탭이다.
     if (Math.hypot(dx, dy) < 5) return;
     press.dragging = true;
     $("view").classList.add("dragging");
@@ -739,7 +734,7 @@ function onPointerMove(event) {
 function onPointerUp(event) {
   if (!touches.delete(event.pointerId)) return;
   if (pinch && touches.size === 1) {
-    // The finger that stays goes on moving the board.
+    // 남은 손가락이 이어서 판을 옮긴다.
     const [rest] = [...touches.values()];
     startPress(rest.x, rest.y, true);
   }
@@ -748,16 +743,16 @@ function onPointerUp(event) {
   $("view").classList.remove("dragging");
   const tapped = press && !press.dragging && !press.onCell && event.type === "pointerup";
   press = null;
-  // A finger's tap in full screen shows or hides the bar. Moving and resizing leave it alone.
+  // 전체 화면에서 손가락으로 탭하면 막대를 보이거나 숨긴다. 옮기기와 크기 바꾸기는 막대를 건드리지 않는다.
   if (tapped && inFull() && event.pointerType !== "mouse") toggleBar();
 }
 
 $("view").addEventListener("pointerdown", onPointerDown);
 $("view").addEventListener("pointermove", onPointerMove);
-// The whole page, because the board may be drawn again under a finger that is still down.
+// 페이지 전체에 단다. 손가락이 아직 닿아 있는 동안 판이 다시 그려질 수 있기 때문이다.
 document.addEventListener("pointerup", onPointerUp);
 document.addEventListener("pointercancel", onPointerUp);
-// The wheel, or a trackpad pinch, changes the size around the mouse.
+// 휠이나 트랙패드 핀치는 마우스 자리를 중심으로 크기를 바꾼다.
 $("view").addEventListener(
   "wheel",
   (event) => {
@@ -769,7 +764,7 @@ $("view").addEventListener(
 );
 $("to-cursor").onclick = followAgain;
 
-// Full screen: the memory and its two rows fill the screen. The device decides the orientation.
+// 전체 화면. 메모리와 그 아래 두 줄이 화면을 채운다. 화면 방향은 기기가 정한다.
 let barTimer = null;
 let swipe = null;
 
@@ -803,13 +798,13 @@ function toggleBar() {
   else showBar();
 }
 
-// The bar gets out of the way when the mouse rests. With fingers it does so only while the
-// logic plays; otherwise it changes only by a tap.
+// 마우스가 멈추면 막대가 비켜 준다. 손가락일 때는 로직이 재생되는 동안만 그렇고,
+// 그 밖에는 탭으로만 바뀐다.
 function hideBarSoon() {
   clearTimeout(barTimer);
   barTimer = setTimeout(() => {
     if (!inFull()) return;
-    // A tapped button keeps :hover after the finger left, so only the mouse asks for it.
+    // 탭한 버튼은 손가락을 뗀 뒤에도 :hover가 남아서, 마우스일 때만 :hover를 본다.
     if (mouseInFull ? $("full-bar").matches(":hover") : !board.playing) return;
     $("screen").classList.remove("show-bar");
     $("screen").classList.toggle("hide-pointer", mouseInFull);
@@ -843,8 +838,8 @@ document.addEventListener("fullscreenchange", () => {
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") leaveFull();
 });
-// A quick swipe down in full screen leaves it, unless the board was made bigger: then a
-// finger only moves the board.
+// 전체 화면에서 아래로 빠르게 쓸면 나간다. 판을 키웠을 때는 예외로,
+// 손가락은 판만 옮긴다.
 $("screen").addEventListener("touchstart", (event) => {
   const one = event.touches.length === 1 && userZoom === null;
   swipe = one ? { x: event.touches[0].clientX, y: event.touches[0].clientY, time: event.timeStamp } : null;
@@ -857,9 +852,9 @@ $("screen").addEventListener("touchend", (event) => {
   swipe = null;
 });
 
-// ---- Phone: the memory's height, the chat sheet and typing ----
+// ---- 휴대폰: 메모리 높이, 대화창 시트, 입력 ----
 
-// Dragging the handle under the memory up makes the memory smaller and the logic bigger.
+// 메모리 아래 손잡이를 위로 끌면 메모리가 작아지고 로직이 커진다.
 let screenDrag = null;
 $("screen-handle").addEventListener("pointerdown", (event) => {
   screenDrag = { y: event.clientY, height: $("view").clientHeight };
@@ -879,23 +874,22 @@ function endScreenDrag() {
 $("screen-handle").addEventListener("pointerup", endScreenDrag);
 $("screen-handle").addEventListener("pointercancel", endScreenDrag);
 
-// The chat sits under the logic and folds to its head, its last line and the input.
-// Dragged, it follows the finger and stays where it is let go; let go near its folded
-// height, it folds. Taller, it first folds the logic away and then makes the memory
-// smaller, so nothing covers anything.
-let foldedHeight = 0; // the chat's height folded, measured whenever it is folded
+// 대화창은 로직 아래에 있고, 접으면 머리, 마지막 줄, 입력칸만 남는다.
+// 끌면 손가락을 따라오고 놓은 자리에 머문다. 접힌 높이 근처에서 놓으면 접힌다.
+// 더 높이 끌면 먼저 로직을 접고 그다음 메모리를 줄여서, 서로 가리지 않는다.
+let foldedHeight = 0; // 접힌 대화창의 높이. 접혀 있을 때마다 잰다
 
-// The height of what always stays between the top and the chat besides the memory.
+// 메모리 말고 위쪽과 대화창 사이에 늘 남는 것들의 높이.
 function underMemory() {
   return $("screen-handle").offsetHeight + $("caption").offsetHeight + $("player").offsetHeight;
 }
 
-// The tallest the chat may be: everything but the smallest memory.
+// 대화창이 가장 커질 수 있는 높이. 가장 작은 메모리만 남긴 나머지다.
 function chatRoom() {
   return Math.max(foldedHeight, $("app").clientHeight - MIN_MEMORY - underMemory());
 }
 
-// Give the chat a height, or fold it (null, or close to folded).
+// 대화창에 높이를 주거나 접는다(null이거나 접힌 높이에 가까울 때).
 function placeChat(height) {
   const chat = $("chat");
   if (!phone.matches || height === null || height < foldedHeight + 16) {
@@ -909,7 +903,7 @@ function placeChat(height) {
   sizeBoard();
 }
 
-// The memory and the chat change size together; the folded height is measured when folded.
+// 메모리와 대화창은 함께 크기가 바뀐다. 접힌 높이는 접혀 있을 때 잰다.
 const sizeTogether = new ResizeObserver(() => {
   const chat = $("chat");
   if (chat.dataset.sheet === "line" && !chat.style.height) foldedHeight = chat.offsetHeight;
@@ -920,11 +914,11 @@ sizeTogether.observe($("app"));
 
 let sheetDrag = null;
 function startSheetDrag(event) {
-  // On a wide screen the chat has its own place and is not dragged.
+  // 넓은 화면에서는 대화창 자리가 정해져 있어서 끌지 않는다.
   if (!phone.matches || event.target.closest("button")) return;
   const height = $("chat").offsetHeight;
   sheetDrag = { y: event.clientY, height, moved: false };
-  // Keep this height while the messages appear; without it the chat jumps to its full height.
+  // 메시지가 나타나는 동안 이 높이를 지킨다. 없으면 대화창이 한 번에 다 펼쳐진다.
   $("chat").style.height = `${height}px`;
   $("chat").classList.add("dragging");
   $("chat-handle").classList.add("held");
@@ -947,7 +941,7 @@ function endSheetDrag() {
   if (moved) placeChat(chat.offsetHeight);
   else toggleChat();
 }
-// A tap opens the folded chat halfway and folds an open one.
+// 탭하면 접힌 대화창은 반쯤 열고, 열린 대화창은 접는다.
 function toggleChat() {
   if ($("chat").dataset.sheet === "line") placeChat((foldedHeight + chatRoom()) / 2);
   else placeChat(null);
@@ -960,44 +954,44 @@ for (const grip of [$("chat-handle"), $("chat-head")]) {
 }
 $("recent").onclick = toggleChat;
 
-// Typing does not open the chat: the memory, the caption and the logic stay above the keyboard.
+// 입력해도 대화창은 열리지 않는다. 메모리, 자막, 로직이 키보드 위에 남는다.
 $("message").addEventListener("focus", () => {
   const typing = phone.matches && !document.body.classList.contains("no-key");
   $("app").classList.toggle("typing", typing);
 });
 $("message").addEventListener("blur", () => $("app").classList.remove("typing"));
-// Tapping 보내기 keeps the input focused, so the keyboard stays open for the next message.
+// 보내기를 눌러도 입력칸 focus를 지켜서, 다음 메시지를 위해 키보드가 열린 채로 있다.
 $("send").addEventListener("pointerdown", (event) => {
   if (phone.matches && document.activeElement === $("message")) event.preventDefault();
 });
 
-// On a phone the page itself never scrolls. Without this, a finger on a part with nothing
-// to scroll moves the page: the address bar comes down and covers the top bar.
+// 휴대폰에서는 페이지 자체가 스크롤되지 않는다. 이것이 없으면 스크롤할 것이 없는 곳에
+// 손가락을 대도 페이지가 움직여, 주소창이 내려와 위쪽 막대를 가린다.
 function canScroll(element) {
   for (let box = element; box; box = box.parentElement) {
     const scrolls = ["auto", "scroll"].includes(getComputedStyle(box).overflowY);
-    // One pixel over is only rounding: there is nothing to scroll to.
+    // 1픽셀 넘는 것은 반올림일 뿐이고, 스크롤할 것이 없다.
     if (scrolls && box.scrollHeight > box.clientHeight + 1) return true;
   }
   return false;
 }
 
 function holdPage(event) {
-  // While a handle is held, the whole gesture is its own, also past its end and back.
+  // 손잡이를 잡고 있는 동안은 끝을 지나갔다 돌아와도 그 동작 전체가 손잡이 몫이다.
   if (screenDrag || sheetDrag) {
     if (event.cancelable) event.preventDefault();
     return;
   }
-  // Two fingers, or a page already made bigger, belong to the browser's own zoom.
+  // 두 손가락이나 이미 확대된 페이지는 브라우저 자체 확대에 맡긴다.
   const zooming = event.touches.length > 1 || (window.visualViewport?.scale ?? 1) > 1;
   if (!phone.matches || zooming || !event.cancelable) return;
-  // Inputs need the finger: the progress bar is dragged and a long text slides sideways.
+  // 입력 요소에는 손가락이 필요하다. 진행바는 끌고, 긴 글은 옆으로 민다.
   if (event.target.closest("input") || canScroll(event.target)) return;
   event.preventDefault();
 }
 document.addEventListener("touchmove", holdPage, { passive: false });
 
-// The page fits the part of the screen the keyboard leaves.
+// 페이지를 키보드가 남긴 화면 부분에 맞춘다.
 function fitPage() {
   const seen = window.visualViewport;
   if (!seen) return;
@@ -1015,14 +1009,14 @@ window.addEventListener("resize", () => {
 });
 fitPage();
 
-// On the select screen the player moves the cursor between the stages, and ▶ goes in.
+// 고르기 화면에서는 플레이어가 단계 사이로 커서를 옮기고, ▶로 들어간다.
 const seek = (to) => (selecting() ? choose(to) : command({ do: "seek", to }));
 const run = () => {
   if (selecting()) {
     enterStage();
     return;
   }
-  setFollowing(true);
+  startFollowing();
   command({ do: "run" });
 };
 $("run").onclick = run;
@@ -1041,10 +1035,10 @@ $("full-back").onclick = () => seek(board.position - 1);
 $("full-forward").onclick = () => seek(board.position + 1);
 $("full-seek").oninput = () => seek(Number($("full-seek").value));
 
-// Called from Python. Arguments and return values are ASCII-only JSON strings
-// (or null), so nothing depends on how strings are converted at the boundary.
+// Python이 부르는 함수들이다. 인자와 반환값은 ASCII만 쓴 JSON 문자열(또는 null)이라서,
+// 경계에서 문자열을 어떻게 바꾸는지에 기대지 않는다.
 window.aipg = {
-  // Python lists the providers and models it supports, as JSON: {provider: [models]}.
+  // Python이 지원하는 제공사와 모델을 JSON으로 알린다: {provider: [models]}.
   offer(json) {
     const offered = JSON.parse(json);
     const provider = $("provider");
@@ -1069,7 +1063,7 @@ window.aipg = {
     show(speaker, text);
   },
   clearLog: () => $("log").replaceChildren(),
-  // A refused message goes back into the chat box.
+  // 거절된 메시지는 입력칸으로 돌아간다.
   giveBack(json) {
     $("message").value = JSON.parse(json);
   },
@@ -1099,14 +1093,14 @@ window.aipg = {
     const cmd = practiceCommands.shift();
     return cmd === undefined ? null : toPython(cmd);
   },
-  // The play on screen; the keys are listed in Practice.show (game/practice.py).
+  // 화면에 보일 놀이 상태다. 키 목록은 Practice.show(game/practice.py)에 있다.
   showPractice(json) {
     renderPractice(JSON.parse(json));
   },
 };
 
 $("setup").addEventListener("submit", start);
-// The login dialog stays until the player starts: Escape must not close it.
+// 로그인 창은 플레이어가 시작할 때까지 남는다. Escape로 닫히면 안 된다.
 $("login").addEventListener("cancel", (event) => event.preventDefault());
 $("login").showModal();
 $("chat").addEventListener("submit", send);

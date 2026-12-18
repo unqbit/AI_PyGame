@@ -1,8 +1,8 @@
-"""Build the web version of the game into dist/.
+"""게임의 웹 판을 dist/에 만든다.
 
-Steps: check every map file, bundle web/src/bridge.js with esbuild, verify the pinned
-pygbag runtime, package game/ with pygbag using web/template.html, then put everything that the
-page loads into dist/ so one static web server can serve it all.
+순서: 맵 파일을 모두 검사하고, web/src/bridge.js를 esbuild로 묶고, 판을 고정한
+pygbag 런타임을 확인하고, web/template.html로 game/을 pygbag으로 꾸린다. 그다음
+페이지가 불러오는 것을 모두 dist/에 모아, 정적 웹 서버 하나로 다 내줄 수 있게 한다.
 
     python tools/build_web.py
 """
@@ -12,7 +12,7 @@ import hashlib
 import json
 import re
 import shutil
-import subprocess  # noqa: S404 - runs fixed build commands only
+import subprocess  # noqa: S404 - 정해진 빌드 명령만 돌린다
 import sys
 from pathlib import Path
 
@@ -21,11 +21,11 @@ DIST = ROOT / "dist"
 CDN_DIR = "cdn/"
 PYGBAG_CDN = CDN_DIR + "0.9.3/"
 
-# Where the page may load from and connect to. Scripts come only from this site
-# (plus the inline scripts of index.html, allowed by hash); network requests go
-# only to this site (the game's own files) and the AI providers. The Python runtime
-# needs eval to link compiled modules such as pygame, so 'unsafe-eval' cannot be left
-# out. The page sends to the same list, so a new provider's address is added only there.
+# 페이지가 어디서 불러오고 어디에 연결할 수 있는지 정한다(CSP). 스크립트는 이 사이트에서만
+# 온다(index.html 안의 스크립트는 해시로 허락한다). 네트워크 요청은 이 사이트(게임 파일)와
+# AI 제공자에게만 간다. Python 런타임은 pygame 같은 컴파일된 모듈을 이으려면 eval이
+# 필요하므로 'unsafe-eval'을 뺄 수 없다. 페이지도 같은 목록으로 보내므로, 새 제공자의
+# 주소는 web/ai-hosts.json에만 더한다.
 AI_HOSTS = list(json.loads((ROOT / "web" / "ai-hosts.json").read_text()).values())
 
 
@@ -56,7 +56,7 @@ def content_security_policy(html: str) -> str:
 
 def run(*cmd: str, cwd: Path = ROOT) -> None:
     print("+", " ".join(cmd))
-    subprocess.run(cmd, cwd=cwd, check=True)  # noqa: S603 - fixed argument lists
+    subprocess.run(cmd, cwd=cwd, check=True)  # noqa: S603 - 정해진 인자 목록
 
 
 def main() -> int:
@@ -97,7 +97,7 @@ def main() -> int:
     )
     (DIST / "index.html").write_text(html)
     shutil.copy2(ROOT / "web" / "dist" / "bridge.js", DIST / "bridge.js")
-    # What a phone needs to add the game to its home screen.
+    # 휴대폰이 게임을 홈 화면에 더할 때 필요한 파일이다.
     shutil.copy2(ROOT / "web" / "manifest.json", DIST / "manifest.json")
     shutil.copytree(ROOT / "web" / "icons", DIST / "icons")
     shutil.copytree(ROOT / ".cache" / "runtime", DIST / CDN_DIR)

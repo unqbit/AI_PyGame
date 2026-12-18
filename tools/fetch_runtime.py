@@ -1,10 +1,10 @@
-"""Download the pygbag browser runtime listed in web/runtime.lock and check every file.
+"""web/runtime.lock에 적힌 pygbag 브라우저 런타임을 내려받고 파일마다 확인한다.
 
-The game page must not load scripts from other sites, so the runtime is served
-from our own server. Each file is pinned by its SHA-256; a mismatch stops the build.
+게임 페이지는 다른 사이트의 스크립트를 불러오면 안 되므로, 런타임을 우리 서버에서 내준다.
+파일마다 SHA-256으로 고정하고, 값이 다르면 빌드를 멈춘다.
 
-    python tools/fetch_runtime.py            download and verify into .cache/runtime
-    python tools/fetch_runtime.py --relock   rewrite the lock from what is downloaded now
+    python tools/fetch_runtime.py            .cache/runtime에 내려받고 확인한다
+    python tools/fetch_runtime.py --relock   지금 내려받은 것으로 lock을 다시 쓴다
 """
 
 import argparse
@@ -40,7 +40,7 @@ def download(path: str) -> Path:
         url = BASE + path
         if not url.startswith("https://"):
             raise ValueError(url)
-        with urllib.request.urlopen(url, timeout=60) as r:  # noqa: S310 - https only, checked above
+        with urllib.request.urlopen(url, timeout=60) as r:  # noqa: S310 - 위에서 https만 허락함
             target.write_bytes(r.read())
     return target
 

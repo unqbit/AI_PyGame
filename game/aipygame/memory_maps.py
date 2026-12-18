@@ -1,44 +1,44 @@
-"""The maps and the feature list, read from the JSON files beside this module.
+"""맵과 기능 목록을 이 파일 옆의 JSON 파일에서 읽는다.
 
-    maps/01-copy/01-one-cell.json   one map (stage) per file, one folder per topic
-    features.json                   every feature a logic line can use
+    maps/01-copy/01-one-cell.json   파일 하나가 맵(단계) 하나, 폴더 하나가 주제 하나
+    features.json                   로직 줄에 쓸 수 있는 모든 기능
 
-The numbers in front of the folder and file names are the learning order: there is
-no list of maps anywhere else. The first map is stage 0, the next one stage 1.
+폴더와 파일 이름 앞의 숫자가 학습 순서다. 맵 목록은 다른 곳에 없다.
+첫 맵이 단계 0, 다음 맵이 단계 1이다.
 
-A map file has these keys:
+맵 파일의 열쇠:
 
-    title     what the map is called on screen
-    설명      a note for whoever writes maps. The game never shows it
-    text      the problem, in plain Korean
-    new       features this map introduces. It and every later map can use them.
-              Left out when there are none
-    needs     features the map cannot be solved without. Left out when the basic ones do.
-              The map stays locked until features.json has them all.
-    size      how many cells the memory has (16 per row)
-    readonly  addresses that can never be written
-    limits    {"messages": how many, "tokens": per message}, or null for no limits
-    tests     [{"start": {address: value}, "answer": {address: value}}, ...]
-              Cells not in "start" are 0. Only the "answer" cells are graded.
-    solution  logic lines that solve the map, for tests/test_maps.py only. Left out
-              while the map is locked
+    title     화면에 보이는 맵 이름
+    설명      맵을 쓰는 사람을 위한 메모. 게임은 보여 주지 않는다
+    text      문제. 쉬운 한국어로 쓴다
+    new       이 맵에서 처음 나오는 기능. 이 맵과 뒤 맵들이 쓸 수 있다. 없으면 뺀다
+    needs     이것 없이는 풀 수 없는 기능. 기본 기능으로 되면 뺀다.
+              features.json에 모두 있어야 맵이 열린다
+    size      메모리 칸 수 (한 줄에 16칸)
+    readonly  쓸 수 없는 칸의 주소
+    limits    {"messages": 메시지 수, "tokens": 메시지당 토큰}. 제한이 없으면 null
+    tests     [{"start": {주소: 값}, "answer": {주소: 값}}, ...]
+              "start"에 없는 칸은 0이다. "answer"의 칸만 맞춰 본다
+    solution  맵을 푸는 로직 줄. tests/test_maps.py만 쓴다. 맵이 잠겨 있는 동안은 뺀다
 
-Addresses are 2-digit hex strings in the files ("0F") and plain ints in the code.
-Values are whole numbers 0-255 (one byte).
+주소는 파일에서는 16진수 두 자리 글("0F"), 코드에서는 정수다.
+값은 0~255의 정수(1바이트)다.
 """
 
 import json
 from pathlib import Path
 
-HERE = Path(__file__).parent
-BIGGEST_VALUE = 255
+HERE = Path(__file__).parent  # 이 파일이 있는 폴더
+BIGGEST_VALUE = 255  # 한 칸에 들어가는 가장 큰 값
 
 
 def read_json(path: Path):
+    """JSON 파일 하나를 읽는다."""
     return json.loads(path.read_text(encoding="utf-8"))
 
 
 def address_in(text: str, size: int, where: str) -> int:
+    """파일에 쓴 주소("0F")를 정수로 읽는다. 메모리 밖이면 거절한다."""
     address = int(text, 16)
     if len(text) != 2 or address >= size:
         raise ValueError(f"{where}: address {text} is not inside the memory")
@@ -46,7 +46,7 @@ def address_in(text: str, size: int, where: str) -> int:
 
 
 def cells_in(values: dict, size: int, where: str) -> dict:
-    """{"0F": 3} from a file becomes {15: 3}."""
+    """파일의 {"0F": 3}을 {15: 3}으로 바꾼다."""
     cells = {}
     for text, value in values.items():
         if not 0 <= value <= BIGGEST_VALUE:
@@ -56,7 +56,7 @@ def cells_in(values: dict, size: int, where: str) -> dict:
 
 
 def read_map(path: Path) -> dict:
-    """One map file. The note and the solution stay behind, so the AI never sees them."""
+    """맵 파일 하나를 읽는다. 메모(설명)와 답(solution)은 남겨 두어 AI가 보지 못하게 한다."""
     raw = read_json(path)
     size = raw["size"]
     tests = []
@@ -83,18 +83,19 @@ def read_map(path: Path) -> dict:
 
 
 def map_files() -> list[Path]:
-    """Every map file in learning order: by folder name, then by file name."""
+    """모든 맵 파일을 학습 순서로: 폴더 이름, 그다음 파일 이름 순."""
     return sorted((HERE / "maps").glob("*/*.json"))
 
 
 def load_maps() -> list[dict]:
+    """모든 맵을 읽고 단계 번호와 그때까지 나온 기능을 붙인다."""
     maps = []
     introduced = []
     for stage, path in enumerate(map_files()):
         the_map = read_map(path)
         introduced = introduced + the_map["new"]
         the_map["stage"] = stage
-        the_map["features"] = introduced  # every feature name met so far
+        the_map["features"] = introduced  # 지금까지 나온 모든 기능 이름
         maps.append(the_map)
     return maps
 

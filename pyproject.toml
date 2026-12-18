@@ -21,6 +21,7 @@ aipygame = ["features.json", "maps/*/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["game"]  # 테스트가 game/practice.py를 import할 수 있게 한다
 
 [tool.ruff]
 line-length = 100

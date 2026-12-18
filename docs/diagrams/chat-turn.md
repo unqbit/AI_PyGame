@@ -1,6 +1,6 @@
 # 대화 한 차례
 
-플레이어의 메시지 하나가 AI의 도구 호출이 되어 게임을 바꾸고 답으로 돌아오기까지를 따라간다. 페이지는 메모리 게임을 돌려 세션은 `MemorySession`, 도구는 로직을 적는 [AI 함수](../PRACTICE.md#ai-함수) `set_logic`, 검사는 `run_memory_tool`, 한 차례 상한은 16번이다. 플레이어의 메시지는 보내기 전에 `Game.player_says`가 맵의 제한으로 검사하고, `/help`는 AI에게 보내지 않는다. 단계가 바뀌거나 다시 하기를 누르면 `Game`이 `MemorySession`을 새로 만든다. 따라간 코드는 `web/src/bridge.js`, `game/main.py`의 `Game.update`, `game/aipygame/memory_session.py`, `game/aipygame/memory_ai.py`이고, 경계는 [WEB](../WEB.md), 결정은 [D8, D9](../ARCHITECTURE.md#결정-기록)다.
+플레이어의 메시지 하나가 AI의 도구 호출이 되어 게임을 바꾸고 답으로 돌아오기까지를 따라간다. 대화는 `AIChat`, 도구는 로직을 적는 [AI 함수](../PRACTICE.md#ai-함수) `set_logic`, 검사는 `use_tool`, 한 차례 상한은 16번이다. 플레이어의 메시지는 보내기 전에 `Game.player_says`가 맵의 제한으로 검사하고, `/help`는 AI에게 보내지 않는다. 단계가 바뀌거나 다시 하기를 누르면 `Game`이 `AIChat`을 새로 만든다. 따라간 코드는 `web/src/bridge.js`, `game/main.py`의 `Game.update`, `game/aipygame/ai_chat.py`, `game/aipygame/memory_ai.py`이고, 경계는 [WEB](../WEB.md), 결정은 [D8, D9](../ARCHITECTURE.md#결정-기록)다.
 
 ## 누가 누구를 부르는가
 
@@ -9,7 +9,7 @@ sequenceDiagram
     actor P as 플레이어
     participant B as bridge.js<br/>(대화창, 키)
     participant G as main.py<br/>Game.update
-    participant S as MemorySession<br/>(aipygame)
+    participant S as AIChat<br/>(aipygame)
     participant A as AI 제공사
 
     P->>B: 메시지 입력
@@ -25,7 +25,7 @@ sequenceDiagram
     G->>B: takeResponse()
     B-->>G: 응답 JSON
     G->>S: on_response(message)
-    S->>S: run_memory_tool: 줄 검사 후 로직 바꾸기
+    S->>S: use_tool: 줄 검사 후 로직 바꾸기
     S-->>G: 다음 요청 본문(도구 결과)
     G->>B: request(json)
     B->>A: 도구 결과 전송
@@ -47,7 +47,7 @@ flowchart TD
     R[응답 도착] --> OK{요청이<br/>성공했나}
     OK -- 아니오 --> E[오류를 대화창에 보이고<br/>입력을 다시 연다]
     OK -- 예 --> ST{stop_reason}
-    ST -- tool_use --> T[함께 온 글은 숨기고<br/>run_memory_tool로 검사·로직 바꾸기]
+    ST -- tool_use --> T[함께 온 글은 숨기고<br/>use_tool로 검사·로직 바꾸기]
     T --> N{한 차례에<br/>16번을 넘었나}
     N -- 아니오 --> Q[도구 결과를 담아<br/>다음 요청]
     N -- 예 --> X[멈춤 안내 후<br/>차례 끝]

@@ -39,21 +39,6 @@
 
 ---
 
-## Q27. 쉬운 코드 원칙에 맞춰 정리할 곳
-
-쉬운 코드 원칙([D43](docs/ARCHITECTURE.md))을 정하기 전에 쓴 코드 가운데 초보자가 따라 쓰기 어려울 수 있는 곳이다. 고칠지 그대로 둘지 하나씩 정한다.
-
-| 곳 | 무엇이 어려운가 | 생각해 볼 길 |
-| :--- | :--- | :--- |
-| `aipygame/memory_session.py`의 `MemorySession(play, adapter_class, **adapter_options)` | 클래스를 인자로 받고 `**kwargs`로 넘기는 것은 초보자에게 낯설다 | 어댑터 객체를 만들어 넘기기 |
-| `aipygame/memory_session.py`의 `Step` | 결과를 frozen dataclass와 튜플의 튜플로 돌려준다 | 딕셔너리나 평범한 리스트 |
-| `aipygame/turns.py`의 `ToolSpec`, `ToolCall`, `ToolResult`, `Reply` | dataclass 넷과 `field(default_factory=tuple)` | 답을 글 형식으로 받으면([D16](docs/ARCHITECTURE.md)) 도구 모양 셋이 필요 없어진다. 그때 함께 줄이기 |
-| `aipygame/providers/anthropic.py`의 거절 처리 | `_turn_start`와 리스트 조각 지우기(`del self.messages[...]`) | 주석 늘리기 |
-| `game/main.py`의 `ChatPanel` | `__init__` 안의 `import platform`, `to_page`/`from_page` | 그대로 두기 |
-| `web/src/bridge.js`의 `toPython`과 `senders` | 정규식 이스케이프, 제공사별 함수 표 | 말하는 방식이 둘이 되므로([D16](docs/ARCHITECTURE.md)) 표는 두고 주석 늘리기 |
-
----
-
 ## Q31. AI가 메모리를 보는가
 
 지금 AI는 메모리도 테스트도 보지 못한다. 시스템 프롬프트로 문제, 칸 수, 읽기 전용 칸, 기능만 안다. 플레이어는 화면에서 테스트 1의 메모리를 본다.

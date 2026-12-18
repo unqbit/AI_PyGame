@@ -1,18 +1,17 @@
-"""What the AI reads and may do in the memory game.
+"""메모리 게임에서 AI가 읽는 것과 할 수 있는 것.
 
-The AI writes the logic, only through the set_logic tool, and every line goes
-through the checks in memory_rules. Anything outside the rules is refused with
-an error the AI can read and correct. The AI never sees the memory or the tests.
+AI는 set_logic 도구로만 로직을 적고, 줄마다 memory_rules의 검사를 거친다.
+규칙에 어긋나면 AI가 읽고 고칠 수 있는 오류로 거절한다.
+AI는 메모리나 테스트를 보지 못한다.
 
-The manual is built from the map and features.json. The player sees it as the
-AI's first message, and the AI reads the same features in its system prompt.
+설명서는 맵과 features.json으로 만든다. 플레이어는 이것을 AI의 첫 메시지로 보고,
+AI는 같은 기능 목록을 시스템 프롬프트에서 읽는다.
 """
 
 from aipygame import memory_rules
 from aipygame.memory_rules import features_for, hex_address, new_features
-from aipygame.turns import ToolCall, ToolResult, ToolSpec
 
-HELP = "/help"
+HELP = "/help"  # 이 메시지는 AI에게 가지 않고 설명서를 다시 보여 준다
 
 
 def limits_text(the_map: dict) -> str:
@@ -23,7 +22,7 @@ def limits_text(the_map: dict) -> str:
 
 
 def manual(the_map: dict) -> str:
-    """The manual: the map, the features it can use, and the tips for new ones."""
+    """설명서: 맵 이름, 쓸 수 있는 기능, 새 기능의 팁, 제한."""
     lines = [
         f"단계 {hex_address(the_map['stage'])} · {the_map['title']}",
         "",
@@ -44,6 +43,7 @@ def manual(the_map: dict) -> str:
 
 
 def features_for_ai(the_map: dict) -> str:
+    """시스템 프롬프트에 넣을 기능 목록."""
     lines = []
     for feature in features_for(the_map):
         lines.append(f'- "{feature["line"]}" ({feature["steps"]} step): {feature["tip"]}')
@@ -51,7 +51,7 @@ def features_for_ai(the_map: dict) -> str:
 
 
 def system_prompt(the_map: dict) -> str:
-    """Instructions the AI reads before every conversation on this map."""
+    """AI가 이 맵에서 대화할 때마다 먼저 읽는 지시문."""
     readonly = ", ".join(hex_address(address) for address in the_map["readonly"]) or "none"
     last = hex_address(the_map["size"] - 1)
     return f"""\
@@ -77,31 +77,36 @@ Rules:
 - Always reply in the same language as the player's latest message."""
 
 
-LOGIC = {
+# set_logic이 받는 줄 목록의 모양 (JSON Schema)
+LINES = {
     "type": "array",
     "items": {"type": "string", "description": 'One logic line, like "커서 00".'},
     "description": "Every logic line, top to bottom. An empty list clears the logic.",
 }
 
-TOOLS = (
-    ToolSpec(
-        "set_logic",
-        "Replace the whole logic with these lines. Every line must use a feature of this map.",
-        {
+# AI가 부를 수 있는 도구. Anthropic API가 받는 모양 그대로다.
+TOOLS = [
+    {
+        "name": "set_logic",
+        "description": (
+            "Replace the whole logic with these lines. Every line must use a feature of this map."
+        ),
+        "input_schema": {
             "type": "object",
-            "properties": {"lines": LOGIC},
+            "properties": {"lines": LINES},
             "required": ["lines"],
             "additionalProperties": False,
         },
-    ),
-)
+        "strict": True,
+    }
+]
 
 
-def use_tool(play: dict, call: ToolCall) -> str:
-    """Apply one tool call to the play and say what happened. Refusals raise ValueError."""
-    if call.name != "set_logic":
-        raise ValueError(f"쓸 수 없는 도구예요: {call.name}")
-    lines = call.arguments.get("lines")
+def use_tool(play: dict, name: str, arguments: dict) -> str:
+    """AI가 부른 도구를 플레이에 적용하고 결과를 글로 돌려준다. 거절은 ValueError다."""
+    if name != "set_logic":
+        raise ValueError(f"쓸 수 없는 도구예요: {name}")
+    lines = arguments.get("lines")
     if not isinstance(lines, list) or not all(isinstance(line, str) for line in lines):
         raise ValueError("lines는 글줄의 목록이어야 해요.")
     logic = memory_rules.parse_logic(play["map"], lines)
@@ -109,17 +114,8 @@ def use_tool(play: dict, call: ToolCall) -> str:
     return f"로직을 {len(logic)}줄로 바꿨어요. 모두 {memory_rules.total_steps(logic)}스텝이에요."
 
 
-def run_memory_tool(play: dict, call: ToolCall) -> ToolResult:
-    """Check a tool call against the rules and apply it to the play."""
-    try:
-        text = use_tool(play, call)
-    except ValueError as err:
-        return ToolResult(call.id, str(err), is_error=True)
-    return ToolResult(call.id, text)
-
-
 def failure_report(the_map: dict, result: dict) -> str:
-    """The message sent to the AI after the run on screen fails, so it can say why."""
+    """화면의 실행이 틀렸을 때 AI에게 보내는 글. AI가 이유를 설명하게 한다."""
     test = the_map["tests"][0]
     last = result["frames"][-1]
     lines = ["[결과] 결과 줄이 목표 줄과 달라요."]

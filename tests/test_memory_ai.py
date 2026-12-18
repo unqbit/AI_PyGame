@@ -3,29 +3,25 @@ from pathlib import Path
 
 import pytest
 
-from aipygame.memory_ai import (
-    TOOLS,
-    failure_report,
-    manual,
-    run_memory_tool,
-    system_prompt,
-)
+from aipygame.ai_chat import MAX_ROUNDS, PROVIDER, REPLY_TOKENS, AIChat
+from aipygame.memory_ai import TOOLS, failure_report, manual, system_prompt, use_tool
 from aipygame.memory_maps import MAPS
 from aipygame.memory_rules import judge, new_play, parse_logic
-from aipygame.memory_session import MAX_ROUNDS, REPLY_TOKENS, MemorySession
-from aipygame.providers.anthropic import PROVIDER, AnthropicAdapter
-from aipygame.turns import ToolCall
 
 COPY = MAPS[0]
 AI_HOSTS = Path(__file__).parent.parent / "web" / "ai-hosts.json"
 
 
 def use(play, name, **arguments):
-    return run_memory_tool(play, ToolCall("t", name, arguments))
+    """도구를 부르고 (오류인가, 글)을 돌려준다."""
+    try:
+        return False, use_tool(play, name, arguments)
+    except ValueError as err:
+        return True, str(err)
 
 
 def test_the_ai_has_one_tool_that_writes_the_logic():
-    assert [tool.name for tool in TOOLS] == ["set_logic"]
+    assert [tool["name"] for tool in TOOLS] == ["set_logic"]
 
 
 def test_the_manual_lists_features_tips_and_limits():
@@ -52,10 +48,9 @@ def test_the_prompt_carries_the_map_and_its_features():
 def test_set_logic_replaces_the_logic():
     play = new_play(0)
     result = use(play, "set_logic", lines=["커서 00", "읽기", "이동 01", "쓰기"])
-    assert not result.is_error
-    assert result.content == "로직을 4줄로 바꿨어요. 모두 4스텝이에요."
+    assert result == (False, "로직을 4줄로 바꿨어요. 모두 4스텝이에요.")
     assert [line["text"] for line in play["logic"]] == ["커서 00", "읽기", "이동 01", "쓰기"]
-    assert use(play, "set_logic", lines=[]).content == "로직을 0줄로 바꿨어요. 모두 0스텝이에요."
+    assert use(play, "set_logic", lines=[]) == (False, "로직을 0줄로 바꿨어요. 모두 0스텝이에요.")
     assert play["logic"] == []
 
 
@@ -76,8 +71,7 @@ def test_bad_calls_are_refused_and_change_nothing(name, arguments, error):
     play = new_play(0)
     use(play, "set_logic", lines=["커서 00"])
     before = play["logic"]
-    result = use(play, name, **arguments)
-    assert result.is_error and result.content == error
+    assert use(play, name, **arguments) == (True, error)
     assert play["logic"] is before
 
 
@@ -102,7 +96,7 @@ def test_the_failure_report_names_the_line_that_stopped():
 
 def test_session_runs_tools_and_shows_only_the_final_reply():
     play = new_play(0)
-    session = MemorySession(play, AnthropicAdapter)
+    session = AIChat(play)
     body = session.player_says("00을 01에 복사해 줘")
     assert [tool["name"] for tool in body["tools"]] == ["set_logic"]
     assert body["max_tokens"] == REPLY_TOKENS
@@ -111,25 +105,25 @@ def test_session_runs_tools_and_shows_only_the_final_reply():
         {"type": "tool_use", "id": "t1", "name": "set_logic", "input": {"lines": ["커서 00"]}},
     ]
     step = session.on_response({"stop_reason": "tool_use", "content": content})
-    assert step.say == ()
+    assert step["say"] == []
     assert [line["text"] for line in play["logic"]] == ["커서 00"]
     done = {"stop_reason": "end_turn", "content": [{"type": "text", "text": "적었어요."}]}
     step = session.on_response(done)
-    assert step.request is None and step.say == (("ai", "적었어요."),)
+    assert step["request"] is None and step["say"] == [("ai", "적었어요.")]
 
 
 def test_session_stops_a_runaway_tool_loop():
-    session = MemorySession(new_play(0), AnthropicAdapter)
+    session = AIChat(new_play(0))
     session.player_says("계속해")
     looping = {
         "stop_reason": "tool_use",
         "content": [{"type": "tool_use", "id": "t", "name": "set_logic", "input": {"lines": []}}],
     }
     for _ in range(MAX_ROUNDS - 1):
-        assert session.on_response(looping).request is not None
+        assert session.on_response(looping)["request"] is not None
     step = session.on_response(looping)
-    assert step.request is None
-    assert ("system", "한 차례에 도구를 너무 많이 불러서 멈췄어요.") in step.say
+    assert step["request"] is None
+    assert ("system", "한 차례에 도구를 너무 많이 불러서 멈췄어요.") in step["say"]
 
 
 def test_the_page_may_connect_to_the_provider():
@@ -144,34 +138,34 @@ def test_the_ai_never_sees_the_note_or_the_solution():
 
 
 def test_haiku_has_no_fallback():
-    with_fallback = MemorySession(new_play(0), AnthropicAdapter).player_says("안녕")
+    with_fallback = AIChat(new_play(0)).player_says("안녕")
     assert with_fallback["model"] == "claude-opus-5-5" and with_fallback["fallbacks"] == "default"
-    haiku = MemorySession(new_play(0), AnthropicAdapter, model="claude-haiku-5-5")
+    haiku = AIChat(new_play(0), model="claude-haiku-5-5")
     body = haiku.player_says("안녕")
     assert "fallbacks" not in body and "betas" not in body
 
 
 def test_the_ai_gets_its_own_response_back_unchanged():
-    session = MemorySession(new_play(0), AnthropicAdapter)
+    session = AIChat(new_play(0))
     session.player_says("적어 줘")
     content = [
         {"type": "thinking", "thinking": "", "signature": "abc"},
         {"type": "tool_use", "id": "t1", "name": "set_logic", "input": {"lines": []}},
     ]
     step = session.on_response({"stop_reason": "tool_use", "content": content})
-    assert step.request["messages"][1] == {"role": "assistant", "content": content}
-    assert step.request["messages"][2]["content"][0]["tool_use_id"] == "t1"
+    assert step["request"]["messages"][1] == {"role": "assistant", "content": content}
+    assert step["request"]["messages"][2]["content"][0]["tool_use_id"] == "t1"
 
 
 def test_a_refusal_drops_the_whole_turn():
-    session = MemorySession(new_play(0), AnthropicAdapter)
+    session = AIChat(new_play(0))
     session.player_says("적어 줘")
     call = {"type": "tool_use", "id": "t1", "name": "set_logic", "input": {"lines": []}}
     session.on_response({"stop_reason": "tool_use", "content": [call]})
     step = session.on_response({"stop_reason": "refusal", "content": []})
-    assert step.request is None
-    assert step.say == (("system", "AI가 이 부탁을 거절했어요."),)
-    assert session.adapter.messages == []
+    assert step["request"] is None
+    assert step["say"] == [("system", "AI가 이 부탁을 거절했어요.")]
+    assert session.messages == []
 
 
 def test_the_prompt_asks_for_one_reply_in_the_players_language():

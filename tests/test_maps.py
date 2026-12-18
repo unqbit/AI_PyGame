@@ -1,7 +1,7 @@
-"""Checks of every map file. The web build runs these first, so a bad map is never built.
+"""모든 맵 파일 검사. 웹 빌드가 이것을 먼저 돌려, 틀린 맵은 빌드되지 않는다.
 
-For each file: its form and ranges, its solution played to the end, and its place in
-the learning order (nothing used before it is introduced, no sudden jump).
+파일마다 모양과 범위, 끝까지 돌린 답 로직, 학습 순서에서의 자리(나오기 전에
+쓰는 기능이 없고, 갑자기 어려워지지 않는가)를 본다.
 """
 
 import json
@@ -20,7 +20,7 @@ READY = [name for name, the_map in zip(NAMES, MAPS, strict=True) if is_ready(the
 ALWAYS = {"title", "설명", "text", "size", "readonly", "limits", "tests"}
 SOMETIMES = {"new", "needs", "solution"}
 
-# A solution may take at most this many times the steps of the longest one before it.
+# 답 로직의 스텝 수는 앞 맵들 가운데 가장 긴 답의 이 배수를 넘지 않는다.
 BIGGEST_JUMP = 2
 
 every_map = pytest.mark.parametrize("name", NAMES)
@@ -36,11 +36,11 @@ def map_of(name):
 
 
 def is_count(value, low, high):
-    """A whole number from low to high. True and False are not numbers here."""
+    """low부터 high까지의 정수인가. True와 False는 수로 치지 않는다."""
     return type(value) is int and low <= value <= high
 
 
-# ---- Files and folders ----
+# ---- 파일과 폴더 ----
 
 
 def numbers_in_front(names):
@@ -64,7 +64,7 @@ def test_titles_are_different():
     assert len(set(titles)) == len(titles)
 
 
-# ---- Form and ranges ----
+# ---- 모양과 범위 ----
 
 
 @every_map
@@ -105,7 +105,7 @@ def test_every_address_and_value_is_in_the_memory(name):
         assert not set(test["answer"]) & set(raw["readonly"]), "an answer cell is read-only"
 
 
-# ---- Solutions ----
+# ---- 답 로직 ----
 
 
 @every_ready_map
@@ -122,19 +122,19 @@ def test_doing_nothing_does_not_pass(name):
 
 @pytest.mark.parametrize("name", [name for name in NAMES if name not in READY])
 def test_a_locked_map_really_cannot_be_solved_yet(name):
-    # The features now only copy values, so a value that is not there cannot be made.
-    # Once its feature comes in, the map is ready and needs a solution like the others.
+    # 지금 기능은 값을 옮기기만 해서, 없는 값은 만들 수 없다.
+    # 그 기능이 들어오면 맵이 열리고, 다른 맵처럼 답 로직이 있어야 한다.
     assert "solution" not in raw_of(name)
     for test in raw_of(name)["tests"]:
         there = {0, *test["start"].values()}
         assert not set(test["answer"].values()) <= there
 
 
-# ---- Learning order ----
+# ---- 학습 순서 ----
 
 
 def features_used(name):
-    """What the solution uses. A locked map has none yet, so it is what the map needs."""
+    """답 로직이 쓰는 기능. 잠긴 맵은 답이 없으므로 맵에 필요한 기능이다."""
     raw = raw_of(name)
     lines = raw.get("solution", [])
     return {line.split()[0] for line in lines} | set(raw.get("needs", []))
