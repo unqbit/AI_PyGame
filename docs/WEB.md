@@ -117,6 +117,6 @@ SDL(pygame-ce)은 기본으로 브라우저 창 전체의 키 입력을 받고, 
 
 ## 바탕에 기대는 것
 
-- **pygbag 0.9.3 런타임.** CPython 3.12 WebAssembly와 pygame-ce 휠을 `pygame-web.github.io/cdn/`에서 한 번 받아 해시를 고정하고 우리 서버의 `cdn/` 아래에서 내준다. 브라우저 안의 pygame-ce는 런타임이 주는 2.5.7이다 — 개발 서버의 2.5.8과 다르다.
+- **pygbag 0.9.3 런타임.** CPython 3.12 WebAssembly와 pygame-ce 휠을 `pygame-web.github.io/cdn/`에서 한 번 받아 해시를 고정하고 우리 서버의 `cdn/` 아래에서 내준다. 브라우저 안의 pygame-ce는 런타임이 주는 2.5.7이다 — 개발 서버의 2.5.8과 다르다. 브라우저는 `cdn/` 아래 파일을 1년 동안 다시 묻지 않으므로, 런타임을 바꿀 때는 같은 경로의 파일을 바꾸지 않고 판 번호가 든 새 경로에 둔다([D101](ARCHITECTURE.md)).
 - **패키지 주소는 페이지 주소로 넘긴다.** 런타임은 pygame-ce를 설치할 곳(`PYGPI`)을 페이지 주소의 쿼리에서만 읽고, 그것도 우리 로더 코드보다 먼저 읽는다. 그래서 `template.html`의 인라인 스크립트가 런타임보다 먼저 주소에 `?PYGPI=<이 사이트>/cdn/`을 붙인다. 주소창에 이 쿼리가 보이는 까닭이다.
 - **pygbag은 캔버스 크기를 건드리지 않는다.** `user_canvas_managed: 1`로 두고 캔버스 배치는 CSS가 쥔다.
