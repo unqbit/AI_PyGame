@@ -2,7 +2,7 @@
 
 아직 정하지 않은 것들. 대화 중 언제든 `Q37: A`처럼 번호와 함께 답하면 된다. 답이 정해지면 [ARCHITECTURE 결정 기록](docs/ARCHITECTURE.md)으로 옮기고 여기서 지운다.
 
-새 질문은 지금 문서에 있는 가장 큰 번호 다음을 받는다(Q49). 답한 질문의 번호는 다시 쓰지 않는다.
+새 질문은 지금 문서에 있는 가장 큰 번호 다음을 받는다(Q50). 답한 질문의 번호는 다시 쓰지 않는다.
 
 ---
 
@@ -213,3 +213,14 @@ AI 연결 설계([D16](docs/ARCHITECTURE.md), [D97~D99](docs/ARCHITECTURE.md))�
 | 7 | 화면의 "로그인"이라는 말을 바꾸는가 | 계정이 없는데 키 없이 들어가 입력칸을 누르면 `AI와 대화하려면 로그인이 필요해요.`가 나온다. 예: `AI와 대화하려면 키가 필요해요.` |
 
 - **영향**: `web/template.html`, `web/src/bridge.js`, `web/ai-hosts.json`, `tools/build_web.py`, `tools/check_web.py`, `game/main.py`, `game/aipygame/`, [WEB](docs/WEB.md), [PLAY](docs/PLAY.md).
+
+## Q49. 웹 묶음에서 egg-info를 빼는가
+
+웹 빌드가 `game/`을 통째로 `game.tar.gz`에 묶어, 개발 설치가 만든 `game/aipygame.egg-info/`(README 사본 포함)도 플레이어에게 함께 내려간다(2026-12-18 배포본의 `assets/aipygame.egg-info/`). 비밀은 없고 크기는 몇 KB다. `game/build/`도 `game/` 안에 생긴다.
+
+| | 길 | 무엇이 걸리나 |
+| :--- | :--- | :--- |
+| 1 | 그대로 둔다 | 플레이어에게 쓸모없는 파일이 함께 간다 |
+| 2 | 빌드가 묶기 전에 빼거나, pygbag에 뺄 것을 알린다 | 빌드 코드가 길어질 수 있다. 쉬운 코드 원칙([D43](docs/ARCHITECTURE.md))과 견준다 |
+
+- **영향**: `tools/build_web.py`, [COMMANDS의 웹 빌드](docs/COMMANDS.md#웹-빌드).
