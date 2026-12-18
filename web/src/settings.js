@@ -1,43 +1,95 @@
 // 설정 페이지의 시작점이다. 엔진은 없다.
 //
-// 이 기기에 기억한 키의 이름표와 제공사를 보이고, 키마다 또는 전부 지운다.
-// 키는 풀지 않는다. 마지막 키를 지우면 키를 잠그던 열쇠도 함께 지운다(keys.js).
+// 이 기기에 기억한 키의 이름표와 제공사를 보이고, 키마다 또는 전부 지운다. 키 하나를
+// 기본으로 정하고 그 모델을 고른다. 기본은 키 id와 모델 이름만 저장한다(keys.js).
+// 키는 풀지 않는다. 마지막 키를 지우면 키를 잠그던 열쇠도 함께 지운다.
 
-import { PROVIDER_NAMES, deleteAllKeys, deleteKey, savedKeys } from "./keys.js";
+import {
+  PROVIDER_NAMES,
+  clearDefault,
+  defaultChoice,
+  deleteAllKeys,
+  deleteKey,
+  savedKeys,
+  setDefault,
+} from "./keys.js";
 import { $ } from "./util.js";
+
+// 제공사마다 고를 수 있는 모델. 빌드가 Python의 모델 목록(aipygame/ai_chat.py)으로 채운다.
+const MODELS = AI_MODELS;
+
+// 기본 키의 모델 목록을 채운다. 저장한 모델이 목록에 없으면 첫 모델로 고쳐 저장한다.
+function drawDefaultModel(choice) {
+  const models = MODELS[choice.provider] ?? [];
+  $("default-model").replaceChildren(...models.map((model) => new Option(model, model)));
+  if (!models.includes(choice.model)) {
+    choice.model = models[0];
+    setDefault(choice.id, choice.model);
+  }
+  $("default-model").value = choice.model;
+  $("default-model").onchange = () => setDefault(choice.id, $("default-model").value);
+}
+
+function savedRow(saved, choice) {
+  const row = document.createElement("li");
+  const label = document.createElement("label");
+  const radio = document.createElement("input");
+  radio.type = "radio";
+  radio.name = "default-key";
+  radio.checked = saved.id === choice?.id;
+  radio.setAttribute("aria-label", `${saved.name}을 기본으로`);
+  radio.onchange = async () => {
+    setDefault(saved.id, (MODELS[saved.provider] ?? [])[0]);
+    await drawSavedKeys();
+  };
+  const name = document.createElement("span");
+  name.className = "saved-name";
+  name.textContent = saved.name;
+  const provider = document.createElement("span");
+  provider.className = "saved-provider";
+  provider.textContent = PROVIDER_NAMES[saved.provider] ?? saved.provider;
+  label.append(radio, name, provider);
+  if (radio.checked) {
+    const mark = document.createElement("span");
+    mark.className = "saved-default";
+    mark.textContent = "기본";
+    label.append(mark);
+  }
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "plain";
+  remove.textContent = "지우기";
+  remove.setAttribute("aria-label", `${saved.name} 지우기`);
+  remove.onclick = async () => {
+    await deleteKey(saved.id);
+    await drawSavedKeys();
+  };
+  row.append(label, remove);
+  return row;
+}
 
 async function drawSavedKeys() {
   let list = [];
+  let choice = null;
   try {
     list = await savedKeys();
+    choice = await defaultChoice();
   } catch (err) {
     console.warn("reading saved keys failed:", err?.name ?? "");
   }
-  const rows = list.map((saved) => {
-    const row = document.createElement("li");
-    const name = document.createElement("span");
-    name.className = "saved-name";
-    name.textContent = saved.name;
-    const provider = document.createElement("span");
-    provider.className = "saved-provider";
-    provider.textContent = PROVIDER_NAMES[saved.provider] ?? saved.provider;
-    const remove = document.createElement("button");
-    remove.type = "button";
-    remove.className = "plain";
-    remove.textContent = "지우기";
-    remove.setAttribute("aria-label", `${saved.name} 지우기`);
-    remove.onclick = async () => {
-      await deleteKey(saved.id);
-      await drawSavedKeys();
-    };
-    row.append(name, provider, remove);
-    return row;
-  });
-  $("saved-list").replaceChildren(...rows);
-  $("no-saved").hidden = rows.length > 0;
-  $("forget-all").hidden = rows.length === 0;
+  $("saved-list").replaceChildren(...list.map((saved) => savedRow(saved, choice)));
+  $("no-saved").hidden = list.length > 0;
+  $("forget-all").hidden = list.length === 0;
+  $("default-part").hidden = list.length === 0;
+  $("default-model-row").hidden = choice === null;
+  $("no-default").hidden = choice === null;
+  if (choice) drawDefaultModel(choice);
 }
 
+$("no-default").onclick = async () => {
+  clearDefault();
+  await drawSavedKeys();
+};
 $("forget-all").onclick = async () => {
   await deleteAllKeys();
   await drawSavedKeys();

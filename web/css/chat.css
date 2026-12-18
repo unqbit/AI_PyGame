@@ -5,7 +5,12 @@
 /* 대화창의 머리. 남은 메시지, 토큰 제한, 다시 하기가 있다. */
 #chat-head { display: flex; align-items: center; gap: 12px; padding: 8px 12px 8px 20px; border-bottom: 1px solid var(--line); }
 #limits { margin-left: auto; color: var(--muted); font-size: 13px; }
+#ai-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 13px; }
 #left { display: none; }
+/* AI에게 닿지 못했을 때 고칠 길. */
+#trouble { display: flex; justify-content: center; gap: 8px; padding: 8px 16px; border-top: 1px solid var(--line); }
+#trouble[hidden] { display: none; }
+#trouble button { min-height: 40px; padding: 0 16px; }
 #retry { padding: 6px 12px; }
 #retry svg { display: none; }
 #log { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 20px; display: grid; gap: 10px; align-content: start; }

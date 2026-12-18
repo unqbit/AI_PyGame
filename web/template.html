@@ -102,6 +102,7 @@ config = {
             <progress value="0" max="100" id="progress"></progress>
         </div>
         <div id="top-buttons">
+            <button type="button" id="change-ai" class="plain">AI 바꾸기</button>
             <button type="button" id="back-select" class="plain">포기</button>
         </div>
     </header>
@@ -121,12 +122,17 @@ config = {
             <div id="chat-handle" aria-hidden="true"></div>
             <div id="chat-head">
                 <h2>대화</h2>
+                <span id="ai-name"></span>
                 <span id="limits"></span>
                 <span id="left"></span>
                 <button type="button" id="retry" class="plain" disabled aria-label="다시 하기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v5h5"/></svg><span>다시 하기</span></button>
             </div>
             <button type="button" id="recent" aria-label="대화 펼치기"><b id="recent-who"></b><span id="recent-text"></span></button>
             <div id="log" aria-live="polite"></div>
+            <div id="trouble" hidden>
+                <button type="button" id="resend">다시 보내기</button>
+                <button type="button" id="trouble-change" class="plain">AI 바꾸기</button>
+            </div>
             <div class="row">
                 <input id="message" placeholder="AI에게 어떻게 풀지 말해 주세요" maxlength="500" disabled>
                 <button id="send" disabled>보내기</button>
@@ -138,7 +144,7 @@ config = {
         <form id="setup" autocomplete="off">
             <p id="key-advice">이 게임 전용 키(워크스페이스)를 만들고 월 사용 한도를 걸어 주세요. 키는 이 브라우저에 잠가 두고, 쓸 때만 풀어요.</p>
             <h2 id="login-title">키 고르기</h2>
-            <p>기억한 키와 모델을 고르면 시작해요. 고른 키와 모델은 이 단계가 끝날 때까지 바꿀 수 없어요.</p>
+            <p>기억한 키와 모델을 고르면 시작해요. 바꾸려면 맨 위의 AI 바꾸기를 누르세요. 바꾸면 이 단계를 처음부터 다시 해요.</p>
             <section id="saved" aria-labelledby="saved-title">
                 <h3 id="saved-title">이 기기에 기억한 키</h3>
                 <p id="no-saved" class="note">기억한 키가 없어요. 새 키를 추가해 주세요.</p>
@@ -179,6 +185,15 @@ config = {
         <div class="row">
             <button type="button" id="give-up-no" class="plain">취소</button>
             <button type="button" id="give-up-yes">포기</button>
+        </div>
+    </dialog>
+
+    <dialog id="change-ask" aria-labelledby="change-question">
+        <h2 id="change-question">AI를 바꿀까요?</h2>
+        <p>AI를 바꾸면 이 단계를 처음부터 다시 해요.</p>
+        <div class="row">
+            <button type="button" id="change-no" class="plain">취소</button>
+            <button type="button" id="change-yes">바꾸기</button>
         </div>
     </dialog>
 

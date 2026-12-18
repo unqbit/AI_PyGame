@@ -8,6 +8,7 @@ import { $, clamp, phone } from "./util.js";
 
 export const playerMessages = []; // Python이 아직 가져가지 않은 플레이어 메시지
 let open = false; // 키를 골라 AI와 대화할 수 있는가
+let stuck = false; // AI에게 닿지 못해 다시 보내기나 AI 바꾸기를 기다리는가
 
 const SPEAKERS = { ai: "AI", player: "나", system: "알림", hint: "알림" };
 let freshTimer = null;
@@ -41,11 +42,21 @@ export function setBusy(busy) {
   // 키가 없으면 대화창은 잠긴 채로 둔다.
   if (!open) return;
   // disabled 대신 readOnly로 막는다. 그래야 AI가 답하는 동안 휴대폰 키보드가 닫히지 않는다.
+  const locked = busy || stuck;
   $("message").disabled = false;
-  $("message").readOnly = busy;
-  $("send").disabled = busy;
+  $("message").readOnly = locked;
+  $("send").disabled = locked;
   // 휴대폰에서 focus하면 키보드가 판을 가리므로, 플레이어가 직접 입력칸을 누르게 둔다.
-  if (!busy && !phone.matches) $("message").focus();
+  if (!locked && !phone.matches) $("message").focus();
+}
+
+// AI에게 닿지 못했을 때 고칠 길("resend", "change")을 대화창 아래에 보인다.
+// 빈 목록이면 숨기고 입력칸을 다시 연다.
+export function showTrouble(choices) {
+  stuck = choices.length > 0;
+  $("trouble").hidden = !stuck;
+  $("resend").hidden = !choices.includes("resend");
+  setBusy($("chat").classList.contains("busy"));
 }
 
 // 키를 골랐으니 대화창을 연다.

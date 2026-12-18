@@ -27,6 +27,10 @@
 #saved-list input { margin: 0; accent-color: var(--accent); }
 .saved-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .saved-provider { color: var(--muted); font-size: 12px; }
+.saved-default { color: var(--accent); font-size: 12px; font-weight: 700; }
+#default-part { display: grid; gap: 8px; }
+#default-part label { display: flex; align-items: center; gap: 8px; }
+#no-default { justify-self: start; }
 #saved-list button { flex: none; padding: 6px 12px; }
 
 /* 새 키를 넣는 칸들. 새 키 추가를 눌렀을 때만 보인다. */

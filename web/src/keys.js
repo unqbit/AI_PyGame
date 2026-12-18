@@ -4,8 +4,11 @@
 // 키를 암호화해 같은 곳에 저장한다. 키는 쓸 때만 풀어서 그 페이지의 메모리에 둔다.
 // 이름표와 제공사는 잠그지 않는다. 화면에는 이름표와 제공사만 보이고, 키는 끝자리도
 // 보이지 않는다.
+//
+// "기본"으로 고른 키는 그 키의 id와 모델 이름만 localStorage에 둔다. 키 값은 두지 않는다.
 
 const KEY_DB = "aipygame-keys";
+const DEFAULT_ITEM = "aipygame-default";
 export const PROVIDER_NAMES = { anthropic: "Anthropic" };
 
 // IndexedDB 요청 하나가 끝나기를 기다린다.
@@ -84,14 +87,44 @@ export async function openKey(id) {
   return { key: new TextDecoder().decode(plain), provider: record.provider };
 }
 
-// 키 하나를 지운다. 남은 키가 없으면 열쇠까지 지운다.
+// 기본 키: {id, model}. 없거나 그 키가 지워졌으면 null이고, 지워진 기본은 함께 푼다.
+export async function defaultChoice() {
+  let choice = null;
+  try {
+    choice = JSON.parse(localStorage.getItem(DEFAULT_ITEM));
+  } catch {
+    choice = null;
+  }
+  if (!choice) return null;
+  const list = await savedKeys();
+  const saved = list.find((one) => one.id === choice.id);
+  if (!saved) {
+    clearDefault();
+    return null;
+  }
+  return { id: saved.id, name: saved.name, provider: saved.provider, model: String(choice.model) };
+}
+
+// 키 하나를 기본으로 정한다. 키 id와 모델 이름만 저장한다.
+export function setDefault(id, model) {
+  localStorage.setItem(DEFAULT_ITEM, JSON.stringify({ id, model }));
+}
+
+export function clearDefault() {
+  localStorage.removeItem(DEFAULT_ITEM);
+}
+
+// 키 하나를 지운다. 그 키가 기본이면 기본도 푼다. 남은 키가 없으면 열쇠까지 지운다.
 export async function deleteKey(id) {
+  const choice = await defaultChoice();
+  if (choice?.id === id) clearDefault();
   await inStore("keys", "readwrite", (store) => store.delete(id));
   const left = await inStore("keys", "readonly", (store) => store.count());
   if (left === 0) await deleteAllKeys();
 }
 
-// 열쇠까지 통째로 지운다.
+// 기본과 열쇠까지 통째로 지운다.
 export function deleteAllKeys() {
+  clearDefault();
   return finished(indexedDB.deleteDatabase(KEY_DB));
 }

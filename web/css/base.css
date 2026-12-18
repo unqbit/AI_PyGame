@@ -70,12 +70,13 @@ h2 { font-size: 14px; font-weight: 700; margin: 0; }
 #logic-card { grid-area: logic; overflow-y: auto; }
 #chat { grid-area: chat; }
 
-/* 단계를 포기하기 전에 묻는 창. */
-#give-up { width: min(320px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 12px; padding: 20px; color: var(--text); }
-#give-up::backdrop { background: rgb(0 0 0 / 0.35); }
-#give-up h2 { font-size: 16px; text-align: center; margin-bottom: 16px; }
-#give-up .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-#give-up button { min-height: 44px; }
+/* 단계를 포기하거나 AI를 바꾸기 전에 묻는 창. */
+#give-up, #change-ask { width: min(320px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 12px; padding: 20px; color: var(--text); }
+#give-up::backdrop, #change-ask::backdrop { background: rgb(0 0 0 / 0.35); }
+#give-up h2, #change-ask h2 { font-size: 16px; text-align: center; margin-bottom: 16px; }
+#give-up .row, #change-ask .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#give-up button, #change-ask button { min-height: 44px; }
+#change-ask p { color: var(--muted); font-size: 14px; text-align: center; margin-bottom: 16px; }
 #give-up-yes { background: var(--wrong); }
 label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 

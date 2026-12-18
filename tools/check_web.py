@@ -1230,6 +1230,191 @@ async def check_saved_keys(browser, base: str, failures: list[str]) -> None:
     await context.close()
 
 
+async def read_left(page) -> str:
+    return await page.inner_text("#limits")
+
+
+async def check_default_and_change(browser, base: str, failures: list[str]) -> None:
+    """기본 키, AI 바꾸기, AI 오류.
+
+    설정에서 기본으로 정한 키와 모델로 게임이 창 없이 시작하고, 저장되는 것은 키 id와
+    모델 이름뿐이다. 잠깐의 오류(529, 연결 끊김)는 메시지 수를 쓰지 않고 다시 보내기와
+    AI 바꾸기를 보이며, 다시 보내면 이어 간다. 키 오류(401)는 AI 바꾸기만 보인다.
+    AI를 바꾸면 단계를 처음부터 하고 새 키와 모델만 쓴다. 기본 키를 지우면 기본도 풀린다.
+    """
+    context = await browser.new_context(viewport={"width": 1280, "height": 800})
+    page = await context.new_page()
+    page.on("pageerror", lambda e: failures.append(f"page error (default): {e}"))
+    used = []  # (키, 모델)
+    mode = ["ok"]
+
+    async def answer(route):
+        if route.request.method == "OPTIONS":
+            await route.fulfill(status=204, headers=CORS)
+            return
+        if mode[0] == "abort":
+            await route.abort()
+            return
+        headers = await route.request.all_headers()
+        body = json.loads(route.request.post_data or "{}")
+        used.append((headers.get("authorization", "").removeprefix("Bearer "), body["model"]))
+        errors = {
+            "busy": (529, "overloaded_error"),
+            "bad key": (401, "authentication_error"),
+        }
+        if mode[0] in errors:
+            status, kind = errors[mode[0]]
+            error = {"type": "error", "error": {"type": kind, "message": "fake"}}
+            await route.fulfill(status=status, json=error, headers=CORS)
+            return
+        await route.fulfill(json=fake_reply(body, done("네.")), headers=CORS)
+
+    async def talk() -> None:
+        before = await page.locator(".msg.ai:has-text('네.')").count()
+        await say(page, PLAYER_TEXT)
+        await page.wait_for_function(
+            "n => document.querySelectorAll('.msg.ai').length > n"
+            " && !document.querySelector('#send').disabled",
+            arg=before,
+            timeout=20_000,
+        )
+
+    async def stored() -> dict:
+        return await page.evaluate("() => ({...localStorage})")
+
+    await page.route(API + "**", answer)
+    await page.goto(base + "play.html?stage=00")
+    await page.wait_for_selector("#login[open]")
+    await add_key(page, "기본용")
+    await add_key(page, "다른", OTHER_KEY)
+
+    # 설정에서 첫 키를 기본으로 하고 모델을 고른다.
+    await page.goto(base + "settings.html")
+    await page.wait_for_selector("#saved-list li")
+    if await page.is_visible("#default-model") or await page.locator(".saved-default").count():
+        failures.append("a default is shown before one was chosen")
+    await page.check("input[aria-label='기본용을 기본으로']")
+    await page.wait_for_selector("#saved-list li:first-child .saved-default")
+    await page.select_option("#default-model", "claude-sonnet-5-5")
+    kept = await stored()
+    choice = json.dumps({"id": 1, "model": "claude-sonnet-5-5"}, separators=(",", ":"))
+    if kept != {"aipygame-default": choice}:
+        failures.append(f"the default keeps more than the key id and the model: {kept}")
+    await page.reload()
+    await page.wait_for_selector("#saved-list li:first-child .saved-default")
+    if await page.input_value("#default-model") != "claude-sonnet-5-5":
+        failures.append("the default model was not kept")
+
+    # 기본이 있으면 게임은 키 고르기 창 없이 그 키와 모델로 시작한다.
+    await page.goto(base + "play.html?stage=00")
+    await page.wait_for_selector(".msg.hint", state="attached", timeout=60_000)
+    if await page.locator("#login[open]").count():
+        failures.append("the key dialog opened although there is a default")
+    if await page.inner_text("#ai-name") != "기본용 · claude-sonnet-5-5":
+        failures.append(f"the AI in use is not shown: {await page.inner_text('#ai-name')!r}")
+    await talk()
+    if used != [(FAKE_KEY, "claude-sonnet-5-5")]:
+        failures.append(f"the default key and model did not reach the AI: {used}")
+    left = await read_left(page)
+
+    # 잠깐의 오류는 메시지 수를 쓰지 않고, 다시 보내면 이어 간다.
+    for trouble in ["busy", "abort"]:
+        mode[0] = trouble
+        await say(page, PLAYER_TEXT)
+        await page.wait_for_selector("#trouble:not([hidden])", timeout=30_000)
+        if not await page.is_visible("#resend") or not await page.is_visible("#trouble-change"):
+            failures.append(f"{trouble}: 다시 보내기 and AI 바꾸기 are not both shown")
+        if await read_left(page) != left:
+            failures.append(f"{trouble}: the failed message was counted: {await read_left(page)}")
+        if await page.is_enabled("#send"):
+            failures.append(f"{trouble}: a new message can be sent before resending")
+        mode[0] = "ok"
+        sent = len(used)
+        await page.click("#resend")
+        await page.wait_for_selector("#trouble", state="hidden", timeout=5_000)
+        await page.wait_for_function(
+            "() => !document.querySelector('#send').disabled", timeout=20_000
+        )
+        if len(used) != sent + 1 or await read_left(page) == left:
+            failures.append(f"{trouble}: resending did not go on: {used[sent:]}")
+        left = await read_left(page)
+
+    # 메시지를 다 썼으니 다시 하기로 처음부터 한다. 다시 하기는 AI를 바꾸지 않는다.
+    await page.click("#chat-head #retry")
+    await page.wait_for_function("() => !document.querySelector('.msg.player')")
+    left = await read_left(page)
+    if await page.inner_text("#ai-name") != "기본용 · claude-sonnet-5-5":
+        failures.append("다시 하기 changed the AI")
+
+    # 키 오류는 AI 바꾸기만 보인다.
+    mode[0] = "bad key"
+    await say(page, PLAYER_TEXT)
+    await page.wait_for_selector("#trouble:not([hidden])", timeout=30_000)
+    if await page.is_visible("#resend") or not await page.is_visible("#trouble-change"):
+        failures.append("a refused key does not show only AI 바꾸기")
+    if await read_left(page) != left:
+        failures.append("a refused key used a message")
+    mode[0] = "ok"
+
+    # AI 바꾸기: 묻고, 취소하면 그대로다.
+    await page.click("#trouble-change")
+    await page.wait_for_selector("#change-ask[open]")
+    if "처음부터" not in await page.inner_text("#change-ask"):
+        failures.append("AI 바꾸기 does not say the stage starts over")
+    await page.click("#change-no")
+    await page.click("#change-ai")
+    await page.click("#change-yes")
+    await page.wait_for_selector("#login[open]")
+    if await page.inner_text("#no-key") != "취소":
+        failures.append("the key dialog for AI 바꾸기 has no 취소")
+    await page.click("#no-key")
+    if await page.inner_text("#ai-name") != "기본용 · claude-sonnet-5-5":
+        failures.append("cancelling AI 바꾸기 changed the AI")
+
+    # 다른 키와 모델로 바꾸면 단계를 처음부터 하고 그것만 쓴다.
+    await page.click("#change-ai")
+    await page.click("#change-yes")
+    await page.wait_for_selector("#login[open]")
+    await page.check("#saved-list li:nth-child(2) input")
+    await page.select_option("#model", "claude-haiku-5-5")
+    await page.click("#start")
+    await page.wait_for_function(
+        "() => document.querySelector('#ai-name').textContent === '다른 · claude-haiku-5-5'"
+        " && !document.querySelector('.msg.player')",
+        timeout=10_000,
+    )
+    if await page.is_visible("#trouble") or await read_left(page) != left:
+        failures.append("changing the AI did not start the stage over")
+    sent = len(used)
+    await talk()
+    if used[sent:] != [(OTHER_KEY, "claude-haiku-5-5")]:
+        failures.append(f"after AI 바꾸기 the new key and model were not used: {used[sent:]}")
+
+    # 주소 직접 입력은 주소를 받아야 해서 창을 열고, 기본 키와 모델을 미리 골라 둔다.
+    await page.goto(base + "custom.html?stage=00")
+    await page.wait_for_selector("#login[open]")
+    await page.wait_for_selector("#saved-list li:first-child input:checked")
+    if await page.input_value("#model") != "claude-sonnet-5-5":
+        failures.append("the custom page did not choose the default model")
+
+    # 기본 풀기, 그리고 기본 키를 지우면 기본도 풀린다.
+    await page.goto(base + "settings.html")
+    await page.wait_for_selector("#saved-list li:first-child .saved-default")
+    await page.click("#no-default")
+    await page.wait_for_selector("#no-default", state="hidden")
+    if await stored() != {}:
+        failures.append(f"기본 풀기 left something: {await stored()}")
+    await page.check("input[aria-label='기본용을 기본으로']")
+    await page.wait_for_selector("#saved-list li:first-child .saved-default")
+    await page.click("button[aria-label='기본용 지우기']")
+    await page.wait_for_function("() => document.querySelectorAll('#saved-list li').length === 1")
+    if await stored() != {} or await page.locator(".saved-default").count():
+        failures.append(f"removing the default key left the default: {await stored()}")
+    await page.goto(base + "play.html?stage=00")
+    await page.wait_for_selector("#login[open]", timeout=10_000)
+    await context.close()
+
+
 async def check_custom(browser, base: str, failures: list[str]) -> None:
     """주소 직접 입력: 맵 선택에서 들어가고, 넓은 CSP로 플레이어가 넣은 주소로만 보낸다."""
     context = await browser.new_context(viewport={"width": 1280, "height": 800})
@@ -1593,7 +1778,7 @@ async def main(base: str, shot: str | None) -> int:
                 failures.append("retry did not give the messages back")
             if (
                 await page.inner_text("#chat-head")
-                != "대화\n남은 메시지 3 / 3 · 메시지당 40토큰\n다시 하기"
+                != "대화\n연습용 · claude-opus-5-5\n남은 메시지 3 / 3 · 메시지당 40토큰\n다시 하기"
             ):
                 failures.append(f"chat head wrong: {await page.inner_text('#chat-head')!r}")
 
@@ -1630,6 +1815,7 @@ async def main(base: str, shot: str | None) -> int:
             await context.close()
             await check_key(browser, base, failures)
             await check_saved_keys(browser, base, failures)
+            await check_default_and_change(browser, base, failures)
             await check_without_key(browser, base, failures)
             await check_custom(browser, base, failures)
             await check_leave(browser, base, failures)

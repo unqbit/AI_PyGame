@@ -70,6 +70,14 @@ class Page:
         """키 고르기 창에서 고른 제공사와 모델. 키를 고르기 전에는 None이다."""
         return from_page(self.page.settings())
 
+    def switch_ai(self) -> dict | None:
+        """AI 바꾸기로 새로 고른 키를 쓰기 시작하게 하고, 그 제공사와 모델을 받는다."""
+        return from_page(self.page.switchAI())
+
+    def offer(self, choices: list[str]) -> None:
+        """AI에게 닿지 못했을 때 고칠 길을 보인다: "resend", "change". 빈 목록이면 숨긴다."""
+        self.page.offer(to_page(choices))
+
     def take_player_message(self) -> str | None:
         return from_page(self.page.takePlayerMessage()) or None
 
@@ -141,10 +149,16 @@ class Game:
     def play(self) -> None:
         command = self.page.take_command()
         while command is not None:
-            if command.get("do") == "leave":
+            do = command.get("do")
+            if do == "leave":
                 self.leave()
                 return
-            self.stage.handle(command)
+            if do == "change_ai":
+                self.chat.change_ai()
+            elif do == "resend":
+                self.chat.resend()
+            else:
+                self.stage.handle(command)
             command = self.page.take_command()
         self.chat.update()
         self.stage.step()

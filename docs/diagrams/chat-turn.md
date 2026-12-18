@@ -1,6 +1,6 @@
 # 대화 한 차례
 
-플레이어의 메시지 하나가 AI의 도구 호출이 되어 게임을 바꾸고 답으로 돌아오기까지를 따라간다. 대화는 `AIChat`, 도구는 로직을 적는 [AI 함수](../PRACTICE.md#ai-함수) `set_logic`, 검사는 `use_tool`, 한 차례 상한은 16번이다. 플레이어의 메시지는 보내기 전에 `Chat.player_says`가 맵의 제한으로 검사하고, `/help`는 AI에게 보내지 않는다. 키를 처음 고르거나 다시 하기를 누르면 `Chat`이 `AIChat`을 새로 만든다. 단계를 나가면 `Chat.end`가 대화를 닫아 그 뒤로는 아무것도 보내지 않는다. 따라간 코드는 `web/src/play.js`, `web/src/chat.js`, `web/src/ai.js`, `game/chat.py`의 `Chat.update`, `game/aipygame/ai_chat.py`, `game/aipygame/memory_ai.py`이고, 경계는 [WEB](../WEB.md), 결정은 [D8, D9](../ARCHITECTURE.md#결정-기록)다.
+플레이어의 메시지 하나가 AI의 도구 호출이 되어 게임을 바꾸고 답으로 돌아오기까지를 따라간다. 대화는 `AIChat`, 도구는 로직을 적는 [AI 함수](../PRACTICE.md#ai-함수) `set_logic`, 검사는 `use_tool`, 한 차례 상한은 16번이다. 플레이어의 메시지는 보내기 전에 `Chat.player_says`가 맵의 제한으로 검사하고, `/help`는 AI에게 보내지 않는다. 키를 처음 고르거나 다시 하기를 누르거나 `AI 바꾸기`를 하면 `Chat`이 `AIChat`을 새로 만든다. `AI 바꾸기`는 단계도 처음부터 한다. 단계를 나가면 `Chat.end`가 대화를 닫아 그 뒤로는 아무것도 보내지 않는다. 따라간 코드는 `web/src/play.js`, `web/src/chat.js`, `web/src/ai.js`, `game/chat.py`의 `Chat.update`, `game/aipygame/ai_chat.py`, `game/aipygame/memory_ai.py`이고, 경계는 [WEB](../WEB.md), 결정은 [D8, D9](../ARCHITECTURE.md#결정-기록)다.
 
 ## 누가 누구를 부르는가
 
@@ -45,7 +45,11 @@ sequenceDiagram
 ```mermaid
 flowchart TD
     R[응답 도착] --> OK{요청이<br/>성공했나}
-    OK -- 아니오 --> E[오류를 대화창에 보이고<br/>입력을 다시 연다]
+    OK -- 아니오 --> K{kind}
+    K -- retry --> E1[메시지 수를 돌려주고<br/>다시 보내기, AI 바꾸기]
+    E1 -- 다시 보내기 --> RS[같은 요청을<br/>다시 보낸다]
+    K -- change --> E2[메시지 수를 돌려주고<br/>AI 바꾸기만]
+    K -- 없음 --> E[오류를 보이고<br/>입력을 다시 연다]
     OK -- 예 --> ST{stop_reason}
     ST -- tool_use --> T[함께 온 글은 숨기고<br/>use_tool로 검사·로직 바꾸기]
     T --> N{한 차례에<br/>16번을 넘었나}
@@ -54,5 +58,7 @@ flowchart TD
     ST -- refusal --> F[그 차례를 기록에서 지우고<br/>거절 안내]
     ST -- end_turn, max_tokens --> D[답을 보이고<br/>차례 끝]
 ```
+
+`kind`는 페이지의 `ai.js`가 SDK의 오류로 정한다([D110](../ARCHITECTURE.md#결정-기록)). `다시 보내기`나 `AI 바꾸기`를 기다리는 동안에는 새 메시지를 받지 않는다.
 
 인자가 규칙을 벗어나면 게임을 바꾸지 않고 `is_error` 결과를 AI에게 돌려준다. AI는 그것을 읽고 고쳐서 다시 부를 수 있다.

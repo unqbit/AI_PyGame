@@ -22,11 +22,29 @@ export function askAI(body, picked) {
   return senders[picked.provider](body, picked.key, picked.address);
 }
 
+// 월 사용 한도에 걸린 429. 기다려도 풀리지 않으니 잠깐의 문제가 아니다.
+function spendLimit(err) {
+  return err instanceof Anthropic.RateLimitError && err.errorCode === "enforced_spend_limit_reached";
+}
+
+// 실패를 어떻게 고칠 수 있나.
+// "retry": 잠깐의 문제(연결, 요청 제한, 과부하, 서버 오류). 같은 요청을 다시 보내면 된다.
+// "change": 키나 요청의 문제(잘못된 키, 권한, 결제와 한도 등). 다른 AI를 골라야 한다.
+export function errorKind(err) {
+  if (spendLimit(err)) return "change";
+  if (err instanceof Anthropic.APIConnectionError) return "retry";
+  if (err instanceof Anthropic.RateLimitError) return "retry";
+  if (err instanceof Anthropic.InternalServerError) return "retry"; // 500 이상, 529 과부하도
+  return "change";
+}
+
 export function describeError(err) {
+  if (spendLimit(err) || err?.status === 402) return "결제나 사용 한도 문제로 AI가 요청을 받지 않았어요.";
   if (err instanceof Anthropic.AuthenticationError) return "API 키가 거절됐어요.";
   if (err instanceof Anthropic.PermissionDeniedError) return "이 API 키로는 그 모델을 쓸 수 없어요.";
   if (err instanceof Anthropic.RateLimitError) return "요청이 너무 잦아요. 잠시 뒤 다시 보내 주세요.";
   if (err instanceof Anthropic.APIConnectionError) return "AI 서비스에 닿지 못했어요.";
+  if (err?.status === 529) return "AI 서비스가 바빠요. 잠시 뒤 다시 보내 주세요.";
   if (err instanceof Anthropic.APIError) return `AI 서비스가 오류를 돌려줬어요 (${err.status}).`;
   return "AI와 이야기하다 문제가 생겼어요.";
 }

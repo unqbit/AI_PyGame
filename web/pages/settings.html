@@ -13,7 +13,7 @@
     <link rel="stylesheet" href="css/keys.css">
     <link rel="stylesheet" href="css/pages.css">
 </head>
-<!-- 설정 페이지. 이 기기에 기억한 키를 보고 지운다. 엔진은 없다. -->
+<!-- 설정 페이지. 이 기기에 기억한 키를 보고 지우며, 하나를 기본으로 정한다. 엔진은 없다. -->
 <body data-page="settings">
     <header id="top">
         <a id="brand" href="index.html">Explain It to Me</a>
@@ -27,6 +27,11 @@
             <p class="note">화면에는 이름표와 제공사만 보여요. 키는 끝자리도 보이지 않아요.</p>
             <p id="no-saved">기억한 키가 없어요. 게임에 들어갈 때 키 고르기 창의 새 키 추가로 넣을 수 있어요.</p>
             <ul id="saved-list"></ul>
+            <div id="default-part" hidden>
+                <p class="note">줄을 누르면 그 키가 기본이 돼요. 기본이 있으면 게임에 들어갈 때 키 고르기 창 없이 그 키와 모델로 바로 시작해요. 이 기기에는 어느 키가 기본인지와 모델 이름만 적어 두고, 키 값은 적지 않아요.</p>
+                <label id="default-model-row" hidden>기본 모델 <select id="default-model"></select></label>
+                <button type="button" id="no-default" class="plain" hidden>기본 풀기</button>
+            </div>
             <div class="actions">
                 <button type="button" id="forget-all" class="plain" hidden>기억한 키 전부 지우기</button>
             </div>

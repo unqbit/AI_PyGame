@@ -12,6 +12,8 @@ class FakePage:
 
     def __init__(self):
         self.chosen = None
+        self.next_ai = None  # AI 바꾸기 창에서 새로 고른 것
+        self.offers = []
         self.messages = []
         self.said = []
         self.sent = []
@@ -22,6 +24,13 @@ class FakePage:
 
     def settings(self):
         return self.chosen
+
+    def switch_ai(self):
+        self.chosen = self.next_ai
+        return self.chosen
+
+    def offer(self, choices):
+        self.offers.append(choices)
 
     def take_player_message(self):
         return self.messages.pop(0) if self.messages else None
@@ -82,3 +91,72 @@ def test_after_end_nothing_more_goes_to_the_ai():
     page.messages.append("하나 더")
     chat.update()
     assert len(page.sent) == 1 and not chat.waiting
+
+
+STOP = {"type": "message", "role": "assistant", "content": [], "stop_reason": "end_turn"}
+
+
+def started(page):
+    """키를 고르고 메시지 하나를 AI에게 보낸 대화."""
+    chat = chat_with(page)
+    page.chosen = OPUS
+    chat.update()
+    page.messages.append("00을 01에 써 줘")
+    chat.update()
+    return chat
+
+
+def test_a_short_outage_does_not_use_a_message_and_resend_goes_on():
+    page = FakePage()
+    chat = started(page)
+    assert chat.play["used"] == 1
+    page.responses.append({"ok": False, "error": "AI 서비스가 바빠요.", "kind": "retry"})
+    chat.update()
+    assert chat.play["used"] == 0 and not chat.waiting
+    assert page.offers[-1] == ["resend", "change"]
+
+    # 고칠 길을 기다리는 동안에는 새 메시지를 받지 않는다.
+    page.messages.append("하나 더")
+    chat.update()
+    assert len(page.sent) == 1
+
+    chat.resend()
+    assert page.offers[-1] == [] and chat.play["used"] == 1
+    assert page.sent[1] == page.sent[0]  # 같은 요청을 다시 보낸다
+    page.responses.append({"ok": True, "message": STOP})
+    chat.update()
+    assert not chat.waiting
+
+
+def test_a_refused_key_offers_only_a_new_ai():
+    page = FakePage()
+    chat = started(page)
+    page.responses.append({"ok": False, "error": "API 키가 거절됐어요.", "kind": "change"})
+    chat.update()
+    assert page.offers[-1] == ["change"] and chat.play["used"] == 0
+    chat.resend()  # 키 문제는 다시 보내지 않는다
+    assert len(page.sent) == 1
+
+
+def test_changing_the_ai_starts_the_stage_over_with_the_new_model():
+    page = FakePage()
+    chat = started(page)
+    old_play = chat.play
+    page.next_ai = HAIKU
+    chat.change_ai()
+    chat.update()
+    assert chat.play is not old_play and chat.play["used"] == 0
+    assert page.offers[-1] == []
+    page.messages.append("00을 01에 써 줘")
+    chat.update()
+    assert [body["model"] for body in page.sent] == ["claude-opus-5-5", "claude-haiku-5-5"]
+
+
+def test_an_answer_from_before_the_change_is_not_read():
+    page = FakePage()
+    chat = started(page)
+    page.next_ai = HAIKU
+    chat.change_ai()
+    page.responses.append({"ok": True, "message": STOP})
+    chat.update()
+    assert not chat.waiting and chat.session.messages == []

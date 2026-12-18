@@ -3,15 +3,18 @@
 // 기억한 키 하나와 모델을 고르고 들어간다. 키가 없으면 "새 키 추가"로 넣는데, 넣은 키는
 // 늘 잠가 저장한다(기억하지 않는 키는 없다). 고른 키는 그때 저장소에서 풀어서 게임 페이지의
 // 메모리에만 둔다. 주소 직접 입력 페이지에서는 AI 주소도 받고, 들어가기 전에 한 번 더 묻는다.
+// 설정에서 정한 기본 키가 있으면 창을 열 때 그 키와 모델을 미리 골라 둔다.
 
-import { PROVIDER_NAMES, openKey, saveKey, savedKeys } from "./keys.js";
+import { PROVIDER_NAMES, defaultChoice, openKey, saveKey, savedKeys } from "./keys.js";
 import { $ } from "./util.js";
 
 // 제공사마다 고를 수 있는 모델. 빌드가 Python의 모델 목록(aipygame/ai_chat.py)으로 채운다.
 const MODELS = AI_MODELS;
 
 let chosenId = null; // 목록에서 고른 기억한 키
-let onEnter = null; // 들어갈 때 부른다: {key, provider, model, address}
+let chosenName = ""; // 고른 키의 이름표
+let onEnter = null; // 들어갈 때 부른다: {key, provider, model, address, name}
+let onSkip = null; // 아래 버튼(키 없이 보기, 취소)을 누르면 부른다
 let custom = false; // 주소 직접 입력 페이지인가
 
 // 기억한 키 목록을 그린다. 한 줄을 누르면 그 키를 고른다.
@@ -45,6 +48,7 @@ async function drawSavedKeys() {
   $("no-saved").hidden = rows.length > 0;
   const chosen = list.find((saved) => saved.id === chosenId);
   if (chosen) fillModels(chosen.provider);
+  chosenName = chosen?.name ?? "";
   $("start").disabled = chosenId === null;
 }
 
@@ -57,6 +61,7 @@ function fillModels(provider) {
 
 function choose(saved) {
   chosenId = saved.id;
+  chosenName = saved.name;
   fillModels(saved.provider);
   $("start").disabled = false;
   $("key-problem").textContent = "";
@@ -114,7 +119,7 @@ function addressGiven() {
   return url.href.replace(/\/$/, "");
 }
 
-// 들어가기: 고른 키를 풀어서 게임에 넘긴다. 이 뒤로는 키와 모델을 바꿀 수 없다.
+// 들어가기: 고른 키를 풀어서 게임에 넘긴다. 이 뒤로는 AI 바꾸기로만 바꾼다.
 async function start(event) {
   event.preventDefault();
   // 새 키 칸에서 Enter를 누르면 들어가지 않고 그 키를 저장한다.
@@ -141,20 +146,50 @@ async function start(event) {
     return;
   }
   $("login").close();
-  onEnter({ key: opened.key, provider: opened.provider, model: $("model").value, address });
+  onEnter({ key: opened.key, provider: opened.provider, model: $("model").value, address, name: chosenName });
 }
 
-// 창을 연다. 키 없이 보다가 대화하려 할 때 다시 부른다.
-export function openKeyDialog() {
-  showNewKey(false);
-  drawSavedKeys();
-  $("login").showModal();
+// 기본 키를 미리 고른다. 기본이 없거나 읽지 못하면 그대로 둔다.
+async function chooseDefault() {
+  let choice = null;
+  try {
+    choice = await defaultChoice();
+  } catch (err) {
+    console.warn("reading the default key failed:", err?.name ?? "");
+  }
+  if (!choice || !MODELS[choice.provider]?.includes(choice.model)) return;
+  chosenId = choice.id;
+  fillModels(choice.provider);
+  $("model").value = choice.model;
 }
 
-// 창의 버튼을 달고 연다. enter는 들어갈 때, withoutKey는 키 없이 볼 때 부른다.
-export function setupKeyDialog(isCustom, enter, withoutKey) {
-  custom = isCustom;
+// 기본 키를 풀어서 돌려준다. 기본이 없거나, 그 모델을 고를 수 없거나, 풀지 못하면 null이다.
+export async function defaultPick() {
+  try {
+    const choice = await defaultChoice();
+    if (!choice || !MODELS[choice.provider]?.includes(choice.model)) return null;
+    const opened = await openKey(choice.id);
+    return { key: opened.key, provider: opened.provider, model: choice.model, name: choice.name };
+  } catch (err) {
+    console.warn("opening the default key failed:", err?.name ?? "");
+    return null;
+  }
+}
+
+// 창을 연다. enter는 들어갈 때, skip은 아래 버튼(이름은 skipLabel)을 누를 때 부른다.
+export async function openKeyDialog(enter, skip, skipLabel) {
   onEnter = enter;
+  onSkip = skip;
+  $("no-key").textContent = skipLabel;
+  showNewKey(false);
+  if (chosenId === null) await chooseDefault();
+  await drawSavedKeys();
+  if (!$("login").open) $("login").showModal();
+}
+
+// 창의 버튼을 단다. 창은 openKeyDialog가 연다.
+export function setupKeyDialog(isCustom) {
+  custom = isCustom;
   $("provider").replaceChildren(
     ...Object.keys(MODELS).map((provider) => new Option(PROVIDER_NAMES[provider] ?? provider, provider)),
   );
@@ -168,10 +203,9 @@ export function setupKeyDialog(isCustom, enter, withoutKey) {
   $("no-key").onclick = () => {
     showNewKey(false);
     $("login").close();
-    withoutKey();
+    onSkip();
   };
   $("setup").addEventListener("submit", start);
   // 키 고르기 창은 플레이어가 고를 때까지 남는다. Escape로 닫히면 안 된다.
   $("login").addEventListener("cancel", (event) => event.preventDefault());
-  openKeyDialog();
 }

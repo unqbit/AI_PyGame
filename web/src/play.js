@@ -1,15 +1,17 @@
 // 게임 페이지의 시작점이다. 주소 직접 입력 페이지(body의 data-page가 "custom")도 이것을 쓴다.
 //
 // 주소의 stage=03에서 고른 단계를 읽고, 그 맵 파일 하나만 받아 Python(WebAssembly에서
-// 돈다)에 넘긴다. 엔진을 싣는 동안 키 고르기 창이 맨 앞에 뜬다. Python이 놀이와 AI 대화를
+// 돈다)에 넘긴다. 설정에서 정한 기본 키가 있으면 그 키와 모델로 바로 시작하고, 없으면
+// 엔진을 싣는 동안 키 고르기 창이 맨 앞에 뜬다. Python이 놀이와 AI 대화를
 // 모두 쥐고, 이 파일은 Python, 페이지, AI 제공사 사이에서 문자열을 옮기기만 한다.
 // Python과 주고받는 값은 모두 ASCII 문자만 쓴 JSON이라서 한글이 가는 길에 깨지지 않는다.
 // 고른 키는 이 페이지의 메모리에만 있다. Python에 넘기지 않고, 제공사 말고는 어디에도
 // 보내지 않는다. 페이지를 떠나면 함께 사라진다.
+// 키와 모델은 "AI 바꾸기"로만 바뀐다. 바꾸면 Python이 단계를 처음부터 한다.
 
-import { askAI, describeError } from "./ai.js";
-import { clearLog, giveBack, lockChat, openChat, playerMessages, setBusy, show } from "./chat.js";
-import { openKeyDialog, setupKeyDialog } from "./keydialog.js";
+import { askAI, describeError, errorKind } from "./ai.js";
+import { clearLog, giveBack, lockChat, openChat, playerMessages, setBusy, show, showTrouble } from "./chat.js";
+import { defaultPick, openKeyDialog, setupKeyDialog } from "./keydialog.js";
 import { drawScreen, leaveFull, setupScreen, startFollowing } from "./screen.js";
 import { $ } from "./util.js";
 
@@ -17,7 +19,9 @@ const custom = document.body.dataset.page === "custom";
 const asked = new URLSearchParams(location.search).get("stage") ?? "";
 const stageNumber = /^[0-9A-F]{2}$/.test(asked) ? asked : null;
 
-let picked = null; // 고른 키, 제공사, 모델, (주소 직접 입력이면) 주소. 고르기 전에는 null
+let picked = null; // 고른 키, 제공사, 모델, 이름표, (주소 직접 입력이면) 주소. 고르기 전에는 null
+let nextPicked = null; // AI 바꾸기로 고른 것. Python이 단계를 처음부터 할 때 picked가 된다
+let generation = 0; // AI를 바꿀 때마다 늘어난다. 바꾸기 전에 보낸 요청의 답은 버린다
 let mapForPython = null; // 받아 온 맵. Python이 가져가면 null로 돌아간다
 let engineReady = false; // Python이 돌기 시작했는가
 let leaving = false; // 맵 선택으로 가는 중인가. 그 뒤로는 AI에 아무것도 보내지 않는다
@@ -68,14 +72,51 @@ function leave() {
   setTimeout(goBack, 3000);
 }
 
+// 대화창 머리에 지금 쓰는 키의 이름표와 모델을 보인다.
+function showAI() {
+  $("ai-name").textContent = picked ? `${picked.name} · ${picked.model}` : "";
+}
+
 function enter(chosen) {
   picked = chosen;
+  showAI();
   openChat();
 }
 
+// 키 없이 보다가 대화하려 하면 키 고르기 창을 다시 연다.
+function askForKey() {
+  openKeyDialog(enter, () => {}, "키 없이 보기");
+}
+
 function withoutKey() {
-  lockChat(openKeyDialog);
+  lockChat(askForKey);
   show("system", "키 없이 보기: AI는 꺼져 있어요. 로직은 AI만 적을 수 있어서 화면만 둘러볼 수 있어요.");
+}
+
+// AI 바꾸기 창에서 새 키를 골랐다. 게임이 돌고 있으면 Python에 알려 단계를 처음부터
+// 하게 하고, 새 키는 그때부터 쓴다(aipg.switchAI). 게임이 아직 돌지 않으면 바로 쓴다.
+function changeTo(chosen) {
+  if (leaving) return;
+  if (engineReady && latest) {
+    nextPicked = chosen;
+    commands.push({ do: "change_ai" });
+  } else {
+    picked = chosen;
+    showAI();
+  }
+  openChat();
+}
+
+function askToChange() {
+  if (!leaving) $("change-ask").showModal();
+}
+
+// 처음 시작: 기본 키가 있으면 창 없이 그 키와 모델로, 없으면 키 고르기 창을 연다.
+// 주소 직접 입력 페이지는 주소를 받아야 해서 늘 창을 연다(기본 키는 미리 골라 둔다).
+async function begin() {
+  const pick = custom ? null : await defaultPick();
+  if (pick) enter(pick);
+  else openKeyDialog(enter, withoutKey, "키 없이 보기");
 }
 
 // Python이 보낸 판을 그린다.
@@ -107,6 +148,18 @@ setupScreen({
   },
 });
 $("retry").onclick = () => commands.push({ do: "retry" });
+$("resend").onclick = () => {
+  showTrouble([]);
+  commands.push({ do: "resend" });
+};
+// AI 바꾸기는 먼저 묻는다. 바꾸면 단계를 처음부터 다시 한다.
+$("change-ai").onclick = askToChange;
+$("trouble-change").onclick = askToChange;
+$("change-no").onclick = () => $("change-ask").close();
+$("change-yes").onclick = () => {
+  $("change-ask").close();
+  openKeyDialog(changeTo, () => {}, "취소");
+};
 // 포기는 먼저 묻는다. 예라고 해야만 단계를 그만두고 맵 선택으로 돌아간다.
 $("back-select").onclick = () => $("give-up").showModal();
 $("give-up-no").onclick = () => $("give-up").close();
@@ -135,6 +188,17 @@ window.aipg = {
   },
   leave: goBack,
   settings: () => (picked ? toPython({ provider: picked.provider, model: picked.model }) : null),
+  // Python이 단계를 처음부터 하며 AI 바꾸기로 고른 키를 쓰기 시작한다. 그 전에 보낸
+  // 요청의 답은 버린다.
+  switchAI() {
+    if (nextPicked) picked = nextPicked;
+    nextPicked = null;
+    generation += 1;
+    response = null;
+    showAI();
+    return picked ? toPython({ provider: picked.provider, model: picked.model }) : null;
+  },
+  offer: (json) => showTrouble(JSON.parse(json)),
   takePlayerMessage() {
     const text = playerMessages.shift();
     return text === undefined ? null : toPython(text);
@@ -153,13 +217,15 @@ window.aipg = {
       response = toPython({ ok: false, error: "API 키가 없어서 AI에게 보내지 않았어요." });
       return;
     }
+    const sentIn = generation;
     askAI(JSON.parse(json), picked)
       .then((message) => {
-        response = toPython({ ok: true, message });
+        if (sentIn === generation) response = toPython({ ok: true, message });
       })
       .catch((err) => {
         console.warn("AI request failed:", err?.status ?? "", err?.name ?? "");
-        response = toPython({ ok: false, error: describeError(err) });
+        if (sentIn !== generation) return;
+        response = toPython({ ok: false, error: describeError(err), kind: errorKind(err) });
       });
   },
   takeResponse() {
@@ -178,4 +244,5 @@ window.aipg = {
 };
 
 fetchMap();
-setupKeyDialog(custom, enter, withoutKey);
+setupKeyDialog(custom);
+begin();
