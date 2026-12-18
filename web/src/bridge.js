@@ -18,20 +18,17 @@ let apiKey = null;
 let settings = null;
 const playerMessages = [];
 let response = null;
-let stopRequest = null; // 키를 지우면 보내던 요청을 멈춘다
 const practiceCommands = [];
 
 // 제공사마다 보내는 함수가 하나씩 있다. 요청 본문을 받아 응답 객체를 돌려준다.
-// `signal`로 요청을 멈춘다.
 const senders = {
-  anthropic: async (body, signal) => {
+  anthropic: async (body) => {
     const client = new Anthropic({ apiKey, baseURL: AI_HOSTS.anthropic, dangerouslyAllowBrowser: true });
-    return client.beta.messages.create(body, { signal });
+    return client.beta.messages.create(body);
   },
 };
 
 function describeError(err) {
-  if (err instanceof Anthropic.APIUserAbortError) return "키를 지워서 AI에게 보내던 것을 멈췄어요.";
   if (err instanceof Anthropic.AuthenticationError) return "API 키가 거절됐어요.";
   if (err instanceof Anthropic.PermissionDeniedError) return "이 API 키로는 그 모델을 쓸 수 없어요.";
   if (err instanceof Anthropic.RateLimitError) return "요청이 너무 잦아요. 잠시 뒤 다시 보내 주세요.";
@@ -88,23 +85,26 @@ function enterWithKey(key, provider) {
   settings = { provider, model: $("model").value };
   $("login").close();
   $("key-problem").textContent = "";
-  $("forget-key").hidden = false;
   document.body.classList.remove("no-key");
   $("message").placeholder = "AI에게 어떻게 풀지 말해 주세요";
   setBusy(false);
 }
 
-// 키 칸에 넣은 키로 들어간다. "이 기기에 기억하기"를 켰으면 먼저 잠가 저장한다.
+// 들어가기를 누르면 부른다. 고른 기억한 키가 있으면 그 키로, 없으면 키 칸의 키로 들어간다.
 async function start(event) {
   event.preventDefault();
+  if (chosenId !== null) {
+    await startWithSavedKey();
+    return;
+  }
   const key = $("key").value.trim();
   if (!key) return;
   const provider = $("provider").value;
   let saveProblem = "";
+  // 기억하기를 껐으면 이미 기억한 키는 건드리지 않고, 이 키는 저장하지 않는다.
   if ($("remember").checked) {
     try {
       await saveKey($("key-name").value, provider, key);
-      await drawSavedKeys();
     } catch (err) {
       console.warn("saving the key failed:", err?.name ?? "");
       saveProblem = "이 브라우저에서는 키를 기억하지 못했어요. 이번에는 이 탭에서만 써요.";
@@ -113,6 +113,7 @@ async function start(event) {
   $("remember").checked = false;
   $("key-name").value = "";
   showRemember();
+  await drawSavedKeys();
   enterWithKey(key, provider);
   if (saveProblem) show("system", saveProblem);
 }
@@ -122,23 +123,11 @@ async function pasteKey() {
   $("key-problem").textContent = "";
   try {
     $("key").value = (await navigator.clipboard.readText()).trim();
+    if (chosenId !== null) unchooseSavedKey();
   } catch {
     $("key-problem").textContent = "브라우저가 붙여 넣기를 막았어요. 키 칸에 직접 붙여 넣어 주세요.";
     $("key").focus();
   }
-}
-
-// 키를 바로 지운다. 보내던 요청도 멈추고, 키를 다시 묻는다.
-// 플레이어가 단계에서 한 것은 모두 남는다.
-function forgetKey() {
-  apiKey = null;
-  settings = null;
-  playerMessages.length = 0;
-  if (stopRequest) stopRequest.abort();
-  $("key").value = "";
-  $("forget-key").hidden = true;
-  lockChat();
-  $("login").showModal();
 }
 
 // ---- 키 기억하기 ----
@@ -148,6 +137,7 @@ function forgetKey() {
 // 보이지 않는다.
 
 const KEY_DB = "aipygame-keys";
+let chosenId = null; // 목록에서 고른 기억한 키. 없으면 null
 const PROVIDER_NAMES = { anthropic: "Anthropic" };
 
 // IndexedDB 요청 하나가 끝나기를 기다린다.
@@ -225,8 +215,11 @@ async function openKey(id) {
   return { key: new TextDecoder().decode(plain), provider: record.provider };
 }
 
+// 키 하나를 지운다. 남은 키가 없으면 열쇠까지 지운다.
 async function deleteKey(id) {
   await inStore("keys", "readwrite", (store) => store.delete(id));
+  const left = await inStore("keys", "readonly", (store) => store.count());
+  if (left === 0) await deleteAllKeys();
 }
 
 // 열쇠까지 통째로 지운다.
@@ -252,10 +245,10 @@ async function drawSavedKeys() {
     provider.textContent = PROVIDER_NAMES[saved.provider] ?? saved.provider;
     const use = document.createElement("button");
     use.type = "button";
-    use.textContent = "쓰기";
-    // 게임이 준비되기 전에는 들어가기처럼 꺼 둔다.
-    use.disabled = $("start").disabled;
-    use.onclick = () => useSavedKey(saved.id);
+    use.textContent = "고르기";
+    use.setAttribute("aria-pressed", String(saved.id === chosenId));
+    use.onclick = () => chooseSavedKey(saved);
+    row.classList.toggle("chosen", saved.id === chosenId);
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "plain";
@@ -270,29 +263,70 @@ async function drawSavedKeys() {
   });
   $("saved-list").replaceChildren(...rows);
   $("saved").hidden = rows.length === 0;
+  // 고른 키가 지워졌으면 고르기를 푼다.
+  if (chosenId !== null && !list.some((saved) => saved.id === chosenId)) unchooseSavedKey();
 }
 
-async function useSavedKey(id) {
+// 기억한 키를 고른다. 키 칸은 비우고, 기억하기는 켠 채로 보인다. 들어가기는 플레이어가 누른다.
+function chooseSavedKey(saved) {
+  chosenId = saved.id;
+  $("key").value = "";
+  $("key").required = false;
+  $("remember").checked = true;
+  $("chosen-note").textContent = `고른 키: ${saved.name}`;
+  $("chosen-note").hidden = false;
+  showRemember();
+  drawSavedKeys();
+}
+
+function unchooseSavedKey() {
+  chosenId = null;
+  $("key").required = true;
+  $("remember").checked = false;
+  $("chosen-note").hidden = true;
+  showRemember();
+  for (const row of $("saved-list").children) row.classList.remove("chosen");
+  for (const button of $("saved-list").querySelectorAll("[aria-pressed]")) {
+    button.setAttribute("aria-pressed", "false");
+  }
+}
+
+// 고른 기억한 키를 풀어서 들어간다. 기억하기를 껐으면 이 탭에서만 쓰고 저장소에서는 지운다.
+async function startWithSavedKey() {
   $("key-problem").textContent = "";
   let opened;
   try {
-    opened = await openKey(id);
+    opened = await openKey(chosenId);
   } catch (err) {
     console.warn("opening a saved key failed:", err?.name ?? "");
     $("key-problem").textContent = "저장한 키를 풀지 못했어요. 지우고 다시 넣어 주세요.";
     return;
   }
+  let forgetProblem = "";
+  if (!$("remember").checked) {
+    try {
+      await deleteKey(chosenId);
+    } catch (err) {
+      console.warn("forgetting the key failed:", err?.name ?? "");
+      forgetProblem = "기억한 키를 지우지 못했어요. 다음에 들어올 때 목록에서 지워 주세요.";
+    }
+  }
+  unchooseSavedKey();
+  await drawSavedKeys();
   // 그 키의 제공사 모델 목록으로 바꾼다. 고른 모델이 그 목록에 있으면 그대로 둔다.
   if ($("provider").value !== opened.provider) {
     $("provider").value = opened.provider;
     $("provider").onchange();
   }
   enterWithKey(opened.key, opened.provider);
+  if (forgetProblem) show("system", forgetProblem);
 }
 
 // "이 기기에 기억하기"를 켰을 때만 이름표 칸과 안내를 보인다.
+// 기억한 키를 골랐으면 이름표는 이미 있으므로 이름표 칸은 숨긴다.
 function showRemember() {
   $("remember-more").hidden = !$("remember").checked;
+  $("name-part").hidden = chosenId !== null;
 }
 
 function send(event) {
@@ -1205,8 +1239,11 @@ $("last").onclick = () => seek(board.total);
 $("seek").oninput = () => seek(Number($("seek").value));
 $("no-key").onclick = startWithoutKey;
 $("paste-key").onclick = pasteKey;
-$("forget-key").onclick = forgetKey;
 $("remember").onchange = showRemember;
+// 고른 뒤 키 칸에 글을 넣으면 고르기를 풀고 새 키로 들어간다.
+$("key").oninput = () => {
+  if (chosenId !== null) unchooseSavedKey();
+};
 $("forget-all").onclick = async () => {
   await deleteAllKeys();
   await drawSavedKeys();
@@ -1256,8 +1293,7 @@ window.aipg = {
       response = toPython({ ok: false, error: "API 키가 없어서 AI에게 보내지 않았어요." });
       return;
     }
-    stopRequest = new AbortController();
-    senders[settings.provider](JSON.parse(json), stopRequest.signal)
+    senders[settings.provider](JSON.parse(json))
       .then((message) => {
         response = toPython({ ok: true, message });
       })

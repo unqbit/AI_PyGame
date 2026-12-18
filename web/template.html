@@ -137,11 +137,10 @@ config = {
         .note { margin: 0; color: var(--muted); font-size: 12px; }
         .pill { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 2px 10px; font-size: 14px; white-space: nowrap; }
 
-        /* 위쪽 막대. 단계 안에서는 단계 이름과 오른쪽 끝의 포기, 고르기 화면에서는 게임 이름을 보여 준다.
-           페이지에 키가 있으면 두 화면 모두에 키 지우기가 있다. */
+        /* 위쪽 막대. 단계 안에서는 단계 이름과 오른쪽 끝의 포기, 고르기 화면에서는 게임 이름을 보여 준다. */
         #top { display: flex; align-items: center; gap: 14px; padding: 10px 24px; min-height: 61px; background: var(--panel); border-bottom: 1px solid var(--line); }
         #brand, #stage-name { font-size: 17px; }
-        #back-select, #forget-key { flex: none; padding: 6px 12px; }
+        #back-select { flex: none; padding: 6px 12px; }
         #top-buttons { margin-left: auto; flex: none; display: flex; gap: 8px; }
         #stage-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         body:not(.selecting) #brand, body.selecting #back-select, body.selecting #stage-name { display: none; }
@@ -309,7 +308,8 @@ config = {
         .saved-provider { color: var(--muted); font-size: 12px; }
         #saved-list button { flex: none; padding: 6px 12px; }
         #remember-row { display: flex; align-items: center; gap: 8px; }
-        #remember-more { display: grid; gap: 8px; }
+        #remember-more, #name-part { display: grid; gap: 8px; }
+        #saved-list li.chosen .saved-name { font-weight: 700; }
         /* 점을 못 보여 주는 브라우저에서는 아무것도 보이지 않게 한다. */
         @supports not (-webkit-text-security: disc) {
             #key, #key::selection { color: transparent; caret-color: var(--text); }
@@ -335,7 +335,7 @@ config = {
             #seek, #full-seek { touch-action: none; }
             body { position: fixed; left: 0; right: 0; top: var(--view-top, 0px); height: var(--view-height, 100dvh); overflow: hidden; }
             #top { padding: 2px 4px 2px 12px; gap: 6px; min-height: 48px; border: 0; }
-            #back-select, #forget-key { min-height: 44px; border: 0; padding: 0 10px; }
+            #back-select { min-height: 44px; border: 0; padding: 0 10px; }
             #top-buttons { gap: 0; }
             /* 메모리, 로직, 대화창을 쌓아서 서로 가리지 않게 한다. 대화창을 열면 먼저 로직을
                자막 줄까지 접고, 그다음 메모리를 줄이되 숨기지는 않는다.
@@ -416,7 +416,6 @@ config = {
         <b id="brand">Explain It to Me</b>
         <b id="stage-name"></b>
         <div id="top-buttons">
-            <button type="button" id="forget-key" class="plain" hidden>키 지우기</button>
             <button type="button" id="back-select" class="plain">포기</button>
         </div>
         <div id="transfer">
@@ -496,12 +495,13 @@ config = {
 
     <dialog id="login" aria-labelledby="login-title">
         <form id="setup" autocomplete="off">
-            <p id="key-advice">이 게임 전용 키(워크스페이스)를 만들고 월 사용 한도를 걸어 주세요. 기억하기를 켜지 않으면 키는 이 탭에만 있고 닫으면 사라져요.</p>
+            <p id="key-advice">이 게임 전용 키(워크스페이스)를 만들고 월 사용 한도를 걸어 주세요. 기억하기를 끄고 넣은 키는 이 탭에만 있고, 탭을 닫거나 새로 고치면 사라져요.</p>
             <h2 id="login-title">Explain It to Me</h2>
             <p>AI가 대화로 로직을 적어요. 모델을 고르고 API 키를 넣으면 시작해요. 키 없이 둘러볼 수도 있어요.</p>
             <section id="saved" aria-labelledby="saved-title" hidden>
                 <h3 id="saved-title">이 기기에 기억한 키</h3>
                 <ul id="saved-list"></ul>
+                <p class="note">고르면 기억하기가 켜진 채로 보여요. 끄고 들어가면 그 키는 이번 탭에서만 쓰고 기억에서 지워요. 다른 키를 넣고 기억하기를 끈 채 들어가면 기억한 키는 그대로 남아요.</p>
                 <button type="button" id="forget-all" class="plain">기억한 키 전부 지우기</button>
             </section>
             <label>제공사 <select id="provider"></select></label>
@@ -512,10 +512,13 @@ config = {
                 <button type="button" id="paste-key" class="plain">붙여 넣기</button>
             </div>
             <label id="remember-row"><input type="checkbox" id="remember"> 이 기기에 기억하기</label>
+            <p id="chosen-note" aria-live="polite" hidden></p>
             <div id="remember-more" hidden>
-                <label for="key-name">이름표</label>
-                <input id="key-name" type="text" maxlength="40" autocomplete="off" placeholder="비우면 Anthropic 키 1처럼 붙어요">
-                <p>이름표는 잠그지 않아요. 이름에 키나 비밀번호를 쓰지 마세요.</p>
+                <div id="name-part">
+                    <label for="key-name">이름표</label>
+                    <input id="key-name" type="text" maxlength="40" autocomplete="off" placeholder="비우면 Anthropic 키 1처럼 붙어요">
+                    <p>이름표는 잠그지 않아요. 이름에 키나 비밀번호를 쓰지 마세요.</p>
+                </div>
                 <p>키는 이 브라우저에서만 풀 수 있게 잠가 저장해요. 사파리는 오래 들어오지 않으면 지울 수 있고, 시크릿 창은 닫으면 사라져요.</p>
             </div>
             <p id="key-problem" aria-live="polite"></p>
