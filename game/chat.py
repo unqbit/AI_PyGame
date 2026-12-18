@@ -13,8 +13,16 @@ AI에게 보내다 실패하면 그 메시지는 메시지 수에서 빼고, 페
 from aipygame import memory_rules
 from aipygame.ai_chat import AIChat
 from aipygame.memory_ai import HELP, failure_report, manual
+from aipygame.openai_chat import OpenAIChat
 
 READY = "준비됐어요. AI에게 어떤 로직을 적을지 말해 보세요."
+
+
+def new_session(play: dict, chosen: dict):
+    """고른 제공사가 말하는 방식으로 AI와 새 대화를 연다."""
+    if chosen.get("style") == "openai":
+        return OpenAIChat(play, chosen["model"], chosen["provider"])
+    return AIChat(play, model=chosen["model"])
 
 
 class Chat:
@@ -25,7 +33,7 @@ class Chat:
         self.stage = stage
         self.play = None  # 대화창에 설명서가 떠 있는 플레이
         self.session = None
-        self.chosen = None  # 키 고르기 창에서 고른 제공사와 모델. 고르기 전에는 None
+        self.chosen = None  # 키 고르기 창에서 고른 제공사, 방식, 모델. 고르기 전에는 None
         self.waiting = False
         self.counted = False  # 지금 차례가 플레이어의 메시지라서 메시지 수를 썼는가
         self.trouble = None  # 실패 뒤 고칠 길을 기다린다: "retry", "change", 아니면 None
@@ -49,7 +57,7 @@ class Chat:
             self.chosen = self.page.settings()
             just_chosen = self.chosen is not None
         if self.chosen and (new_play or just_chosen):
-            self.session = AIChat(self.play, model=self.chosen["model"])
+            self.session = new_session(self.play, self.chosen)
             self.page.say("hint", READY)
         if self.session is None or self.trouble:
             return

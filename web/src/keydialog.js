@@ -2,30 +2,34 @@
 //
 // 기억한 키 하나와 모델을 고르고 들어간다. 키가 없으면 "새 키 추가"로 넣는데, 넣은 키는
 // 늘 잠가 저장한다(기억하지 않는 키는 없다). 고른 키는 그때 저장소에서 풀어서 게임 페이지의
-// 메모리에만 둔다. 주소 직접 입력 페이지에서는 AI 주소도 받고, 들어가기 전에 한 번 더 묻는다.
-// 설정에서 정한 기본 키가 있으면 창을 열 때 그 키와 모델을 미리 골라 둔다.
+// 메모리에만 둔다. 내 컴퓨터의 AI는 키 없이 포트를 이름표로 기억한다.
+// 모델은 Anthropic이면 목록에서 고르고, OpenAI 호환 방식이면 이름을 넣거나 그 AI의
+// 모델 목록(/models)에서 불러온다. 설정에서 정한 기본 키가 있으면 미리 골라 둔다.
 
-import { PROVIDER_NAMES, defaultChoice, openKey, saveKey, savedKeys } from "./keys.js";
+import { describeError, listModels, styleOf } from "./ai.js";
+import { PROVIDER_NAMES, defaultChoice, openKey, saveKey, saveLocal, savedKeys } from "./keys.js";
 import { $ } from "./util.js";
 
-// 제공사마다 고를 수 있는 모델. 빌드가 Python의 모델 목록(aipygame/ai_chat.py)으로 채운다.
+// Anthropic에서 고를 수 있는 모델. 빌드가 Python의 모델 목록(aipygame/ai_chat.py)으로 채운다.
 const MODELS = AI_MODELS;
 
+let list = []; // 기억한 키들: {id, name, provider, port}
 let chosenId = null; // 목록에서 고른 기억한 키
-let chosenName = ""; // 고른 키의 이름표
-let onEnter = null; // 들어갈 때 부른다: {key, provider, model, address, name}
+let modelsFor = null; // 모델 칸이 지금 어느 키의 것인가
+let onEnter = null; // 들어갈 때 부른다: {key, provider, port, model, name}
 let onSkip = null; // 아래 버튼(키 없이 보기, 취소)을 누르면 부른다
-let custom = false; // 주소 직접 입력 페이지인가
+
+const chosen = () => list.find((saved) => saved.id === chosenId);
 
 // 기억한 키 목록을 그린다. 한 줄을 누르면 그 키를 고른다.
 async function drawSavedKeys() {
-  let list = [];
   try {
     list = await savedKeys();
   } catch (err) {
     console.warn("reading saved keys failed:", err?.name ?? "");
+    list = [];
   }
-  if (!list.some((saved) => saved.id === chosenId)) chosenId = list.length === 1 ? list[0].id : null;
+  if (!chosen()) chosenId = list.length === 1 ? list[0].id : null;
   const rows = list.map((saved) => {
     const row = document.createElement("li");
     const label = document.createElement("label");
@@ -46,25 +50,68 @@ async function drawSavedKeys() {
   });
   $("saved-list").replaceChildren(...rows);
   $("no-saved").hidden = rows.length > 0;
-  const chosen = list.find((saved) => saved.id === chosenId);
-  if (chosen) fillModels(chosen.provider);
-  chosenName = chosen?.name ?? "";
+  if (chosen()) showModels(chosen());
   $("start").disabled = chosenId === null;
 }
 
-// 고른 키의 제공사 모델로 목록을 채운다. 고른 모델이 그 목록에 있으면 그대로 둔다.
-function fillModels(provider) {
-  const before = $("model").value;
-  $("model").replaceChildren(...MODELS[provider].map((model) => new Option(model, model)));
-  if (MODELS[provider].includes(before)) $("model").value = before;
+// 고른 키에 맞는 모델 칸을 보인다. 다른 키로 바뀌면 넣던 모델 이름은 비운다.
+function showModels(saved) {
+  const listed = styleOf(saved.provider) === "anthropic";
+  $("model-pick").hidden = !listed;
+  $("model-type").hidden = listed;
+  if (listed) {
+    const before = $("model").value;
+    $("model").replaceChildren(...MODELS[saved.provider].map((model) => new Option(model, model)));
+    if (MODELS[saved.provider].includes(before)) $("model").value = before;
+  } else if (modelsFor !== saved.id) {
+    $("model-name").value = "";
+    $("model-list").replaceChildren();
+  }
+  const fresh = modelsFor !== saved.id;
+  modelsFor = saved.id;
+  // 내 컴퓨터의 AI는 켜 둔 모델을 바로 불러온다.
+  if (fresh && saved.provider === "local") loadModels();
+}
+
+function chosenModel() {
+  return $("model-pick").hidden ? $("model-name").value.trim() : $("model").value;
 }
 
 function choose(saved) {
   chosenId = saved.id;
-  chosenName = saved.name;
-  fillModels(saved.provider);
+  showModels(saved);
   $("start").disabled = false;
   $("key-problem").textContent = "";
+}
+
+// 고른 키로 그 AI의 모델 목록을 불러와 모델 칸의 후보로 둔다.
+async function loadModels() {
+  const saved = chosen();
+  if (!saved) return;
+  $("key-problem").textContent = "";
+  $("load-models").disabled = true;
+  try {
+    const opened = await openKey(saved.id);
+    const models = await listModels({ ...opened, provider: saved.provider });
+    if (modelsFor !== saved.id) return;
+    $("model-list").replaceChildren(...models.map((model) => new Option(model, model)));
+    if (!$("model-name").value && models.length > 0) $("model-name").value = models[0];
+    if (models.length === 0) $("key-problem").textContent = "불러온 모델이 없어요. 모델 이름을 직접 넣어 주세요.";
+  } catch (err) {
+    console.warn("loading the model list failed:", err?.status ?? "", err?.name ?? "");
+    $("key-problem").textContent = `모델 목록을 불러오지 못했어요. ${describeError(err, saved)}`;
+  } finally {
+    $("load-models").disabled = false;
+  }
+}
+
+// 새 키 칸을 고른 제공사에 맞춘다. 내 컴퓨터는 키 대신 포트를 받는다.
+function showProvider() {
+  const local = $("provider").value === "local";
+  $("key-part").hidden = local;
+  $("port-part").hidden = !local;
+  $("lock-note").hidden = local;
+  $("key-name").placeholder = local ? "비우면 내 컴퓨터 1처럼 붙어요" : "비우면 Anthropic 키 1처럼 붙어요";
 }
 
 // 새 키 칸을 열고 닫는다. 닫으면 넣던 글은 지운다.
@@ -72,23 +119,42 @@ function showNewKey(open) {
   $("new-key").hidden = !open;
   $("add-key").hidden = open;
   $("key").value = "";
+  $("port").value = "";
   $("key-name").value = "";
   $("key-problem").textContent = "";
-  if (open) $("key").focus();
+  if (open) {
+    showProvider();
+    ($("provider").value === "local" ? $("port") : $("key")).focus();
+  }
 }
 
-// 새 키를 잠가 저장하고, 그 키를 고른다.
+// 넣은 포트. 1~65535의 수가 아니면 null이다.
+function portGiven() {
+  const text = $("port").value.trim();
+  const port = Number(text);
+  return /^[0-9]{1,5}$/.test(text) && port >= 1 && port <= 65535 ? port : null;
+}
+
+// 새 키(또는 내 컴퓨터의 AI)를 저장하고, 그것을 고른다.
 async function saveNewKey() {
+  const provider = $("provider").value;
+  const local = provider === "local";
   const key = $("key").value.trim();
-  if (!key) {
+  const port = portGiven();
+  if (local && port === null) {
+    $("key-problem").textContent = "포트를 1~65535의 수로 넣어 주세요.";
+    return;
+  }
+  if (!local && !key) {
     $("key-problem").textContent = "API 키를 넣어 주세요.";
     return;
   }
   try {
-    chosenId = await saveKey($("key-name").value, $("provider").value, key);
+    const name = $("key-name").value;
+    chosenId = local ? await saveLocal(name, port) : await saveKey(name, provider, key);
   } catch (err) {
     console.warn("saving the key failed:", err?.name ?? "");
-    $("key-problem").textContent = "이 브라우저에서는 키를 저장하지 못했어요. 시크릿 창이 아닌지 봐 주세요.";
+    $("key-problem").textContent = "이 브라우저에서는 저장하지 못했어요. 시크릿 창이 아닌지 봐 주세요.";
     return;
   }
   showNewKey(false);
@@ -106,19 +172,6 @@ async function pasteKey() {
   }
 }
 
-// 주소 직접 입력 페이지의 AI 주소. https만 받고, 내 컴퓨터만 http도 받는다. 틀리면 null이다.
-function addressGiven() {
-  let url;
-  try {
-    url = new URL($("ai-address").value.trim());
-  } catch {
-    return null;
-  }
-  const mine = ["localhost", "127.0.0.1"].includes(url.hostname);
-  if (url.protocol !== "https:" && !(url.protocol === "http:" && mine)) return null;
-  return url.href.replace(/\/$/, "");
-}
-
 // 들어가기: 고른 키를 풀어서 게임에 넘긴다. 이 뒤로는 AI 바꾸기로만 바꾼다.
 async function start(event) {
   event.preventDefault();
@@ -127,26 +180,23 @@ async function start(event) {
     await saveNewKey();
     return;
   }
-  if (chosenId === null) return;
-  let address;
-  if (custom) {
-    address = addressGiven();
-    if (address === null) {
-      $("key-problem").textContent = "https 주소를 넣어 주세요. 내 컴퓨터(localhost)만 http도 돼요.";
-      return;
-    }
-    if (!window.confirm(`이 주소로 키가 갑니다.\n${address}\n보낼까요?`)) return;
+  const saved = chosen();
+  if (!saved) return;
+  const model = chosenModel();
+  if (!model) {
+    $("key-problem").textContent = "모델 이름을 넣거나 불러와 주세요.";
+    return;
   }
   let opened;
   try {
-    opened = await openKey(chosenId);
+    opened = await openKey(saved.id);
   } catch (err) {
     console.warn("opening a saved key failed:", err?.name ?? "");
     $("key-problem").textContent = "저장한 키를 풀지 못했어요. 설정에서 지우고 다시 넣어 주세요.";
     return;
   }
   $("login").close();
-  onEnter({ key: opened.key, provider: opened.provider, model: $("model").value, address, name: chosenName });
+  onEnter({ key: opened.key, provider: saved.provider, port: opened.port, model, name: saved.name });
 }
 
 // 기본 키를 미리 고른다. 기본이 없거나 읽지 못하면 그대로 둔다.
@@ -157,19 +207,30 @@ async function chooseDefault() {
   } catch (err) {
     console.warn("reading the default key failed:", err?.name ?? "");
   }
-  if (!choice || !MODELS[choice.provider]?.includes(choice.model)) return;
+  if (!choice || !modelAllowed(choice)) return;
   chosenId = choice.id;
-  fillModels(choice.provider);
-  $("model").value = choice.model;
+  modelsFor = choice.id;
+  if (styleOf(choice.provider) === "anthropic") {
+    $("model").replaceChildren(...MODELS[choice.provider].map((model) => new Option(model, model)));
+    $("model").value = choice.model;
+  } else {
+    $("model-name").value = choice.model;
+  }
 }
 
-// 기본 키를 풀어서 돌려준다. 기본이 없거나, 그 모델을 고를 수 없거나, 풀지 못하면 null이다.
+// 그 제공사에서 쓸 수 있는 모델 이름인가. Anthropic은 목록에 있어야 한다.
+function modelAllowed(choice) {
+  if (!(choice.provider in PROVIDER_NAMES) || !choice.model) return false;
+  return styleOf(choice.provider) !== "anthropic" || MODELS[choice.provider].includes(choice.model);
+}
+
+// 기본 키를 풀어서 돌려준다. 기본이 없거나, 그 모델을 쓸 수 없거나, 풀지 못하면 null이다.
 export async function defaultPick() {
   try {
     const choice = await defaultChoice();
-    if (!choice || !MODELS[choice.provider]?.includes(choice.model)) return null;
+    if (!choice || !modelAllowed(choice)) return null;
     const opened = await openKey(choice.id);
-    return { key: opened.key, provider: opened.provider, model: choice.model, name: choice.name };
+    return { key: opened.key, provider: choice.provider, port: opened.port, model: choice.model, name: choice.name };
   } catch (err) {
     console.warn("opening the default key failed:", err?.name ?? "");
     return null;
@@ -188,18 +249,17 @@ export async function openKeyDialog(enter, skip, skipLabel) {
 }
 
 // 창의 버튼을 단다. 창은 openKeyDialog가 연다.
-export function setupKeyDialog(isCustom) {
-  custom = isCustom;
+export function setupKeyDialog() {
   $("provider").replaceChildren(
-    ...Object.keys(MODELS).map((provider) => new Option(PROVIDER_NAMES[provider] ?? provider, provider)),
+    ...Object.entries(PROVIDER_NAMES).map(([provider, name]) => new Option(name, provider)),
   );
-  fillModels($("provider").value);
-  $("address-part").hidden = !custom;
-  if (custom) $("key-goes").textContent = "키는 넣은 AI 주소로만 보내요. 우리 서버로는 가지 않아요.";
+  for (const place of document.querySelectorAll(".site-origin")) place.textContent = location.origin;
+  $("provider").onchange = showProvider;
   $("add-key").onclick = () => showNewKey(true);
   $("cancel-key").onclick = () => showNewKey(false);
   $("save-key").onclick = saveNewKey;
   $("paste-key").onclick = pasteKey;
+  $("load-models").onclick = loadModels;
   $("no-key").onclick = () => {
     showNewKey(false);
     $("login").close();

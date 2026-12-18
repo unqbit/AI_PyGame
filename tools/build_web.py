@@ -7,8 +7,7 @@
 
     python tools/build_web.py
 
-페이지는 다섯이다. 엔진(Python)을 싣는 것은 게임 페이지(play.html)와 주소 직접 입력
-페이지(custom.html) 둘뿐이고, 둘은 body의 data-page와 CSP만 다르다.
+페이지는 넷이다. 엔진(Python)을 싣는 것은 게임 페이지(play.html) 하나다.
 """
 
 import base64
@@ -35,12 +34,10 @@ PYGBAG_CDN = CDN_DIR + "0.9.3/"
 # 페이지마다 묶을 시작 파일. 첫 페이지는 스크립트가 없다.
 ENTRIES = ["play.js", "stages.js", "settings.js"]
 
-# AI 제공사에게 요청을 보낼 주소. CSP에 넣고 페이지도 같은 목록으로 보내므로, 새 제공사의
-# 주소는 web/ai-hosts.json에만 더한다.
-AI_HOSTS = list(json.loads((WEB / "ai-hosts.json").read_text()).values())
-
-# 주소 직접 입력 페이지는 플레이어가 적은 주소로 보내야 하므로 넓게 연다.
-CUSTOM_CONNECT = "'self' https: http://localhost:* http://127.0.0.1:*"
+# AI 제공사의 명단. 게임 페이지는 여기 적힌 곳(connect)에만 연결할 수 있다. 페이지도 같은
+# 파일로 보내므로, 새 제공사는 web/ai-hosts.json에만 더한다.
+PROVIDERS = json.loads((WEB / "ai-hosts.json").read_text(encoding="utf-8"))
+AI_HOSTS = [host for provider in PROVIDERS.values() for host in provider["connect"]]
 
 
 def script_hashes(html: str) -> list[str]:
@@ -147,10 +144,6 @@ def write_pages(build: Path) -> None:
     game = with_screen((build / "index.html").read_text())
     play_connect = "'self' " + " ".join(AI_HOSTS)
     (DIST / "play.html").write_text(with_policy(game, engine_policy(game, play_connect)))
-    custom = game.replace('<body data-page="play">', '<body data-page="custom">')
-    if custom == game:
-        raise ValueError("game page has no data-page")
-    (DIST / "custom.html").write_text(with_policy(custom, engine_policy(custom, CUSTOM_CONNECT)))
 
     policies = {
         "index.html": plain_policy("'none'", "'none'"),

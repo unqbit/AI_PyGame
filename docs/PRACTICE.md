@@ -11,7 +11,8 @@
 | `game/aipygame/memory_maps.py` | 맵 파일을 모두 읽고(`load_maps`, 빌드와 테스트가 쓴다) `FEATURES`를 만든다. 단계 번호는 차례대로 00부터 붙인다. 주소와 값이 범위를 벗어나면 맵을 거절한다. `page_maps`는 페이지에 내줄 맵 파일들을 만들고(`설명`과 `solution`을 빼고 `stage`와 `features`를 더한다), 게임 페이지에서는 `map_from_page`가 페이지가 보낸 맵 하나를 다시 검사해 읽는다([D107](ARCHITECTURE.md#결정-기록)). `설명`과 `solution`은 AI와 화면에 가지 않는다 |
 | `game/aipygame/memory_rules.py` | 규칙. 로직 줄 읽기, 실행, 판정, 메시지 제한 |
 | `game/aipygame/memory_ai.py` | AI 함수(`set_logic`), 시스템 프롬프트, 설명서, 결과 보고 |
-| `game/aipygame/ai_chat.py` | AI와의 대화(`AIChat`). AI 답 길이 상한 `REPLY_TOKENS` |
+| `game/aipygame/ai_chat.py` | Anthropic 방식의 AI 대화(`AIChat`, Messages API). AI 답 길이 상한 `REPLY_TOKENS`, Anthropic 모델 목록 `MODELS` |
+| `game/aipygame/openai_chat.py` | OpenAI 호환 방식의 AI 대화(`OpenAIChat`, Chat Completions). `AIChat`과 같은 함수, 같은 도구(`set_logic`을 `function` 모양으로), 같은 상한을 쓴다. 도구 인자는 JSON 글이라 읽지 못하면 `Error:`로 AI에게 돌려준다 |
 | `game/stage.py` | 단계 하나. 페이지의 명령을 그 맵에 적용하고, 실행을 한 스텝씩 재생한다(`Stage`) |
 | `game/chat.py` | 단계 하나의 AI 대화(`Chat`). 설명서, `/help`, 메시지 제한, 결과 보고, AI 바꾸기, 실패한 요청 다시 보내기를 대화창과 AI 사이에서 다룬다 |
 | `game/main.py` | 화면(불러오기, 플레이, 끝)을 돌리고, 나가기 명령에 `Stage`와 `Chat`을 멈춘다 |

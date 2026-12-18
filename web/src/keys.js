@@ -6,10 +6,16 @@
 // 보이지 않는다.
 //
 // "기본"으로 고른 키는 그 키의 id와 모델 이름만 localStorage에 둔다. 키 값은 두지 않는다.
+// 내 컴퓨터의 AI는 키가 없다. 이름표, 제공사, 포트만 같은 목록에 둔다.
+
+import PROVIDERS from "../ai-hosts.json";
 
 const KEY_DB = "aipygame-keys";
 const DEFAULT_ITEM = "aipygame-default";
-export const PROVIDER_NAMES = { anthropic: "Anthropic" };
+// 제공사의 화면 이름. 명단(ai-hosts.json)에서 가져온다.
+export const PROVIDER_NAMES = Object.fromEntries(
+  Object.entries(PROVIDERS).map(([provider, about]) => [provider, about.name]),
+);
 
 // IndexedDB 요청 하나가 끝나기를 기다린다.
 function finished(request) {
@@ -51,14 +57,15 @@ async function lockKey() {
   return made;
 }
 
-// 이름표가 비었으면 "Anthropic 키 1"처럼 아직 없는 이름을 붙인다.
+// 이름표가 비었으면 "Anthropic 키 1"이나 "내 컴퓨터 1"처럼 아직 없는 이름을 붙인다.
 async function nameFor(name, provider) {
   const wanted = name.trim().slice(0, 40);
   if (wanted) return wanted;
+  const stem = provider === "local" ? PROVIDER_NAMES[provider] : `${PROVIDER_NAMES[provider]} 키`;
   const names = (await savedKeys()).map((saved) => saved.name);
   let number = 1;
-  while (names.includes(`${PROVIDER_NAMES[provider]} 키 ${number}`)) number += 1;
-  return `${PROVIDER_NAMES[provider]} 키 ${number}`;
+  while (names.includes(`${stem} ${number}`)) number += 1;
+  return `${stem} ${number}`;
 }
 
 // 키를 잠가 저장하고 새 키의 id를 돌려준다.
@@ -70,18 +77,25 @@ export async function saveKey(name, provider, key) {
   return inStore("keys", "readwrite", (store) => store.add(record));
 }
 
-// 저장한 키의 이름표와 제공사만 돌려준다. 잠근 키는 꺼내지 않는다.
+// 내 컴퓨터의 AI를 이름표로 기억한다. 키가 없으므로 잠그지 않는다. 새 줄의 id를 돌려준다.
+export async function saveLocal(name, port) {
+  const record = { name: await nameFor(name, "local"), provider: "local", port };
+  return inStore("keys", "readwrite", (store) => store.add(record));
+}
+
+// 저장한 키의 이름표, 제공사, (내 컴퓨터면) 포트만 돌려준다. 잠근 키는 꺼내지 않는다.
 export async function savedKeys() {
   // 저장소가 없으면 열지 않는다. 열기만 해도 빈 저장소가 생긴다.
   const stores = await indexedDB.databases();
   if (!stores.some((store) => store.name === KEY_DB)) return [];
   const all = await inStore("keys", "readonly", (store) => store.getAll());
-  return all.map(({ id, name, provider }) => ({ id, name, provider }));
+  return all.map(({ id, name, provider, port }) => ({ id, name, provider, port }));
 }
 
-// 저장한 키 하나를 풀어서 돌려준다.
+// 저장한 키 하나를 풀어서 돌려준다. 내 컴퓨터의 AI는 키 없이 포트를 돌려준다.
 export async function openKey(id) {
   const record = await inStore("keys", "readonly", (store) => store.get(id));
+  if (record.provider === "local") return { key: "", provider: "local", port: record.port };
   const lock = await lockKey();
   const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: record.iv }, lock, record.data);
   return { key: new TextDecoder().decode(plain), provider: record.provider };

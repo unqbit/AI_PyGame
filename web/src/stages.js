@@ -58,7 +58,6 @@ function markStages() {
 function draw() {
   drawScreen(stagesState());
   markStages();
-  $("to-custom").disabled = !stages[chosen].open;
 }
 
 // 커서를 단계로 옮긴다. 판의 끝을 넘어가지 않는다.
@@ -67,10 +66,10 @@ function choose(index) {
   draw();
 }
 
-// 고른 단계의 페이지로 간다. page는 play(게임) 또는 custom(주소 직접 입력)이다.
-function enter(page) {
+// 고른 단계의 게임 페이지로 간다.
+function enter() {
   if (!stages[chosen].open) return;
-  location.href = `${page}.html?stage=${stages[chosen].number}`;
+  location.href = `play.html?stage=${stages[chosen].number}`;
 }
 
 async function load() {
@@ -89,11 +88,10 @@ async function load() {
 
 setupScreen({
   runLabel: "들어가기",
-  run: () => enter("play"),
+  run: enter,
   stop: () => {},
   seek: choose,
   line: choose,
   cell: choose,
 });
-$("to-custom").onclick = () => enter("custom");
 load();

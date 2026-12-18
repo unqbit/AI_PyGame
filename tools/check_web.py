@@ -1,11 +1,12 @@
 """웹 빌드를 headless Chromium에서 가짜 AI와 함께 끝까지 검사한다.
 
-api.anthropic.com으로 가는 요청은 이 스크립트가 대신 답하므로 진짜 키가 없어도 된다.
+AI 제공사(Anthropic, OpenAI, 내 컴퓨터)로 가는 요청은 이 스크립트가 대신 답하므로 진짜 키도,
+내 컴퓨터의 AI도 없어도 된다.
 검사하는 것은 다음과 같다.
 
-- 페이지 다섯: 첫 페이지, 설정, 맵 선택, 게임, 주소 직접 입력. 엔진(Python)은 게임과
-  주소 직접 입력 페이지만 싣고, 맵 선택은 단계 목록만, 게임은 고른 맵 하나만 받는다.
-  페이지마다 CSP가 다르다.
+- 페이지 넷: 첫 페이지, 설정, 맵 선택, 게임. 엔진(Python)은 게임 페이지만 싣고,
+  맵 선택은 단계 목록만, 게임은 고른 맵 하나만 받는다. 페이지마다 CSP가 다르고,
+  게임 페이지는 명단(ai-hosts.json)의 주소에만 연결한다.
 - 페이지는 자기 사이트에서만 불러오고 UTF-8을 맨 앞에 밝힌다. 한국어와 이모지는
   Python을 오가도 그대로다.
 - 맵 선택: 커서, 목록, 잠긴 단계, 따라가기, 들어가기, 돌아오면 그 단계에 커서.
@@ -22,7 +23,10 @@ api.anthropic.com으로 가는 요청은 이 스크립트가 대신 답하므로
 - 기억한 키: IndexedDB에 암호화해 저장하고, 열쇠는 꺼낼 수 없다. 이름표로 고르고,
   고른 키와 모델은 그 단계에서 바뀌지 않는다. 설정에서 하나씩 또는 전부 지우고,
   마지막 키가 지워지면 열쇠도 지운다. 키는 끝자리도 보이지 않는다.
-- 주소 직접 입력: 넓은 CSP, 주소 검사, 보내기 전에 묻기, 넣은 주소로만 요청.
+- OpenAI 호환 방식: OpenAI 키로 모델 목록을 불러오고, Chat Completions로 보내 도구 호출로
+  로직을 적는다.
+- 내 컴퓨터의 AI: 키 없이 포트로 저장하고, 모델을 불러오고, 기본으로 정할 수 있다.
+  게임을 싣고 난 뒤에는 우리 서버에 아무것도 묻지 않고 단계를 깬다.
 - 숨은 요청: 단계를 나가면 AI에 더 보내지 않는다.
 
     python tools/check_web.py http://127.0.0.1:8090/ [screenshot.png]
@@ -45,9 +49,13 @@ NAME = "Explain It to Me"
 GREEN = "rgb(31, 143, 90)"
 FAKE_KEY = "sk-ant-fake-key-for-checking-0000"
 OTHER_KEY = "sk-ant-other-fake-key-for-checking-1111"
-AI_HOSTS = json.loads((Path(__file__).parent.parent / "web" / "ai-hosts.json").read_text())
-API = AI_HOSTS["anthropic"] + "/"
-CUSTOM_HOST = "https://ai.example.test"
+PROVIDERS = json.loads((Path(__file__).parent.parent / "web" / "ai-hosts.json").read_text())
+API = PROVIDERS["anthropic"]["url"] + "/"
+OPENAI = PROVIDERS["openai"]["url"]
+LOCAL_PORT = 11434
+LOCAL = PROVIDERS["local"]["url"].replace("{port}", str(LOCAL_PORT))
+# 게임 페이지가 연결해도 되는 곳: 자기 사이트와 명단의 주소들.
+PLAY_CONNECT = ["'self'", *[host for p in PROVIDERS.values() for host in p["connect"]]]
 ADVICE = (
     "이 게임 전용 키(워크스페이스)를 만들고 월 사용 한도를 걸어 주세요. "
     "키는 이 브라우저에 잠가 두고, 쓸 때만 풀어요."
@@ -430,8 +438,8 @@ async def check_chosen(
     line = await page.get_attribute(f"#logic li:nth-child({index + 1})", "class")
     if line != "current":
         failures.append(f"line {index + 1} of the list is not the chosen one ({where}): {line}")
-    if await page.is_enabled("#run") != can_play or await page.is_enabled("#to-custom") != can_play:
-        failures.append(f"play and custom buttons enabled should be {can_play} ({where})")
+    if await page.is_enabled("#run") != can_play:
+        failures.append(f"play button enabled should be {can_play} ({where})")
 
 
 async def check_stages(page, failures: list[str], where: str) -> None:
@@ -442,9 +450,11 @@ async def check_stages(page, failures: list[str], where: str) -> None:
     size, place = await page.get_attribute("#memory", "width"), await board_place(page)
     if not await page.is_visible("#brand") or await page.locator("#back-select").count():
         failures.append(f"stage list top bar is not the game's name ({where})")
-    for part in ["#memory", "#player", "#run", "#full", "#logic-card", "#to-custom"]:
+    for part in ["#memory", "#player", "#run", "#full", "#logic-card"]:
         if not await page.is_visible(part):
             failures.append(f"{part} not on the stage list ({where})")
+    if await page.locator("#to-custom").count():
+        failures.append(f"the stage list still offers 주소 직접 입력 ({where})")
     if await page.locator("#chat, #login, canvas").count():
         failures.append(f"chat, key dialog or canvas on the stage list ({where})")
     # 칸마다 00부터 번호가 나온다. 플레이할 수 있는 단계만 회색이 아니다. 깬 표시는 없다.
@@ -534,11 +544,14 @@ async def enter_game(page, failures: list[str], where: str, stage: str = "00") -
         failures.append(f"the game's name is shown in a stage ({where})")
 
 
-async def add_key(page, name: str, key: str = FAKE_KEY) -> None:
-    """키 고르기 창에서 새 키를 넣어 저장한다. 저장한 키가 골라진다."""
+async def add_key(page, name: str, key: str = FAKE_KEY, provider: str = "anthropic") -> None:
+    """키 고르기 창에서 새 키를 넣어 저장한다. 저장한 키가 골라진다.
+
+    provider가 local이면 key 대신 포트를 넣는다."""
     rows = await page.locator("#saved-list li").count()
     await page.click("#add-key")
-    await page.fill("#key", key)
+    await page.select_option("#provider", provider)
+    await page.fill("#port" if provider == "local" else "#key", key)
     await page.fill("#key-name", name)
     await page.click("#save-key")
     await page.wait_for_selector("#new-key", state="hidden", timeout=10_000)
@@ -736,7 +749,7 @@ async def check_key(browser, base: str, failures: list[str]) -> None:
     )
     if FAKE_KEY in kept or FAKE_KEY[-6:] in kept:
         failures.append("key found in the address, the storage, the cookies or the page")
-    await check_connections(page, failures, ["'self'", *AI_HOSTS.values()])
+    await check_connections(page, failures, PLAY_CONNECT)
     # 새로 고치면 키는 풀린 채로 남지 않는다. 기억한 키를 다시 고른다.
     await page.reload()
     await page.wait_for_selector("#login[open]")
@@ -1390,12 +1403,15 @@ async def check_default_and_change(browser, base: str, failures: list[str]) -> N
     if used[sent:] != [(OTHER_KEY, "claude-haiku-5-5")]:
         failures.append(f"after AI 바꾸기 the new key and model were not used: {used[sent:]}")
 
-    # 주소 직접 입력은 주소를 받아야 해서 창을 열고, 기본 키와 모델을 미리 골라 둔다.
-    await page.goto(base + "custom.html?stage=00")
+    # 새로 연 게임의 AI 바꾸기 창은 기본 키와 모델을 미리 골라 둔다.
+    await page.goto(base + "play.html?stage=00")
+    await page.wait_for_selector(".msg.hint", state="attached", timeout=60_000)
+    await page.click("#change-ai")
+    await page.click("#change-yes")
     await page.wait_for_selector("#login[open]")
     await page.wait_for_selector("#saved-list li:first-child input:checked")
     if await page.input_value("#model") != "claude-sonnet-5-5":
-        failures.append("the custom page did not choose the default model")
+        failures.append("the key dialog did not choose the default model")
 
     # 기본 풀기, 그리고 기본 키를 지우면 기본도 풀린다.
     await page.goto(base + "settings.html")
@@ -1415,69 +1431,167 @@ async def check_default_and_change(browser, base: str, failures: list[str]) -> N
     await context.close()
 
 
-async def check_custom(browser, base: str, failures: list[str]) -> None:
-    """주소 직접 입력: 맵 선택에서 들어가고, 넓은 CSP로 플레이어가 넣은 주소로만 보낸다."""
+def chat_reply(message: dict, finish: str) -> dict:
+    """OpenAI 호환 방식(Chat Completions)의 응답 하나."""
+    return {
+        "id": "chatcmpl-x",
+        "object": "chat.completion",
+        "choices": [
+            {"index": 0, "message": {"role": "assistant", **message}, "finish_reason": finish}
+        ],
+    }
+
+
+def logic_call(lines: list[str]) -> dict:
+    arguments = json.dumps({"lines": lines}, ensure_ascii=False)
+    function = {"name": "set_logic", "arguments": arguments}
+    return {"id": "call_1", "type": "function", "function": function}
+
+
+def fake_chat(sent: list, models: list[str]):
+    """OpenAI 호환 AI를 흉내 낸다. 처음에는 맞는 로직을 적고, 도구 결과를 받으면 말로 답한다.
+    받은 요청은 (주소, Authorization, 본문)으로 sent에 쌓는다."""
+
+    async def answer(route):
+        request = route.request
+        headers = {
+            "access-control-allow-origin": request.headers.get("origin", "*"),
+            "access-control-allow-headers": "authorization, content-type",
+            "access-control-allow-methods": "GET, POST, OPTIONS",
+        }
+        if request.method == "OPTIONS":
+            await route.fulfill(status=204, headers=headers)
+            return
+        auth = (await request.all_headers()).get("authorization")
+        if request.url.endswith("/models"):
+            sent.append((request.url, auth, None))
+            data = [{"id": model, "object": "model"} for model in models]
+            await route.fulfill(json={"object": "list", "data": data}, headers=headers)
+            return
+        body = json.loads(request.post_data or "{}")
+        sent.append((request.url, auth, body))
+        if body["messages"][-1]["role"] == "tool":
+            reply = chat_reply({"content": "적었어요."}, "stop")
+        else:
+            reply = chat_reply({"content": None, "tool_calls": [logic_call(RIGHT)]}, "tool_calls")
+        await route.fulfill(json=reply, headers=headers)
+
+    return answer
+
+
+async def check_openai(browser, base: str, failures: list[str]) -> None:
+    """OpenAI: 키로 모델 목록을 불러오고, Chat Completions로 보내 도구 호출로 로직을 적는다."""
     context = await browser.new_context(viewport={"width": 1280, "height": 800})
     page = await context.new_page()
-    page.on("pageerror", lambda e: failures.append(f"page error (custom): {e}"))
+    page.on("pageerror", lambda e: failures.append(f"page error (openai): {e}"))
     sent = []
-
-    async def custom_ai(route):
-        if route.request.method == "OPTIONS":
-            await route.fulfill(status=204, headers=CORS)
-            return
-        headers = await route.request.all_headers()
-        sent.append((route.request.url, headers.get("authorization")))
-        body = json.loads(route.request.post_data or "{}")
-        await route.fulfill(json=fake_reply(body, done("네.")), headers=CORS)
-
-    official = []
-    page.on("request", lambda r: official.append(r.url) if r.url.startswith(API) else None)
-    await page.route(CUSTOM_HOST + "/**", custom_ai)
-    await page.goto(base + "stages.html?stage=04")
-    await page.wait_for_selector("#memory #cursor")
-    if await page.is_enabled("#to-custom"):
-        failures.append("주소 직접 입력 enabled on a locked stage")
-    await page.click("#memory g.cell >> nth=0")
-    await page.click("#to-custom")
-    await page.wait_for_url(lambda u: "/custom.html?stage=00" in u, timeout=10_000)
+    await page.route(OPENAI + "/**", fake_chat(sent, ["gpt-b", "gpt-a"]))
+    await page.goto(base + "play.html?stage=00")
     await page.wait_for_selector("#login[open]")
-    await check_connections(
-        page, failures, ["'self'", "https:", "http://localhost:*", "http://127.0.0.1:*"]
-    )
-    if not await page.is_visible("#ai-address") or "AI 주소로만" not in await page.inner_text(
-        "#key-goes"
-    ):
-        failures.append("custom page does not ask for the AI address")
-    await add_key(page, "내 주소")
-    for wrong in ["", "http://example.com", "ftp://example.com"]:
-        await page.fill("#ai-address", wrong)
-        await page.click("#start")
-        if not await page.locator("#key-problem:has-text('https 주소')").count():
-            failures.append(f"a wrong address was taken: {wrong!r}")
-    await page.fill("#ai-address", CUSTOM_HOST + "/")
-    asked = []
-
-    async def ask(dialog):
-        asked.append(dialog.message)
-        await (dialog.dismiss() if len(asked) == 1 else dialog.accept())
-
-    page.on("dialog", ask)
+    await add_key(page, "오픈", FAKE_KEY, "openai")
+    if await saved_names(page) != ["오픈/OpenAI"]:
+        failures.append(f"the OpenAI key is not listed: {await saved_names(page)}")
+    if await page.is_visible("#model-pick") or not await page.is_visible("#model-name"):
+        failures.append("an OpenAI key does not ask for a model name")
     await page.click("#start")
-    await page.wait_for_timeout(300)
-    if not await page.is_visible("#login"):
-        failures.append("saying no to the address did not stay in the key dialog")
+    if not await page.locator("#key-problem:has-text('모델 이름')").count():
+        failures.append("went in with no model name")
+    await page.click("#load-models")
+    await page.wait_for_function("() => document.querySelector('#model-name').value")
+    if await page.input_value("#model-name") != "gpt-a":
+        failures.append(f"the model list was not loaded: {await page.input_value('#model-name')!r}")
     await go_in(page)
-    if len(asked) != 2 or CUSTOM_HOST not in asked[0]:
-        failures.append(f"the address was not asked before sending: {asked}")
+    if await page.inner_text("#ai-name") != "오픈 · gpt-a":
+        failures.append(f"the AI in use is not shown: {await page.inner_text('#ai-name')!r}")
     await say(page, PLAYER_TEXT)
-    await page.wait_for_selector(".msg.ai:has-text('네.')", timeout=10_000)
-    if [url for url, _ in sent] != [CUSTOM_HOST + "/v1/messages"] or sent[0][
-        1
-    ] != f"Bearer {FAKE_KEY}":
-        failures.append(f"the request did not go to the given address: {sent}")
-    if official:
-        failures.append("the custom page sent a request to the usual provider")
+    await page.wait_for_selector(".msg.ai:has-text('적었어요.')", timeout=20_000)
+    if await logic_shown(page) != [f"{n}{text}스텝 {n}" for n, text in enumerate(RIGHT, 1)]:
+        failures.append(f"the tool call did not set the logic: {await logic_shown(page)}")
+    urls = [url for url, _, _ in sent]
+    chat = OPENAI + "/chat/completions"
+    if urls != [OPENAI + "/models", chat, chat]:
+        failures.append(f"OpenAI requests went wrong: {urls}")
+    elif any(auth != f"Bearer {FAKE_KEY}" for _, auth, _ in sent):
+        failures.append("the OpenAI key was not sent as Authorization")
+    else:
+        first, second = sent[1][2], sent[2][2]
+        if first["model"] != "gpt-a" or first.get("max_completion_tokens") != 1024:
+            failures.append(f"the OpenAI request is wrong: {first.get('model')}")
+        if first["messages"][0]["role"] != "system" or first["tools"][0]["type"] != "function":
+            failures.append("the OpenAI request has no system message or tools")
+        result = second["messages"][-1]
+        if result["tool_call_id"] != "call_1" or not result["content"].startswith("로직을 4줄로"):
+            failures.append(f"the tool result was not sent back: {result}")
+    await context.close()
+
+
+async def check_local(browser, base: str, failures: list[str]) -> None:
+    """내 컴퓨터의 AI: 키 없이 포트로 저장하고, 모델을 불러오고, 기본으로 정한다.
+    게임을 싣고 난 뒤로는 우리 서버에 묻지 않고 단계를 깬다."""
+    context = await browser.new_context(viewport={"width": 1280, "height": 800})
+    page = await context.new_page()
+    page.on("pageerror", lambda e: failures.append(f"page error (local): {e}"))
+    sent = []
+    await page.route(LOCAL + "/**", fake_chat(sent, ["llama3.1"]))
+    await page.goto(base + "play.html?stage=00")
+    await page.wait_for_selector("#login[open]")
+    await page.click("#add-key")
+    await page.select_option("#provider", "local")
+    if await page.is_visible("#key") or not await page.is_visible("#port"):
+        failures.append("내 컴퓨터 asks for a key instead of a port")
+    advice = await page.inner_text("#local-advice")
+    origin = "{0.scheme}://{0.netloc}".format(urlsplit(base))
+    if f"OLLAMA_ORIGINS={origin}" not in advice or "*" not in advice:
+        failures.append(f"the local advice does not name this site: {advice!r}")
+    await page.fill("#port", "70000")
+    await page.click("#save-key")
+    if not await page.locator("#key-problem:has-text('포트')").count():
+        failures.append("a wrong port was taken")
+    await page.click("#cancel-key")
+    await add_key(page, "", str(LOCAL_PORT), "local")
+    if await saved_names(page) != ["내 컴퓨터 1/내 컴퓨터"]:
+        failures.append(f"the local AI is not listed: {await saved_names(page)}")
+    await page.wait_for_function("() => document.querySelector('#model-name').value")
+    if await page.input_value("#model-name") != "llama3.1":
+        failures.append("the local models were not loaded")
+
+    # 설정에서 기본으로 정하면 모델 이름을 적는 칸이 나온다.
+    await page.goto(base + "settings.html")
+    await page.wait_for_selector("#saved-list li")
+    await page.check("input[aria-label='내 컴퓨터 1을 기본으로']")
+    await page.wait_for_selector("#default-model-name:visible")
+    await page.fill("#default-model-name", "llama3.1")
+    await page.dispatch_event("#default-model-name", "change")
+    kept = await page.evaluate("() => localStorage.getItem('aipygame-default')")
+    if kept != json.dumps({"id": 1, "model": "llama3.1"}, separators=(",", ":")):
+        failures.append(f"the local default was not kept: {kept}")
+
+    # 기본이 있으니 창 없이 시작한다. 실린 뒤로는 우리 서버로 가는 요청을 막고 센다.
+    await page.goto(base + "play.html?stage=00")
+    await page.wait_for_selector(".msg.hint", state="attached", timeout=60_000)
+    asked_server = []
+
+    async def offline(route):
+        asked_server.append(route.request.url)
+        await route.abort("internetdisconnected")
+
+    await page.route(origin + "/**", offline)
+    await page.route(API + "**", offline)
+    await page.route(OPENAI + "/**", offline)
+    before = len(sent)
+    await say(page, PLAYER_TEXT)
+    await page.wait_for_selector(".msg.ai:has-text('적었어요.')", timeout=20_000)
+    await page.click("#run")
+    await page.wait_for_selector("#verdict.passed", timeout=30_000)
+    if asked_server:
+        failures.append(f"after loading, the game asked a server: {asked_server}")
+    chats = [(url, auth, body) for url, auth, body in sent[before:] if body]
+    if [url for url, _, _ in chats] != [LOCAL + "/chat/completions"] * 2:
+        failures.append(f"local requests went wrong: {[url for url, _, _ in sent]}")
+    elif any(auth for _, auth, _ in chats) or chats[0][2]["model"] != "llama3.1":
+        failures.append("the local AI got a key or the wrong model")
+    elif "max_tokens" not in chats[0][2]:
+        failures.append("the local request has no max_tokens")
     await context.close()
 
 
@@ -1554,7 +1668,7 @@ async def main(base: str, shot: str | None) -> int:
             page.on("pageerror", lambda e: failures.append(f"page error: {e}"))
 
             def watch(request):
-                if not request.url.startswith((origin, *AI_HOSTS.values(), "blob:", "data:")):
+                if not request.url.startswith((origin, API, OPENAI, "blob:", "data:")):
                     foreign.append(request.url)
                 if path_of(request.url).startswith("maps/"):
                     maps.append(path_of(request.url))
@@ -1602,11 +1716,6 @@ async def main(base: str, shot: str | None) -> int:
                 failures.append("the key dialog did not come before the engine")
             if await page.inner_text("#stage-name") != "00 복사하기":
                 failures.append(f"stage name wrong: {await page.inner_text('#stage-name')!r}")
-            models = await page.eval_on_selector_all(
-                "#model option", "els => els.map(e => e.value)"
-            )
-            if "claude-opus-5-5" not in models:
-                failures.append(f"model list not filled: {models}")
             if await page.is_enabled("#start") or not await page.is_visible("#no-saved"):
                 failures.append("들어가기 enabled with no saved key")
             if await page.is_enabled("#message") and not await page.get_attribute(
@@ -1622,6 +1731,12 @@ async def main(base: str, shot: str | None) -> int:
                 "#start"
             ):
                 failures.append(f"the new key is not listed and chosen: {await saved_names(page)}")
+            # 모델 목록은 키를 고르면 그 제공사의 것으로 채워진다.
+            models = await page.eval_on_selector_all(
+                "#model option", "els => els.map(e => e.value)"
+            )
+            if "claude-opus-5-5" not in models:
+                failures.append(f"model list not filled: {models}")
             await go_in(page)
             if await page.input_value("#key"):
                 failures.append("key field was not cleared")
@@ -1817,7 +1932,8 @@ async def main(base: str, shot: str | None) -> int:
             await check_saved_keys(browser, base, failures)
             await check_default_and_change(browser, base, failures)
             await check_without_key(browser, base, failures)
-            await check_custom(browser, base, failures)
+            await check_openai(browser, base, failures)
+            await check_local(browser, base, failures)
             await check_leave(browser, base, failures)
             await check_phone(browser, base, failures)
             await browser.close()

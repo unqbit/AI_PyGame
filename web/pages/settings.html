@@ -24,12 +24,14 @@
     <main class="page">
         <section id="saved" class="card" aria-labelledby="saved-title">
             <h2 id="saved-title">이 기기에 기억한 키</h2>
-            <p class="note">화면에는 이름표와 제공사만 보여요. 키는 끝자리도 보이지 않아요.</p>
+            <p class="note">화면에는 이름표와 제공사만 보여요. 키는 끝자리도 보이지 않아요. 내 컴퓨터의 AI는 키 없이 포트만 기억해요.</p>
             <p id="no-saved">기억한 키가 없어요. 게임에 들어갈 때 키 고르기 창의 새 키 추가로 넣을 수 있어요.</p>
             <ul id="saved-list"></ul>
             <div id="default-part" hidden>
                 <p class="note">줄을 누르면 그 키가 기본이 돼요. 기본이 있으면 게임에 들어갈 때 키 고르기 창 없이 그 키와 모델로 바로 시작해요. 이 기기에는 어느 키가 기본인지와 모델 이름만 적어 두고, 키 값은 적지 않아요.</p>
                 <label id="default-model-row" hidden>기본 모델 <select id="default-model"></select></label>
+                <label id="default-name-row" hidden>기본 모델 이름 <input id="default-model-name" type="text" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="예: 그 AI에서 쓰는 모델 이름"></label>
+                <p id="default-name-note" class="note" hidden>이 제공사는 모델 이름을 직접 넣어요. 비워 두면 게임에 들어갈 때 키 고르기 창이 떠요.</p>
                 <button type="button" id="no-default" class="plain" hidden>기본 풀기</button>
             </div>
             <div class="actions">

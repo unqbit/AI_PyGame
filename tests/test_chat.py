@@ -160,3 +160,15 @@ def test_an_answer_from_before_the_change_is_not_read():
     page.responses.append({"ok": True, "message": STOP})
     chat.update()
     assert not chat.waiting and chat.session.messages == []
+
+
+def test_an_openai_style_provider_gets_a_chat_completions_request():
+    page = FakePage()
+    chat = chat_with(page)
+    page.chosen = {"provider": "local", "style": "openai", "model": "llama3.1"}
+    chat.update()
+    page.messages.append("00을 01에 써 줘")
+    chat.update()
+    body = page.sent[0]
+    assert body["model"] == "llama3.1" and body["messages"][0]["role"] == "system"
+    assert body["tools"][0]["type"] == "function"

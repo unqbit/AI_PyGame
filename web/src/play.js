@@ -1,4 +1,4 @@
-// 게임 페이지의 시작점이다. 주소 직접 입력 페이지(body의 data-page가 "custom")도 이것을 쓴다.
+// 게임 페이지의 시작점이다.
 //
 // 주소의 stage=03에서 고른 단계를 읽고, 그 맵 파일 하나만 받아 Python(WebAssembly에서
 // 돈다)에 넘긴다. 설정에서 정한 기본 키가 있으면 그 키와 모델로 바로 시작하고, 없으면
@@ -9,17 +9,16 @@
 // 보내지 않는다. 페이지를 떠나면 함께 사라진다.
 // 키와 모델은 "AI 바꾸기"로만 바뀐다. 바꾸면 Python이 단계를 처음부터 한다.
 
-import { askAI, describeError, errorKind } from "./ai.js";
+import { askAI, describeError, errorKind, styleOf } from "./ai.js";
 import { clearLog, giveBack, lockChat, openChat, playerMessages, setBusy, show, showTrouble } from "./chat.js";
 import { defaultPick, openKeyDialog, setupKeyDialog } from "./keydialog.js";
 import { drawScreen, leaveFull, setupScreen, startFollowing } from "./screen.js";
 import { $ } from "./util.js";
 
-const custom = document.body.dataset.page === "custom";
 const asked = new URLSearchParams(location.search).get("stage") ?? "";
 const stageNumber = /^[0-9A-F]{2}$/.test(asked) ? asked : null;
 
-let picked = null; // 고른 키, 제공사, 모델, 이름표, (주소 직접 입력이면) 주소. 고르기 전에는 null
+let picked = null; // 고른 키, 제공사, 모델, 이름표, (내 컴퓨터면) 포트. 고르기 전에는 null
 let nextPicked = null; // AI 바꾸기로 고른 것. Python이 단계를 처음부터 할 때 picked가 된다
 let generation = 0; // AI를 바꿀 때마다 늘어난다. 바꾸기 전에 보낸 요청의 답은 버린다
 let mapForPython = null; // 받아 온 맵. Python이 가져가면 null로 돌아간다
@@ -72,6 +71,11 @@ function leave() {
   setTimeout(goBack, 3000);
 }
 
+// Python에 알리는 고른 AI: 제공사, 말하는 방식, 모델. 키와 포트는 넣지 않는다.
+function aiSettings() {
+  return { provider: picked.provider, style: styleOf(picked.provider), model: picked.model };
+}
+
 // 대화창 머리에 지금 쓰는 키의 이름표와 모델을 보인다.
 function showAI() {
   $("ai-name").textContent = picked ? `${picked.name} · ${picked.model}` : "";
@@ -112,9 +116,8 @@ function askToChange() {
 }
 
 // 처음 시작: 기본 키가 있으면 창 없이 그 키와 모델로, 없으면 키 고르기 창을 연다.
-// 주소 직접 입력 페이지는 주소를 받아야 해서 늘 창을 연다(기본 키는 미리 골라 둔다).
 async function begin() {
-  const pick = custom ? null : await defaultPick();
+  const pick = await defaultPick();
   if (pick) enter(pick);
   else openKeyDialog(enter, withoutKey, "키 없이 보기");
 }
@@ -187,7 +190,7 @@ window.aipg = {
     show("system", text);
   },
   leave: goBack,
-  settings: () => (picked ? toPython({ provider: picked.provider, model: picked.model }) : null),
+  settings: () => (picked ? toPython(aiSettings()) : null),
   // Python이 단계를 처음부터 하며 AI 바꾸기로 고른 키를 쓰기 시작한다. 그 전에 보낸
   // 요청의 답은 버린다.
   switchAI() {
@@ -196,7 +199,7 @@ window.aipg = {
     generation += 1;
     response = null;
     showAI();
-    return picked ? toPython({ provider: picked.provider, model: picked.model }) : null;
+    return picked ? toPython(aiSettings()) : null;
   },
   offer: (json) => showTrouble(JSON.parse(json)),
   takePlayerMessage() {
@@ -225,7 +228,7 @@ window.aipg = {
       .catch((err) => {
         console.warn("AI request failed:", err?.status ?? "", err?.name ?? "");
         if (sentIn !== generation) return;
-        response = toPython({ ok: false, error: describeError(err), kind: errorKind(err) });
+        response = toPython({ ok: false, error: describeError(err, picked), kind: errorKind(err) });
       });
   },
   takeResponse() {
@@ -244,5 +247,5 @@ window.aipg = {
 };
 
 fetchMap();
-setupKeyDialog(custom);
+setupKeyDialog();
 begin();

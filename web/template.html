@@ -92,8 +92,7 @@ config = {
 </head>
 
 
-<!-- 게임 페이지. 고른 단계(맵 하나)를 엔진에 싣고 플레이한다. 주소 직접 입력 페이지(custom)도
-     빌드 때 이 페이지에서 만들어지고, body의 data-page와 CSP만 다르다. -->
+<!-- 게임 페이지. 고른 단계(맵 하나)를 엔진에 싣고 플레이한다. -->
 <body data-page="play">
     <header id="top">
         <b id="stage-name">단계를 불러오는 중…</b>
@@ -153,28 +152,43 @@ config = {
             <button type="button" id="add-key" class="plain">새 키 추가</button>
             <div id="new-key" hidden>
                 <label>제공사 <select id="provider"></select></label>
-                <label for="key">API 키</label>
-                <div id="key-row">
-                    <input id="key" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="key-advice">
-                    <button type="button" id="paste-key" class="plain">붙여 넣기</button>
+                <div id="key-part">
+                    <label for="key">API 키</label>
+                    <div id="key-row">
+                        <input id="key" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="key-advice">
+                        <button type="button" id="paste-key" class="plain">붙여 넣기</button>
+                    </div>
+                </div>
+                <div id="port-part" hidden>
+                    <label for="port">포트</label>
+                    <input id="port" type="text" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="Ollama는 11434, LM Studio는 1234">
+                    <div id="local-advice">
+                        <p>이 기기에서 켜 둔 AI 프로그램(Ollama, LM Studio 등)으로 보내요. 키는 없고, 휴대폰 같은 다른 기기의 AI는 쓸 수 없어요.</p>
+                        <p>그 프로그램이 이 사이트 <b class="site-origin"></b> 하나만 받도록 CORS를 설정해 주세요. Ollama는 <code>OLLAMA_ORIGINS=<span class="site-origin"></span></code>로 켜요. 모든 주소 허용(<code>*</code>)은 하지 마세요. 그러면 다른 사이트도 내 AI를 쓸 수 있어요.</p>
+                        <p>LM Studio의 CORS는 모든 주소에 열리는 스위치 하나뿐이에요. 쓸 때만 켜고 놀고 나면 꺼 주세요.</p>
+                        <p>브라우저가 로컬 네트워크 접근을 물으면 허용해 주세요. 모델에 따라 로직 적기(도구 호출)를 틀릴 수 있어요.</p>
+                    </div>
                 </div>
                 <label for="key-name">이름표</label>
                 <input id="key-name" type="text" maxlength="40" autocomplete="off" placeholder="비우면 Anthropic 키 1처럼 붙어요">
                 <p>이름표는 잠그지 않아요. 이름에 키나 비밀번호를 쓰지 마세요.</p>
-                <p>키는 이 브라우저에서만 풀 수 있게 잠가 저장해요. 사파리는 오래 들어오지 않으면 지울 수 있고, 시크릿 창은 닫으면 사라져요.</p>
+                <p id="lock-note">키는 이 브라우저에서만 풀 수 있게 잠가 저장해요. 사파리는 오래 들어오지 않으면 지울 수 있고, 시크릿 창은 닫으면 사라져요.</p>
                 <div class="row">
                     <button type="button" id="save-key">저장</button>
                     <button type="button" id="cancel-key" class="plain">취소</button>
                 </div>
             </div>
-            <label>모델 <select id="model"></select></label>
-            <div id="address-part" hidden>
-                <label for="ai-address">AI 주소</label>
-                <input id="ai-address" type="url" autocomplete="off" spellcheck="false" placeholder="https://">
-                <p>https 주소만 받아요. 내 컴퓨터(localhost, 127.0.0.1)는 http도 돼요. 들어가기 전에 이 주소로 키가 간다는 것을 한 번 더 물어요.</p>
+            <label id="model-pick">모델 <select id="model"></select></label>
+            <div id="model-type" hidden>
+                <label for="model-name">모델</label>
+                <div id="model-row">
+                    <input id="model-name" list="model-list" type="text" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="모델 이름">
+                    <button type="button" id="load-models" class="plain">불러오기</button>
+                </div>
+                <datalist id="model-list"></datalist>
             </div>
             <p id="key-problem" aria-live="polite"></p>
-            <p id="key-goes">키는 AI 제공사에만 보내요. 우리 서버로는 가지 않아요.</p>
+            <p id="key-goes">키와 대화는 고른 AI로만 보내요. 우리 서버로는 가지 않아요.</p>
             <button id="start" disabled>들어가기</button>
             <button type="button" id="no-key" class="plain">키 없이 보기</button>
         </form>

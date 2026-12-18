@@ -127,10 +127,19 @@ def test_session_stops_a_runaway_tool_loop():
     assert ("system", "한 차례에 도구를 너무 많이 불러서 멈췄어요.") in step["say"]
 
 
-def test_the_page_may_connect_to_the_provider():
-    hosts = json.loads(AI_HOSTS.read_text(encoding="utf-8"))
-    assert PROVIDER in hosts
-    assert all(host.startswith("https://") and not host.endswith("/") for host in hosts.values())
+def test_the_provider_list_names_only_https_or_this_computer():
+    providers = json.loads(AI_HOSTS.read_text(encoding="utf-8"))
+    assert providers[PROVIDER]["style"] == "anthropic"
+    for name, about in providers.items():
+        assert about["style"] in ("anthropic", "openai") and about["name"]
+        assert not about["url"].endswith("/")
+        if name == "local":
+            assert about["connect"] == ["http://localhost:*", "http://127.0.0.1:*"]
+            assert about["url"].startswith("http://127.0.0.1:{port}/")
+        else:
+            assert about["url"].startswith("https://")
+            host = about["url"].split("/")[2]
+            assert about["connect"] == ["https://" + host]
 
 
 def test_the_ai_never_sees_the_note_or_the_solution():

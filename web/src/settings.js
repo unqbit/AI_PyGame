@@ -15,12 +15,22 @@ import {
 } from "./keys.js";
 import { $ } from "./util.js";
 
-// 제공사마다 고를 수 있는 모델. 빌드가 Python의 모델 목록(aipygame/ai_chat.py)으로 채운다.
+// 목록에서 고르는 제공사(Anthropic)의 모델. 빌드가 Python의 모델 목록(aipygame/ai_chat.py)으로
+// 채운다. 여기 없는 제공사는 모델 이름을 직접 넣는다.
 const MODELS = AI_MODELS;
 
-// 기본 키의 모델 목록을 채운다. 저장한 모델이 목록에 없으면 첫 모델로 고쳐 저장한다.
+// 기본 키의 모델 칸을 보인다. 목록이 있으면 고르고, 없으면 이름을 넣는다.
 function drawDefaultModel(choice) {
-  const models = MODELS[choice.provider] ?? [];
+  const listed = choice.provider in MODELS;
+  $("default-model-row").hidden = !listed;
+  $("default-name-row").hidden = listed;
+  $("default-name-note").hidden = listed;
+  if (!listed) {
+    $("default-model-name").value = choice.model ?? "";
+    $("default-model-name").onchange = () => setDefault(choice.id, $("default-model-name").value.trim());
+    return;
+  }
+  const models = MODELS[choice.provider];
   $("default-model").replaceChildren(...models.map((model) => new Option(model, model)));
   if (!models.includes(choice.model)) {
     choice.model = models[0];
@@ -39,7 +49,7 @@ function savedRow(saved, choice) {
   radio.checked = saved.id === choice?.id;
   radio.setAttribute("aria-label", `${saved.name}을 기본으로`);
   radio.onchange = async () => {
-    setDefault(saved.id, (MODELS[saved.provider] ?? [])[0]);
+    setDefault(saved.id, (MODELS[saved.provider] ?? [""])[0]);
     await drawSavedKeys();
   };
   const name = document.createElement("span");
@@ -81,9 +91,9 @@ async function drawSavedKeys() {
   $("no-saved").hidden = list.length > 0;
   $("forget-all").hidden = list.length === 0;
   $("default-part").hidden = list.length === 0;
-  $("default-model-row").hidden = choice === null;
   $("no-default").hidden = choice === null;
   if (choice) drawDefaultModel(choice);
+  else for (const row of ["default-model-row", "default-name-row", "default-name-note"]) $(row).hidden = true;
 }
 
 $("no-default").onclick = async () => {
