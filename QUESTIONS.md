@@ -216,7 +216,7 @@ AI 연결 설계([D16](docs/ARCHITECTURE.md), [D97~D99](docs/ARCHITECTURE.md))�
 
 ## Q49. 웹 묶음에서 egg-info를 빼는가
 
-웹 빌드가 `game/`을 통째로 `game.tar.gz`에 묶어, 개발 설치가 만든 `game/aipygame.egg-info/`(README 사본 포함)도 플레이어에게 함께 내려간다(2026-12-18 배포본의 `assets/aipygame.egg-info/`). 비밀은 없고 크기는 몇 KB다. `game/build/`도 `game/` 안에 생긴다.
+웹 빌드가 `game/`을 통째로 `game.tar.gz`에 묶어, 개발 설치가 만든 `game/aipygame.egg-info/`(README 사본 포함)도 플레이어에게 함께 내려간다. 지금 배포본의 `game.tar.gz`에 `assets/aipygame.egg-info/`가 있다 (2026-12-18). 비밀은 없고 크기는 몇 KB다. `game/build/`도 `game/` 안에 생긴다.
 
 | | 길 | 무엇이 걸리나 |
 | :--- | :--- | :--- |
