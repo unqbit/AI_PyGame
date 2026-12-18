@@ -1,4 +1,4 @@
-/* 메모리 화면: 판, 재생 막대, 자막, 전체 화면, 목록. 맵 선택과 게임 페이지가 함께 쓴다. */
+/* 메모리 화면: 판, 재생 막대, 자막, 전체 화면, 목록. 보드와 메모리 페이지가 함께 쓴다. */
 .board .choosable { cursor: pointer; }
 .board .cleared .value { fill: var(--accent); font-weight: 700; }
 
@@ -8,7 +8,7 @@
 #step { font-family: var(--mono); font-weight: 600; }
 #where { margin: 0; }
 #where.error { color: var(--wrong); font-weight: 600; }
-#held { margin-left: auto; }
+#register { margin-left: auto; }
 #verdict { margin-left: auto; display: none; align-items: center; gap: 10px; padding: 6px 16px; border-radius: 999px; color: #fff; font-size: 14px; }
 #verdict b { font-size: 16px; }
 #verdict.passed { display: flex; background: var(--accent); }
@@ -53,7 +53,7 @@
 #full svg { width: 20px; height: 20px; fill: var(--text); }
 #app.failed #seek { accent-color: var(--wrong); }
 
-/* 전체 화면. 메모리와 결과 줄, 목표 줄만 들어가는 만큼 크게 보여 준다.
+/* 전체 화면. 메모리와 결과 줄, 기대값 줄만 들어가는 만큼 크게 보여 준다.
    실행 중인 로직 줄이 자막이고, 마우스가 움직이는 동안 그 위에 막대가 나온다. */
 #screen.full { position: fixed; inset: 0; z-index: 100; background: var(--panel); padding: 0; display: flex; }
 #screen.full #topline { display: none; }
@@ -109,7 +109,7 @@ body.in-full { overflow: hidden; }
 #notice:empty { display: none; }
 
 /* 휴대폰. 위에 동영상 같은 메모리, 그 아래 자막으로 실행 중인 줄, 그다음 재생 막대,
-   작은 로직 목록, 게임 페이지라면 맨 아래에 대화창이 온다. */
+   작은 로직 목록, 메모리 페이지라면 맨 아래에 대화창이 온다. */
 @media (max-width: 900px) {
     #app, #logic-card, #log { overscroll-behavior: none; }
     #seek, #full-seek { touch-action: none; }

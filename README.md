@@ -1,8 +1,8 @@
 # AI_PyGame
 
-**AI가 움직이는 Pygame 게임** — 플레이어의 말로 AI가 메모리를 다루는 로직을 적고, 그 로직을 한 스텝씩 실행해 결과를 목표와 맞춰 보는 Python 학습용 웹 게임.
+**AI가 움직이는 Pygame 게임** — 플레이어의 말로 AI가 메모리를 다루는 로직을 적고, 그 로직을 한 스텝씩 실행해 결과를 기대값과 맞춰 보는 Python 학습용 웹 게임.
 
-단계마다 AI에게 로직을 적게 하고, 실행해 결과 줄이 목표 줄과 같아지는지 본다([게임 설계](docs/GAME_DESIGN.md)). 플레이어가 AI와 짧게 대화하면 AI가 그 말을 로직으로 적고, 게임이 그 로직을 규칙으로 검사해 받아들인다. 이 프로젝트는 운영할 게임이 아니라 **Python 공부를 위한 것**이다. 게임 코드는 읽고 배우기 쉽게 쓴다. 따라 공부하는 학습 자료는 게임이 어느 정도 갖춰지면 만든다([D6](docs/ARCHITECTURE.md)).
+메모리마다 AI에게 로직을 적게 하고, 실행해 결과 줄이 기대값 줄과 같아지는지 본다([게임 설계](docs/GAME_DESIGN.md)). 플레이어가 AI와 짧게 대화하면 AI가 그 말을 로직으로 적고, 게임이 그 로직을 규칙으로 검사해 받아들인다. 이 프로젝트는 운영할 게임이 아니라 **Python 공부를 위한 것**이다. 게임 코드는 읽고 배우기 쉽게 쓴다. 따라 공부하는 학습 자료는 게임이 어느 정도 갖춰지면 만든다([D6](docs/ARCHITECTURE.md)).
 
 ## 어디로 갈까
 
@@ -10,8 +10,8 @@
 | :--- | :--- |
 | 게임 해 보기 | **[게임하기](docs/PLAY.md)** — 접속 주소 https://161.33.157.173/, 내 API 키 넣기, 조작법 |
 | 코드를 받아 고치고 돌리기 | [COMMANDS](docs/COMMANDS.md) — 설치, 테스트, 웹 빌드, [내 컴퓨터에 띄우기](docs/COMMANDS.md#내-컴퓨터에-띄우기), 배포 |
-| 게임이 어디로 가는지 | [게임 설계](docs/GAME_DESIGN.md) — 확정(메모리 방식, 파일, 스텝, 실행, 성공, 쓰기 금지, 제한, 설명서, 칸, 포인터, 용어, 판정, 보안)과 아이디어 |
-| 메모리 게임의 지금 코드 | [메모리 게임 구조](docs/PRACTICE.md) — 맵, 기능, 로직, 실행, 판정, 제한, AI 함수, 확정 설계와 다른 곳 |
+| 게임이 어디로 가는지 | [게임 설계](docs/GAME_DESIGN.md) — 확정(메모리 방식, 파일, 스텝, 실행, 성공, 읽기 전용 칸, 제한, 설명서, 칸, 포인터, 용어, 판정, 보안)과 아이디어 |
+| 메모리 게임의 지금 코드 | [메모리 게임 구조](docs/PRACTICE.md) — 메모리 파일, 명령, 로직, 실행, 판정, 제한, AI 함수, 확정 설계와 다른 곳 |
 | 구조와 결정의 까닭 | [ARCHITECTURE](docs/ARCHITECTURE.md), 웹 쪽은 [WEB](docs/WEB.md) |
 | 아직 정하지 않은 것 | [QUESTIONS](QUESTIONS.md) |
 
@@ -24,7 +24,7 @@
      로직 바뀜 ◀── 게임 규칙(aipygame)이 검사하고, 실행해 판정
 ```
 
-1. **규칙**(`game/aipygame/`) — 메모리 게임의 맵과 기능 목록(JSON), 규칙, AI에게 줄 말, 대화 차례. 화면도 네트워크도 모르는 순수 Python이다([D5](docs/ARCHITECTURE.md)).
+1. **규칙**(`game/aipygame/`) — 메모리 게임의 메모리 파일과 명령 목록(JSON), 규칙, AI에게 줄 말, 대화 차례. 화면도 네트워크도 모르는 순수 Python이다([D5](docs/ARCHITECTURE.md)).
 2. **화면**(`game/main.py`, `web/`) — 게임 루프를 돌리고, 페이지가 메모리 판을 SVG로 그린다.
 3. **웹**(`web/`) — pygbag(WebAssembly)이 게임을 브라우저에서 돌리고, 페이지가 공식 SDK로 AI에 바로 요청한다. 서버는 정적 파일만 내주고 AI 요청을 거치지 않는다([D7](docs/ARCHITECTURE.md), [D33](docs/ARCHITECTURE.md)).
 4. **키** — 플레이어의 키는 그 브라우저 탭 안에서만 쓰이고 우리 서버로 오지 않는다([D8](docs/ARCHITECTURE.md)).
@@ -57,12 +57,12 @@
 
 | 영역 | 지금 | 남은 것 |
 | :--- | :--- | :--- |
-| 규칙 | 메모리 게임의 맵 파일과 기능 목록, 로직 줄 검사, 스텝 실행, 결과 줄과 목표 줄 판정, 메시지 제한, AI 함수(`set_logic`), Claude와의 대화 | 주소 칸, 커서 범위, 문자([확정 설계와 다른 곳](docs/PRACTICE.md#확정-설계와-다른-곳)) |
-| 웹 | 페이지는 넷이다 — 첫 페이지, 설정(기억한 키 지우기, 기본 키), 맵 선택, 게임. 엔진은 게임 페이지만 싣고, 맵 선택은 단계 목록만, 게임은 고른 맵 하나만 받는다. CSP는 페이지마다 따로다([D105](docs/ARCHITECTURE.md), [D107](docs/ARCHITECTURE.md), [WEB](docs/WEB.md#페이지)). 게임 페이지는 기본 키가 있으면 그 키와 모델로 바로 시작하고, 없으면 엔진을 싣는 동안 키 고르기 창을 띄워 기억한 키와 모델을 고른다([D108](docs/ARCHITECTURE.md)). 키와 모델은 `AI 바꾸기`로만 바뀌고 바꾸면 단계를 처음부터 한다([D109](docs/ARCHITECTURE.md)). AI에게 닿지 못한 메시지는 세지 않고 `다시 보내기`나 `AI 바꾸기`를 보인다([D110](docs/ARCHITECTURE.md)). 페이지는 메모리 게임을 돌린다(아래 줄). 입력, 한글, 작업 메모 숨기기는 [WEB](docs/WEB.md)에 확인한 날짜와 함께 있다 | — |
+| 규칙 | 메모리 게임의 메모리 파일과 명령 목록, 명령 검사, 스텝 실행, 결과 줄과 기대값 줄 판정, 메시지 제한, AI 함수(`set_logic`), Claude와의 대화 | 주소 칸, 커서 범위, 문자([확정 설계와 다른 곳](docs/PRACTICE.md#확정-설계와-다른-곳)) |
+| 웹 | 페이지는 넷이다 — 시작 페이지, 설정 페이지(기억한 키 지우기, 기본 키), 보드 페이지, 메모리 페이지. 엔진은 메모리 페이지만 싣고, 보드 페이지는 메모리 목록만, 메모리 페이지는 고른 메모리 하나만 받는다. CSP는 페이지마다 따로다([D105](docs/ARCHITECTURE.md), [D107](docs/ARCHITECTURE.md), [WEB](docs/WEB.md#페이지)). 메모리 페이지는 기본 키가 있으면 그 키와 모델로 바로 시작하고, 없으면 엔진을 싣는 동안 키 고르기 창을 띄워 기억한 키와 모델을 고른다([D108](docs/ARCHITECTURE.md)). 키와 모델은 `AI 바꾸기`로만 바뀌고 바꾸면 메모리를 처음부터 한다([D109](docs/ARCHITECTURE.md)). AI에게 닿지 못한 메시지는 세지 않고 `다시 보내기`나 `AI 바꾸기`를 보인다([D110](docs/ARCHITECTURE.md)). 페이지는 메모리 게임을 돌린다(아래 줄). 입력, 한글, 작업 메모 숨기기는 [WEB](docs/WEB.md)에 확인한 날짜와 함께 있다 | — |
 | 보안 | 서버 DB, 로그인, 계정, API 없음([D33](docs/ARCHITECTURE.md)). 키는 브라우저 잠금으로 저장한 것만 쓰고([D103](docs/ARCHITECTURE.md), [D106](docs/ARCHITECTURE.md)), 설정 페이지에서 키마다 또는 전부 지우기, CSP, HTTPS만([WEB](docs/WEB.md#키를-지키는-방식)) | — |
 | 공개 | `https://161.33.157.173/`. Let's Encrypt IP 인증서, 자동 갱신 (2026-12-10). AI가 준비하고 사람이 명령 하나로 배포한다([D100](docs/ARCHITECTURE.md)) | 도메인을 사면 옮기기([D17](docs/ARCHITECTURE.md)) |
-| 메모리 게임 | 예시 맵 여덟 개(00~07)가 학습 순서대로 주제 폴더에 있고, 웹 빌드가 먼저 모두 검사한다([D53](docs/ARCHITECTURE.md), [D92](docs/ARCHITECTURE.md)). 넷은 풀 수 있고 넷은 필요한 기능이 없어 잠겨 있다([D80](docs/ARCHITECTURE.md)). 대화창만 뺀 게임 화면과 같은 맵 선택 페이지에서 단계를 고른다([D73](docs/ARCHITECTURE.md), [D76](docs/ARCHITECTURE.md)). 깬 기록은 남기지 않아 풀 수 있는 단계는 모두 열려 있다([D107](docs/ARCHITECTURE.md)). 설명서가 AI의 첫 메시지이고 `/help`로 다시 본다. AI가 대화로 로직을 적으면 `실행`이 한 스텝씩 재생하고(재생 막대, 속도 배율, 줄 누르기, 커서 따라가기), 끝에서 결과 줄과 목표 줄을 비교해 판정하며 틀리면 AI가 까닭을 말한다. 화면은 넓은 화면과 폰을 따로 짜고(폰은 메모리, 로직, 대화가 겹치지 않는다, [D77](docs/ARCHITECTURE.md)), 재생 화면을 전체 화면과 자막으로 본다([D69~D71](docs/ARCHITECTURE.md)). 맵마다 메시지 횟수와 토큰을 제한하고(대화창 머리에 보인다, [D74](docs/ARCHITECTURE.md)), 다 쓰면 재생이 처음부터 저절로 돌며, `다시 하기`로 처음부터 한다([D75](docs/ARCHITECTURE.md)). 키 없이 화면을 둘러볼 수도 있다. 폰에서는 페이지가 스크롤되지 않고 홈 화면에 추가할 수 있다([D83](docs/ARCHITECTURE.md), [D84](docs/ARCHITECTURE.md)). 메모리는 휠과 두 손가락으로 크기를 바꾸고 끌어서 옮긴다([D79](docs/ARCHITECTURE.md)). 구조는 [메모리 게임 구조](docs/PRACTICE.md)에 있다. 가짜 AI로 한 PC와 폰 크기의 브라우저 검사가 통과한다 (2026-12-18). 화면 디자인은 사용자가 확정했고 운영(`/`)에 있다 (2026-12-16). 실제 키로 하는 시험은 사용자가 한다([D22](docs/ARCHITECTURE.md)) | 판정과 폰 화면의 남은 세부([Q36](QUESTIONS.md), [Q39](QUESTIONS.md)). 맵 피드백([Q35](QUESTIONS.md)) |
-| AI 연결 | 고르는 AI는 Anthropic, OpenAI, 내 컴퓨터(로컬 LLM) 셋이고, 명단 `web/ai-hosts.json` 한 곳이 CSP와 보내는 주소를 쥔다([D97](docs/ARCHITECTURE.md), [D99](docs/ARCHITECTURE.md), [D111](docs/ARCHITECTURE.md)). 말하는 방식은 Anthropic 방식과 OpenAI 호환 방식 둘이고 로직은 도구 호출로 받는다([D16](docs/ARCHITECTURE.md)). 내 컴퓨터의 AI면 게임을 실은 뒤 인터넷 없이 단계를 깬다 (2026-12-18, 가짜 AI) | Anthropic 모델 목록 받기, 글 형식의 답([WEB](docs/WEB.md#정한-것과-다른-곳)). 다른 회사는 확인되는 대로 명단에 더한다([WEB](docs/WEB.md#제공사를-더하는-법)) |
+| 메모리 게임 | 예시 메모리 여덟 개(00~07)가 학습 순서대로 주제 폴더에 있고, 웹 빌드가 먼저 모두 검사한다([D53](docs/ARCHITECTURE.md), [D92](docs/ARCHITECTURE.md)). 넷은 풀 수 있고 넷은 필요한 명령이 없어 잠겨 있다([D80](docs/ARCHITECTURE.md)). 대화창만 뺀 메모리 페이지와 같은 보드 페이지에서 메모리를 고른다([D73](docs/ARCHITECTURE.md), [D76](docs/ARCHITECTURE.md)). 깬 기록은 남기지 않아 풀 수 있는 메모리는 모두 열려 있다([D107](docs/ARCHITECTURE.md)). 설명서가 AI의 첫 메시지이고 `/help`로 다시 본다. AI가 대화로 로직을 적으면 `재생`이 로직을 한 스텝씩 보여 주고(재생 막대, 속도 배율, 줄 누르기, 커서 따라가기), 끝에서 결과 줄과 기대값 줄을 비교해 판정하며 틀리면 AI가 까닭을 말한다. 화면은 넓은 화면과 폰을 따로 짜고(폰은 메모리, 로직, 대화가 겹치지 않는다, [D77](docs/ARCHITECTURE.md)), 재생 화면을 전체 화면과 자막으로 본다([D69~D71](docs/ARCHITECTURE.md)). 메모리마다 메시지 횟수와 토큰을 제한하고(대화창 머리에 보인다, [D74](docs/ARCHITECTURE.md)), 다 쓰면 재생이 처음부터 저절로 돌며, `다시 하기`로 처음부터 한다([D75](docs/ARCHITECTURE.md)). 키 없이 화면을 둘러볼 수도 있다. 폰에서는 페이지가 스크롤되지 않고 홈 화면에 추가할 수 있다([D83](docs/ARCHITECTURE.md), [D84](docs/ARCHITECTURE.md)). 메모리는 휠과 두 손가락으로 크기를 바꾸고 끌어서 옮긴다([D79](docs/ARCHITECTURE.md)). 구조는 [메모리 게임 구조](docs/PRACTICE.md)에 있다. 가짜 AI로 한 PC와 폰 크기의 브라우저 검사가 통과한다 (2026-12-18). 화면 디자인은 사용자가 확정했고 운영(`/`)에 있다 (2026-12-16). 실제 키로 하는 시험은 사용자가 한다([D22](docs/ARCHITECTURE.md)) | 판정과 폰 화면의 남은 세부([Q36](QUESTIONS.md), [Q39](QUESTIONS.md)). 메모리 피드백([Q35](QUESTIONS.md)) |
+| AI 연결 | 고르는 AI는 Anthropic, OpenAI, 내 컴퓨터(로컬 LLM) 셋이고, 명단 `web/providers.json` 한 곳이 CSP와 보내는 주소를 쥔다([D97](docs/ARCHITECTURE.md), [D99](docs/ARCHITECTURE.md), [D111](docs/ARCHITECTURE.md)). API 형식은 Anthropic 형식과 OpenAI 호환 형식 둘이고 로직은 도구 호출로 받는다([D16](docs/ARCHITECTURE.md)). 내 컴퓨터의 AI면 게임을 실은 뒤 인터넷 없이 메모리를 깬다 (2026-12-18, 가짜 AI) | Anthropic 모델 목록 받기, 글 형식의 답([WEB](docs/WEB.md#정한-것과-다른-곳)). 다른 회사는 확인되는 대로 명단에 더한다([WEB](docs/WEB.md#제공사를-더하는-법)) |
 | 검증 | ruff, pytest, 웹 빌드, 브라우저 검사가 서버의 작업 계정에서 통과한다 (2026-12-18) | 서버 Node 판([Q12](QUESTIONS.md)) |
 
 ## 다음에 할 것
@@ -73,12 +73,12 @@
 | :--- | :--- | :--- |
 | 1 | AI 연결의 남은 설계 — Anthropic 모델 목록, 글 형식의 답 | [WEB](docs/WEB.md#ai-연결에서-바꿀-곳), [Q48](QUESTIONS.md), [Q34](QUESTIONS.md) |
 | 2 | 화면 아이콘을 Lucide로 바꾼다 | [D96](docs/ARCHITECTURE.md) |
-| 3 | 사용자가 맵 00~03을 실제 키로 해 본 뒤, 코드로 옮기며 정한 세부를 정한다 | [Q35](QUESTIONS.md) |
+| 3 | 사용자가 메모리 00~03을 실제 키로 해 본 뒤, 코드로 옮기며 정한 세부를 정한다 | [Q35](QUESTIONS.md) |
 | 4 | 판정과 폰 화면의 남은 세부를 정하고, 남은 확정 설계를 코드에 넣는다 — 칸 정보 창, 16칸 줄, 문자, 커서 범위 | [Q36](QUESTIONS.md), [Q39](QUESTIONS.md), [확정 설계와 다른 곳](docs/PRACTICE.md#확정-설계와-다른-곳) |
 | 5 | 클리어를 어떻게 표시할지 정한다 | [Q40](QUESTIONS.md) |
-| — | 맵 선택의 수가 무엇을 세는지 정한다 | [Q45](QUESTIONS.md) |
+| — | 보드 페이지의 수가 무엇을 세는지 정한다 | [Q45](QUESTIONS.md) |
 | — | 잠금 없이 추천 순서만 둘지, 깬 기록을 브라우저에 남길지 정한다 | [Q46](QUESTIONS.md), [Q22](QUESTIONS.md) |
-| — | 플레이어가 만든 맵을 나누게 할지 정한다 | [Q47](QUESTIONS.md) |
+| — | 플레이어가 만든 메모리를 나누게 할지 정한다 | [Q47](QUESTIONS.md) |
 | — | 다시 하기 횟수를 제한할지 정한다 | [Q43](QUESTIONS.md) |
 | — | 학습 자료를 만든다. 게임이 어느 정도 갖춰진 뒤에 한다 | [D6](docs/ARCHITECTURE.md) |
 | — | 꼼수를 막는 법을 정한다 | [Q37](QUESTIONS.md) |

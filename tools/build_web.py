@@ -1,13 +1,13 @@
 """게임의 웹 판을 dist/에 만든다.
 
-순서: 맵 파일을 모두 검사하고, 페이지마다 하나씩 web/src/의 시작 파일을 esbuild로 묶고,
+순서: 메모리 파일을 모두 검사하고, 페이지마다 하나씩 web/src/의 시작 파일을 esbuild로 묶고,
 판을 고정한 pygbag 런타임을 확인하고, web/template.html로 game/을 pygbag으로 꾸린다.
 그다음 페이지와 페이지가 불러오는 것을 모두 dist/에 모아, 정적 웹 서버 하나로 다 내줄
 수 있게 한다.
 
     python tools/build_web.py
 
-페이지는 넷이다. 엔진(Python)을 싣는 것은 게임 페이지(play.html) 하나다.
+페이지는 넷이다. 엔진(Python)을 싣는 것은 메모리 페이지(memory.html) 하나다.
 """
 
 import base64
@@ -22,9 +22,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "game"))
 
-from aipygame import ai_chat  # noqa: E402 - 위의 경로를 더한 뒤에 읽는다
-from aipygame.memory_maps import load_maps, page_maps  # noqa: E402
-from aipygame.memory_rules import is_ready  # noqa: E402
+from aipygame import anthropic_chat  # noqa: E402 - 위의 경로를 더한 뒤에 읽는다
+from aipygame.cpu import is_ready  # noqa: E402
+from aipygame.memories import load_memories, page_memories  # noqa: E402
 
 WEB = ROOT / "web"
 DIST = ROOT / "dist"
@@ -32,11 +32,11 @@ CDN_DIR = "cdn/"
 PYGBAG_CDN = CDN_DIR + "0.9.3/"
 
 # 페이지마다 묶을 시작 파일. 첫 페이지는 스크립트가 없다.
-ENTRIES = ["play.js", "stages.js", "settings.js"]
+ENTRIES = ["memory.js", "board.js", "settings.js"]
 
-# AI 제공사의 명단. 게임 페이지는 여기 적힌 곳(connect)에만 연결할 수 있다. 페이지도 같은
-# 파일로 보내므로, 새 제공사는 web/ai-hosts.json에만 더한다.
-PROVIDERS = json.loads((WEB / "ai-hosts.json").read_text(encoding="utf-8"))
+# AI 제공사의 명단. 메모리 페이지는 여기 적힌 곳(connect)에만 연결할 수 있다. 페이지도 같은
+# 파일로 보내므로, 새 제공사는 web/providers.json에만 더한다.
+PROVIDERS = json.loads((WEB / "providers.json").read_text(encoding="utf-8"))
 AI_HOSTS = [host for provider in PROVIDERS.values() for host in provider["connect"]]
 
 
@@ -111,7 +111,7 @@ def run(*cmd: str, cwd: Path = ROOT) -> None:
 def bundle() -> None:
     """페이지마다 시작 파일 하나를 SDK와 함께 묶는다. 모델 목록은 Python에서 가져온다."""
     esbuild = WEB / "node_modules" / ".bin" / "esbuild"
-    models = json.dumps({ai_chat.PROVIDER: ai_chat.MODELS})
+    models = json.dumps({anthropic_chat.PROVIDER: anthropic_chat.MODELS})
     shutil.rmtree(WEB / "dist", ignore_errors=True)
     run(
         str(esbuild),
@@ -126,29 +126,29 @@ def bundle() -> None:
     )
 
 
-def write_maps() -> None:
-    """단계 목록(stages.json)과, 플레이할 수 있는 맵만 단계마다 한 파일(maps/NN.json)로 쓴다."""
-    (DIST / "maps").mkdir()
+def write_memories() -> None:
+    """메모리 목록(stages.json)과, 플레이할 수 있는 메모리의 파일(memories/NN.json)을 쓴다."""
+    (DIST / "memories").mkdir()
     stages = []
-    for the_map, raw in zip(load_maps(), page_maps(), strict=True):
-        number = f"{the_map['stage']:02X}"
-        ready = is_ready(the_map)
-        stages.append({"number": number, "title": the_map["title"], "open": ready})
+    for memory, raw in zip(load_memories(), page_memories(), strict=True):
+        number = f"{memory['stage']:02X}"
+        ready = is_ready(memory)
+        stages.append({"number": number, "title": memory["title"], "open": ready})
         if ready:
             text = json.dumps(raw, ensure_ascii=False, indent=1)
-            (DIST / "maps" / f"{number}.json").write_text(text + "\n")
+            (DIST / "memories" / f"{number}.json").write_text(text + "\n")
     (DIST / "stages.json").write_text(json.dumps(stages, ensure_ascii=False, indent=1) + "\n")
 
 
 def write_pages(build: Path) -> None:
     game = with_screen((build / "index.html").read_text())
-    play_connect = "'self' " + " ".join(AI_HOSTS)
-    (DIST / "play.html").write_text(with_policy(game, engine_policy(game, play_connect)))
+    memory_connect = "'self' " + " ".join(AI_HOSTS)
+    (DIST / "memory.html").write_text(with_policy(game, engine_policy(game, memory_connect)))
 
     policies = {
         "index.html": plain_policy("'none'", "'none'"),
         "settings.html": plain_policy("'self'", "'none'"),
-        "stages.html": plain_policy("'self'", "'self'"),
+        "board.html": plain_policy("'self'", "'self'"),
     }
     for name, policy in policies.items():
         html = (WEB / "pages" / name).read_text()
@@ -158,7 +158,7 @@ def write_pages(build: Path) -> None:
 
 
 def main() -> int:
-    run(sys.executable, "-m", "pytest", "-q", "tests/test_maps.py")
+    run(sys.executable, "-m", "pytest", "-q", "tests/test_memories.py")
     if not (WEB / "node_modules" / ".bin" / "esbuild").exists():
         print("run 'npm ci --prefix web' first to install esbuild and the SDK")
         return 1
@@ -188,7 +188,7 @@ def main() -> int:
     for name in ("game.tar.gz", "favicon.png"):
         shutil.copy2(build / name, DIST / name)
     write_pages(build)
-    write_maps()
+    write_memories()
     for name in ENTRIES:
         shutil.copy2(WEB / "dist" / name, DIST / name)
     shutil.copytree(WEB / "css", DIST / "css")

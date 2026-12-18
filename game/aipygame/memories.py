@@ -1,0 +1,137 @@
+"""메모리와 명령 목록을 JSON 파일에서 읽는다.
+
+    memories/01-copy/01-one-cell.json   저장소 맨 위의 memories/. 파일 하나가 메모리 하나,
+                                        폴더 하나가 주제 하나
+    commands.json                       이 파일 옆. 로직에 쓸 수 있는 모든 명령
+
+폴더와 파일 이름 앞의 숫자가 학습 순서다. 메모리 목록은 다른 곳에 없다.
+첫 메모리가 메모리 0, 다음이 메모리 1이다.
+
+게임 꾸러미에는 memories/가 들어가지 않는다. 빌드가 메모리마다 페이지용 파일(page_memories)을
+따로 만들고, 메모리 페이지는 고른 메모리 하나만 받아 memory_from_page로 읽는다.
+
+메모리 파일의 키:
+
+    title        화면에 보이는 메모리 이름
+    memo         메모리를 쓰는 사람을 위한 메모. 게임은 보여 주지 않는다
+    requirement  요구사항. 쉬운 한국어로 쓴다
+    new          이 메모리에서 처음 나오는 명령. 이 메모리와 뒤 메모리들이 쓸 수 있다. 없으면 뺀다
+    needs        이것 없이는 풀 수 없는 명령. 기본 명령으로 되면 뺀다.
+                 commands.json에 모두 있어야 메모리가 열린다
+    size         메모리 칸 수 (한 줄에 16칸)
+    readonly     읽기 전용 칸의 주소
+    limits       {"messages": 메시지 수, "tokens": 메시지당 토큰}. 제한이 없으면 null
+    tests        [{"start": {주소: 시작값}, "expected": {주소: 기대값}}, ...]
+                 "start"에 없는 칸은 0이다. "expected"의 칸만 맞춰 본다
+    solution     메모리를 푸는 로직. tests/test_memories.py만 쓴다. 메모리가 잠겨 있는 동안은 뺀다
+
+주소는 파일에서는 16진수 두 자리 글("0F"), 코드에서는 정수다.
+값은 0~255의 정수(1바이트)다.
+"""
+
+import json
+from pathlib import Path
+
+HERE = Path(__file__).parent  # 이 파일이 있는 폴더
+MEMORIES_DIR = HERE.parent.parent / "memories"  # 저장소의 memories/. 검사와 빌드만 읽는다
+BIGGEST_VALUE = 255  # 한 칸에 들어가는 가장 큰 값
+
+
+def read_json(path: Path):
+    """JSON 파일 하나를 읽는다."""
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def address_in(text: str, size: int, where: str) -> int:
+    """파일에 쓴 주소("0F")를 정수로 읽는다. 메모리 밖이면 거절한다."""
+    address = int(text, 16)
+    if len(text) != 2 or address >= size:
+        raise ValueError(f"{where}: address {text} is not inside the memory")
+    return address
+
+
+def cells_in(values: dict, size: int, where: str) -> dict:
+    """파일의 {"0F": 3}을 {15: 3}으로 바꾼다."""
+    cells = {}
+    for text, value in values.items():
+        if not 0 <= value <= BIGGEST_VALUE:
+            raise ValueError(f"{where}: value {value} is not 0-{BIGGEST_VALUE}")
+        cells[address_in(text, size, where)] = value
+    return cells
+
+
+def read_memory(path: Path) -> dict:
+    """메모리 파일 하나를 읽는다. 메모(memo)와 답(solution)은 남겨 두어 AI가 보지 못하게 한다."""
+    return memory_from_raw(read_json(path), path.name)
+
+
+def memory_from_raw(raw: dict, where: str) -> dict:
+    """메모리 파일의 내용을 게임이 쓰는 모양으로 바꾼다. 틀린 값은 거절한다."""
+    size = raw["size"]
+    tests = []
+    for test in raw["tests"]:
+        tests.append(
+            {
+                "start": cells_in(test["start"], size, where),
+                "expected": cells_in(test["expected"], size, where),
+            }
+        )
+    readonly = []
+    for text in raw["readonly"]:
+        readonly.append(address_in(text, size, where))
+    return {
+        "title": raw["title"],
+        "requirement": raw["requirement"],
+        "new": raw.get("new", []),
+        "needs": raw.get("needs", []),
+        "size": size,
+        "readonly": readonly,
+        "limits": raw["limits"],
+        "tests": tests,
+    }
+
+
+def memory_files() -> list[Path]:
+    """모든 메모리 파일을 학습 순서로: 폴더 이름, 그다음 파일 이름 순."""
+    return sorted(MEMORIES_DIR.glob("*/*.json"))
+
+
+def load_memories() -> list[dict]:
+    """모든 메모리를 읽고 메모리 번호와 그때까지 나온 명령을 붙인다."""
+    memories = []
+    introduced = []
+    for stage, path in enumerate(memory_files()):
+        memory = read_memory(path)
+        introduced = introduced + memory["new"]
+        memory["stage"] = stage
+        memory["commands"] = introduced  # 지금까지 나온 모든 명령 이름
+        memories.append(memory)
+    return memories
+
+
+def page_memories() -> list[dict]:
+    """페이지가 받을 메모리 파일들. 메모와 답은 빼고, 메모리 번호와 그때까지 나온 명령을 더한다."""
+    pages = []
+    for memory, path in zip(load_memories(), memory_files(), strict=True):
+        raw = read_json(path)
+        raw.pop("memo", None)
+        raw.pop("solution", None)
+        raw["stage"] = memory["stage"]
+        raw["commands"] = memory["commands"]
+        pages.append(raw)
+    return pages
+
+
+def memory_from_page(raw: dict) -> dict:
+    """페이지가 보낸 메모리 하나(page_memories의 한 항목)를 읽는다."""
+    stage = raw["stage"]
+    commands = raw["commands"]
+    if not isinstance(stage, int) or not all(isinstance(name, str) for name in commands):
+        raise ValueError("memory file: stage or commands are wrong")
+    memory = memory_from_raw(raw, f"memory {stage}")
+    memory["stage"] = stage
+    memory["commands"] = commands
+    return memory
+
+
+COMMANDS = read_json(HERE / "commands.json")

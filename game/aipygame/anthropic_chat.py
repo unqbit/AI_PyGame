@@ -1,4 +1,4 @@
-"""AI와의 대화 하나: 메모리 게임의 로직을 AI가 적는다.
+"""Anthropic 방식(Messages API)으로 하는 AI와의 대화 하나: 메모리 게임의 로직을 AI가 적는다.
 
 이 파일은 네트워크에 직접 보내지 않는다. 보낼 요청(딕셔너리)을 만들어 주고,
 받은 응답을 읽기만 한다. 실제로 보내는 일은 페이지의 JavaScript가 한다.
@@ -8,37 +8,32 @@
 AI가 보낸 내용(생각 블록까지)은 고치지 않고 그대로 다시 보내야 한다.
 """
 
-from aipygame.memory_ai import TOOLS, system_prompt, use_tool
+from aipygame.ai_prompt import MAX_TOOL_CALLS, OUTPUT_TOKENS, TOOLS, system_prompt, use_tool
 
 PROVIDER = "anthropic"
 MODELS = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]
-
-# AI가 도구를 끝없이 부르면 이만큼에서 멈춘다.
-MAX_ROUNDS = 16
-# AI 답 한 번의 최대 길이. 모든 맵에서 같다.
-REPLY_TOKENS = 1024
 
 # 거절당했을 때 다른 모델로 대신 답하게 하는 기능. 이 두 모델만 된다.
 FALLBACK_MODELS = ["claude-opus-5-5", "claude-sonnet-5-5"]
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
 
-class AIChat:
+class AnthropicChat:
     def __init__(self, play: dict, model: str = MODELS[0]):
         if model not in MODELS:
             raise ValueError(f"unsupported model: {model}")
         self.play = play
         self.model = model
-        self.system = system_prompt(play["map"])
+        self.system = system_prompt(play["memory"])
         self.messages = []  # 지금까지 주고받은 메시지 전부
         self.turn_start = 0  # 이번 차례가 시작된 메시지 번호
-        self.rounds = 0  # 이번 차례에 도구를 부른 횟수
+        self.tool_calls = 0  # 이번 차례에 도구를 부른 횟수
 
     def request(self) -> dict:
         """페이지가 client.beta.messages.create()에 넘길 요청."""
         body = {
             "model": self.model,
-            "max_tokens": REPLY_TOKENS,
+            "max_tokens": OUTPUT_TOKENS,
             "system": self.system,
             "tools": TOOLS,
             "messages": self.messages,
@@ -51,7 +46,7 @@ class AIChat:
 
     def player_says(self, text: str) -> dict:
         """플레이어의 메시지로 새 차례를 연다. 첫 요청을 돌려준다."""
-        self.rounds = 0
+        self.tool_calls = 0
         self.turn_start = len(self.messages)
         self.messages.append({"role": "user", "content": text})
         return self.request()
@@ -92,7 +87,7 @@ class AIChat:
 
     def run_tools(self, calls: list[dict]) -> dict:
         """AI가 부른 도구를 모두 돌리고, 결과를 한 메시지로 모아 돌려보낸다."""
-        self.rounds += 1
+        self.tool_calls += 1
         results = []
         for call in calls:
             try:
@@ -111,7 +106,7 @@ class AIChat:
                 }
             )
         self.messages.append({"role": "user", "content": results})
-        if self.rounds >= MAX_ROUNDS:
+        if self.tool_calls >= MAX_TOOL_CALLS:
             say = [("system", "한 차례에 도구를 너무 많이 불러서 멈췄어요.")]
             return {"say": say, "request": None}
         return {"say": [], "request": self.request()}

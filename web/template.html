@@ -51,7 +51,7 @@ asyncio.run(custom_site())
 
 // 런타임은 PYGPI가 가리키는 index에서 패키지(pygame-ce)를 설치하고, PYGPI는
 // 이 페이지의 query string에서 읽는다. 그것을 cdn/ 아래 우리 사본으로 돌린다.
-// 페이지 주소에 이미 있는 것(stage=03 같은 고른 단계)은 그대로 두고 뒤에 붙인다.
+// 페이지 주소에 이미 있는 것(stage=03 같은 고른 메모리)은 그대로 두고 뒤에 붙인다.
 if (!new URLSearchParams(location.search).has("PYGPI")) {
     const before = location.search ? location.search + "&" : "?"
     history.replaceState(null, "", before + "PYGPI=" + new URL("cdn/", location.href).href)
@@ -92,17 +92,17 @@ config = {
 </head>
 
 
-<!-- 게임 페이지. 고른 단계(맵 하나)를 엔진에 싣고 플레이한다. -->
+<!-- 메모리 페이지. 고른 메모리 하나를 엔진에 싣고 플레이한다. -->
 <body data-page="play">
     <header id="top">
-        <b id="stage-name">단계를 불러오는 중…</b>
+        <b id="stage-name">메모리를 불러오는 중…</b>
         <div id="transfer">
             <div id="status">내려받는 중…</div>
             <progress value="0" max="100" id="progress"></progress>
         </div>
         <div id="top-buttons">
             <button type="button" id="change-ai" class="plain">AI 바꾸기</button>
-            <button type="button" id="back-select" class="plain">포기</button>
+            <button type="button" id="back-select" class="plain">나가기</button>
         </div>
     </header>
     <canvas class="emscripten" id="canvas" width="1px" height="1px" tabindex=1></canvas>
@@ -143,7 +143,7 @@ config = {
         <form id="setup" autocomplete="off">
             <p id="key-advice">이 게임 전용 키(워크스페이스)를 만들고 월 사용 한도를 걸어 주세요. 키는 이 브라우저에 잠가 두고, 쓸 때만 풀어요.</p>
             <h2 id="login-title">키 고르기</h2>
-            <p>기억한 키와 모델을 고르면 시작해요. 바꾸려면 맨 위의 AI 바꾸기를 누르세요. 바꾸면 이 단계를 처음부터 다시 해요.</p>
+            <p>기억한 키와 모델을 고르면 시작해요. 바꾸려면 맨 위의 AI 바꾸기를 누르세요. 바꾸면 이 메모리를 처음부터 다시 해요.</p>
             <section id="saved" aria-labelledby="saved-title">
                 <h3 id="saved-title">이 기기에 기억한 키</h3>
                 <p id="no-saved" class="note">기억한 키가 없어요. 새 키를 추가해 주세요.</p>
@@ -195,22 +195,22 @@ config = {
     </dialog>
 
     <dialog id="give-up" aria-labelledby="give-up-question">
-        <h2 id="give-up-question">정말 포기하시겠습니까?</h2>
+        <h2 id="give-up-question">정말 나가시겠습니까?</h2>
         <div class="row">
             <button type="button" id="give-up-no" class="plain">취소</button>
-            <button type="button" id="give-up-yes">포기</button>
+            <button type="button" id="give-up-yes">나가기</button>
         </div>
     </dialog>
 
     <dialog id="change-ask" aria-labelledby="change-question">
         <h2 id="change-question">AI를 바꿀까요?</h2>
-        <p>AI를 바꾸면 이 단계를 처음부터 다시 해요.</p>
+        <p>AI를 바꾸면 이 메모리를 처음부터 다시 해요.</p>
         <div class="row">
             <button type="button" id="change-no" class="plain">취소</button>
             <button type="button" id="change-yes">바꾸기</button>
         </div>
     </dialog>
 
-    <script type="module" src="play.js"></script>
+    <script type="module" src="memory.js"></script>
 </body>
 </html>

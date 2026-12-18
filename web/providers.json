@@ -1,7 +1,7 @@
 {
   "anthropic": {
     "name": "Anthropic",
-    "style": "anthropic",
+    "api_format": "anthropic",
     "url": "https://api.anthropic.com",
     "connect": [
       "https://api.anthropic.com"
@@ -9,7 +9,7 @@
   },
   "openai": {
     "name": "OpenAI",
-    "style": "openai",
+    "api_format": "openai",
     "url": "https://api.openai.com/v1",
     "connect": [
       "https://api.openai.com"
@@ -17,7 +17,7 @@
   },
   "local": {
     "name": "내 컴퓨터",
-    "style": "openai",
+    "api_format": "openai",
     "url": "http://127.0.0.1:{port}/v1",
     "connect": [
       "http://localhost:*",

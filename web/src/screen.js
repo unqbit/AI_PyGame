@@ -1,6 +1,6 @@
-// 메모리 화면이다. 맵 선택 페이지와 게임 페이지가 같은 코드로 그린다.
+// 메모리 화면이다. 보드 페이지와 메모리 페이지가 같은 코드로 그린다.
 //
-// 그리는 것: SVG 메모리 판, 커서, 결과 줄과 목표 줄, 오른쪽(휴대폰은 아래) 목록,
+// 그리는 것: SVG 메모리 판, 커서, 결과 줄과 기대값 줄, 오른쪽(휴대폰은 아래) 목록,
 // 재생 막대, 자막, 전체 화면. 다루는 것: 휠과 두 손가락으로 크기 바꾸기, 마우스와
 // 한 손가락으로 판 옮기기, 커서 따라가기, 휴대폰의 메모리 높이 손잡이.
 //
@@ -18,7 +18,7 @@ export const grip = { held: false };
 const SVG = "http://www.w3.org/2000/svg";
 const CELL = 52; // 배율 1에서 칸 하나의 너비와 높이
 const HEAD = 28; // 칸 위에 열 머리글을 적을 자리
-const LABEL = 44; // 칸 왼쪽에 행 이름과 결과/목표를 적을 자리
+const LABEL = 50; // 칸 왼쪽에 행 이름과 결과/기대값을 적을 자리
 const PER_ROW = 16;
 const CORNER = 14; // 커서 모서리 꺾쇠의 팔 길이
 const GAP = 5; // 판 오른쪽과 아래의 여백. 없으면 그쪽에서 커서가 잘린다
@@ -31,8 +31,8 @@ function svg(name, attributes, text) {
   return element;
 }
 
-// 배율 1에서 판 위 모든 것의 자리를 정한다. 결과 줄과 목표 줄은 메모리 아래에
-// 있고, 목표 칸은 저마다 자기 열 아래에 놓인다.
+// 배율 1에서 판 위 모든 것의 자리를 정한다. 결과 줄과 기대값 줄은 메모리 아래에
+// 있고, 기대값 칸은 저마다 자기 열 아래에 놓인다.
 function layout(state) {
   const columns = Math.min(state.cells.length, PER_ROW);
   const rows = Math.ceil(state.cells.length / PER_ROW);
@@ -96,7 +96,7 @@ function drawMemory(state) {
   for (let row = 0; row < place.rows; row++) {
     parts.push(label(LABEL - 10, HEAD + row * CELL + CELL / 2, hex(row * PER_ROW), "head"));
   }
-  // 쓰기가 거절되면 그 칸에서 멈추고, 그 칸이 빨개진다.
+  // 쓰기가 거절되면 그 칸에서 중단하고, 그 칸이 빨개진다.
   const stopped = state.error && state.cursor !== null ? state.cursor : null;
   for (let address = 0; address < state.cells.length; address++) {
     const kinds = [];
@@ -108,11 +108,11 @@ function drawMemory(state) {
     cell.dataset.address = hex(address);
     parts.push(cell);
   }
-  // 결과 줄은 목표 칸의 지금 값을 위에 주소를 달아 보여 주고,
-  // 목표 줄은 그 칸이 되어야 할 값을 보여 준다.
+  // 결과 줄은 기대값 칸의 지금 값(결과값)을 위에 주소를 달아 보여 주고,
+  // 기대값 줄은 그 칸이 되어야 할 값을 보여 준다.
   if (state.answers.length > 0) {
     parts.push(label(LABEL - 10, place.resultY + CELL / 2, "결과", "label"));
-    parts.push(label(LABEL - 10, place.answerY + CELL / 2, "목표", "label"));
+    parts.push(label(LABEL - 10, place.answerY + CELL / 2, "기대값", "label"));
   }
   state.answers.forEach((address, index) => {
     const x = LABEL + place.under[index] * CELL;
@@ -133,7 +133,7 @@ function drawMemory(state) {
   sizeBoard();
 }
 
-// 시작할 수 없는 단계 옆에 그리는 작은 자물쇠.
+// 시작할 수 없는 메모리 옆에 그리는 작은 자물쇠.
 function drawLock() {
   const lock = svg("svg", { class: "lock", viewBox: "0 0 24 24", "aria-hidden": "true" });
   lock.append(svg("path", { d: "M5 10h14v11H5z" }));
@@ -183,8 +183,8 @@ function drawVerdict(state) {
   let kind = "";
   let word = "";
   let text = "";
-  if (state.error) [kind, word, text] = ["failed", "멈춤", state.stop];
-  else if (state.verdict === "passed") [kind, word, text] = ["passed", "성공", "결과 줄이 목표 줄과 같아요"];
+  if (state.error) [kind, word, text] = ["failed", "중단", state.stop];
+  else if (state.verdict === "passed") [kind, word, text] = ["passed", "성공", "결과 줄이 기대값 줄과 같아요"];
   else if (state.verdict === "failed") [kind, word] = ["failed", "일치하지 않아요"];
   $("app").classList.toggle("passed", kind === "passed");
   $("app").classList.toggle("failed", kind === "failed");
@@ -197,8 +197,8 @@ function drawVerdict(state) {
     strong.textContent = word;
     verdict.append(strong, text);
   }
-  // 맵 선택 페이지에는 읽은 값이 없다.
-  $("held").hidden = kind !== "" || state.held === undefined;
+  // 보드 페이지에는 레지스터가 없다.
+  $("register").hidden = kind !== "" || state.register === undefined;
   $("phone-verdict").textContent = [word, text].filter(Boolean).join(" · ");
 }
 
@@ -399,7 +399,7 @@ function onPointerDown(event) {
   if (event.isPrimary) touches.clear();
   touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
   startPress(event.clientX, event.clientY, false);
-  // 맵 선택 페이지에서는 칸이 따로 버튼 노릇을 한다.
+  // 보드 페이지에서는 칸이 따로 버튼 노릇을 한다.
   press.onCell = actions.cell !== undefined && event.target.closest("g[data-address]") !== null;
   if (touches.size === 2) {
     pinch = { ...twoFingers(), zoom: currentZoom() };
@@ -527,7 +527,7 @@ function drawFullBar(state) {
   $("full-seek").value = state.position;
   $("full-step").textContent = state.count;
   $("full-run").classList.toggle("playing", state.playing);
-  $("full-run").setAttribute("aria-label", state.playing ? "중지" : actions.runLabel);
+  $("full-run").setAttribute("aria-label", state.playing ? "일시정지" : actions.runLabel);
 }
 
 $("full-bar").addEventListener("pointerdown", hideBarSoon);
@@ -640,11 +640,11 @@ export function setupScreen(given) {
 }
 
 // 화면 상태 하나를 그린다. 상태에 있는 것:
-//   cells, readonly, answers, goal, cursor, held, logic, line, position, total,
-//   stop, error, playing, verdict, message  — 판과 목록과 재생
-//   step, count  — 위쪽과 재생 막대에 보일 진행 글("1 / 8", "단계 1 / 8")
+//   cells, readonly, answers, goal, cursor, register, logic, line, position, total,
+//   stop, error, playing, verdict, notice  — 판과 목록과 재생
+//   step, count  — 위쪽과 재생 막대에 보일 진행 글("1 / 8", "메모리 1 / 8")
 //   speed  — 재생 속도. 없으면 속도 버튼을 숨긴다
-//   canRun  — 실행(맵 선택에서는 들어가기) 버튼을 누를 수 있는가
+//   canRun  — 재생(보드에서는 들어가기) 버튼을 누를 수 있는가
 export function drawScreen(state) {
   board = state;
   drawMemory(state);
@@ -654,12 +654,12 @@ export function drawScreen(state) {
   $("seek").value = state.position;
   $("step").textContent = state.step;
   $("count").textContent = state.count;
-  $("held").textContent = `읽은 값 ${state.held ?? "없음"}`;
+  $("register").textContent = `레지스터 ${state.register ?? "없음"}`;
   $("where").textContent = lineName(state);
   $("where").classList.toggle("error", state.error);
   $("speed").hidden = state.speed === undefined;
   $("speed").textContent = `${state.speed}×`;
-  $("notice").textContent = state.message;
+  $("notice").textContent = state.notice;
   $("run").hidden = state.playing;
   $("stop").hidden = !state.playing;
   $("run").disabled = !state.canRun;

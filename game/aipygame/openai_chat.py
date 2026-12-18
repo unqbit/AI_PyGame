@@ -1,8 +1,8 @@
 """OpenAI 호환 방식(Chat Completions)으로 하는 AI와의 대화 하나.
 
 OpenAI와 내 컴퓨터의 AI(Ollama, LM Studio 등)가 이 방식을 같이 쓴다. 이 방식을 따르는
-제공사는 web/ai-hosts.json에 더하기만 하면 이 파일을 같이 쓴다.
-ai_chat.py의 AIChat과 하는 일과 쓰는 법이 같다. 보낼 요청(딕셔너리)을 만들고 받은
+제공사는 web/providers.json에 더하기만 하면 이 파일을 같이 쓴다.
+anthropic_chat.py의 AnthropicChat과 하는 일과 쓰는 법이 같다. 보낼 요청(딕셔너리)을 만들고 받은
 응답을 읽기만 하며, 실제로 보내는 일은 페이지의 JavaScript가 한다.
 
 요청과 응답은 Chat Completions API의 모양을 그대로 쓴다.
@@ -10,8 +10,7 @@ ai_chat.py의 AIChat과 하는 일과 쓰는 법이 같다. 보낼 요청(딕셔
 
 import json
 
-from aipygame.ai_chat import MAX_ROUNDS, REPLY_TOKENS
-from aipygame.memory_ai import TOOLS, system_prompt, use_tool
+from aipygame.ai_prompt import MAX_TOOL_CALLS, OUTPUT_TOKENS, TOOLS, system_prompt, use_tool
 
 # 답 길이 상한을 적는 칸의 이름. OpenAI는 새 이름만 받고, 다른 곳은 옛 이름을 받는다.
 TOKEN_FIELD = {"openai": "max_completion_tokens"}
@@ -38,29 +37,29 @@ class OpenAIChat:
         self.play = play
         self.model = model
         self.provider = provider
-        self.system = system_prompt(play["map"])
+        self.system = system_prompt(play["memory"])
         self.messages = []  # 지금까지 주고받은 메시지 전부. 시스템 프롬프트는 뺀다
         self.turn_start = 0  # 이번 차례가 시작된 메시지 번호
-        self.rounds = 0  # 이번 차례에 도구를 부른 횟수
+        self.tool_calls = 0  # 이번 차례에 도구를 부른 횟수
 
     def request(self) -> dict:
         """페이지가 {주소}/chat/completions로 보낼 요청."""
         return {
             "model": self.model,
-            TOKEN_FIELD.get(self.provider, "max_tokens"): REPLY_TOKENS,
+            TOKEN_FIELD.get(self.provider, "max_tokens"): OUTPUT_TOKENS,
             "messages": [{"role": "system", "content": self.system}, *self.messages],
             "tools": FUNCTIONS,
         }
 
     def player_says(self, text: str) -> dict:
         """플레이어의 메시지로 새 차례를 연다. 첫 요청을 돌려준다."""
-        self.rounds = 0
+        self.tool_calls = 0
         self.turn_start = len(self.messages)
         self.messages.append({"role": "user", "content": text})
         return self.request()
 
     def on_response(self, response: dict) -> dict:
-        """AI의 응답을 읽는다. 돌려주는 값은 AIChat.on_response와 같다."""
+        """AI의 응답을 읽는다. 돌려주는 값은 AnthropicChat.on_response와 같다."""
         choices = response.get("choices") or [{}]
         message = choices[0].get("message") or {}
         finish = choices[0].get("finish_reason")
@@ -95,7 +94,7 @@ class OpenAIChat:
 
     def run_tools(self, calls: list[dict]) -> dict:
         """AI가 부른 도구를 모두 돌리고, 결과를 도구마다 한 메시지로 돌려보낸다."""
-        self.rounds += 1
+        self.tool_calls += 1
         for call in calls:
             function = call.get("function") or {}
             try:
@@ -109,7 +108,7 @@ class OpenAIChat:
             self.messages.append(
                 {"role": "tool", "tool_call_id": call.get("id", ""), "content": text}
             )
-        if self.rounds >= MAX_ROUNDS:
+        if self.tool_calls >= MAX_TOOL_CALLS:
             say = [("system", "한 차례에 도구를 너무 많이 불러서 멈췄어요.")]
             return {"say": say, "request": None}
         return {"say": [], "request": self.request()}

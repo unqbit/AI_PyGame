@@ -1,0 +1,249 @@
+"""메모리 게임의 CPU: 명령 읽기, 실행, 판정, 메시지 제한.
+
+한 판의 상태는 평범한 딕셔너리 하나다(new_state).
+
+    memory         memories의 메모리 (바꾸지 않는다)
+    logic          명령 목록. 명령마다 parse_command가 읽은 딕셔너리다. 처음에는 비어 있다
+    messages_used  AI에게 보낸 플레이어 메시지 수
+    replayed       메시지를 다 쓴 뒤 실행을 처음부터 다시 보여 줬는가
+
+명령 하나는 commands.json의 "line"처럼 쓰고, "주소" 자리에 진짜 주소를 넣는다:
+"커서 00", "읽기". 명령 하나는 그 명령의 스텝 수만큼 든다.
+
+로직을 돌리면 프레임 목록이 나온다. 프레임 0은 첫 스텝 전의 메모리이고,
+프레임 n은 스텝 n 뒤의 메모리다. 규칙에 어긋난 명령은 플레이어에게 보일
+글과 함께 ValueError를 낸다.
+"""
+
+from aipygame import memories
+
+# 이 파일이 실행할 줄 아는 명령. commands.json에는 이것만 올 수 있다.
+COMMANDS = ("커서", "읽기", "이동", "쓰기")
+
+
+def new_state(memory: dict) -> dict:
+    """새 상태: 로직 없음, 쓴 메시지 없음."""
+    return {"memory": memory, "logic": [], "messages_used": 0, "replayed": False}
+
+
+def hex_address(address: int) -> str:
+    """주소를 16진수 두 자리 글로 쓴다. 예: 15는 "0F"."""
+    return format(address, "02X")
+
+
+def parse_address(text: str, size: int) -> int:
+    """16진수 두 자리로 쓴 주소("1A")를 읽는다. 메모리 안이어야 한다."""
+    last = hex_address(size - 1)
+    try:
+        address = int(text, 16)
+    except ValueError:
+        raise ValueError(f"주소는 00~{last} 같은 16진수 두 자리로 써요.") from None
+    if len(text) != 2 or address >= size:
+        raise ValueError(f"주소는 00~{last} 같은 16진수 두 자리로 써요.")
+    return address
+
+
+# ---- 명령 목록 ----
+
+
+def commands_for(memory: dict) -> list[dict]:
+    """이 메모리에서 쓸 수 있는 명령: 이 메모리의 새 명령과 앞 메모리들의 명령."""
+    return [command for command in memories.COMMANDS if command["name"] in memory["commands"]]
+
+
+def new_commands(memory: dict) -> list[dict]:
+    """이 메모리에서 처음 나오는 명령."""
+    return [command for command in memories.COMMANDS if command["name"] in memory["new"]]
+
+
+def is_ready(memory: dict) -> bool:
+    """메모리에 필요한 명령이 모두 commands.json에 있으면 플레이할 수 있다."""
+    names = [command["name"] for command in memories.COMMANDS]
+    return all(name in names for name in memory["needs"])
+
+
+# ---- 명령 ----
+
+
+def parse_command(memory: dict, text: str) -> dict:
+    """명령 하나를 읽는다: {"text", "name", "address", "steps"}."""
+    words = text.split()
+    if not words:
+        raise ValueError("빈 줄이에요.")
+    command = None
+    for candidate in commands_for(memory):
+        if candidate["name"] == words[0]:
+            command = candidate
+    if command is None:
+        raise ValueError(f"이 메모리에서 쓸 수 없는 명령이에요: {words[0]}")
+    form = command["line"].split()
+    if len(words) != len(form):
+        raise ValueError(f"'{command['line']}' 꼴로 써요.")
+    address = None
+    if "주소" in form:
+        address = parse_address(words[form.index("주소")], memory["size"])
+    return {
+        "text": " ".join(words),
+        "name": command["name"],
+        "address": address,
+        "steps": command["steps"],
+    }
+
+
+def parse_logic(memory: dict, lines: list[str]) -> list[dict]:
+    """모든 명령을 읽는다. 하나라도 틀리면 줄 번호와 함께 모두 거절한다."""
+    logic = []
+    for number, text in enumerate(lines, start=1):
+        try:
+            logic.append(parse_command(memory, text))
+        except ValueError as err:
+            raise ValueError(f"{number}줄: {err}") from None
+    return logic
+
+
+def total_steps(logic: list[dict]) -> int:
+    """로직 전체의 스텝 수."""
+    return sum(line["steps"] for line in logic)
+
+
+# ---- 실행 ----
+
+
+def start_cells(memory: dict, test: dict) -> list[int]:
+    """테스트를 시작할 때의 메모리. 테스트가 시작값을 정하지 않은 칸은 0이다."""
+    cells = [0] * memory["size"]
+    for address, value in test["start"].items():
+        cells[address] = value
+    return cells
+
+
+def need_cursor(cpu: dict) -> int:
+    """커서가 있는 칸의 주소. 커서가 없으면 거절한다."""
+    if cpu["cursor"] is None:
+        raise ValueError("커서가 없어요.")
+    return cpu["cursor"]
+
+
+def do_command(memory: dict, cpu: dict, line: dict) -> None:
+    """CPU에 명령 하나를 한다. 규칙이 거절하면 ValueError를 낸다.
+
+    거절 이유는 중단한 규칙만 말하고 로직이 무엇을 하려 했는지는 말하지 않는다.
+    로직을 읽는 것은 플레이어와 AI의 몫이다.
+    """
+    name = line["name"]
+    if name == "커서":
+        cpu["cursor"] = line["address"]
+    elif name == "이동":
+        need_cursor(cpu)
+        cpu["cursor"] = line["address"]
+    elif name == "읽기":
+        cursor = need_cursor(cpu)
+        cpu["register"] = cpu["cells"][cursor]
+    elif name == "쓰기":
+        cursor = need_cursor(cpu)
+        if cpu["register"] is None:
+            raise ValueError("레지스터에 값이 없어요.")
+        if cursor in memory["readonly"]:
+            raise ValueError("읽기 전용 칸이에요.")
+        cpu["cells"][cursor] = cpu["register"]
+    else:
+        raise ValueError(f"모르는 명령이에요: {name}")
+
+
+def frame(cpu: dict, line, stop: str = "") -> dict:
+    """실행의 한 순간. stop은 거절된 명령이 실행을 중단했을 때의 이유다."""
+    return {
+        "cells": list(cpu["cells"]),
+        "cursor": cpu["cursor"],
+        "register": cpu["register"],
+        "line": line,
+        "stop": stop,
+        "error": stop != "",
+    }
+
+
+def run(memory: dict, logic: list[dict], cells: list[int]) -> list[dict]:
+    """칸의 복사본에 로직을 돌려 모든 프레임을 돌려준다.
+
+    n스텝짜리 명령은 프레임을 n개 더한다. 거절된 명령은 이유를 담은 프레임 하나를
+    더하고 실행을 중단한다.
+    """
+    cpu = {"cells": list(cells), "cursor": None, "register": None}
+    frames = [frame(cpu, None)]
+    for index, line in enumerate(logic):
+        try:
+            do_command(memory, cpu, line)
+        except ValueError as err:
+            frames.append(frame(cpu, index, str(err)))
+            break
+        for _ in range(line["steps"]):
+            frames.append(frame(cpu, index))
+    return frames
+
+
+# ---- 판정 ----
+
+
+def judge(memory: dict, logic: list[dict], test: dict) -> dict:
+    """테스트 하나를 돌려 기대값과 맞춰 본다: {"matched", "mismatched", "frames"}.
+
+    mismatched는 결과값이 기대값과 다른 칸의 주소 목록이다.
+    거절된 명령으로 중단한 실행은 일치하지 않는다.
+    """
+    frames = run(memory, logic, start_cells(memory, test))
+    last = frames[-1]
+    mismatched = []
+    for address, value in test["expected"].items():
+        if last["cells"][address] != value:
+            mismatched.append(address)
+    matched = not mismatched and not last["error"]
+    return {"matched": matched, "mismatched": mismatched, "frames": frames}
+
+
+def judge_all(memory: dict, logic: list[dict]) -> list[dict]:
+    """메모리의 모든 테스트를 판정한다."""
+    return [judge(memory, logic, test) for test in memory["tests"]]
+
+
+# ---- 메시지 제한 ----
+
+
+def estimate_tokens(text: str) -> int:
+    """어느 컴퓨터에서나 같은 대강의 토큰 수.
+
+    이어진 영문자와 숫자는 4글자까지 1, 그 밖의 글자는 하나에 1, 빈칸은 0이다.
+    """
+    count = 0
+    word = 0
+    for char in text:
+        if char.isascii() and char.isalnum():
+            word += 1
+            continue
+        count += (word + 3) // 4
+        word = 0
+        if not char.isspace():
+            count += 1
+    return count + (word + 3) // 4
+
+
+def messages_left(play: dict):
+    """플레이어가 더 보낼 수 있는 메시지 수. 제한이 없으면 None이다."""
+    limits = play["memory"]["limits"]
+    if limits is None:
+        return None
+    return limits["messages"] - play["messages_used"]
+
+
+def check_message(play: dict, text: str) -> None:
+    """제한을 넘는 메시지를 보내기 전에 거절한다."""
+    limits = play["memory"]["limits"]
+    if limits is None:
+        return
+    if messages_left(play) <= 0:
+        raise ValueError("메시지를 다 썼어요. 다시 하기를 누르면 처음부터 할 수 있어요.")
+    tokens = estimate_tokens(text)
+    if tokens > limits["tokens"]:
+        raise ValueError(
+            f"이 메시지는 {tokens}토큰이라 한 번에 보낼 수 있는 {limits['tokens']}토큰을 넘어요. "
+            f"{tokens - limits['tokens']}토큰 줄여 주세요."
+        )

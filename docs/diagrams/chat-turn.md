@@ -1,15 +1,15 @@
 # 대화 한 차례
 
-플레이어의 메시지 하나가 AI의 도구 호출이 되어 게임을 바꾸고 답으로 돌아오기까지를 따라간다. 대화는 `AIChat`(Anthropic 방식)이나 `OpenAIChat`(OpenAI 호환 방식)이고 둘은 같은 함수로 같은 일을 한다. 도구는 로직을 적는 [AI 함수](../PRACTICE.md#ai-함수) `set_logic`, 검사는 `use_tool`, 한 차례 상한은 16번이다. 플레이어의 메시지는 보내기 전에 `Chat.player_says`가 맵의 제한으로 검사하고, `/help`는 AI에게 보내지 않는다. 키를 처음 고르거나 다시 하기를 누르거나 `AI 바꾸기`를 하면 `Chat`이 `chat.new_session`으로 고른 제공사의 방식에 맞는 대화를 새로 만든다. `AI 바꾸기`는 단계도 처음부터 한다. 단계를 나가면 `Chat.end`가 대화를 닫아 그 뒤로는 아무것도 보내지 않는다. 따라간 코드는 `web/src/play.js`, `web/src/chat.js`, `web/src/ai.js`, `game/chat.py`의 `Chat.update`, `game/aipygame/ai_chat.py`, `game/aipygame/openai_chat.py`, `game/aipygame/memory_ai.py`이고, 경계는 [WEB](../WEB.md), 결정은 [D8, D9](../ARCHITECTURE.md#결정-기록)다.
+플레이어의 메시지 하나가 AI의 도구 호출이 되어 게임을 바꾸고 답으로 돌아오기까지를 따라간다. 대화는 `AnthropicChat`(Anthropic 형식)이나 `OpenAIChat`(OpenAI 호환 형식)이고 둘은 같은 함수로 같은 일을 한다. 도구는 로직을 적는 [AI 함수](../PRACTICE.md#ai-함수) `set_logic`, 검사는 `use_tool`, 한 차례의 도구 호출 상한은 16번(`MAX_TOOL_CALLS`)이다. 플레이어의 메시지는 보내기 전에 `Chat.player_says`가 메모리의 제한으로 검사하고, `/help`는 AI에게 보내지 않는다. 키를 처음 고르거나 다시 하기를 누르거나 `AI 바꾸기`를 하면 `Chat`이 `chat.new_session`으로 고른 제공사의 API 형식에 맞는 대화를 새로 만든다. `AI 바꾸기`는 메모리도 처음부터 한다. 메모리를 나가면 `Chat.end`가 대화를 닫아 그 뒤로는 아무것도 보내지 않는다. 따라간 코드는 `web/src/memory.js`, `web/src/chat.js`, `web/src/ai.js`, `game/chat.py`의 `Chat.update`, `game/aipygame/anthropic_chat.py`, `game/aipygame/openai_chat.py`, `game/aipygame/ai_prompt.py`이고, 경계는 [WEB](../WEB.md), 결정은 [D8, D9](../ARCHITECTURE.md#결정-기록)다.
 
 ## 누가 누구를 부르는가
 
 ```mermaid
 sequenceDiagram
     actor P as 플레이어
-    participant B as play.js<br/>(대화창, 키)
+    participant B as memory.js<br/>(대화창, 키)
     participant G as chat.py<br/>Chat.update
-    participant S as AIChat, OpenAIChat<br/>(aipygame)
+    participant S as AnthropicChat, OpenAIChat<br/>(aipygame)
     participant A as AI 제공사
 
     P->>B: 메시지 입력
@@ -25,7 +25,7 @@ sequenceDiagram
     G->>B: takeResponse()
     B-->>G: 응답 JSON
     G->>S: on_response(message)
-    S->>S: use_tool: 줄 검사 후 로직 바꾸기
+    S->>S: use_tool: 명령 검사 후 로직 바꾸기
     S-->>G: 다음 요청 본문(도구 결과)
     G->>B: request(json)
     B->>A: 도구 결과 전송
@@ -52,7 +52,7 @@ flowchart TD
     K -- 없음 --> E[오류를 보이고<br/>입력을 다시 연다]
     OK -- 예 --> ST{stop_reason<br/>finish_reason}
     ST -- tool_use, tool_calls --> T[함께 온 글은 숨기고<br/>use_tool로 검사·로직 바꾸기]
-    T --> N{한 차례에<br/>16번을 넘었나}
+    T --> N{한 차례의 도구 호출이<br/>16번을 넘었나}
     N -- 아니오 --> Q[도구 결과를 담아<br/>다음 요청]
     N -- 예 --> X[멈춤 안내 후<br/>차례 끝]
     ST -- refusal, content_filter --> F[그 차례를 기록에서 지우고<br/>거절 안내]

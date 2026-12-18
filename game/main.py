@@ -1,14 +1,14 @@
-"""게임 페이지의 시작점: 고른 맵 하나를 받아 단계를 열고, 매 프레임 판과 AI 대화를 돌린다.
+"""메모리 페이지의 시작점: 고른 메모리 하나를 받아 열고, 매 프레임 판과 AI 대화를 돌린다.
 
 게임은 브라우저(pygbag)에서 돈다. AI가 대화로 로직을 적고(chat.py), 페이지가
-메모리 판과 로직, 실행 재생을 그린다(stage.py). pygame 캔버스는 숨겨 둔다.
+메모리 판과 로직, 실행 재생을 그린다(debugger.py). pygame 캔버스는 숨겨 둔다.
 페이지는 window.aipg로 이 파일과 이야기한다.
 
 화면은 셋이다.
 
-    loading  페이지가 맵을 보내기를 기다린다. 판도 대화도 없다
-    play     단계를 하는 중이다. 판과 대화가 돈다
-    done     단계를 나갔거나 맵을 열지 못했다. 아무것도 하지 않는다
+    loading  페이지가 메모리를 보내기를 기다린다. 판도 대화도 없다
+    play     메모리를 하는 중이다. 판과 대화가 돈다
+    done     메모리를 나갔거나 열지 못했다. 아무것도 하지 않는다
 """
 
 import asyncio
@@ -18,10 +18,10 @@ import sys
 
 import pygame
 
-from aipygame import memory_rules
-from aipygame.memory_maps import map_from_page
+from aipygame import cpu
+from aipygame.memories import memory_from_page
 from chat import Chat
-from stage import Stage
+from debugger import Debugger
 
 
 def to_page(value) -> str:
@@ -52,16 +52,16 @@ class Page:
         """게임이 돌기 시작했다고 알린다."""
         self.page.ready()
 
-    def take_map(self) -> dict | None:
-        """페이지가 받아 온 맵: {"ok": True, "map": ...} 또는 {"ok": False, "error": ...}."""
-        return from_page(self.page.takeMap())
+    def take_memory(self) -> dict | None:
+        """페이지가 받아 온 메모리: {"ok": True, "memory": ...} 또는 {"ok": False, "error": ...}."""
+        return from_page(self.page.takeMemory())
 
-    def problem(self, text: str) -> None:
-        """단계를 열 수 없는 까닭을 보인다."""
-        self.page.problem(to_page(text))
+    def show_error(self, text: str) -> None:
+        """메모리를 열 수 없는 까닭을 보인다."""
+        self.page.showError(to_page(text))
 
     def leave(self) -> None:
-        """단계를 다 정리했으니 페이지가 맵 선택으로 가도 된다고 알린다."""
+        """메모리를 다 정리했으니 페이지가 보드로 가도 된다고 알린다."""
         self.page.leave()
 
     # ---- 대화창 ----
@@ -103,9 +103,9 @@ class Page:
 
     # ---- 메모리 판 ----
 
-    def take_command(self) -> dict | None:
-        """판에서 누른 버튼 하나(실행, 멈춤, 나가기 등)."""
-        return from_page(self.page.takeCommand())
+    def take_action(self) -> dict | None:
+        """판에서 누른 버튼 하나의 동작(재생, 일시정지, 나가기 등)."""
+        return from_page(self.page.takeAction())
 
     def show(self, state: dict) -> None:
         self.page.show(to_page(state))
@@ -128,28 +128,28 @@ class Game:
             self.play()
 
     def load(self) -> None:
-        """페이지가 맵을 보냈으면 단계를 연다. 열 수 없으면 그 까닭을 보인다."""
-        sent = self.page.take_map()
+        """페이지가 메모리를 보냈으면 연다. 열 수 없으면 그 까닭을 보인다."""
+        sent = self.page.take_memory()
         if sent is None:
             return
         try:
             if not sent["ok"]:
                 raise ValueError(sent["error"])
-            the_map = map_from_page(sent["map"])
-            if not memory_rules.is_ready(the_map):
-                raise ValueError("아직 열리지 않은 단계예요.")
+            memory = memory_from_page(sent["memory"])
+            if not cpu.is_ready(memory):
+                raise ValueError("아직 열리지 않은 메모리예요.")
         except (ValueError, KeyError, TypeError) as err:
-            self.page.problem(str(err))
+            self.page.show_error(str(err))
             self.screen = "done"
             return
-        self.stage = Stage(self.page, the_map)
+        self.stage = Debugger(self.page, memory)
         self.chat = Chat(self.page, self.stage)
         self.screen = "play"
 
     def play(self) -> None:
-        command = self.page.take_command()
-        while command is not None:
-            do = command.get("do")
+        action = self.page.take_action()
+        while action is not None:
+            do = action.get("do")
             if do == "leave":
                 self.leave()
                 return
@@ -158,13 +158,13 @@ class Game:
             elif do == "resend":
                 self.chat.resend()
             else:
-                self.stage.handle(command)
-            command = self.page.take_command()
+                self.stage.handle(action)
+            action = self.page.take_action()
         self.chat.update()
         self.stage.step()
 
     def leave(self) -> None:
-        """단계를 나간다. 재생과 대화를 멈춰서, 나간 뒤에는 AI에게 아무것도 가지 않는다."""
+        """메모리를 나간다. 재생과 대화를 멈춰서, 나간 뒤에는 AI에게 아무것도 가지 않는다."""
         self.stage.stop()
         self.chat.end()
         self.screen = "done"

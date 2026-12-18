@@ -1,28 +1,28 @@
-"""한 단계 안의 AI 대화: 플레이어의 메시지, AI 요청과 응답, 틀린 결과 보고.
+"""한 메모리 안의 AI 대화: 플레이어의 메시지, AI 요청과 응답, 결과 알림.
 
-대화는 단계(stage.py)마다 하나다. 새 플레이(다시 하기)가 되면 설명서만 있는
+대화는 메모리(debugger.py)마다 하나다. 새 플레이(다시 하기)가 되면 설명서만 있는
 깨끗한 대화창으로 새로 시작한다. 키와 모델은 페이지가 처음 고른 것을 쓰고,
-플레이어가 "AI 바꾸기"를 했을 때만(change_ai) 바꾼다. 바꾸면 단계를 처음부터 한다.
-단계를 나가면(end) 대화를 버리고 더는 AI에게 보내지 않는다.
+플레이어가 "AI 바꾸기"를 했을 때만(change_ai) 바꾼다. 바꾸면 메모리를 처음부터 한다.
+메모리를 나가면(end) 대화를 버리고 더는 AI에게 보내지 않는다.
 
 AI에게 보내다 실패하면 그 메시지는 메시지 수에서 빼고, 페이지에 고칠 길을 보인다.
 잠깐의 문제(연결, 과부하, 요청 제한)면 "다시 보내기"와 "AI 바꾸기"를, 키의 문제면
 "AI 바꾸기"만 보인다. 그동안은 새 메시지를 받지 않는다.
 """
 
-from aipygame import memory_rules
-from aipygame.ai_chat import AIChat
-from aipygame.memory_ai import HELP, failure_report, manual
+from aipygame import cpu
+from aipygame.ai_prompt import HELP, manual, result_notice
+from aipygame.anthropic_chat import AnthropicChat
 from aipygame.openai_chat import OpenAIChat
 
 READY = "준비됐어요. AI에게 어떤 로직을 적을지 말해 보세요."
 
 
 def new_session(play: dict, chosen: dict):
-    """고른 제공사가 말하는 방식으로 AI와 새 대화를 연다."""
-    if chosen.get("style") == "openai":
+    """고른 제공사의 API 형식으로 AI와 새 대화를 연다."""
+    if chosen.get("api_format") == "openai":
         return OpenAIChat(play, chosen["model"], chosen["provider"])
-    return AIChat(play, model=chosen["model"])
+    return AnthropicChat(play, model=chosen["model"])
 
 
 class Chat:
@@ -33,7 +33,7 @@ class Chat:
         self.stage = stage
         self.play = None  # 대화창에 설명서가 떠 있는 플레이
         self.session = None
-        self.chosen = None  # 키 고르기 창에서 고른 제공사, 방식, 모델. 고르기 전에는 None
+        self.chosen = None  # 키 고르기 창에서 고른 제공사, API 형식, 모델. 고르기 전에는 None
         self.waiting = False
         self.counted = False  # 지금 차례가 플레이어의 메시지라서 메시지 수를 썼는가
         self.trouble = None  # 실패 뒤 고칠 길을 기다린다: "retry", "change", 아니면 None
@@ -48,7 +48,7 @@ class Chat:
         if new_play:
             self.play = self.stage.play
             self.page.clear()
-            self.page.say("ai", manual(self.play["map"]))
+            self.page.say("ai", manual(self.play["memory"]))
             self.show_trouble(None)
 
         # 키를 처음 골랐거나 새 플레이면 AI와 새 대화를 연다. 모델은 AI 바꾸기로만 바뀐다.
@@ -62,11 +62,11 @@ class Chat:
         if self.session is None or self.trouble:
             return
 
-        failed = self.stage.take_failure()
+        failed = self.stage.take_mismatch()
         if failed:
-            # 틀린 결과를 AI에게 보내 이유를 묻는다. 플레이어의 메시지로 세지 않는다.
+            # 불일치한 결과를 AI에게 알려 이유를 묻는다. 플레이어의 메시지로 세지 않는다.
             self.page.say("system", "틀린 칸을 AI에게 알려 이유를 물어요.")
-            self.start_turn(failure_report(self.play["map"], failed), counted=False)
+            self.start_turn(result_notice(self.play["memory"], failed), counted=False)
             return
 
         text = self.page.take_player_message()
@@ -74,12 +74,12 @@ class Chat:
             self.player_says(text)
 
     def end(self) -> None:
-        """단계를 나간다. 대화를 버리고, 오고 있는 답도 더는 읽지 않는다."""
+        """메모리를 나간다. 대화를 버리고, 오고 있는 답도 더는 읽지 않는다."""
         self.session = None
         self.waiting = False
 
     def change_ai(self) -> None:
-        """플레이어가 고른 새 키와 모델로 바꾸고 단계를 처음부터 한다.
+        """플레이어가 고른 새 키와 모델로 바꾸고 메모리를 처음부터 한다.
 
         하던 대화는 버리고, 오고 있는 답도 읽지 않는다. 다음 update가 새 플레이를 보고
         새 모델로 대화를 연다.
@@ -88,7 +88,7 @@ class Chat:
         self.session = None
         self.waiting = False
         self.page.set_busy(False)
-        self.stage.new_play()
+        self.stage.new_state()
         self.stage.show()
 
     def resend(self) -> None:
@@ -97,7 +97,7 @@ class Chat:
             return
         self.show_trouble(None)
         if self.counted:
-            self.play["used"] += 1
+            self.play["messages_used"] += 1
         self.waiting = True
         self.page.set_busy(True)
         self.page.send(self.session.request())
@@ -112,15 +112,15 @@ class Chat:
         if text.strip() == HELP:
             # /help는 AI에게 가지 않고 메시지 수도 쓰지 않는다.
             self.page.say("player", text)
-            self.page.say("ai", manual(self.play["map"]))
+            self.page.say("ai", manual(self.play["memory"]))
             return
         try:
-            memory_rules.check_message(self.play, text)
+            cpu.check_message(self.play, text)
         except ValueError as err:
             self.page.say("system", str(err))
             self.page.give_back(text)
             return
-        self.play["used"] += 1
+        self.play["messages_used"] += 1
         self.page.say("player", text)
         self.start_turn(text, counted=True)
 
@@ -152,7 +152,7 @@ class Chat:
             self.finish_turn()
             return
         if self.counted:
-            self.play["used"] -= 1
+            self.play["messages_used"] -= 1
         self.waiting = False
         self.page.set_busy(False)
         self.show_trouble(kind)
@@ -163,6 +163,6 @@ class Chat:
         self.page.set_busy(False)
         self.stage.show()  # 남은 메시지 수가 바뀌었을 수 있다
         # 마지막 메시지를 썼으면 실행을 처음부터 한 번 보여 결과를 알린다.
-        if memory_rules.messages_left(self.play) == 0 and not self.play["replayed"]:
+        if cpu.messages_left(self.play) == 0 and not self.play["replayed"]:
             self.play["replayed"] = True
             self.stage.replay()

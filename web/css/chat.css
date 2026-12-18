@@ -1,4 +1,4 @@
-/* 게임 페이지의 대화창. */
+/* 메모리 페이지의 대화창. */
 /* 메모리 아래의 대화창. 흔한 AI 채팅처럼 생겼다. */
 #chat { display: flex; flex-direction: column; min-height: 0; padding: 0; gap: 0; margin: 0; }
 #chat-handle, #recent { display: none; }

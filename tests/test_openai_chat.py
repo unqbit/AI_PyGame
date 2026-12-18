@@ -2,12 +2,12 @@ import json
 
 import pytest
 
-from aipygame.ai_chat import MAX_ROUNDS, REPLY_TOKENS
-from aipygame.memory_maps import load_maps
-from aipygame.memory_rules import new_play
+from aipygame.ai_prompt import MAX_TOOL_CALLS, OUTPUT_TOKENS
+from aipygame.cpu import new_state
+from aipygame.memories import load_memories
 from aipygame.openai_chat import OpenAIChat
 
-COPY = load_maps()[0]
+COPY = load_memories()[0]
 
 
 def call(lines, call_id="c1"):
@@ -24,8 +24,8 @@ def reply(message, finish="stop"):
 
 
 def test_the_request_has_the_system_prompt_and_the_tool():
-    body = OpenAIChat(new_play(COPY), "llama3.1", "local").player_says("안녕")
-    assert body["model"] == "llama3.1" and body["max_tokens"] == REPLY_TOKENS
+    body = OpenAIChat(new_state(COPY), "llama3.1", "local").player_says("안녕")
+    assert body["model"] == "llama3.1" and body["max_tokens"] == OUTPUT_TOKENS
     assert body["messages"][0]["role"] == "system"
     assert body["messages"][1] == {"role": "user", "content": "안녕"}
     assert [tool["function"]["name"] for tool in body["tools"]] == ["set_logic"]
@@ -33,12 +33,12 @@ def test_the_request_has_the_system_prompt_and_the_tool():
 
 
 def test_openai_gets_the_new_token_field():
-    body = OpenAIChat(new_play(COPY), "gpt-x", "openai").player_says("안녕")
-    assert body["max_completion_tokens"] == REPLY_TOKENS and "max_tokens" not in body
+    body = OpenAIChat(new_state(COPY), "gpt-x", "openai").player_says("안녕")
+    assert body["max_completion_tokens"] == OUTPUT_TOKENS and "max_tokens" not in body
 
 
 def test_tool_calls_change_the_logic_and_only_the_final_reply_shows():
-    play = new_play(COPY)
+    play = new_state(COPY)
     session = OpenAIChat(play, "m", "local")
     session.player_says("00을 01에 복사해 줘")
     step = session.on_response(
@@ -54,7 +54,7 @@ def test_tool_calls_change_the_logic_and_only_the_final_reply_shows():
 
 
 def test_tool_calls_run_even_when_the_finish_reason_says_stop():
-    play = new_play(COPY)
+    play = new_state(COPY)
     session = OpenAIChat(play, "m", "local")
     session.player_says("적어 줘")
     step = session.on_response(reply({"content": None, "tool_calls": [call(["커서 00"])]}))
@@ -63,7 +63,7 @@ def test_tool_calls_run_even_when_the_finish_reason_says_stop():
 
 @pytest.mark.parametrize("arguments", ["{not json", "[1, 2]", json.dumps({"lines": [1]})])
 def test_bad_arguments_go_back_to_the_ai_as_an_error(arguments):
-    play = new_play(COPY)
+    play = new_state(COPY)
     session = OpenAIChat(play, "m", "local")
     session.player_says("적어 줘")
     bad = {
@@ -76,30 +76,30 @@ def test_bad_arguments_go_back_to_the_ai_as_an_error(arguments):
     assert play["logic"] == []
 
 
-def test_a_refusal_or_an_unreadable_answer_drops_the_turn():
+def test_a_refusal_or_an_unreadable_expected_drops_the_turn():
     for answer in [reply({"content": None, "refusal": "no"}), {"error": "x"}]:
-        session = OpenAIChat(new_play(COPY), "m", "local")
+        session = OpenAIChat(new_state(COPY), "m", "local")
         session.player_says("적어 줘")
         step = session.on_response(answer)
         assert step["request"] is None and session.messages == []
 
 
-def test_a_long_answer_is_marked_as_cut():
-    session = OpenAIChat(new_play(COPY), "m", "local")
+def test_a_long_expected_is_marked_as_cut():
+    session = OpenAIChat(new_state(COPY), "m", "local")
     session.player_says("적어 줘")
     step = session.on_response(reply({"content": "긴 답"}, "length"))
     assert ("system", "답이 길어 잘렸어요.") in step["say"]
 
 
 def test_a_runaway_tool_loop_stops():
-    session = OpenAIChat(new_play(COPY), "m", "local")
+    session = OpenAIChat(new_state(COPY), "m", "local")
     session.player_says("계속해")
     looping = reply({"content": None, "tool_calls": [call([])]}, "tool_calls")
-    for _ in range(MAX_ROUNDS - 1):
+    for _ in range(MAX_TOOL_CALLS - 1):
         assert session.on_response(looping)["request"] is not None
     assert session.on_response(looping)["request"] is None
 
 
 def test_an_empty_model_is_refused():
     with pytest.raises(ValueError):
-        OpenAIChat(new_play(COPY), "  ", "local")
+        OpenAIChat(new_state(COPY), "  ", "local")

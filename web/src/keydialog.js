@@ -1,12 +1,12 @@
-// 게임 페이지의 키 고르기 창이다. 엔진을 싣는 동안 맨 앞에 뜬다.
+// 메모리 페이지의 키 고르기 창이다. 엔진을 싣는 동안 맨 앞에 뜬다.
 //
 // 기억한 키 하나와 모델을 고르고 들어간다. 키가 없으면 "새 키 추가"로 넣는데, 넣은 키는
-// 늘 잠가 저장한다(기억하지 않는 키는 없다). 고른 키는 그때 저장소에서 풀어서 게임 페이지의
+// 늘 잠가 저장한다(기억하지 않는 키는 없다). 고른 키는 그때 저장소에서 풀어서 메모리 페이지의
 // 메모리에만 둔다. 내 컴퓨터의 AI는 키 없이 포트를 이름표로 기억한다.
 // 모델은 Anthropic이면 목록에서 고르고, OpenAI 호환 방식이면 이름을 넣거나 그 AI의
 // 모델 목록(/models)에서 불러온다. 설정에서 정한 기본 키가 있으면 미리 골라 둔다.
 
-import { describeError, listModels, styleOf } from "./ai.js";
+import { describeError, listModels, apiFormatOf } from "./ai.js";
 import { PROVIDER_NAMES, defaultChoice, openKey, saveKey, saveLocal, savedKeys } from "./keys.js";
 import { $ } from "./util.js";
 
@@ -56,7 +56,7 @@ async function drawSavedKeys() {
 
 // 고른 키에 맞는 모델 칸을 보인다. 다른 키로 바뀌면 넣던 모델 이름은 비운다.
 function showModels(saved) {
-  const listed = styleOf(saved.provider) === "anthropic";
+  const listed = apiFormatOf(saved.provider) === "anthropic";
   $("model-pick").hidden = !listed;
   $("model-type").hidden = listed;
   if (listed) {
@@ -210,7 +210,7 @@ async function chooseDefault() {
   if (!choice || !modelAllowed(choice)) return;
   chosenId = choice.id;
   modelsFor = choice.id;
-  if (styleOf(choice.provider) === "anthropic") {
+  if (apiFormatOf(choice.provider) === "anthropic") {
     $("model").replaceChildren(...MODELS[choice.provider].map((model) => new Option(model, model)));
     $("model").value = choice.model;
   } else {
@@ -221,7 +221,7 @@ async function chooseDefault() {
 // 그 제공사에서 쓸 수 있는 모델 이름인가. Anthropic은 목록에 있어야 한다.
 function modelAllowed(choice) {
   if (!(choice.provider in PROVIDER_NAMES) || !choice.model) return false;
-  return styleOf(choice.provider) !== "anthropic" || MODELS[choice.provider].includes(choice.model);
+  return apiFormatOf(choice.provider) !== "anthropic" || MODELS[choice.provider].includes(choice.model);
 }
 
 // 기본 키를 풀어서 돌려준다. 기본이 없거나, 그 모델을 쓸 수 없거나, 풀지 못하면 null이다.

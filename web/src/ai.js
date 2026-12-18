@@ -1,13 +1,13 @@
-// AI 제공사에 요청을 보낸다. 게임 페이지만 쓴다.
+// AI 제공사에 요청을 보낸다. 메모리 페이지만 쓴다.
 //
 // Python이 요청 본문을 모두 만들고 응답을 모두 읽는다. 이 파일은 보내기만 한다.
 // 보내는 방식은 둘이다. Anthropic은 공식 SDK로, OpenAI 호환 방식(Chat Completions)은
 // fetch로 보낸다. OpenAI 호환 방식은 OpenAI와 내 컴퓨터의 AI가 같이 쓴다.
-// 키는 명단(ai-hosts.json)의 그 제공사 주소 말고는 어디에도 보내지 않는다.
+// 키는 명단(providers.json)의 그 제공사 주소 말고는 어디에도 보내지 않는다.
 
 import Anthropic from "@anthropic-ai/sdk";
-// 제공사마다의 이름, 방식, 주소다. 빌드는 게임 페이지가 이 주소에만 연결하게 한다.
-import PROVIDERS from "../ai-hosts.json";
+// 제공사마다의 이름, 방식, 주소다. 빌드는 메모리 페이지가 이 주소에만 연결하게 한다.
+import PROVIDERS from "../providers.json";
 
 // OpenAI 호환 방식의 응답이 실패했다. status가 0이면 닿지 못했다(연결, CORS).
 class RequestError extends Error {
@@ -63,12 +63,12 @@ const senders = {
 
 // 고른 키(picked: {key, provider, port})로 요청 하나를 보낸다.
 export function askAI(body, picked) {
-  return senders[PROVIDERS[picked.provider].style](body, picked);
+  return senders[PROVIDERS[picked.provider].api_format](body, picked);
 }
 
 // 고른 제공사가 말하는 방식: "anthropic" 또는 "openai".
-export function styleOf(provider) {
-  return PROVIDERS[provider].style;
+export function apiFormatOf(provider) {
+  return PROVIDERS[provider].api_format;
 }
 
 // OpenAI 호환 제공사의 모델 이름 목록을 {주소}/models에서 받는다.

@@ -1,6 +1,6 @@
-// 기억한 키의 저장소다. 게임 페이지(키 고르기 창)와 설정 페이지가 함께 쓴다.
+// 기억한 키의 저장소다. 메모리 페이지(키 고르기 창)와 설정 페이지가 함께 쓴다.
 //
-// 브라우저가 만든 AES-GCM 열쇠(밖으로 꺼낼 수 없다)를 IndexedDB에 두고, 그 열쇠로
+// 브라우저가 만든 AES-GCM 암호화 키(밖으로 꺼낼 수 없다)를 IndexedDB에 두고, 그 암호화 키로
 // 키를 암호화해 같은 곳에 저장한다. 키는 쓸 때만 풀어서 그 페이지의 메모리에 둔다.
 // 이름표와 제공사는 잠그지 않는다. 화면에는 이름표와 제공사만 보이고, 키는 끝자리도
 // 보이지 않는다.
@@ -8,11 +8,11 @@
 // "기본"으로 고른 키는 그 키의 id와 모델 이름만 localStorage에 둔다. 키 값은 두지 않는다.
 // 내 컴퓨터의 AI는 키가 없다. 이름표, 제공사, 포트만 같은 목록에 둔다.
 
-import PROVIDERS from "../ai-hosts.json";
+import PROVIDERS from "../providers.json";
 
 const KEY_DB = "aipygame-keys";
 const DEFAULT_ITEM = "aipygame-default";
-// 제공사의 화면 이름. 명단(ai-hosts.json)에서 가져온다.
+// 제공사의 화면 이름. 명단(providers.json)에서 가져온다.
 export const PROVIDER_NAMES = Object.fromEntries(
   Object.entries(PROVIDERS).map(([provider, about]) => [provider, about.name]),
 );
@@ -25,12 +25,24 @@ function finished(request) {
   });
 }
 
-// 저장소를 연다. 처음이면 "lock"(열쇠 하나)과 "keys"(잠근 키들) 두 칸을 만든다.
+// 저장소를 연다. 처음이면 "crypto_key"(암호화 키 하나)와 "keys"(잠근 키들) 두 칸을 만든다.
+// 예전 판의 칸 이름은 "lock"이었다. 그 칸이 있으면 암호화 키를 새 칸으로 옮기고 지운다.
+// 옮기지 않으면 예전에 저장한 키를 더는 풀지 못한다.
 function openKeyStore() {
-  const request = indexedDB.open(KEY_DB, 1);
+  const request = indexedDB.open(KEY_DB, 2);
   request.onupgradeneeded = () => {
-    request.result.createObjectStore("lock");
-    request.result.createObjectStore("keys", { keyPath: "id", autoIncrement: true });
+    const db = request.result;
+    const cryptoKeys = db.createObjectStore("crypto_key");
+    if (!db.objectStoreNames.contains("keys")) {
+      db.createObjectStore("keys", { keyPath: "id", autoIncrement: true });
+    }
+    if (db.objectStoreNames.contains("lock")) {
+      const old = request.transaction.objectStore("lock").get("main");
+      old.onsuccess = () => {
+        if (old.result) cryptoKeys.put(old.result, "main");
+        db.deleteObjectStore("lock");
+      };
+    }
   };
   return finished(request);
 }
@@ -45,15 +57,15 @@ async function inStore(name, mode, use) {
   }
 }
 
-// 잠그는 열쇠. 없으면 새로 만든다. extractable이 false라서 스크립트도 열쇠 값을 꺼내지 못한다.
-async function lockKey() {
-  const saved = await inStore("lock", "readonly", (store) => store.get("main"));
+// 키를 잠그는 암호화 키. 없으면 새로 만든다. extractable이 false라서 스크립트도 그 값을 꺼내지 못한다.
+async function cryptoKey() {
+  const saved = await inStore("crypto_key", "readonly", (store) => store.get("main"));
   if (saved) return saved;
   const made = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, [
     "encrypt",
     "decrypt",
   ]);
-  await inStore("lock", "readwrite", (store) => store.put(made, "main"));
+  await inStore("crypto_key", "readwrite", (store) => store.put(made, "main"));
   return made;
 }
 
@@ -70,9 +82,9 @@ async function nameFor(name, provider) {
 
 // 키를 잠가 저장하고 새 키의 id를 돌려준다.
 export async function saveKey(name, provider, key) {
-  const lock = await lockKey();
+  const aes = await cryptoKey();
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, lock, new TextEncoder().encode(key));
+  const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, aes, new TextEncoder().encode(key));
   const record = { name: await nameFor(name, provider), provider, iv, data };
   return inStore("keys", "readwrite", (store) => store.add(record));
 }
@@ -96,8 +108,8 @@ export async function savedKeys() {
 export async function openKey(id) {
   const record = await inStore("keys", "readonly", (store) => store.get(id));
   if (record.provider === "local") return { key: "", provider: "local", port: record.port };
-  const lock = await lockKey();
-  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: record.iv }, lock, record.data);
+  const aes = await cryptoKey();
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: record.iv }, aes, record.data);
   return { key: new TextDecoder().decode(plain), provider: record.provider };
 }
 
@@ -128,7 +140,7 @@ export function clearDefault() {
   localStorage.removeItem(DEFAULT_ITEM);
 }
 
-// 키 하나를 지운다. 그 키가 기본이면 기본도 푼다. 남은 키가 없으면 열쇠까지 지운다.
+// 키 하나를 지운다. 그 키가 기본이면 기본도 푼다. 남은 키가 없으면 암호화 키까지 지운다.
 export async function deleteKey(id) {
   const choice = await defaultChoice();
   if (choice?.id === id) clearDefault();
@@ -137,7 +149,7 @@ export async function deleteKey(id) {
   if (left === 0) await deleteAllKeys();
 }
 
-// 기본과 열쇠까지 통째로 지운다.
+// 기본과 암호화 키까지 통째로 지운다.
 export function deleteAllKeys() {
   clearDefault();
   return finished(indexedDB.deleteDatabase(KEY_DB));

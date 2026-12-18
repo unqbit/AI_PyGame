@@ -1,0 +1,13 @@
+{
+  "title": "두 배 만들기",
+  "memo": "같은 값을 두 번 더하면 두 배가 된다.",
+  "requirement": "00에 있는 값의 두 배를 01에 만들어라",
+  "needs": ["더하기"],
+  "size": 8,
+  "readonly": ["00"],
+  "limits": {"messages": 3, "tokens": 60},
+  "tests": [
+    {"start": {"00": 6}, "expected": {"01": 12}},
+    {"start": {"00": 40}, "expected": {"01": 80}}
+  ]
+}
