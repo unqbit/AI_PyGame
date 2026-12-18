@@ -38,14 +38,14 @@ def test_openai_gets_the_new_token_field():
 
 
 def test_tool_calls_change_the_logic_and_only_the_final_reply_shows():
-    play = new_state(COPY)
-    session = OpenAIChat(play, "m", "local")
+    state = new_state(COPY)
+    session = OpenAIChat(state, "m", "local")
     session.player_says("00을 01에 복사해 줘")
     step = session.on_response(
         reply({"content": "note", "tool_calls": [call(["커서 00"])]}, "tool_calls")
     )
     assert step["say"] == []
-    assert [line["text"] for line in play["logic"]] == ["커서 00"]
+    assert [line["text"] for line in state["logic"]] == ["커서 00"]
     sent = step["request"]["messages"]
     assert sent[2] == {"role": "assistant", "content": "note", "tool_calls": [call(["커서 00"])]}
     assert sent[3]["role"] == "tool" and sent[3]["tool_call_id"] == "c1"
@@ -54,17 +54,17 @@ def test_tool_calls_change_the_logic_and_only_the_final_reply_shows():
 
 
 def test_tool_calls_run_even_when_the_finish_reason_says_stop():
-    play = new_state(COPY)
-    session = OpenAIChat(play, "m", "local")
+    state = new_state(COPY)
+    session = OpenAIChat(state, "m", "local")
     session.player_says("적어 줘")
     step = session.on_response(reply({"content": None, "tool_calls": [call(["커서 00"])]}))
-    assert step["request"] is not None and play["logic"]
+    assert step["request"] is not None and state["logic"]
 
 
 @pytest.mark.parametrize("arguments", ["{not json", "[1, 2]", json.dumps({"lines": [1]})])
 def test_bad_arguments_go_back_to_the_ai_as_an_error(arguments):
-    play = new_state(COPY)
-    session = OpenAIChat(play, "m", "local")
+    state = new_state(COPY)
+    session = OpenAIChat(state, "m", "local")
     session.player_says("적어 줘")
     bad = {
         "id": "c1",
@@ -73,7 +73,7 @@ def test_bad_arguments_go_back_to_the_ai_as_an_error(arguments):
     }
     step = session.on_response(reply({"content": None, "tool_calls": [bad]}, "tool_calls"))
     assert step["request"]["messages"][-1]["content"].startswith("Error: ")
-    assert play["logic"] == []
+    assert state["logic"] == []
 
 
 def test_a_refusal_or_an_unreadable_expected_drops_the_turn():

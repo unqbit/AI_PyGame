@@ -46,7 +46,7 @@ export function setBusy(busy) {
   $("message").disabled = false;
   $("message").readOnly = locked;
   $("send").disabled = locked;
-  // 휴대폰에서 focus하면 키보드가 판을 가리므로, 플레이어가 직접 입력칸을 누르게 둔다.
+  // 휴대폰에서 focus하면 키보드가 메모리를 가리므로, 플레이어가 직접 입력칸을 누르게 둔다.
   if (!locked && !phone.matches) $("message").focus();
 }
 

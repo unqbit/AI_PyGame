@@ -67,7 +67,7 @@ def test_nothing_goes_to_the_ai_before_a_key_is_chosen():
     assert page.said[0][0] == "ai"  # 설명서는 키 없이도 보인다
 
 
-def test_the_first_chosen_model_stays_for_the_stage():
+def test_the_first_chosen_model_stays_for_the_memory():
     page = FakePage()
     chat = chat_with(page)
     page.chosen = OPUS
@@ -109,10 +109,10 @@ def started(page):
 def test_a_short_outage_does_not_use_a_message_and_resend_goes_on():
     page = FakePage()
     chat = started(page)
-    assert chat.play["messages_used"] == 1
+    assert chat.state["messages_used"] == 1
     page.responses.append({"ok": False, "error": "AI 서비스가 바빠요.", "kind": "retry"})
     chat.update()
-    assert chat.play["messages_used"] == 0 and not chat.waiting
+    assert chat.state["messages_used"] == 0 and not chat.waiting
     assert page.offers[-1] == ["resend", "change"]
 
     # 고칠 길을 기다리는 동안에는 새 메시지를 받지 않는다.
@@ -121,7 +121,7 @@ def test_a_short_outage_does_not_use_a_message_and_resend_goes_on():
     assert len(page.sent) == 1
 
     chat.resend()
-    assert page.offers[-1] == [] and chat.play["messages_used"] == 1
+    assert page.offers[-1] == [] and chat.state["messages_used"] == 1
     assert page.sent[1] == page.sent[0]  # 같은 요청을 다시 보낸다
     page.responses.append({"ok": True, "message": STOP})
     chat.update()
@@ -133,19 +133,19 @@ def test_a_refused_key_offers_only_a_new_ai():
     chat = started(page)
     page.responses.append({"ok": False, "error": "API 키가 거절됐어요.", "kind": "change"})
     chat.update()
-    assert page.offers[-1] == ["change"] and chat.play["messages_used"] == 0
+    assert page.offers[-1] == ["change"] and chat.state["messages_used"] == 0
     chat.resend()  # 키 문제는 다시 보내지 않는다
     assert len(page.sent) == 1
 
 
-def test_changing_the_ai_starts_the_stage_over_with_the_new_model():
+def test_changing_the_ai_starts_the_memory_over_with_the_new_model():
     page = FakePage()
     chat = started(page)
-    old_play = chat.play
+    old_state = chat.state
     page.next_ai = HAIKU
     chat.change_ai()
     chat.update()
-    assert chat.play is not old_play and chat.play["messages_used"] == 0
+    assert chat.state is not old_state and chat.state["messages_used"] == 0
     assert page.offers[-1] == []
     page.messages.append("00을 01에 써 줘")
     chat.update()

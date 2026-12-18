@@ -21,7 +21,7 @@ SOLUTION = ["커서 00", "읽기", "이동 01", "쓰기"]
 
 
 def test_the_first_memory_is_read_from_its_file():
-    assert COPY["stage"] == 0 and COPY["title"] == "복사하기"
+    assert COPY["number"] == 0 and COPY["title"] == "복사하기"
     assert COPY["size"] == 8 and COPY["readonly"] == [0x00]
     assert COPY["limits"] == {"messages": 3, "tokens": 40}
     assert COPY["tests"] == [
@@ -138,19 +138,19 @@ def test_tokens_are_estimated_the_same_way_everywhere():
 
 
 def test_messages_are_limited_by_count_and_tokens():
-    play = new_state(MEMORIES[0])
-    assert messages_left(play) == 3
-    check_message(play, "커서 00 읽기")
+    state = new_state(MEMORIES[0])
+    assert messages_left(state) == 3
+    check_message(state, "커서 00 읽기")
     with pytest.raises(ValueError, match="41토큰이라 .* 40토큰을 넘어요. 1토큰 줄여"):
-        check_message(play, "가" * 41)
-    play["messages_used"] = 3
+        check_message(state, "가" * 41)
+    state["messages_used"] = 3
     with pytest.raises(ValueError, match="메시지를 다 썼어요"):
-        check_message(play, "안녕")
+        check_message(state, "안녕")
 
 
 def test_a_memory_without_limits_takes_any_message():
-    play = new_state(MEMORIES[0])
-    play["memory"] = {**play["memory"], "limits": None}
-    play["messages_used"] = 100
-    assert messages_left(play) is None
-    check_message(play, "가" * 1000)
+    state = new_state(MEMORIES[0])
+    state["memory"] = {**state["memory"], "limits": None}
+    state["messages_used"] = 100
+    assert messages_left(state) is None
+    check_message(state, "가" * 1000)

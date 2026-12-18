@@ -1,6 +1,6 @@
 """메모리 게임의 CPU: 명령 읽기, 실행, 판정, 메시지 제한.
 
-한 판의 상태는 평범한 딕셔너리 하나다(new_state).
+한 메모리를 하는 동안의 상태는 평범한 딕셔너리 하나다(new_state).
 
     memory         memories의 메모리 (바꾸지 않는다)
     logic          명령 목록. 명령마다 parse_command가 읽은 딕셔너리다. 처음에는 비어 있다
@@ -226,20 +226,20 @@ def estimate_tokens(text: str) -> int:
     return count + (word + 3) // 4
 
 
-def messages_left(play: dict):
+def messages_left(state: dict):
     """플레이어가 더 보낼 수 있는 메시지 수. 제한이 없으면 None이다."""
-    limits = play["memory"]["limits"]
+    limits = state["memory"]["limits"]
     if limits is None:
         return None
-    return limits["messages"] - play["messages_used"]
+    return limits["messages"] - state["messages_used"]
 
 
-def check_message(play: dict, text: str) -> None:
+def check_message(state: dict, text: str) -> None:
     """제한을 넘는 메시지를 보내기 전에 거절한다."""
-    limits = play["memory"]["limits"]
+    limits = state["memory"]["limits"]
     if limits is None:
         return
-    if messages_left(play) <= 0:
+    if messages_left(state) <= 0:
         raise ValueError("메시지를 다 썼어요. 다시 하기를 누르면 처음부터 할 수 있어요.")
     tokens = estimate_tokens(text)
     if tokens > limits["tokens"]:

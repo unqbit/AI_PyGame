@@ -51,7 +51,7 @@ asyncio.run(custom_site())
 
 // 런타임은 PYGPI가 가리키는 index에서 패키지(pygame-ce)를 설치하고, PYGPI는
 // 이 페이지의 query string에서 읽는다. 그것을 cdn/ 아래 우리 사본으로 돌린다.
-// 페이지 주소에 이미 있는 것(stage=03 같은 고른 메모리)은 그대로 두고 뒤에 붙인다.
+// 페이지 주소에 이미 있는 것(memory=03 같은 고른 메모리)은 그대로 두고 뒤에 붙인다.
 if (!new URLSearchParams(location.search).has("PYGPI")) {
     const before = location.search ? location.search + "&" : "?"
     history.replaceState(null, "", before + "PYGPI=" + new URL("cdn/", location.href).href)
@@ -93,9 +93,9 @@ config = {
 
 
 <!-- 메모리 페이지. 고른 메모리 하나를 엔진에 싣고 플레이한다. -->
-<body data-page="play">
+<body data-page="memory">
     <header id="top">
-        <b id="stage-name">메모리를 불러오는 중…</b>
+        <b id="memory-name">메모리를 불러오는 중…</b>
         <div id="transfer">
             <div id="status">내려받는 중…</div>
             <progress value="0" max="100" id="progress"></progress>
@@ -194,11 +194,11 @@ config = {
         </form>
     </dialog>
 
-    <dialog id="give-up" aria-labelledby="give-up-question">
-        <h2 id="give-up-question">정말 나가시겠습니까?</h2>
+    <dialog id="leave" aria-labelledby="leave-question">
+        <h2 id="leave-question">정말 나가시겠습니까?</h2>
         <div class="row">
-            <button type="button" id="give-up-no" class="plain">취소</button>
-            <button type="button" id="give-up-yes">나가기</button>
+            <button type="button" id="leave-no" class="plain">취소</button>
+            <button type="button" id="leave-yes">나가기</button>
         </div>
     </dialog>
 

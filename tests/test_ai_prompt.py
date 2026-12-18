@@ -21,10 +21,10 @@ COPY = MEMORIES[0]
 PROVIDERS_FILE = Path(__file__).parent.parent / "web" / "providers.json"
 
 
-def use(play, name, **arguments):
+def use(state, name, **arguments):
     """도구를 부르고 (오류인가, 글)을 돌려준다."""
     try:
-        return False, use_tool(play, name, arguments)
+        return False, use_tool(state, name, arguments)
     except ValueError as err:
         return True, str(err)
 
@@ -55,12 +55,12 @@ def test_the_prompt_carries_the_memory_and_its_commands():
 
 
 def test_set_logic_replaces_the_logic():
-    play = new_state(MEMORIES[0])
-    result = use(play, "set_logic", lines=["커서 00", "읽기", "이동 01", "쓰기"])
+    state = new_state(MEMORIES[0])
+    result = use(state, "set_logic", lines=["커서 00", "읽기", "이동 01", "쓰기"])
     assert result == (False, "로직을 4줄로 바꿨어요. 모두 4스텝이에요.")
-    assert [line["text"] for line in play["logic"]] == ["커서 00", "읽기", "이동 01", "쓰기"]
-    assert use(play, "set_logic", lines=[]) == (False, "로직을 0줄로 바꿨어요. 모두 0스텝이에요.")
-    assert play["logic"] == []
+    assert [line["text"] for line in state["logic"]] == ["커서 00", "읽기", "이동 01", "쓰기"]
+    assert use(state, "set_logic", lines=[]) == (False, "로직을 0줄로 바꿨어요. 모두 0스텝이에요.")
+    assert state["logic"] == []
 
 
 @pytest.mark.parametrize(
@@ -77,11 +77,11 @@ def test_set_logic_replaces_the_logic():
     ],
 )
 def test_bad_calls_are_refused_and_change_nothing(name, arguments, error):
-    play = new_state(MEMORIES[0])
-    use(play, "set_logic", lines=["커서 00"])
-    before = play["logic"]
-    assert use(play, name, **arguments) == (True, error)
-    assert play["logic"] is before
+    state = new_state(MEMORIES[0])
+    use(state, "set_logic", lines=["커서 00"])
+    before = state["logic"]
+    assert use(state, name, **arguments) == (True, error)
+    assert state["logic"] is before
 
 
 def test_the_result_notice_names_each_wrong_cell():
@@ -104,8 +104,8 @@ def test_the_result_notice_names_the_line_that_stopped():
 
 
 def test_session_runs_tools_and_shows_only_the_final_reply():
-    play = new_state(MEMORIES[0])
-    session = AnthropicChat(play)
+    state = new_state(MEMORIES[0])
+    session = AnthropicChat(state)
     body = session.player_says("00을 01에 복사해 줘")
     assert [tool["name"] for tool in body["tools"]] == ["set_logic"]
     assert body["max_tokens"] == OUTPUT_TOKENS
@@ -115,7 +115,7 @@ def test_session_runs_tools_and_shows_only_the_final_reply():
     ]
     step = session.on_response({"stop_reason": "tool_use", "content": content})
     assert step["say"] == []
-    assert [line["text"] for line in play["logic"]] == ["커서 00"]
+    assert [line["text"] for line in state["logic"]] == ["커서 00"]
     done = {"stop_reason": "end_turn", "content": [{"type": "text", "text": "적었어요."}]}
     step = session.on_response(done)
     assert step["request"] is None and step["say"] == [("ai", "적었어요.")]

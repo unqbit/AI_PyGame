@@ -133,7 +133,7 @@ async def heads(page) -> list[str]:
 async def rows_under(page) -> list[str]:
     """결과 줄과 기대값 줄의 값과 종류를 "3 cell result match" 꼴로 돌려준다."""
     return await page.eval_on_selector_all(
-        "#memory g.result, #memory g.goal",
+        "#memory g.result, #memory g.expected",
         "gs => gs.map(g => g.textContent + ' ' + g.getAttribute('class'))",
     )
 
@@ -391,7 +391,7 @@ async def check_pages(browser, base: str, failures: list[str]) -> None:
     if await page.locator("script").count():
         failures.append("the first page has a script")
     if await page.get_attribute("#start-game", "href") != "board.html":
-        failures.append("시작하기 does not go to the stage list")
+        failures.append("시작하기 does not go to the board")
     if await page.get_attribute("#to-settings", "href") != "settings.html":
         failures.append("설정 does not go to the settings page")
     # 설정 페이지: 키가 없으면 그렇다고 하고, 열어 보는 것만으로 저장소를 만들지 않는다.
@@ -405,20 +405,20 @@ async def check_pages(browser, base: str, failures: list[str]) -> None:
     await page.close()
 
 
-async def give_up(page, failures: list[str], stage: str) -> None:
+async def leave_memory(page, failures: list[str], memory: str) -> None:
     """나가기는 먼저 묻는다. 취소면 메모리에 남고, 나가면 보드 페이지로 돌아간다."""
     if await page.inner_text("#back-select") != "나가기":
         failures.append(f"나가기 button wrong: {await page.inner_text('#back-select')!r}")
     await page.click("#back-select")
-    if await page.inner_text("#give-up h2") != "정말 나가시겠습니까?":
+    if await page.inner_text("#leave h2") != "정말 나가시겠습니까?":
         failures.append("나가기 did not ask first")
-    await page.click("#give-up-no")
+    await page.click("#leave-no")
     await page.wait_for_timeout(300)
-    if await page.is_visible("#give-up") or "memory.html" not in page.url:
-        failures.append("취소 did not stay in the stage")
+    if await page.is_visible("#leave") or "memory.html" not in page.url:
+        failures.append("취소 did not stay in the memory")
     await page.click("#back-select")
-    await page.click("#give-up-yes")
-    await page.wait_for_url(lambda u: f"/board.html?stage={stage}" in u, timeout=10_000)
+    await page.click("#leave-yes")
+    await page.wait_for_url(lambda u: f"/board.html?memory={memory}" in u, timeout=10_000)
     await page.wait_for_selector("#memory #cursor")
 
 
@@ -445,21 +445,21 @@ async def check_chosen(
         failures.append(f"play button enabled should be {can_play} ({where})")
 
 
-async def check_stages(page, failures: list[str], where: str) -> None:
+async def check_memories(page, failures: list[str], where: str) -> None:
     """보드 페이지를 검사한다. 커서는 00에 둔다."""
     fetched = []
     page.on("request", lambda r: fetched.append(path_of(r.url)))
     await page.wait_for_selector("#memory #cursor", timeout=30_000)
     size, place = await page.get_attribute("#memory", "width"), await board_place(page)
     if not await page.is_visible("#brand") or await page.locator("#back-select").count():
-        failures.append(f"stage list top bar is not the game's name ({where})")
+        failures.append(f"board top bar is not the game's name ({where})")
     for part in ["#memory", "#player", "#run", "#full", "#logic-card"]:
         if not await page.is_visible(part):
-            failures.append(f"{part} not on the stage list ({where})")
+            failures.append(f"{part} not on the board ({where})")
     if await page.locator("#to-custom").count():
-        failures.append(f"the stage list still offers 주소 직접 입력 ({where})")
+        failures.append(f"the board still offers 주소 직접 입력 ({where})")
     if await page.locator("#chat, #login, canvas").count():
-        failures.append(f"chat, key dialog or canvas on the stage list ({where})")
+        failures.append(f"chat, key dialog or canvas on the board ({where})")
     # 칸마다 00부터 번호가 나온다. 플레이할 수 있는 메모리만 회색이 아니다. 깬 표시는 없다.
     values, kinds = await cell_values(page), await cell_kinds(page)
     if values != [f"{n:02d}" for n in range(8)]:
@@ -473,7 +473,7 @@ async def check_stages(page, failures: list[str], where: str) -> None:
         "#logic button.line", "bs => bs.map(b => b.querySelectorAll('.lock').length)"
     )
     if locked != [int("readonly" in kind) for kind in right]:
-        failures.append(f"locks are not on the closed stages of the list ({where}): {locked}")
+        failures.append(f"locks are not on the closed memories of the list ({where}): {locked}")
     if await page.locator("#memory .lock").count():
         failures.append(f"a lock is drawn on the board ({where})")
     fill, stroke = await page.eval_on_selector(
@@ -482,7 +482,7 @@ async def check_stages(page, failures: list[str], where: str) -> None:
     )
     if fill == stroke:
         failures.append(f"no line between gray cells ({where})")
-    if await heads(page) != [*"01234567", "00"] or await page.locator("#memory .goal").count():
+    if await heads(page) != [*"01234567", "00"] or await page.locator("#memory .expected").count():
         failures.append(f"select board is not the game's memory ({where})")
     await check_chosen(page, failures, 0, "00 복사하기", True, where)
     # ◀와 ▶는 커서를 옆 칸(회색 칸도)으로 옮기고, 양 끝에서 멈춘다.
@@ -494,13 +494,13 @@ async def check_stages(page, failures: list[str], where: str) -> None:
     await check_chosen(page, failures, 0, "00 복사하기", True, f"◀, {where}")
     # 목록의 줄과 칸을 눌러도 메모리를 고른다.
     if len(await logic_shown(page)) != 8:
-        failures.append(f"the list does not show every stage ({where})")
+        failures.append(f"the list does not show every memory ({where})")
     await page.click("#logic li:nth-child(8) button.line")
     await check_chosen(page, failures, 7, "07 개수 세기", False, f"list, {where}")
     await page.click("#run", force=True)
     await page.wait_for_timeout(300)
     if "board.html" not in page.url:
-        failures.append(f"a locked stage was entered ({where})")
+        failures.append(f"a locked memory was entered ({where})")
     await page.click("#memory g.cell >> nth=0")
     await check_chosen(page, failures, 0, "00 복사하기", True, f"cell, {where}")
     if await page.inner_text("#count") != "메모리 1 / 8":
@@ -531,20 +531,20 @@ async def check_stages(page, failures: list[str], where: str) -> None:
         failures.append(f"the board loaded memories or the engine ({where}): {loaded}")
 
 
-async def enter_game(page, failures: list[str], where: str, stage: str = "00") -> None:
+async def enter_memory(page, failures: list[str], where: str, memory: str = "00") -> None:
     """보드에서 커서 아래의 메모리로 들어간다. 키 고르기 창이 먼저 뜬다."""
     brand = await page.locator("#brand").bounding_box()
     await page.click("#run")
-    await page.wait_for_url(lambda u: f"/memory.html?stage={stage}" in u, timeout=10_000)
+    await page.wait_for_url(lambda u: f"/memory.html?memory={memory}" in u, timeout=10_000)
     await page.wait_for_selector("#login[open]", timeout=10_000)
-    name = await page.locator("#stage-name").bounding_box()
+    name = await page.locator("#memory-name").bounding_box()
     if abs(name["x"] - brand["x"]) > 0.5:
         failures.append(f"names start at {brand['x']} and {name['x']} ({where})")
     button = await page.locator("#back-select").bounding_box()
     if page.viewport_size["width"] - button["x"] - button["width"] > 24:
         failures.append(f"나가기 is not at the right end ({where}): {button}")
     if await page.locator("#brand").count():
-        failures.append(f"the game's name is shown in a stage ({where})")
+        failures.append(f"the game's name is shown in a memory ({where})")
 
 
 async def add_key(page, name: str, key: str = FAKE_KEY, provider: str = "anthropic") -> None:
@@ -581,7 +581,7 @@ async def check_without_key(browser, base: str, failures: list[str]) -> None:
     page.on("pageerror", lambda e: failures.append(f"page error (no key): {e}"))
     asked_ai = []
     page.on("request", lambda r: asked_ai.append(r.url) if r.url.startswith(API) else None)
-    await page.goto(base + "memory.html?stage=00")
+    await page.goto(base + "memory.html?memory=00")
     await page.wait_for_selector("#login[open]")
     await page.click("#no-key")
     if await page.is_visible("#login"):
@@ -623,9 +623,9 @@ async def check_without_key(browser, base: str, failures: list[str]) -> None:
             failures.append("따라가기 still shown at the start")
     await page.click("#run")
     await page.wait_for_timeout(1000)
-    if await page.locator("#verdict.passed, #verdict.failed, #where.error").count():
+    if await page.locator("#verdict.match, #verdict.mismatch, #where.error").count():
         failures.append("running the empty logic gave a verdict or an error")
-    if await page.inner_text("#notice") or await page.locator("#app.failed, #app.passed").count():
+    if await page.inner_text("#notice") or await page.locator("#app.mismatch, #app.match").count():
         failures.append("running the empty logic was judged")
     if asked_ai:
         failures.append("no-key mode sent a request to the AI")
@@ -741,7 +741,7 @@ async def check_key(browser, base: str, failures: list[str]) -> None:
         await route.fulfill(json={**message, **done("네.")}, headers=CORS)
 
     await page.route(API + "**", fine)
-    await page.goto(base + "memory.html?stage=00")
+    await page.goto(base + "memory.html?memory=00")
     await add_key(page, "연습용")
     await go_in(page)
     await say(page, PLAYER_TEXT)
@@ -938,7 +938,7 @@ async def check_phone(browser, base: str, failures: list[str]) -> None:
     await page.goto(base + "board.html")
     await page.wait_for_selector("#memory #cursor", timeout=30_000)
     if await page.evaluate("document.documentElement.scrollWidth") > 390:
-        failures.append("stage list wider than the phone")
+        failures.append("board wider than the phone")
     await check_home_screen(page, failures)
     await check_page_still(page, failures, "select screen")
     await check_handles(page, failures, "select screen")
@@ -948,7 +948,7 @@ async def check_phone(browser, base: str, failures: list[str]) -> None:
     await check_touch_bar(page, failures, "select screen")
     await page.tap("#exit")
     await page.tap("#run")
-    await page.wait_for_url(lambda u: "/memory.html?stage=00" in u, timeout=10_000)
+    await page.wait_for_url(lambda u: "/memory.html?memory=00" in u, timeout=10_000)
     await page.wait_for_selector("#login[open]")
     if await page.evaluate("document.documentElement.scrollWidth") > 390:
         failures.append("game page wider than the phone")
@@ -957,8 +957,8 @@ async def check_phone(browser, base: str, failures: list[str]) -> None:
         failures.append(f"key dialog not centered on the phone: {box}")
     await add_key(page, "폰")
     await go_in(page)
-    await check_page_still(page, failures, "stage")
-    await check_handles(page, failures, "stage")
+    await check_page_still(page, failures, "memory")
+    await check_handles(page, failures, "memory")
     await page.evaluate("document.activeElement.blur()")
     await check_chat_drag(page, failures)
     if not await page.is_visible("#chat-head #retry"):
@@ -993,7 +993,7 @@ async def check_phone(browser, base: str, failures: list[str]) -> None:
 
     # 틀린 로직이면 플레이어가 한 줄 글과 함께 빨개지고, 로직 줄은 빨개지지 않는다.
     await page.tap("#run")
-    await page.wait_for_selector("#app.failed", timeout=15_000)
+    await page.wait_for_selector("#app.mismatch", timeout=15_000)
     verdict = await page.inner_text("#phone-verdict")
     if verdict != "일치하지 않아요":
         failures.append(f"phone failure line wrong: {verdict!r}")
@@ -1069,7 +1069,7 @@ async def check_phone(browser, base: str, failures: list[str]) -> None:
     await page.tap("#full")
     if not await page.locator("#screen.full").count() or not await page.is_visible("#caption"):
         failures.append("phone full screen without the caption")
-    await check_touch_bar(page, failures, "stage")
+    await check_touch_bar(page, failures, "memory")
     await check_bar_playing(page, failures)
     await check_fingers(page, failures, "phone full screen")
     await page.wait_for_timeout(1000)
@@ -1229,7 +1229,7 @@ async def check_saved_keys(browser, base: str, failures: list[str]) -> None:
         await page.wait_for_function("() => !document.querySelector('#send').disabled")
 
     async def open_game() -> None:
-        await page.goto(base + "memory.html?stage=00")
+        await page.goto(base + "memory.html?memory=00")
         await page.wait_for_selector("#login[open]")
         await page.wait_for_timeout(300)
 
@@ -1364,7 +1364,7 @@ async def check_default_and_change(browser, base: str, failures: list[str]) -> N
         return await page.evaluate("() => ({...localStorage})")
 
     await page.route(API + "**", answer)
-    await page.goto(base + "memory.html?stage=00")
+    await page.goto(base + "memory.html?memory=00")
     await page.wait_for_selector("#login[open]")
     await add_key(page, "기본용")
     await add_key(page, "다른", OTHER_KEY)
@@ -1387,7 +1387,7 @@ async def check_default_and_change(browser, base: str, failures: list[str]) -> N
         failures.append("the default model was not kept")
 
     # 기본이 있으면 게임은 키 고르기 창 없이 그 키와 모델로 시작한다.
-    await page.goto(base + "memory.html?stage=00")
+    await page.goto(base + "memory.html?memory=00")
     await page.wait_for_selector(".msg.hint", state="attached", timeout=60_000)
     if await page.locator("#login[open]").count():
         failures.append("the key dialog opened although there is a default")
@@ -1441,7 +1441,7 @@ async def check_default_and_change(browser, base: str, failures: list[str]) -> N
     await page.click("#trouble-change")
     await page.wait_for_selector("#change-ask[open]")
     if "처음부터" not in await page.inner_text("#change-ask"):
-        failures.append("AI 바꾸기 does not say the stage starts over")
+        failures.append("AI 바꾸기 does not say the memory starts over")
     await page.click("#change-no")
     await page.click("#change-ai")
     await page.click("#change-yes")
@@ -1465,14 +1465,14 @@ async def check_default_and_change(browser, base: str, failures: list[str]) -> N
         timeout=10_000,
     )
     if await page.is_visible("#trouble") or await read_left(page) != left:
-        failures.append("changing the AI did not start the stage over")
+        failures.append("changing the AI did not start the memory over")
     sent = len(used)
     await talk()
     if used[sent:] != [(OTHER_KEY, "claude-haiku-5-5")]:
         failures.append(f"after AI 바꾸기 the new key and model were not used: {used[sent:]}")
 
     # 새로 연 게임의 AI 바꾸기 창은 기본 키와 모델을 미리 골라 둔다.
-    await page.goto(base + "memory.html?stage=00")
+    await page.goto(base + "memory.html?memory=00")
     await page.wait_for_selector(".msg.hint", state="attached", timeout=60_000)
     await page.click("#change-ai")
     await page.click("#change-yes")
@@ -1494,7 +1494,7 @@ async def check_default_and_change(browser, base: str, failures: list[str]) -> N
     await page.wait_for_function("() => document.querySelectorAll('#saved-list li').length === 1")
     if await stored() != {} or await page.locator(".saved-default").count():
         failures.append(f"removing the default key left the default: {await stored()}")
-    await page.goto(base + "memory.html?stage=00")
+    await page.goto(base + "memory.html?memory=00")
     await page.wait_for_selector("#login[open]", timeout=10_000)
     await context.close()
 
@@ -1554,7 +1554,7 @@ async def check_openai(browser, base: str, failures: list[str]) -> None:
     page.on("pageerror", lambda e: failures.append(f"page error (openai): {e}"))
     sent = []
     await page.route(OPENAI + "/**", fake_chat(sent, ["gpt-b", "gpt-a"]))
-    await page.goto(base + "memory.html?stage=00")
+    await page.goto(base + "memory.html?memory=00")
     await page.wait_for_selector("#login[open]")
     await add_key(page, "오픈", FAKE_KEY, "openai")
     if await saved_names(page) != ["오픈/OpenAI"]:
@@ -1601,7 +1601,7 @@ async def check_local(browser, base: str, failures: list[str]) -> None:
     page.on("pageerror", lambda e: failures.append(f"page error (local): {e}"))
     sent = []
     await page.route(LOCAL + "/**", fake_chat(sent, ["llama3.1"]))
-    await page.goto(base + "memory.html?stage=00")
+    await page.goto(base + "memory.html?memory=00")
     await page.wait_for_selector("#login[open]")
     await page.click("#add-key")
     await page.select_option("#provider", "local")
@@ -1635,7 +1635,7 @@ async def check_local(browser, base: str, failures: list[str]) -> None:
         failures.append(f"the local default was not kept: {kept}")
 
     # 기본이 있으니 창 없이 시작한다. 실린 뒤로는 우리 서버로 가는 요청을 막고 센다.
-    await page.goto(base + "memory.html?stage=00")
+    await page.goto(base + "memory.html?memory=00")
     await page.wait_for_selector(".msg.hint", state="attached", timeout=60_000)
     asked_server = []
 
@@ -1650,7 +1650,7 @@ async def check_local(browser, base: str, failures: list[str]) -> None:
     await say(page, PLAYER_TEXT)
     await page.wait_for_selector(".msg.ai:has-text('적었어요.')", timeout=20_000)
     await page.click("#run")
-    await page.wait_for_selector("#verdict.passed", timeout=30_000)
+    await page.wait_for_selector("#verdict.match", timeout=30_000)
     if asked_server:
         failures.append(f"after loading, the game asked a server: {asked_server}")
     chats = [(url, auth, body) for url, auth, body in sent[before:] if body]
@@ -1689,7 +1689,7 @@ async def check_leave(browser, base: str, failures: list[str]) -> None:
             await route.fulfill(json=fake_reply(body, reply), headers=CORS)
 
     await page.route(API + "**", answer)
-    await page.goto(base + "memory.html?stage=00")
+    await page.goto(base + "memory.html?memory=00")
     await add_key(page, "나가기")
     await go_in(page)
     await say(page, PLAYER_TEXT)
@@ -1697,21 +1697,21 @@ async def check_leave(browser, base: str, failures: list[str]) -> None:
     # 틀린 로직이 도는 중에 나가면 불일치를 AI에 알리지 않는다.
     await page.click("#run")
     await page.click("#back-select")
-    await page.click("#give-up-yes")
-    await page.wait_for_url(lambda u: "/board.html?stage=00" in u, timeout=10_000)
+    await page.click("#leave-yes")
+    await page.wait_for_url(lambda u: "/board.html?memory=00" in u, timeout=10_000)
     await page.wait_for_timeout(4000)
     if len(sent) != 2:
         failures.append(f"leaving while running still sent to the AI: {sent}")
     # AI의 답을 기다리는 중에 나가면 그 답으로 이어지는 요청이 없다.
-    await page.goto(base + "memory.html?stage=00")
+    await page.goto(base + "memory.html?memory=00")
     await page.wait_for_selector("#login[open]")
     await go_in(page)
     slow.append(True)
     await say(page, PLAYER_TEXT)
     await page.wait_for_function("() => document.querySelector('#send').disabled")
     await page.click("#back-select")
-    await page.click("#give-up-yes")
-    await page.wait_for_url(lambda u: "/board.html?stage=00" in u, timeout=10_000)
+    await page.click("#leave-yes")
+    await page.wait_for_url(lambda u: "/board.html?memory=00" in u, timeout=10_000)
     await page.wait_for_timeout(5000)
     if len(sent) != 3:
         failures.append(f"leaving while the AI answered still sent to the AI: {sent}")
@@ -1770,8 +1770,8 @@ async def main(base: str, shot: str | None) -> int:
             await page.goto(base)
             await page.click("#start-game")
             await page.wait_for_url(lambda u: "/board.html" in u)
-            await check_stages(page, failures, "wide")
-            await enter_game(page, failures, "wide")
+            await check_memories(page, failures, "wide")
+            await enter_memory(page, failures, "wide")
             served = await page.request.get(page.url)
             head = (await served.body())[:1024].lower()
             if b'<meta charset="utf-8">' not in head:
@@ -1782,8 +1782,8 @@ async def main(base: str, shot: str | None) -> int:
             # 키 고르기 창은 엔진을 싣는 동안 맨 앞에 뜬다. 고를 때까지 남는다.
             if await page.locator("#log .msg").count():
                 failures.append("the key dialog did not come before the engine")
-            if await page.inner_text("#stage-name") != "00 복사하기":
-                failures.append(f"stage name wrong: {await page.inner_text('#stage-name')!r}")
+            if await page.inner_text("#memory-name") != "00 복사하기":
+                failures.append(f"memory name wrong: {await page.inner_text('#memory-name')!r}")
             if await page.is_enabled("#start") or not await page.is_visible("#no-saved"):
                 failures.append("들어가기 enabled with no saved key")
             if await page.is_enabled("#message") and not await page.get_attribute(
@@ -1820,7 +1820,7 @@ async def main(base: str, shot: str | None) -> int:
             kinds = await cell_kinds(page)
             if kinds[0] != "cell readonly" or kinds[1] != "cell zero":
                 failures.append(f"cell kinds wrong: {kinds}")
-            if await rows_under(page) != ["0 cell result zero", "3 cell goal"]:
+            if await rows_under(page) != ["0 cell result zero", "3 cell expected"]:
                 failures.append(f"result or target row wrong: {await rows_under(page)}")
             addresses = await page.eval_on_selector_all(
                 "#memory text.address", "ts => ts.map(t => t.textContent)"
@@ -1883,10 +1883,10 @@ async def main(base: str, shot: str | None) -> int:
                 failures.append("cursor not drawn while running")
             if await page.get_attribute("#logic li:nth-child(1)", "class") != "current":
                 failures.append("running line not highlighted")
-            await page.wait_for_selector("#verdict.failed", timeout=15_000)
+            await page.wait_for_selector("#verdict.mismatch", timeout=15_000)
             if await page.inner_text("#verdict") != "일치하지 않아요":
                 failures.append(f"wrong logic not failed: {await page.inner_text('#verdict')!r}")
-            if (await rows_under(page))[0] != "0 cell result miss zero":
+            if (await rows_under(page))[0] != "0 cell result mismatch zero":
                 failures.append(f"wrong result cell not red: {await rows_under(page)}")
             await page.wait_for_selector(f".msg.ai:has-text('{EXPLAIN_TEXT}')", timeout=30_000)
             if shot:
@@ -1895,14 +1895,14 @@ async def main(base: str, shot: str | None) -> int:
             # AI가 로직을 고친다. 4배 속도로 돌려 성공한다.
             await say(page, FIX_TEXT)
             await page.wait_for_selector(".msg.ai:has-text('고쳤어요.')", timeout=30_000)
-            await page.wait_for_function("() => !document.querySelector('#verdict.failed')")
+            await page.wait_for_function("() => !document.querySelector('#verdict.mismatch')")
             for _ in range(2):
                 await page.click("#speed")
                 await page.wait_for_timeout(100)
             if await page.inner_text("#speed") != "4×":
                 failures.append(f"speed button did not reach 4x: {await page.inner_text('#speed')}")
             await page.click("#run")
-            await page.wait_for_selector("#verdict.passed", timeout=15_000)
+            await page.wait_for_selector("#verdict.match", timeout=15_000)
             if (await rows_under(page))[0] != "3 cell result match":
                 failures.append(f"right result cell not green: {await rows_under(page)}")
             if await where(page) != "스텝 4 / 4 · 4 쓰기":
@@ -1966,25 +1966,25 @@ async def main(base: str, shot: str | None) -> int:
                 failures.append(f"chat head wrong: {await page.inner_text('#chat-head')!r}")
 
             # 나가면 보드로 돌아가고, 커서는 그 메모리에 있다.
-            await give_up(page, failures, "00")
+            await leave_memory(page, failures, "00")
             await check_chosen(page, failures, 0, "00 복사하기", True, "back from 00")
             # 다른 메모리를 목록에서 골라 들어간다. 기억한 키 하나가 골라져 있다.
             await page.click("#logic li:nth-child(2) button.line")
-            await enter_game(page, failures, "stage 01", "01")
+            await enter_memory(page, failures, "memory 01", "01")
             if not await page.is_enabled("#start"):
                 failures.append("the only saved key is not chosen")
             await go_in(page)
             await page.wait_for_function(
-                "() => document.querySelector('#stage-name').textContent === '01 두 칸에 복사하기'"
+                "() => document.querySelector('#memory-name').textContent === '01 두 칸에 복사하기'"
             )
             if await rows_under(page) != [
                 "0 cell result zero",
-                "5 cell goal",
+                "5 cell expected",
                 "0 cell result zero",
-                "5 cell goal",
+                "5 cell expected",
             ]:
-                failures.append(f"stage 01 not drawn: {await rows_under(page)}")
-            await give_up(page, failures, "01")
+                failures.append(f"memory 01 not drawn: {await rows_under(page)}")
+            await leave_memory(page, failures, "01")
             await check_chosen(page, failures, 1, "01 두 칸에 복사하기", True, "back from 01")
             if memories_loaded != ["memories/00.json", "memories/01.json"]:
                 failures.append(f"the memory pages loaded other memories: {memories_loaded}")

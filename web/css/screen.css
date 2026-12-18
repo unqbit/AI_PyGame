@@ -1,8 +1,8 @@
-/* 메모리 화면: 판, 재생 막대, 자막, 전체 화면, 목록. 보드와 메모리 페이지가 함께 쓴다. */
+/* 메모리 화면: 메모리, 재생 막대, 자막, 전체 화면, 목록. 보드와 메모리 페이지가 함께 쓴다. */
 .board .choosable { cursor: pointer; }
 .board .cleared .value { fill: var(--accent); font-weight: 700; }
 
-/* 메모리는 동영상처럼 보인다. 위에 스텝이 하는 일, 그 아래 판, 그다음 재생 막대. */
+/* 메모리는 동영상처럼 보인다. 위에 스텝이 하는 일, 그 아래 메모리, 그다음 재생 막대. */
 #screen { position: relative; padding: 14px 18px 10px; }
 #topline { display: flex; align-items: center; gap: 10px; height: 44px; }
 #step { font-family: var(--mono); font-weight: 600; }
@@ -11,10 +11,10 @@
 #register { margin-left: auto; }
 #verdict { margin-left: auto; display: none; align-items: center; gap: 10px; padding: 6px 16px; border-radius: 999px; color: #fff; font-size: 14px; }
 #verdict b { font-size: 16px; }
-#verdict.passed { display: flex; background: var(--accent); }
-#verdict.failed { display: flex; background: var(--wrong); }
+#verdict.match { display: flex; background: var(--accent); }
+#verdict.mismatch { display: flex; background: var(--wrong); }
 #frame { position: relative; }
-/* 판은 보기 영역 안에서 움직인다. 마우스나 손가락으로 어디로든 끈다. */
+/* 메모리는 보기 영역 안에서 움직인다. 마우스나 손가락으로 어디로든 끈다. */
 #view { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
 #view.dragging { cursor: grabbing; }
 #memory { position: absolute; left: 0; top: 0; display: block; }
@@ -31,10 +31,10 @@
 .board .readonly .value { fill: #fff; }
 .board .pointed .value { font-weight: 700; }
 .board .pointed:not(.readonly, .stopped) .box { fill: var(--accent-soft); }
-.board .goal .box { fill: var(--goal); }
+.board .expected .box { fill: var(--expected); }
 .board .match .box { stroke: var(--accent); stroke-width: 3; }
-.board .miss .box, .board .stopped .box { fill: var(--wrong-soft); stroke: var(--wrong); stroke-width: 3; }
-.board .miss .value, .board .stopped .value { fill: var(--wrong); }
+.board .mismatch .box, .board .stopped .box { fill: var(--wrong-soft); stroke: var(--wrong); stroke-width: 3; }
+.board .mismatch .value, .board .stopped .value { fill: var(--wrong); }
 .board #cursor { fill: none; stroke: var(--accent); stroke-width: 5; stroke-linecap: square; }
 #to-cursor { position: absolute; right: 0; bottom: 8px; z-index: 2; font-size: 13px; padding: 6px 12px; box-shadow: 0 2px 8px rgb(0 0 0 / 0.12); }
 #caption, #full-bar, #screen-handle { display: none; }
@@ -51,7 +51,7 @@
 #speed { padding: 4px 10px; font-family: var(--mono); }
 #full { width: 36px; height: 36px; padding: 0; display: grid; place-items: center; }
 #full svg { width: 20px; height: 20px; fill: var(--text); }
-#app.failed #seek { accent-color: var(--wrong); }
+#app.mismatch #seek { accent-color: var(--wrong); }
 
 /* 전체 화면. 메모리와 결과 줄, 기대값 줄만 들어가는 만큼 크게 보여 준다.
    실행 중인 로직 줄이 자막이고, 마우스가 움직이는 동안 그 위에 막대가 나온다. */
@@ -130,8 +130,8 @@ body.in-full { overflow: hidden; }
     #player { order: 2; padding: 8px 12px 10px; gap: 8px; border: 0; border-bottom: 1px solid var(--line); background: var(--panel); }
     #phone-verdict { display: block; margin: 0; font-weight: 700; font-size: 14px; }
     #phone-verdict:empty { display: none; }
-    #app.failed #phone-verdict { color: var(--wrong); }
-    #app.passed #phone-verdict { color: var(--accent); }
+    #app.mismatch #phone-verdict { color: var(--wrong); }
+    #app.match #phone-verdict { color: var(--accent); }
     #controls { display: grid; grid-template-columns: 1fr 48px 60px 48px 1fr; gap: 10px; }
     #controls > * { grid-row: 1; }
     #player #first, #player #last, #player #speed { display: none; }
@@ -142,7 +142,7 @@ body.in-full { overflow: hidden; }
     #forward { grid-column: 4; }
     #full { grid-column: 5; justify-self: end; width: 44px; height: 44px; }
     #player #back, #player #forward { width: 48px; height: 48px; border: 1px solid var(--line); border-radius: 50%; }
-    #app.failed #run, #app.failed #stop { background: var(--wrong); }
+    #app.mismatch #run, #app.mismatch #stop { background: var(--wrong); }
     #logic-card { order: 3; flex: 1 1 0; min-height: 0; overflow-y: auto; border: 0; border-radius: 0; padding: 0 8px; gap: 4px; }
     #logic-card .head .note { display: none; }
     #logic-card .head { padding: 6px 4px 0; }

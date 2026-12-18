@@ -54,7 +54,7 @@ flowchart TD
     ST -- tool_use, tool_calls --> T[함께 온 글은 숨기고<br/>use_tool로 검사·로직 바꾸기]
     T --> N{한 차례의 도구 호출이<br/>16번을 넘었나}
     N -- 아니오 --> Q[도구 결과를 담아<br/>다음 요청]
-    N -- 예 --> X[멈춤 안내 후<br/>차례 끝]
+    N -- 예 --> X[중단 안내 후<br/>차례 끝]
     ST -- refusal, content_filter --> F[그 차례를 기록에서 지우고<br/>거절 안내]
     ST -- end_turn, stop, max_tokens, length --> D[답을 보이고<br/>차례 끝]
 ```

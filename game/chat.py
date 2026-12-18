@@ -18,20 +18,20 @@ from aipygame.openai_chat import OpenAIChat
 READY = "준비됐어요. AI에게 어떤 로직을 적을지 말해 보세요."
 
 
-def new_session(play: dict, chosen: dict):
+def new_session(state: dict, chosen: dict):
     """고른 제공사의 API 형식으로 AI와 새 대화를 연다."""
     if chosen.get("api_format") == "openai":
-        return OpenAIChat(play, chosen["model"], chosen["provider"])
-    return AnthropicChat(play, model=chosen["model"])
+        return OpenAIChat(state, chosen["model"], chosen["provider"])
+    return AnthropicChat(state, model=chosen["model"])
 
 
 class Chat:
     """AI 대화와 대화창을 한 프레임씩 잇는다."""
 
-    def __init__(self, page, stage):
+    def __init__(self, page, debugger):
         self.page = page
-        self.stage = stage
-        self.play = None  # 대화창에 설명서가 떠 있는 플레이
+        self.debugger = debugger
+        self.state = None  # 대화창에 설명서가 떠 있는 메모리 상태
         self.session = None
         self.chosen = None  # 키 고르기 창에서 고른 제공사, API 형식, 모델. 고르기 전에는 None
         self.waiting = False
@@ -44,11 +44,11 @@ class Chat:
             return
 
         # 새 플레이는 설명서만 있는 깨끗한 대화창으로 시작한다.
-        new_play = self.play is not self.stage.play
-        if new_play:
-            self.play = self.stage.play
+        fresh = self.state is not self.debugger.state
+        if fresh:
+            self.state = self.debugger.state
             self.page.clear()
-            self.page.say("ai", manual(self.play["memory"]))
+            self.page.say("ai", manual(self.state["memory"]))
             self.show_trouble(None)
 
         # 키를 처음 골랐거나 새 플레이면 AI와 새 대화를 연다. 모델은 AI 바꾸기로만 바뀐다.
@@ -56,17 +56,17 @@ class Chat:
         if self.chosen is None:
             self.chosen = self.page.settings()
             just_chosen = self.chosen is not None
-        if self.chosen and (new_play or just_chosen):
-            self.session = new_session(self.play, self.chosen)
+        if self.chosen and (fresh or just_chosen):
+            self.session = new_session(self.state, self.chosen)
             self.page.say("hint", READY)
         if self.session is None or self.trouble:
             return
 
-        failed = self.stage.take_mismatch()
-        if failed:
+        mismatch = self.debugger.take_mismatch()
+        if mismatch:
             # 불일치한 결과를 AI에게 알려 이유를 묻는다. 플레이어의 메시지로 세지 않는다.
             self.page.say("system", "틀린 칸을 AI에게 알려 이유를 물어요.")
-            self.start_turn(result_notice(self.play["memory"], failed), counted=False)
+            self.start_turn(result_notice(self.state["memory"], mismatch), counted=False)
             return
 
         text = self.page.take_player_message()
@@ -88,8 +88,8 @@ class Chat:
         self.session = None
         self.waiting = False
         self.page.set_busy(False)
-        self.stage.new_state()
-        self.stage.show()
+        self.debugger.new_state()
+        self.debugger.show()
 
     def resend(self) -> None:
         """잠깐의 문제로 실패한 요청을 그대로 다시 보낸다. 하던 차례를 이어 간다."""
@@ -97,7 +97,7 @@ class Chat:
             return
         self.show_trouble(None)
         if self.counted:
-            self.play["messages_used"] += 1
+            self.state["messages_used"] += 1
         self.waiting = True
         self.page.set_busy(True)
         self.page.send(self.session.request())
@@ -112,15 +112,15 @@ class Chat:
         if text.strip() == HELP:
             # /help는 AI에게 가지 않고 메시지 수도 쓰지 않는다.
             self.page.say("player", text)
-            self.page.say("ai", manual(self.play["memory"]))
+            self.page.say("ai", manual(self.state["memory"]))
             return
         try:
-            cpu.check_message(self.play, text)
+            cpu.check_message(self.state, text)
         except ValueError as err:
             self.page.say("system", str(err))
             self.page.give_back(text)
             return
-        self.play["messages_used"] += 1
+        self.state["messages_used"] += 1
         self.page.say("player", text)
         self.start_turn(text, counted=True)
 
@@ -152,17 +152,17 @@ class Chat:
             self.finish_turn()
             return
         if self.counted:
-            self.play["messages_used"] -= 1
+            self.state["messages_used"] -= 1
         self.waiting = False
         self.page.set_busy(False)
         self.show_trouble(kind)
-        self.stage.show()  # 남은 메시지 수가 돌아왔다
+        self.debugger.show()  # 남은 메시지 수가 돌아왔다
 
     def finish_turn(self) -> None:
         self.waiting = False
         self.page.set_busy(False)
-        self.stage.show()  # 남은 메시지 수가 바뀌었을 수 있다
+        self.debugger.show()  # 남은 메시지 수가 바뀌었을 수 있다
         # 마지막 메시지를 썼으면 실행을 처음부터 한 번 보여 결과를 알린다.
-        if cpu.messages_left(self.play) == 0 and not self.play["replayed"]:
-            self.play["replayed"] = True
-            self.stage.replay()
+        if cpu.messages_left(self.state) == 0 and not self.state["replayed"]:
+            self.state["replayed"] = True
+            self.debugger.replay()

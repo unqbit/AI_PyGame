@@ -29,7 +29,7 @@ def limits_text(memory: dict) -> str:
 def manual(memory: dict) -> str:
     """설명서: 메모리 이름, 쓸 수 있는 명령, 새 명령의 팁, 제한."""
     lines = [
-        f"메모리 {hex_address(memory['stage'])} · {memory['title']}",
+        f"메모리 {hex_address(memory['number'])} · {memory['title']}",
         "",
         "쓸 수 있는 명령 (로직 한 줄에 하나)",
     ]
@@ -107,15 +107,15 @@ TOOLS = [
 ]
 
 
-def use_tool(play: dict, name: str, arguments: dict) -> str:
+def use_tool(state: dict, name: str, arguments: dict) -> str:
     """AI가 부른 도구를 플레이에 적용하고 결과를 글로 돌려준다. 거절은 ValueError다."""
     if name != "set_logic":
         raise ValueError(f"쓸 수 없는 도구예요: {name}")
     lines = arguments.get("lines")
     if not isinstance(lines, list) or not all(isinstance(line, str) for line in lines):
         raise ValueError("lines는 글줄의 목록이어야 해요.")
-    logic = cpu.parse_logic(play["memory"], lines)
-    play["logic"] = logic
+    logic = cpu.parse_logic(state["memory"], lines)
+    state["logic"] = logic
     return f"로직을 {len(logic)}줄로 바꿨어요. 모두 {cpu.total_steps(logic)}스텝이에요."
 
 

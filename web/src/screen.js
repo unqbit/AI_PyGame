@@ -1,8 +1,8 @@
 // 메모리 화면이다. 보드 페이지와 메모리 페이지가 같은 코드로 그린다.
 //
-// 그리는 것: SVG 메모리 판, 커서, 결과 줄과 기대값 줄, 오른쪽(휴대폰은 아래) 목록,
+// 그리는 것: SVG 메모리, 커서, 결과 줄과 기대값 줄, 오른쪽(휴대폰은 아래) 목록,
 // 재생 막대, 자막, 전체 화면. 다루는 것: 휠과 두 손가락으로 크기 바꾸기, 마우스와
-// 한 손가락으로 판 옮기기, 커서 따라가기, 휴대폰의 메모리 높이 손잡이.
+// 한 손가락으로 메모리 옮기기, 커서 따라가기, 휴대폰의 메모리 높이 손잡이.
 //
 // 페이지는 setupScreen으로 버튼이 할 일을 한 번 주고, 그릴 것이 바뀔 때마다
 // drawScreen에 화면 상태를 넘긴다. 이 파일은 그 상태만 보고 그린다.
@@ -21,7 +21,7 @@ const HEAD = 28; // 칸 위에 열 머리글을 적을 자리
 const LABEL = 50; // 칸 왼쪽에 행 이름과 결과/기대값을 적을 자리
 const PER_ROW = 16;
 const CORNER = 14; // 커서 모서리 꺾쇠의 팔 길이
-const GAP = 5; // 판 오른쪽과 아래의 여백. 없으면 그쪽에서 커서가 잘린다
+const GAP = 5; // 메모리 오른쪽과 아래의 여백. 없으면 그쪽에서 커서가 잘린다
 const ROWS_GAP = 30; // 메모리와 결과 줄 사이 간격
 
 function svg(name, attributes, text) {
@@ -31,21 +31,21 @@ function svg(name, attributes, text) {
   return element;
 }
 
-// 배율 1에서 판 위 모든 것의 자리를 정한다. 결과 줄과 기대값 줄은 메모리 아래에
+// 배율 1에서 메모리 위 모든 것의 자리를 정한다. 결과 줄과 기대값 줄은 메모리 아래에
 // 있고, 기대값 칸은 저마다 자기 열 아래에 놓인다.
 function layout(state) {
   const columns = Math.min(state.cells.length, PER_ROW);
   const rows = Math.ceil(state.cells.length / PER_ROW);
   const resultY = HEAD + rows * CELL + ROWS_GAP;
-  const answerY = resultY + CELL + 8;
-  const bottom = state.answers.length > 0 ? answerY + CELL : HEAD + rows * CELL;
+  const expectedY = resultY + CELL + 8;
+  const bottom = state.expected_addresses.length > 0 ? expectedY + CELL : HEAD + rows * CELL;
   const under = [];
-  for (const address of state.answers) {
+  for (const address of state.expected_addresses) {
     let column = address % PER_ROW;
     while (under.includes(column)) column = (column + 1) % columns;
     under.push(column);
   }
-  return { columns, rows, resultY, answerY, under, width: LABEL + columns * CELL + GAP, height: bottom + GAP };
+  return { columns, rows, resultY, expectedY, under, width: LABEL + columns * CELL + GAP, height: bottom + GAP };
 }
 
 // 메모리 칸의 왼쪽 위 모서리를 돌려준다.
@@ -110,19 +110,19 @@ function drawMemory(state) {
   }
   // 결과 줄은 기대값 칸의 지금 값(결과값)을 위에 주소를 달아 보여 주고,
   // 기대값 줄은 그 칸이 되어야 할 값을 보여 준다.
-  if (state.answers.length > 0) {
+  if (state.expected_addresses.length > 0) {
     parts.push(label(LABEL - 10, place.resultY + CELL / 2, "결과", "label"));
-    parts.push(label(LABEL - 10, place.answerY + CELL / 2, "기대값", "label"));
+    parts.push(label(LABEL - 10, place.expectedY + CELL / 2, "기대값", "label"));
   }
-  state.answers.forEach((address, index) => {
+  state.expected_addresses.forEach((address, index) => {
     const x = LABEL + place.under[index] * CELL;
     const where = { class: "head address", x: x + CELL / 2, y: place.resultY - 9, "text-anchor": "middle" };
     parts.push(svg("text", where, hex(address)));
     const value = state.cells[address];
     const kinds = ["result"];
-    if (state.verdict) kinds.push(value === state.goal[index] ? "match" : "miss");
+    if (state.verdict) kinds.push(value === state.expected[index] ? "match" : "mismatch");
     parts.push(drawBox(x, place.resultY, value, kinds));
-    parts.push(drawBox(x, place.answerY, state.goal[index], ["goal"]));
+    parts.push(drawBox(x, place.expectedY, state.expected[index], ["expected"]));
   });
   if (state.cursor !== null) {
     const { x, y } = corner(state.cursor);
@@ -183,11 +183,11 @@ function drawVerdict(state) {
   let kind = "";
   let word = "";
   let text = "";
-  if (state.error) [kind, word, text] = ["failed", "중단", state.stop];
-  else if (state.verdict === "passed") [kind, word, text] = ["passed", "성공", "결과 줄이 기대값 줄과 같아요"];
-  else if (state.verdict === "failed") [kind, word] = ["failed", "일치하지 않아요"];
-  $("app").classList.toggle("passed", kind === "passed");
-  $("app").classList.toggle("failed", kind === "failed");
+  if (state.error) [kind, word, text] = ["mismatch", "중단", state.stop];
+  else if (state.verdict === "match") [kind, word, text] = ["match", "성공", "결과 줄이 기대값 줄과 같아요"];
+  else if (state.verdict === "mismatch") [kind, word] = ["mismatch", "일치하지 않아요"];
+  $("app").classList.toggle("match", kind === "match");
+  $("app").classList.toggle("mismatch", kind === "mismatch");
   $("app").classList.toggle("stopped", state.error);
   const verdict = $("verdict");
   verdict.className = kind;
@@ -210,13 +210,13 @@ function lineName(state) {
 }
 
 // ---- 메모리 보기: 크기, 커서 따라가기, 끌기, 전체 화면 ----
-// 넓은 화면에서는 판이 크기를 그대로 지킨다. 휴대폰과 전체 화면에서는 상자를 채운다.
+// 넓은 화면에서는 메모리가 크기를 그대로 지킨다. 휴대폰과 전체 화면에서는 상자를 채운다.
 // 휠(또는 트랙패드 핀치)과 두 손가락은 크기를 바꾸고, 마우스나 한 손가락은 크기와
-// 상관없이 판을 어디로든 옮긴다. 커서를 따라가는 동안에는 커서 칸이 늘 보인다.
-// 손으로 판을 옮기면 따라가기나 실행을 누를 때까지 따라가지 않는다.
+// 상관없이 메모리를 어디로든 옮긴다. 커서를 따라가는 동안에는 커서 칸이 늘 보인다.
+// 손으로 메모리를 옮기면 따라가기나 실행을 누를 때까지 따라가지 않는다.
 
 let userZoom = null; // 휠이나 두 손가락으로 고른 크기. null이면 기본 크기를 쓴다
-let pan = null; // 판의 왼쪽 위 모서리를 옮긴 자리. null이면 원래 자리다
+let pan = null; // 메모리의 왼쪽 위 모서리를 옮긴 자리. null이면 원래 자리다
 let following = true;
 let screenHeight = null; // 플레이어가 손잡이를 끈 뒤의 휴대폰 메모리 높이
 
@@ -227,7 +227,7 @@ function boardSize() {
   return { width: box.width, height: box.height };
 }
 
-// 판 전체가 상자 안에 다 보이는 크기.
+// 메모리 전체가 상자 안에 다 보이는 크기.
 function fitZoom() {
   const { width, height } = boardSize();
   const view = $("view");
@@ -247,7 +247,7 @@ function currentZoom() {
 
 export const MIN_MEMORY = 90; // 휴대폰의 메모리는 이보다 작아지지 않는다
 
-// 휴대폰에서는 메모리가 위쪽을 차지한다. 판 전체가 들어갈 만큼 높되 화면의 42%를
+// 휴대폰에서는 메모리가 위쪽을 차지한다. 메모리 전체가 들어갈 만큼 높되 화면의 42%를
 // 넘지 않는다. 대화창이 자리를 쓰면 메모리는 MIN_MEMORY까지 작아진다.
 function placeScreen() {
   if (!phone.matches || !board) return;
@@ -265,7 +265,7 @@ export function sizeBoard() {
   if (!board) return;
   placeScreen();
   const { width, height } = boardSize();
-  // 넓은 화면에서는 보기 영역이 판의 그린 높이를 지켜서, 확대가 그 안에서 일어난다.
+  // 넓은 화면에서는 보기 영역이 메모리의 그린 높이를 지켜서, 확대가 그 안에서 일어난다.
   $("view").style.height = inFull() || phone.matches ? "" : `${height + 2 * TOP}px`;
   const z = currentZoom();
   $("memory").setAttribute("width", width * z);
@@ -273,9 +273,9 @@ export function sizeBoard() {
   placeBoard(false);
 }
 
-const TOP = 8; // 넓은 화면에서 판 위의 여백
+const TOP = 8; // 넓은 화면에서 메모리 위의 여백
 
-// 판과 보기 영역의 가로세로 크기.
+// 메모리와 보기 영역의 가로세로 크기.
 function sizes() {
   const { width, height } = boardSize();
   const z = currentZoom();
@@ -283,14 +283,14 @@ function sizes() {
   return { width: width * z, height: height * z, viewWidth: view.clientWidth, viewHeight: view.clientHeight };
 }
 
-// 판의 원래 자리. 넓은 화면에서는 왼쪽 위, 아니면 들어갈 때 가운데다.
+// 메모리의 원래 자리. 넓은 화면에서는 왼쪽 위, 아니면 들어갈 때 가운데다.
 function home() {
   if (!phone.matches && !inFull()) return { x: 0, y: TOP };
   const { width, height, viewWidth, viewHeight } = sizes();
   return { x: Math.max(0, (viewWidth - width) / 2), y: Math.max(0, (viewHeight - height) / 2) };
 }
 
-// 판은 어디로든 갈 수 있지만, 칸 하나만큼은 보기 영역 안에 남긴다.
+// 메모리는 어디로든 갈 수 있지만, 칸 하나만큼은 보기 영역 안에 남긴다.
 function keepInView({ x, y }) {
   const { width, height, viewWidth, viewHeight } = sizes();
   return { x: clamp(x, CELL - width, viewWidth - CELL), y: clamp(y, CELL - height, viewHeight - CELL) };
@@ -318,7 +318,7 @@ export function resetView() {
   sizeBoard();
 }
 
-// 플레이어가 판을 옮기거나 크기를 바꾸면 따라가기 버튼이 나온다.
+// 플레이어가 메모리를 옮기거나 크기를 바꾸면 따라가기 버튼이 나온다.
 function showFollowButton() {
   $("to-cursor").hidden = following && userZoom === null;
 }
@@ -334,8 +334,8 @@ function centered(cell, size, view, usual) {
   return size > view ? clamp(view / 2 - cell, view - size, 0) : usual;
 }
 
-// 커서 칸이 보기 영역 가운데에 보이게 판을 옮긴다. `always`면 칸이 이미 보여도
-// 판 자리를 다시 맞춘다.
+// 커서 칸이 보기 영역 가운데에 보이게 메모리를 옮긴다. `always`면 칸이 이미 보여도
+// 메모리 자리를 다시 맞춘다.
 export function followCursor(smooth, always = false) {
   if (!following || !$("cursor")) return;
   const z = currentZoom();
@@ -388,7 +388,7 @@ function twoFingers() {
   return { distance: Math.hypot(a.x - b.x, a.y - b.y), middle: viewPoint((a.x + b.x) / 2, (a.y + b.y) / 2) };
 }
 
-// 한 손가락이나 마우스가 판의 지금 자리에서 옮기기를 시작한다.
+// 한 손가락이나 마우스가 메모리의 지금 자리에서 옮기기를 시작한다.
 function startPress(x, y, dragging) {
   press = { x, y, dragging, from: boardPlace() };
 }
@@ -411,7 +411,7 @@ function onPointerMove(event) {
   if (!touches.has(event.pointerId)) return;
   touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
   if (pinch && touches.size === 2) {
-    // 두 손가락은 크기를 바꾸고 판도 함께 옮긴다.
+    // 두 손가락은 크기를 바꾸고 메모리도 함께 옮긴다.
     const { distance, middle } = twoFingers();
     setZoom((pinch.zoom * distance) / pinch.distance, pinch.middle.x, pinch.middle.y);
     const now = boardPlace();
@@ -436,7 +436,7 @@ function onPointerMove(event) {
 function onPointerUp(event) {
   if (!touches.delete(event.pointerId)) return;
   if (pinch && touches.size === 1) {
-    // 남은 손가락이 이어서 판을 옮긴다.
+    // 남은 손가락이 이어서 메모리를 옮긴다.
     const [rest] = [...touches.values()];
     startPress(rest.x, rest.y, true);
   }
@@ -451,7 +451,7 @@ function onPointerUp(event) {
 
 $("view").addEventListener("pointerdown", onPointerDown);
 $("view").addEventListener("pointermove", onPointerMove);
-// 페이지 전체에 단다. 손가락이 아직 닿아 있는 동안 판이 다시 그려질 수 있기 때문이다.
+// 페이지 전체에 단다. 손가락이 아직 닿아 있는 동안 메모리가 다시 그려질 수 있기 때문이다.
 document.addEventListener("pointerup", onPointerUp);
 document.addEventListener("pointercancel", onPointerUp);
 // 휠이나 트랙패드 핀치는 마우스 자리를 중심으로 크기를 바꾼다.
@@ -537,8 +537,8 @@ document.addEventListener("fullscreenchange", () => {
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") leaveFull();
 });
-// 전체 화면에서 아래로 빠르게 쓸면 나간다. 판을 키웠을 때는 예외로,
-// 손가락은 판만 옮긴다.
+// 전체 화면에서 아래로 빠르게 쓸면 나간다. 메모리를 키웠을 때는 예외로,
+// 손가락은 메모리만 옮긴다.
 $("screen").addEventListener("touchstart", (event) => {
   const one = event.touches.length === 1 && userZoom === null;
   swipe = one ? { x: event.touches[0].clientX, y: event.touches[0].clientY, time: event.timeStamp } : null;
@@ -640,8 +640,8 @@ export function setupScreen(given) {
 }
 
 // 화면 상태 하나를 그린다. 상태에 있는 것:
-//   cells, readonly, answers, goal, cursor, register, logic, line, position, total,
-//   stop, error, playing, verdict, notice  — 판과 목록과 재생
+//   cells, readonly, expected_addresses, expected, cursor, register, logic, line, position, total,
+//   stop, error, playing, verdict, notice  — 메모리와 목록과 재생
 //   step, count  — 위쪽과 재생 막대에 보일 진행 글("1 / 8", "메모리 1 / 8")
 //   speed  — 재생 속도. 없으면 속도 버튼을 숨긴다
 //   canRun  — 재생(보드에서는 들어가기) 버튼을 누를 수 있는가

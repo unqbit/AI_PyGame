@@ -100,10 +100,10 @@ def load_memories() -> list[dict]:
     """모든 메모리를 읽고 메모리 번호와 그때까지 나온 명령을 붙인다."""
     memories = []
     introduced = []
-    for stage, path in enumerate(memory_files()):
+    for number, path in enumerate(memory_files()):
         memory = read_memory(path)
         introduced = introduced + memory["new"]
-        memory["stage"] = stage
+        memory["number"] = number
         memory["commands"] = introduced  # 지금까지 나온 모든 명령 이름
         memories.append(memory)
     return memories
@@ -116,7 +116,7 @@ def page_memories() -> list[dict]:
         raw = read_json(path)
         raw.pop("memo", None)
         raw.pop("solution", None)
-        raw["stage"] = memory["stage"]
+        raw["number"] = memory["number"]
         raw["commands"] = memory["commands"]
         pages.append(raw)
     return pages
@@ -124,12 +124,12 @@ def page_memories() -> list[dict]:
 
 def memory_from_page(raw: dict) -> dict:
     """페이지가 보낸 메모리 하나(page_memories의 한 항목)를 읽는다."""
-    stage = raw["stage"]
+    number = raw["number"]
     commands = raw["commands"]
-    if not isinstance(stage, int) or not all(isinstance(name, str) for name in commands):
-        raise ValueError("memory file: stage or commands are wrong")
-    memory = memory_from_raw(raw, f"memory {stage}")
-    memory["stage"] = stage
+    if not isinstance(number, int) or not all(isinstance(name, str) for name in commands):
+        raise ValueError("memory file: number or commands are wrong")
+    memory = memory_from_raw(raw, f"memory {number}")
+    memory["number"] = number
     memory["commands"] = commands
     return memory
 

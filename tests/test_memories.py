@@ -188,7 +188,7 @@ def test_a_page_memory_has_no_notes_or_expecteds_and_reads_back_the_same():
         assert memory_from_page(json.loads(json.dumps(raw))) == memory
 
 
-def test_a_page_memory_with_a_broken_stage_is_refused():
-    raw = {**page_memories()[0], "stage": "0"}
+def test_a_page_memory_with_a_broken_number_is_refused():
+    raw = {**page_memories()[0], "number": "0"}
     with pytest.raises(ValueError):
         memory_from_page(raw)

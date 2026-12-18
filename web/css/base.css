@@ -5,7 +5,7 @@
     --cell: #ffffff;
     --readonly: #6e7076;
     --readonly-line: #c4c6cb;
-    --goal: #f0f0ed;
+    --expected: #f0f0ed;
     --line: #d6d6d1;
     --strong: #8a8d93;
     --text: #222428;
@@ -46,17 +46,17 @@ button.plain { background: var(--panel); color: var(--text); border: 1px solid v
 button.icon { background: transparent; border: 0; width: 40px; height: 40px; padding: 0; display: grid; place-items: center; }
 button.icon svg { width: 18px; height: 18px; fill: var(--text); }
 h2 { font-size: 14px; font-weight: 700; margin: 0; }
-/* minmax(0, 1fr)로 카드가 화면에 맞게 줄어든다. 없으면 휴대폰에서 메모리 판이 페이지를 넓힌다. */
+/* minmax(0, 1fr)로 카드가 화면에 맞게 줄어든다. 없으면 휴대폰에서 메모리가 페이지를 넓힌다. */
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; display: grid; gap: 10px; align-content: start; grid-template-columns: minmax(0, 1fr); }
 .note { margin: 0; color: var(--muted); font-size: 12px; }
 .pill { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 2px 10px; font-size: 14px; white-space: nowrap; }
 
 /* 위쪽 막대. 왼쪽에 이름 하나, 오른쪽 끝에 버튼이나 링크가 온다. */
 #top { display: flex; align-items: center; gap: 14px; padding: 10px 24px; min-height: 61px; background: var(--panel); border-bottom: 1px solid var(--line); }
-#brand, #stage-name { font-size: 17px; }
+#brand, #memory-name { font-size: 17px; }
 #top-buttons > * { flex: none; padding: 6px 12px; }
 #top-buttons { margin-left: auto; flex: none; display: flex; gap: 8px; }
-#stage-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#memory-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* 넓은 화면. 메모리와 대화창은 가운데, 로직은 오른쪽에 둔다. */
 #app {
@@ -71,13 +71,13 @@ h2 { font-size: 14px; font-weight: 700; margin: 0; }
 #chat { grid-area: chat; }
 
 /* 메모리에서 나가거나 AI를 바꾸기 전에 묻는 창. */
-#give-up, #change-ask { width: min(320px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 12px; padding: 20px; color: var(--text); }
-#give-up::backdrop, #change-ask::backdrop { background: rgb(0 0 0 / 0.35); }
-#give-up h2, #change-ask h2 { font-size: 16px; text-align: center; margin-bottom: 16px; }
-#give-up .row, #change-ask .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-#give-up button, #change-ask button { min-height: 44px; }
+#leave, #change-ask { width: min(320px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 12px; padding: 20px; color: var(--text); }
+#leave::backdrop, #change-ask::backdrop { background: rgb(0 0 0 / 0.35); }
+#leave h2, #change-ask h2 { font-size: 16px; text-align: center; margin-bottom: 16px; }
+#leave .row, #change-ask .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#leave button, #change-ask button { min-height: 44px; }
 #change-ask p { color: var(--muted); font-size: 14px; text-align: center; margin-bottom: 16px; }
-#give-up-yes { background: var(--wrong); }
+#leave-yes { background: var(--wrong); }
 label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 
 /* 다른 페이지로 가는 링크. 버튼과 같은 모양이다. */

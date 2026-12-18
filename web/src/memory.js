@@ -1,6 +1,6 @@
 // 메모리 페이지의 시작점이다.
 //
-// 주소의 stage=03에서 고른 메모리를 읽고, 그 메모리 파일 하나만 받아 Python(WebAssembly에서
+// 주소의 memory=03에서 고른 메모리를 읽고, 그 메모리 파일 하나만 받아 Python(WebAssembly에서
 // 돈다)에 넘긴다. 설정에서 정한 기본 키가 있으면 그 키와 모델로 바로 시작하고, 없으면
 // 엔진을 싣는 동안 키 고르기 창이 맨 앞에 뜬다. Python이 놀이와 AI 대화를
 // 모두 쥐고, 이 파일은 Python, 페이지, AI 제공사 사이에서 문자열을 옮기기만 한다.
@@ -15,8 +15,8 @@ import { defaultPick, openKeyDialog, setupKeyDialog } from "./keydialog.js";
 import { drawScreen, leaveFull, setupScreen, startFollowing } from "./screen.js";
 import { $ } from "./util.js";
 
-const asked = new URLSearchParams(location.search).get("stage") ?? "";
-const stageNumber = /^[0-9A-F]{2}$/.test(asked) ? asked : null;
+const asked = new URLSearchParams(location.search).get("memory") ?? "";
+const memoryNumber = /^[0-9A-F]{2}$/.test(asked) ? asked : null;
 
 let picked = null; // 고른 키, 제공사, 모델, 이름표, (내 컴퓨터면) 포트. 고르기 전에는 null
 let nextPicked = null; // AI 바꾸기로 고른 것. Python이 메모리를 처음부터 할 때 picked가 된다
@@ -24,9 +24,9 @@ let generation = 0; // AI를 바꿀 때마다 늘어난다. 바꾸기 전에 보
 let memoryForPython = null; // 받아 온 메모리. Python이 가져가면 null로 돌아간다
 let engineReady = false; // Python이 돌기 시작했는가
 let leaving = false; // 보드로 가는 중인가. 그 뒤로는 AI에 아무것도 보내지 않는다
-let latest = null; // Python이 마지막으로 보낸 판
+let latest = null; // Python이 마지막으로 보낸 화면 상태
 let response = null; // AI의 답. Python이 가져가면 null로 돌아간다
-const actions = []; // Python이 아직 가져가지 않은 판의 동작
+const actions = []; // Python이 아직 가져가지 않은 화면의 동작
 
 // ASCII가 아닌 UTF-16 단위를 모두 \uXXXX로 적은 JSON을 만든다. surrogate pair는
 // escape 두 개로 남고, JSON decoder가 다시 한 글자로 합친다.
@@ -39,16 +39,16 @@ function toPython(value) {
 
 // 고른 메모리의 파일 하나만 받는다. 다른 메모리는 받지 않는다.
 async function fetchMemory() {
-  if (stageNumber === null) {
+  if (memoryNumber === null) {
     memoryForPython = toPython({ ok: false, error: "메모리 번호가 없어요. 보드에서 골라 주세요." });
     return;
   }
   try {
-    const answer = await fetch(`memories/${stageNumber}.json`);
+    const answer = await fetch(`memories/${memoryNumber}.json`);
     if (!answer.ok) throw new Error(String(answer.status));
     const memory = await answer.json();
     // 엔진을 싣는 동안에도 어느 메모리인지 보이게 이름부터 적는다.
-    if (!latest) $("stage-name").textContent = `${stageNumber} ${memory.title}`;
+    if (!latest) $("memory-name").textContent = `${memoryNumber} ${memory.title}`;
     memoryForPython = toPython({ ok: true, memory });
   } catch (err) {
     console.warn("loading the memory failed:", err?.message ?? "");
@@ -58,10 +58,10 @@ async function fetchMemory() {
 
 // 보드 페이지로 간다. 고른 메모리에 커서를 둔다.
 function goBack() {
-  location.href = stageNumber === null ? "board.html" : `board.html?stage=${stageNumber}`;
+  location.href = memoryNumber === null ? "board.html" : `board.html?memory=${memoryNumber}`;
 }
 
-// 메모리를 나간다. Python이 판과 대화를 멈추고 알려 주면(aipg.leave) 간다. 게임이 아직
+// 메모리를 나간다. Python이 재생과 대화를 멈추고 알려 주면(aipg.leave) 간다. 게임이 아직
 // 돌지 않거나 답하지 않으면 그냥 간다.
 function leave() {
   leaving = true;
@@ -122,10 +122,10 @@ async function begin() {
   else openKeyDialog(enter, withoutKey, "키 없이 보기");
 }
 
-// Python이 보낸 판을 그린다.
+// Python이 보낸 화면 상태를 그린다.
 function drawMemory(state) {
   latest = state;
-  $("stage-name").textContent = state.title;
+  $("memory-name").textContent = state.title;
   const limited = state.limits !== null;
   $("limits").textContent = limited
     ? `남은 메시지 ${state.left} / ${state.limits.messages} · 메시지당 ${state.limits.tokens}토큰`
@@ -164,10 +164,10 @@ $("change-yes").onclick = () => {
   openKeyDialog(changeTo, () => {}, "취소");
 };
 // 나가기는 먼저 묻는다. 예라고 해야만 메모리를 그만두고 보드로 돌아간다.
-$("back-select").onclick = () => $("give-up").showModal();
-$("give-up-no").onclick = () => $("give-up").close();
-$("give-up-yes").onclick = () => {
-  $("give-up").close();
+$("back-select").onclick = () => $("leave").showModal();
+$("leave-no").onclick = () => $("leave").close();
+$("leave-yes").onclick = () => {
+  $("leave").close();
   leave();
 };
 
@@ -185,7 +185,7 @@ window.aipg = {
   // 메모리를 열 수 없다. 까닭을 보이고 실행을 막는다.
   showError(json) {
     const text = JSON.parse(json);
-    $("stage-name").textContent = "메모리를 열 수 없어요";
+    $("memory-name").textContent = "메모리를 열 수 없어요";
     $("notice").textContent = text;
     show("system", text);
   },
@@ -240,7 +240,7 @@ window.aipg = {
     const action = actions.shift();
     return action === undefined ? null : toPython(action);
   },
-  // 화면에 보일 판이다. 키 목록은 Debugger.show(game/debugger.py)에 있다.
+  // 화면에 보일 상태다. 키 목록은 Debugger.show(game/debugger.py)에 있다.
   show(json) {
     drawMemory(JSON.parse(json));
   },

@@ -19,12 +19,12 @@ FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
 
 class AnthropicChat:
-    def __init__(self, play: dict, model: str = MODELS[0]):
+    def __init__(self, state: dict, model: str = MODELS[0]):
         if model not in MODELS:
             raise ValueError(f"unsupported model: {model}")
-        self.play = play
+        self.state = state
         self.model = model
-        self.system = system_prompt(play["memory"])
+        self.system = system_prompt(state["memory"])
         self.messages = []  # 지금까지 주고받은 메시지 전부
         self.turn_start = 0  # 이번 차례가 시작된 메시지 번호
         self.tool_calls = 0  # 이번 차례에 도구를 부른 횟수
@@ -91,7 +91,7 @@ class AnthropicChat:
         results = []
         for call in calls:
             try:
-                text = use_tool(self.play, call["name"], call.get("input") or {})
+                text = use_tool(self.state, call["name"], call.get("input") or {})
                 is_error = False
             except ValueError as err:
                 # 규칙에 어긋난 부탁은 이유를 AI에게 알려 고치게 한다.

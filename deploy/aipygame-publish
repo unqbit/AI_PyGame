@@ -10,7 +10,7 @@ new=$(mktemp -d)
 trap 'rm -rf "$new"' EXIT
 # Read it as claude, so a link in the folder cannot pull in files only root can read.
 sudo -u claude tar -C "$ready" -cf - . | tar -x -C "$new" -f -
-for f in index.html board.html memory.html settings.html stages.json memory.js board.js game.tar.gz cdn/0.9.3/pythons.js; do
+for f in index.html board.html memory.html settings.html board.json memory.js board.js game.tar.gz cdn/0.9.3/pythons.js; do
     test -s "$new/$f" || { echo "멈췄어요. 준비된 폴더에 $f 파일이 없어요."; exit 1; }
 done
 

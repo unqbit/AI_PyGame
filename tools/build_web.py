@@ -97,7 +97,7 @@ def with_policy(html: str, policy: str) -> str:
 
 
 def with_screen(html: str) -> str:
-    """메모리 판 부분(web/parts/screen.html)을 <!--SCREEN--> 자리에 넣는다."""
+    """메모리 화면 부분(web/parts/screen.html)을 <!--SCREEN--> 자리에 넣는다."""
     if "<!--SCREEN-->" not in html:
         raise ValueError("page has no <!--SCREEN--> place")
     return html.replace("<!--SCREEN-->", (WEB / "parts" / "screen.html").read_text())
@@ -127,17 +127,17 @@ def bundle() -> None:
 
 
 def write_memories() -> None:
-    """메모리 목록(stages.json)과, 플레이할 수 있는 메모리의 파일(memories/NN.json)을 쓴다."""
+    """메모리 목록(board.json)과, 플레이할 수 있는 메모리의 파일(memories/NN.json)을 쓴다."""
     (DIST / "memories").mkdir()
-    stages = []
+    memories = []
     for memory, raw in zip(load_memories(), page_memories(), strict=True):
-        number = f"{memory['stage']:02X}"
+        number = f"{memory['number']:02X}"
         ready = is_ready(memory)
-        stages.append({"number": number, "title": memory["title"], "open": ready})
+        memories.append({"number": number, "title": memory["title"], "open": ready})
         if ready:
             text = json.dumps(raw, ensure_ascii=False, indent=1)
             (DIST / "memories" / f"{number}.json").write_text(text + "\n")
-    (DIST / "stages.json").write_text(json.dumps(stages, ensure_ascii=False, indent=1) + "\n")
+    (DIST / "board.json").write_text(json.dumps(memories, ensure_ascii=False, indent=1) + "\n")
 
 
 def write_pages(build: Path) -> None:

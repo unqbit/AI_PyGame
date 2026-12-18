@@ -1,13 +1,13 @@
-"""메모리 페이지의 시작점: 고른 메모리 하나를 받아 열고, 매 프레임 판과 AI 대화를 돌린다.
+"""메모리 페이지의 시작점: 고른 메모리 하나를 받아 열고, 매 프레임 디버거와 AI 대화를 돌린다.
 
 게임은 브라우저(pygbag)에서 돈다. AI가 대화로 로직을 적고(chat.py), 페이지가
-메모리 판과 로직, 실행 재생을 그린다(debugger.py). pygame 캔버스는 숨겨 둔다.
+메모리와 로직, 실행 재생을 그린다(debugger.py). pygame 캔버스는 숨겨 둔다.
 페이지는 window.aipg로 이 파일과 이야기한다.
 
 화면은 셋이다.
 
-    loading  페이지가 메모리를 보내기를 기다린다. 판도 대화도 없다
-    play     메모리를 하는 중이다. 판과 대화가 돈다
+    loading  페이지가 메모리를 보내기를 기다린다. 디버거도 대화도 없다
+    state    메모리를 하는 중이다. 디버거와 대화가 돈다
     done     메모리를 나갔거나 열지 못했다. 아무것도 하지 않는다
 """
 
@@ -101,10 +101,10 @@ class Page:
     def take_response(self) -> dict | None:
         return from_page(self.page.takeResponse())
 
-    # ---- 메모리 판 ----
+    # ---- 메모리 화면 ----
 
     def take_action(self) -> dict | None:
-        """판에서 누른 버튼 하나의 동작(재생, 일시정지, 나가기 등)."""
+        """화면에서 누른 버튼 하나의 동작(재생, 일시정지, 나가기 등)."""
         return from_page(self.page.takeAction())
 
     def show(self, state: dict) -> None:
@@ -112,20 +112,20 @@ class Page:
 
 
 class Game:
-    """게임 페이지의 화면을 정하고, 그 화면이 할 일을 매 프레임 한다."""
+    """메모리 페이지의 화면을 정하고, 그 화면이 할 일을 매 프레임 한다."""
 
     def __init__(self, page: Page):
         self.page = page
         self.screen = "loading"
-        self.stage = None
+        self.debugger = None
         self.chat = None
         page.ready()
 
     def update(self) -> None:
         if self.screen == "loading":
             self.load()
-        elif self.screen == "play":
-            self.play()
+        elif self.screen == "state":
+            self.update_state()
 
     def load(self) -> None:
         """페이지가 메모리를 보냈으면 연다. 열 수 없으면 그 까닭을 보인다."""
@@ -142,11 +142,11 @@ class Game:
             self.page.show_error(str(err))
             self.screen = "done"
             return
-        self.stage = Debugger(self.page, memory)
-        self.chat = Chat(self.page, self.stage)
-        self.screen = "play"
+        self.debugger = Debugger(self.page, memory)
+        self.chat = Chat(self.page, self.debugger)
+        self.screen = "state"
 
-    def play(self) -> None:
+    def update_state(self) -> None:
         action = self.page.take_action()
         while action is not None:
             do = action.get("do")
@@ -158,14 +158,14 @@ class Game:
             elif do == "resend":
                 self.chat.resend()
             else:
-                self.stage.handle(action)
+                self.debugger.handle(action)
             action = self.page.take_action()
         self.chat.update()
-        self.stage.step()
+        self.debugger.step()
 
     def leave(self) -> None:
         """메모리를 나간다. 재생과 대화를 멈춰서, 나간 뒤에는 AI에게 아무것도 가지 않는다."""
-        self.stage.stop()
+        self.debugger.stop()
         self.chat.end()
         self.screen = "done"
         self.page.leave()

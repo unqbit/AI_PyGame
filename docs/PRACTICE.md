@@ -8,7 +8,7 @@
 | :--- | :--- |
 | `memories/` | 저장소 맨 위. 주제 폴더마다 메모리 파일이 있고, 파일 하나가 메모리 하나다. 폴더 이름, 파일 이름 차례대로 메모리 목록에 나온다([D53](ARCHITECTURE.md#결정-기록)) |
 | `game/aipygame/commands.json` | 명령 목록. 설명서, 새 명령 팁, AI 규칙이 여기서 나온다 |
-| `game/aipygame/memories.py` | 메모리 파일을 모두 읽고(`load_memories`, 빌드와 테스트가 쓴다) `COMMANDS`를 만든다. 메모리 번호는 차례대로 00부터 붙인다. 주소와 값이 범위를 벗어나면 메모리를 거절한다. `page_memories`는 페이지에 내줄 메모리 파일들을 만들고(`memo`와 `solution`을 빼고 `stage`와 `commands`를 더한다), 메모리 페이지에서는 `memory_from_page`가 페이지가 보낸 메모리 하나를 다시 검사해 읽는다([D107](ARCHITECTURE.md#결정-기록)). `memo`와 `solution`은 AI와 화면에 가지 않는다 |
+| `game/aipygame/memories.py` | 메모리 파일을 모두 읽고(`load_memories`, 빌드와 테스트가 쓴다) `COMMANDS`를 만든다. 메모리 번호는 차례대로 00부터 붙인다. 주소와 값이 범위를 벗어나면 메모리를 거절한다. `page_memories`는 페이지에 내줄 메모리 파일들을 만들고(`memo`와 `solution`을 빼고 `number`와 `commands`를 더한다), 메모리 페이지에서는 `memory_from_page`가 페이지가 보낸 메모리 하나를 다시 검사해 읽는다([D107](ARCHITECTURE.md#결정-기록)). `memo`와 `solution`은 AI와 화면에 가지 않는다 |
 | `game/aipygame/cpu.py` | 규칙. 명령 읽기, 실행, 판정, 메시지 제한 |
 | `game/aipygame/ai_prompt.py` | AI 함수(`set_logic`), 시스템 프롬프트, 설명서, 결과 알림. 한 차례의 도구 호출 상한 `MAX_TOOL_CALLS`, 출력 토큰 상한 `OUTPUT_TOKENS` |
 | `game/aipygame/anthropic_chat.py` | Anthropic 형식의 AI 대화(`AnthropicChat`, Messages API). Anthropic 모델 목록 `MODELS` |
@@ -16,7 +16,7 @@
 | `game/debugger.py` | 메모리 하나. 페이지의 동작을 그 메모리에 적용하고, 실행을 한 스텝씩 재생한다(`Debugger`) |
 | `game/chat.py` | 메모리 하나의 AI 대화(`Chat`). 설명서, `/help`, 메시지 제한, 결과 알림, AI 바꾸기, 실패한 요청 다시 보내기를 대화창과 AI 사이에서 다룬다 |
 | `game/main.py` | 화면(불러오기, 플레이, 끝)을 돌리고, 나가기 동작에 `Debugger`와 `Chat`을 멈춘다 |
-| `web/src/screen.js`, `web/src/memory.js` | `Debugger.show`가 보낸 값을 SVG 메모리 판(결과 줄과 기대값 줄 포함), 로직 목록, 재생 막대, 자막, 판정으로 그린다 |
+| `web/src/screen.js`, `web/src/memory.js` | `Debugger.show`가 보낸 값을 SVG 메모리(결과 줄과 기대값 줄 포함), 로직 목록, 재생 막대, 자막, 판정으로 그린다 |
 
 `aipygame/` 안의 것은 pygame을 모른다. 테스트는 `tests/test_memories.py`(메모리 파일), `tests/test_cpu.py`, `tests/test_ai_prompt.py`, `tests/test_debugger.py`, `tests/test_chat.py`이고, 화면은 `tools/check_web.py`가 확인한다.
 
@@ -37,11 +37,11 @@
 | `tests` | `[{start, expected}]`. `start`는 처음 칸 값, `expected`는 끝났을 때 있어야 할 칸 값(기대값)이다. `start`에 없는 칸은 0이고, `expected`에 있는 칸만 판정한다. 지금은 첫 테스트만 쓴다 |
 | `solution` | 메모리를 푸는 명령 목록. 메모리 테스트만 쓴다. 잠긴 메모리에는 적지 않는다 |
 
-메모리 번호(`stage`)는 파일에 적지 않는다. 화면에는 주소처럼 16진수 두 자리로 보인다. 파일에서 주소는 16진수 두 자리 글자(`"0F"`)이고, 코드에서는 정수다. 값은 0~255다. 화면과 AI에게는 주소가 두 자리 16진수로 보인다(`hex_address`, `parse_address`).
+메모리 번호(`number`)는 파일에 적지 않는다. 화면에는 주소처럼 16진수 두 자리로 보인다. 파일에서 주소는 16진수 두 자리 글자(`"0F"`)이고, 코드에서는 정수다. 값은 0~255다. 화면과 AI에게는 주소가 두 자리 16진수로 보인다(`hex_address`, `parse_address`).
 
-`cpu.new_state(메모리)`가 하고 있는 메모리 하나의 상태(`play`)를 만든다. 메모리 데이터는 바뀌지 않는다.
+`cpu.new_state(메모리)`가 하고 있는 메모리 하나의 상태(`state`)를 만든다. 메모리 데이터는 바뀌지 않는다.
 
-| `play`의 키 | 뜻 |
+| `state`의 키 | 뜻 |
 | :--- | :--- |
 | `memory` | 그 메모리 |
 | `logic` | 로직. 읽은 명령의 목록이고 처음에는 비어 있다 |
@@ -82,16 +82,16 @@
 | `seek` | 그 스텝으로 간다(처음, ◀, ▶, 끝, 진행바가 모두 이것이다) |
 | `line` | 그 줄이 시작하기 바로 전으로 간다 |
 | `speed` | 속도 배율(0.5, 1, 2, 4) |
-| `retry` | 같은 메모리를 처음부터 다시 한다(새 `play`) |
+| `retry` | 같은 메모리를 처음부터 다시 한다(새 `state`) |
 | `change_ai` | `main.py`가 받아 `Chat.change_ai`를 부른다. 페이지에서 새 키와 모델을 받고(`switchAI`), 대화를 버리고 메모리를 처음부터 한다 |
 | `resend` | `main.py`가 받아 `Chat.resend`를 부른다. 잠깐의 문제로 실패한 요청을 그대로 다시 보낸다. 플레이어의 메시지였으면 메시지 수를 다시 쓴다 |
 | `leave` | `main.py`가 받는다. `Debugger.stop`으로 재생을 멈추고 알리지 않은 불일치를 버리며, `Chat.end`로 대화를 닫고 페이지를 보드로 보낸다 |
 
-보드 페이지는 빌드가 만든 `stages.json`(`{number, title, open}`의 목록)만 읽는다([D107](ARCHITECTURE.md#결정-기록)). `open`은 `is_ready`(필요한 명령이 모두 명령 목록에 있는가)다. 깬 기록은 두지 않아 풀 수 있는 메모리는 모두 열려 있다. `title`은 화면에서 `00 복사하기`처럼 번호와 이름으로 보인다.
+보드 페이지는 빌드가 만든 `board.json`(`{number, title, open}`의 목록)만 읽는다([D107](ARCHITECTURE.md#결정-기록)). `open`은 `is_ready`(필요한 명령이 모두 명령 목록에 있는가)다. 깬 기록은 두지 않아 풀 수 있는 메모리는 모두 열려 있다. `title`은 화면에서 `00 복사하기`처럼 번호와 이름으로 보인다.
 
-AI에게 닿지 못하면 `Chat.failed`가 그 차례를 멈추고, 플레이어의 메시지였으면 메시지 수를 돌려준다. 페이지가 준 `kind`가 `retry`면 `다시 보내기`와 `AI 바꾸기`를, `change`면 `AI 바꾸기`만 보이게 하고(`offer`), 그동안은 새 메시지도 결과 알림도 보내지 않는다. 새 `play`가 되면 이것을 숨긴다([D110](ARCHITECTURE.md#결정-기록)).
+AI에게 닿지 못하면 `Chat.failed`가 그 차례를 멈추고, 플레이어의 메시지였으면 메시지 수를 돌려준다. 페이지가 준 `kind`가 `retry`면 `다시 보내기`와 `AI 바꾸기`를, `change`면 `AI 바꾸기`만 보이게 하고(`offer`), 그동안은 새 메시지도 결과 알림도 보내지 않는다. 새 `state`가 되면 이것을 숨긴다([D110](ARCHITECTURE.md#결정-기록)).
 
-메시지를 다 쓰면 `Chat`이 마지막 AI 차례가 끝날 때 `Debugger.replay`를 불러 재생을 처음부터 한 번 돌린다(`play`의 `replayed`가 한 번만 하게 한다).
+메시지를 다 쓰면 `Chat`이 마지막 AI 차례가 끝날 때 `Debugger.replay`를 불러 재생을 처음부터 한 번 돌린다(`state`의 `replayed`가 한 번만 하게 한다).
 
 1배속은 한 스텝이 15프레임(`FRAMES_PER_STEP`, 30프레임/초라 약 0.5초)이다. 로직 줄 옆의 스텝 범위는 그 명령이 남긴 프레임 번호의 처음과 끝이다.
 
@@ -99,7 +99,7 @@ AI에게 닿지 못하면 `Chat.failed`가 그 차례를 멈추고, 플레이어
 
 `judge(메모리, 로직, 테스트)`가 테스트 하나를 돌려 `{matched, mismatched, frames}`를 만든다. `mismatched`는 마지막 프레임의 결과값이 기대값과 다른 `expected` 주소다. 실행이 중단되면 일치하지 않는다. `judge_all`은 메모리의 모든 테스트에 `judge`를 돌린다.
 
-화면은 결과 줄과 기대값 줄로 판정을 보인다([D55](ARCHITECTURE.md#결정-기록)). `Debugger.show`가 기대값 칸의 주소(`answers`)와 값(`goal`)을 보내면, 페이지는 기대값 칸의 지금 값을 결과 줄에(칸 위에 주소를 적는다), `goal`을 기대값 줄에 그린다. 재생이 마지막 스텝에 닿으면 `verdict`가 `passed`나 `failed`가 되어 판정이 보이고, 결과 줄의 칸이 기대값과 같으면 초록, 다르면 빨강이다. 틀렸으면 `Chat`이 `result_notice`로 틀린 칸을 적어 AI에게 보내고, AI가 까닭을 답한다. 이 알림은 플레이어 메시지로 세지 않는다.
+화면은 결과 줄과 기대값 줄로 판정을 보인다([D55](ARCHITECTURE.md#결정-기록)). `Debugger.show`가 기대값 칸의 주소(`expected_addresses`)와 값(`expected`)을 보내면, 페이지는 기대값 칸의 지금 값을 결과 줄에(칸 위에 주소를 적는다), `expected`를 기대값 줄에 그린다. 재생이 마지막 스텝에 닿으면 `verdict`가 `match`나 `mismatch`가 되어 판정이 보이고, 결과 줄의 칸이 기대값과 같으면 초록, 다르면 빨강이다. 틀렸으면 `Chat`이 `result_notice`로 틀린 칸을 적어 AI에게 보내고, AI가 까닭을 답한다. 이 알림은 플레이어 메시지로 세지 않는다.
 
 ## 제한
 
@@ -107,7 +107,7 @@ AI에게 닿지 못하면 `Chat.failed`가 그 차례를 멈추고, 플레이어
 
 ## 설명서와 /help
 
-설명서(`manual`)는 메모리 번호와 제목, 쓸 수 있는 명령(꼴과 스텝), 이 메모리의 새 명령 팁, 제한을 적는다. 새 `play`마다 대화창을 비우고 AI의 첫 메시지로 보인다. 키 없이 보기에서도 보인다. `/help`를 보내면 AI에게 보내지 않고 설명서를 다시 보인다.
+설명서(`manual`)는 메모리 번호와 제목, 쓸 수 있는 명령(꼴과 스텝), 이 메모리의 새 명령 팁, 제한을 적는다. 새 `state`마다 대화창을 비우고 AI의 첫 메시지로 보인다. 키 없이 보기에서도 보인다. `/help`를 보내면 AI에게 보내지 않고 설명서를 다시 보인다.
 
 ## AI 함수
 
@@ -117,7 +117,7 @@ AI는 도구 하나로만 게임을 바꾼다.
 | :--- | :--- | :--- |
 | `set_logic` | `lines`(글줄 목록) | 로직 전체를 바꾼다. `parse_logic`이 거절하면 로직은 그대로다 |
 
-시스템 프롬프트(`system_prompt(메모리)`)에는 메모리 이름, 요구사항, 칸 수, 읽기 전용 칸, 쓸 수 있는 명령(꼴, 스텝, 팁), 게임이 처음 칸 값에서 로직을 한 번 돌려 기대값 칸을 비교한다는 것이 들어간다. AI는 칸 값을 보지 못한다. 키를 처음 고르거나 새 `play`(다시 하기, AI 바꾸기)가 되면 대화를 새로 시작한다. 모델은 처음 고른 것을 쓰고, `AI 바꾸기`로만 바뀐다(`chat.py`의 `Chat`, [D109](ARCHITECTURE.md#결정-기록)).
+시스템 프롬프트(`system_prompt(메모리)`)에는 메모리 이름, 요구사항, 칸 수, 읽기 전용 칸, 쓸 수 있는 명령(꼴, 스텝, 팁), 게임이 처음 칸 값에서 로직을 한 번 돌려 기대값 칸을 비교한다는 것이 들어간다. AI는 칸 값을 보지 못한다. 키를 처음 고르거나 새 `state`(다시 하기, AI 바꾸기)가 되면 대화를 새로 시작한다. 모델은 처음 고른 것을 쓰고, `AI 바꾸기`로만 바뀐다(`chat.py`의 `Chat`, [D109](ARCHITECTURE.md#결정-기록)).
 
 ## 지금 있는 메모리
 
@@ -143,6 +143,6 @@ AI는 도구 하나로만 게임을 바꾼다.
 | AI 답 받기 | 도구 호출에 기대지 않고 정해진 글 형식으로 받는다([D16](ARCHITECTURE.md#결정-기록)) | 도구 `set_logic`의 호출로 받는다([AI 함수](#ai-함수)). 연결 쪽에서 바꿀 곳은 [WEB](WEB.md#ai-연결에서-바꿀-곳)에 있다 |
 | 판정 | 숨은 테스트는 없다([D55](ARCHITECTURE.md#결정-기록)) | 메모리 파일은 테스트 2개를 그대로 두고, 첫 테스트만 재생하고 판정한다. 목록 꼴을 한 쌍으로 줄일지는 [Q36](../QUESTIONS.md)이다 |
 | 읽기 전용 칸과 칸 조회 | 어느 칸이든 누르면 주소, 값, 제한이 보이는 정보 창이 뜬다([D62](ARCHITECTURE.md#결정-기록)) | 읽기 전용 칸은 어두운 회색이고 쓰려 하면 그 칸이 빨개지며 중단되지만, 정보 창은 없다 |
-| 칸 수 | 시안과 예제는 16칸 한 줄(0~F)이 기준이다([D63](ARCHITECTURE.md#결정-기록)) | 판은 메모리의 칸 수(지금은 모두 8칸)만큼만 그린다 |
+| 칸 수 | 시안과 예제는 16칸 한 줄(0~F)이 기준이다([D63](ARCHITECTURE.md#결정-기록)) | 화면은 메모리의 칸 수(지금은 모두 8칸)만큼만 그린다 |
 | 문자 | 칸 하나에 숫자 하나(0~255)나 글자 하나([D47](ARCHITECTURE.md#결정-기록)) | 값은 0~255 수뿐이다 |
 | 커서 범위 | 커서는 범위를 늘릴 수 있다([D48](ARCHITECTURE.md#결정-기록)) | 커서는 늘 한 칸이다. 범위를 바꾸는 명령이 없다 |

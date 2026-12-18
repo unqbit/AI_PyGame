@@ -100,7 +100,7 @@ npm ci --prefix web
 .venv/bin/python tools/build_web.py
 ```
 
-먼저 모든 메모리 파일을 검사하고([D92](ARCHITECTURE.md)), 틀린 파일이 있으면 빌드하지 않고 멈춘다. `dist/`에 페이지 넷과 페이지마다 묶은 스크립트, CSS, 메모리 목록(`stages.json`), 플레이할 수 있는 메모리(`memories/NN.json`), 엔진 묶음이 생긴다(약 23MB, 대부분 pygbag 런타임). esbuild는 `web/node_modules/.bin/esbuild`를 바로 부른다. 런타임은 처음에 `pygame-web.github.io`에서 받아 `.cache/runtime/`에 두고, `web/runtime.lock`의 해시와 다르면 `MISMATCH`를 찍고 멈춘다. pygbag을 올린 뒤에는 `tools/fetch_runtime.py --relock`으로 해시를 새로 적고, 바뀐 파일이 무엇인지 확인한다.
+먼저 모든 메모리 파일을 검사하고([D92](ARCHITECTURE.md)), 틀린 파일이 있으면 빌드하지 않고 멈춘다. `dist/`에 페이지 넷과 페이지마다 묶은 스크립트, CSS, 메모리 목록(`board.json`), 플레이할 수 있는 메모리(`memories/NN.json`), 엔진 묶음이 생긴다(약 23MB, 대부분 pygbag 런타임). esbuild는 `web/node_modules/.bin/esbuild`를 바로 부른다. 런타임은 처음에 `pygame-web.github.io`에서 받아 `.cache/runtime/`에 두고, `web/runtime.lock`의 해시와 다르면 `MISMATCH`를 찍고 멈춘다. pygbag을 올린 뒤에는 `tools/fetch_runtime.py --relock`으로 해시를 새로 적고, 바뀐 파일이 무엇인지 확인한다.
 
 ## 내 컴퓨터에 띄우기
 
@@ -162,7 +162,7 @@ sudo -u claude cat /home/claude/workspace/AI_PyGame/deploy/aipygame-publish | su
 
 ## nginx 설정
 
-개발 서버의 관리 계정. 작업 계정은 하지 않고, 바꿀 일이 생기면 바뀐 `deploy/*.conf`와 아래 명령을 정리해 요청한다. nginx 사이트는 `deploy/nginx-aipygame-public.conf` 하나다. 공개 사이트(80 → 443)로 `/var/www/aipygame/`을 내준다. `gzip_*` 줄은 wasm과 엔진 데이터까지 압축해, 처음 열 때 받는 양을 약 23MB에서 약 11MB로 줄인다. 공개 주소에 적용돼 있다 (2026-12-17). 캐시 규칙은 둘이다([D101](ARCHITECTURE.md)). `/cdn/` 아래의 런타임은 `public, max-age=31536000, immutable`이라 브라우저가 1년 동안 다시 묻지 않고 쓴다. 나머지(페이지, 페이지 스크립트, `stages.json`과 `memories/`, `game.tar.gz`, `manifest.json`, 아이콘, 오류 응답)는 `no-cache`라 쓸 때마다 바뀌었는지 묻고, 안 바뀌었으면 304로 끝난다. `location /cdn/` 안에는 보안 헤더를 다시 적는다. nginx는 location에 `add_header`가 하나라도 있으면 server 단의 것을 물려받지 않는다. `/cdn/`의 `Cache-Control`에는 `always`를 붙이지 않아 404가 1년 동안 남지 않는다. 저장소 파일은 서버에 깔린 설정과 같고, 공개 주소에서 두 규칙과 보안 헤더가 나오는 것을 확인했다 (2026-12-18).
+개발 서버의 관리 계정. 작업 계정은 하지 않고, 바꿀 일이 생기면 바뀐 `deploy/*.conf`와 아래 명령을 정리해 요청한다. nginx 사이트는 `deploy/nginx-aipygame-public.conf` 하나다. 공개 사이트(80 → 443)로 `/var/www/aipygame/`을 내준다. `gzip_*` 줄은 wasm과 엔진 데이터까지 압축해, 처음 열 때 받는 양을 약 23MB에서 약 11MB로 줄인다. 공개 주소에 적용돼 있다 (2026-12-17). 캐시 규칙은 둘이다([D101](ARCHITECTURE.md)). `/cdn/` 아래의 런타임은 `public, max-age=31536000, immutable`이라 브라우저가 1년 동안 다시 묻지 않고 쓴다. 나머지(페이지, 페이지 스크립트, `board.json`과 `memories/`, `game.tar.gz`, `manifest.json`, 아이콘, 오류 응답)는 `no-cache`라 쓸 때마다 바뀌었는지 묻고, 안 바뀌었으면 304로 끝난다. `location /cdn/` 안에는 보안 헤더를 다시 적는다. nginx는 location에 `add_header`가 하나라도 있으면 server 단의 것을 물려받지 않는다. `/cdn/`의 `Cache-Control`에는 `always`를 붙이지 않아 404가 1년 동안 남지 않는다. 저장소 파일은 서버에 깔린 설정과 같고, 공개 주소에서 두 규칙과 보안 헤더가 나오는 것을 확인했다 (2026-12-18).
 
 바꿀 때는 넣을 파일을 읽어 보고, 지금 설정을 `/root`에 남긴 뒤 넣는다.
 
@@ -193,7 +193,7 @@ sudo nginx -t && sudo systemctl reload nginx
 `nginx -t`가 실패하면 reload하지 말고 남긴 설정을 다시 넣는다. 넣은 뒤에는 헤더를 본다. `/cdn/`은 `immutable`, 나머지는 `no-cache`가 나오고 모든 응답에 보안 헤더가 있어야 한다.
 
 ```bash
-for p in / /memory.html /memory.js /stages.json /memories/00.json /game.tar.gz /manifest.json /cdn/0.9.3/pythons.js /nope; do echo "== $p"; curl -sI "https://161.33.157.173$p" | grep -iE '^(HTTP|cache-control|x-content-type|cross-origin)'; done
+for p in / /memory.html /memory.js /board.json /memories/00.json /game.tar.gz /manifest.json /cdn/0.9.3/pythons.js /nope; do echo "== $p"; curl -sI "https://161.33.157.173$p" | grep -iE '^(HTTP|cache-control|x-content-type|cross-origin)'; done
 ```
 
 ## 브라우저 검사

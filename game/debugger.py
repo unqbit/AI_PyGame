@@ -27,13 +27,13 @@ class Debugger:
 
     def new_state(self) -> None:
         """메모리를 처음부터: 시작값, 빈 로직, 메시지 수 처음대로."""
-        self.play = cpu.new_state(self.memory)
+        self.state = cpu.new_state(self.memory)
         self.notice = ""
         self.judge()
 
     def judge(self) -> None:
         """지금 로직을 첫 테스트로 돌리고 스텝 0으로 돌아간다."""
-        self.logic = self.play["logic"]  # 이 결과를 만든 로직
+        self.logic = self.state["logic"]  # 이 결과를 만든 로직
         self.result = cpu.judge(self.memory, self.logic, self.memory["tests"][0])
         self.position = 0  # 화면에 보이는 프레임 번호
         self.playing = False  # 재생 중인가
@@ -50,7 +50,7 @@ class Debugger:
         return len(self.frames()) - 1
 
     def handle(self, action: dict) -> None:
-        """페이지가 보낸 동작 하나를 하고 판을 다시 보낸다. 거절은 판에 글로 보인다."""
+        """페이지가 보낸 동작 하나를 하고 화면 상태를 다시 보낸다. 거절은 화면에 글로 보인다."""
         self.notice = ""
         try:
             self.do_action(action)
@@ -96,7 +96,7 @@ class Debugger:
 
     def check_logic(self) -> bool:
         """AI가 로직을 바꿨으면 다시 돌린다. 바뀌었으면 True."""
-        if self.play["logic"] is self.logic:
+        if self.state["logic"] is self.logic:
             return False
         self.judge()
         return True
@@ -161,21 +161,21 @@ class Debugger:
         return shown
 
     def show(self) -> None:
-        """판의 지금 상태를 모두 페이지에 보낸다. 페이지는 이것만 보고 그린다."""
+        """화면의 지금 상태를 모두 페이지에 보낸다. 페이지는 이것만 보고 그린다."""
         frame = self.frames()[self.position]
         expected = self.memory["tests"][0]["expected"]
         # 판정은 실행이 마지막 스텝에 닿은 뒤, 마지막 스텝에서만 보인다.
         verdict = None
         if self.ended and self.position == self.last():
-            verdict = "passed" if self.result["matched"] else "failed"
+            verdict = "match" if self.result["matched"] else "mismatch"
         self.page.show(
             {
-                "title": f"{cpu.hex_address(self.memory['stage'])} {self.memory['title']}",
+                "title": f"{cpu.hex_address(self.memory['number'])} {self.memory['title']}",
                 "readonly": self.memory["readonly"],
-                "answers": sorted(expected),
-                "goal": [expected[address] for address in sorted(expected)],
+                "expected_addresses": sorted(expected),
+                "expected": [expected[address] for address in sorted(expected)],
                 "limits": self.memory["limits"],
-                "left": cpu.messages_left(self.play),
+                "left": cpu.messages_left(self.state),
                 "logic": self.lines(),
                 "position": self.position,
                 "total": self.last(),

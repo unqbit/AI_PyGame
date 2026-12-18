@@ -30,14 +30,14 @@ FUNCTIONS = [
 
 
 class OpenAIChat:
-    def __init__(self, play: dict, model: str, provider: str):
+    def __init__(self, state: dict, model: str, provider: str):
         model = model.strip()
         if not model or len(model) > 200:
             raise ValueError(f"unsupported model: {model}")
-        self.play = play
+        self.state = state
         self.model = model
         self.provider = provider
-        self.system = system_prompt(play["memory"])
+        self.system = system_prompt(state["memory"])
         self.messages = []  # 지금까지 주고받은 메시지 전부. 시스템 프롬프트는 뺀다
         self.turn_start = 0  # 이번 차례가 시작된 메시지 번호
         self.tool_calls = 0  # 이번 차례에 도구를 부른 횟수
@@ -101,7 +101,7 @@ class OpenAIChat:
                 arguments = json.loads(function.get("arguments") or "{}")
                 if not isinstance(arguments, dict):
                     raise ValueError("arguments must be a JSON object")
-                text = use_tool(self.play, function.get("name", ""), arguments)
+                text = use_tool(self.state, function.get("name", ""), arguments)
             except ValueError as err:
                 # 규칙에 어긋난 부탁은 이유를 AI에게 알려 고치게 한다. JSON 오류도 ValueError다.
                 text = f"Error: {err}"
