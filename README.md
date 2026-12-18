@@ -14,11 +14,12 @@
 | 메모리 게임의 지금 코드 | [메모리 게임 구조](docs/PRACTICE.md) — 메모리 파일, 명령, 로직, 실행, 판정, 제한, AI 함수, 확정 설계와 다른 곳 |
 | 구조와 결정의 까닭 | [ARCHITECTURE](docs/ARCHITECTURE.md), 웹 쪽은 [WEB](docs/WEB.md) |
 | 아직 정하지 않은 것 | [QUESTIONS](QUESTIONS.md) |
+| 로그인과 기록(계획, 확정 아님) | [로그인과 기록 계획](docs/ONLINE_PLAN.md) |
 
 ## 전체 흐름
 
 ```
-플레이어의 말 ─▶ 웹 페이지 ─▶ AI(Claude)  ─▶ AI가 적은 로직
+플레이어의 말 ─▶ 웹 페이지 ─▶ 고른 AI    ─▶ AI가 적은 로직
                  (브라우저)    플레이어의 키     │
                                                ▼
      로직 바뀜 ◀── 게임 규칙(aipygame)이 검사하고, 실행해 판정
@@ -26,8 +27,8 @@
 
 1. **규칙**(`game/aipygame/`) — 메모리 게임의 메모리 파일과 명령 목록(JSON), 규칙, AI에게 줄 말, 대화 차례. 화면도 네트워크도 모르는 순수 Python이다([D5](docs/ARCHITECTURE.md)).
 2. **화면**(`game/main.py`, `web/`) — 게임 루프를 돌리고, 페이지가 메모리를 SVG로 그린다.
-3. **웹**(`web/`) — pygbag(WebAssembly)이 게임을 브라우저에서 돌리고, 페이지가 공식 SDK로 AI에 바로 요청한다. 서버는 정적 파일만 내주고 AI 요청을 거치지 않는다([D7](docs/ARCHITECTURE.md), [D33](docs/ARCHITECTURE.md)).
-4. **키** — 플레이어의 키는 그 브라우저 탭 안에서만 쓰이고 우리 서버로 오지 않는다([D8](docs/ARCHITECTURE.md)).
+3. **웹**(`web/`) — pygbag(WebAssembly)이 게임을 브라우저에서 돌리고, 페이지가 고른 AI에 바로 요청한다(Anthropic은 공식 SDK, OpenAI 호환은 `fetch`, [D9](docs/ARCHITECTURE.md)). 서버는 정적 파일만 내주고 AI 요청을 거치지 않는다([D7](docs/ARCHITECTURE.md), [D33](docs/ARCHITECTURE.md)).
+4. **키** — 플레이어의 키는 그 브라우저에 잠가 저장하고 쓸 때만 풀며, 우리 서버로 오지 않는다([D8](docs/ARCHITECTURE.md), [D103](docs/ARCHITECTURE.md)).
 5. **검사와 공개** — ruff, pytest, 웹 빌드, 헤드리스 브라우저 검사를 CI와 서버에서 돌리고, 통과하면 사람이 명령 하나로 nginx 웹 루트에 배포한다.
 
 
@@ -85,4 +86,9 @@
 | — | AI가 메모리를 보는지 정한다 | [Q31](QUESTIONS.md) |
 | — | 플레이 중에 들여다보기 창이나 프롬프트 바꿔 보기를 둘지 정한다 | [Q13](QUESTIONS.md) |
 | — | 서버 Node 판을 CI와 맞춘다 | [Q12](QUESTIONS.md) |
+| — | 내 컴퓨터에서 Python만으로 하는 판(`play.py`)과 pygame을 쓰는 곳을 정한다 | [Q51](QUESTIONS.md), [Q54](QUESTIONS.md) |
+| — | 웹 화면, SDK, 브라우저 검사, 테스트만 쓰는 코드를 어디까지 줄일지 정한다 | [Q52](QUESTIONS.md), [Q53](QUESTIONS.md), [Q55](QUESTIONS.md), [Q56](QUESTIONS.md) |
+| — | 따라 만드는 사람을 위해 더 갖출 것을 정한다 | [Q57](QUESTIONS.md) |
+| — | 웹 묶음에서 egg-info를 뺄지 정한다 | [Q49](QUESTIONS.md) |
 | — | 도메인. 사면 인증서를 도메인용으로 옮긴다 | [D17](docs/ARCHITECTURE.md) |
+| — | 로그인과 기록을 켤지 정한다. 도메인 뒤의 일이다 | [Q50](QUESTIONS.md), [로그인과 기록 계획](docs/ONLINE_PLAN.md) |

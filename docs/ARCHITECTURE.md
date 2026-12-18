@@ -7,7 +7,7 @@ AI_PyGame 전체 구조와 경계를 정의한다. **전체 디렉터리 트리�
 | 이름 | 뜻 | 대상 |
 | :--- | :--- | :--- |
 | **AI_PyGame** | AI가 움직이는 Pygame 게임 | 이 저장소 전체. 게임, 문서, 설정 |
-| **Explain It to Me** | 플레이어에게 보이는 게임 이름([D87](#결정-기록)) | 맨 윗줄, 키 입력 창, 브라우저 탭 제목, 홈 화면 추가 이름 |
+| **Explain It to Me** | 플레이어에게 보이는 게임 이름([D87](#결정-기록)) | 엔진 없는 페이지(시작, 설정, 보드)의 맨 윗줄, 브라우저 탭 제목, 홈 화면 추가 이름 |
 | **aipygame** | 게임 규칙 패키지 | `game/aipygame/`. pygame을 import하지 않는 순수 Python |
 
 ## 계층
@@ -40,7 +40,7 @@ AI_PyGame/
 ├── .gitignore
 ├── .gitattributes
 ├── .github/workflows/
-│   └── ci.yml              push·PR마다 린트, 테스트, 웹 빌드, 브라우저 검사
+│   └── ci.yml              main push와 PR마다 린트, 테스트, 웹 빌드, 브라우저 검사
 ├── memories/               메모리 파일. 주제 폴더(01-copy/부터)에 JSON 파일 하나씩. 빌드가 메모리 목록과 메모리별 파일로 바꾼다
 ├── game/                   pygbag이 통째로 묶는 폴더
 │   ├── main.py             입구. 화면(불러오기, 플레이, 끝)을 돌리고 페이지와 잇는다. 나가기도 여기서 한다
@@ -94,6 +94,7 @@ AI_PyGame/
     ├── TOOLS.md            Mermaid와 graphify 쓰는 법
     ├── PLAY.md             게임 접속, 키 넣기, 조작법
     ├── PRACTICE.md         메모리 게임의 구조: 메모리 파일, 명령, 로직, 실행, 판정, 제한, AI 함수. 확정 설계와 다른 곳
+    ├── ONLINE_PLAN.md      로그인과 기록 계획. 확정 아님
     ├── GAME_DESIGN.md      게임 설계: 확정(메모리 방식, 파일, 스텝, 실행, 성공, 읽기 전용 칸, 제한, 설명서, 칸, 포인터, 용어, 판정, 보안)과 아이디어
     └── diagrams/
         ├── README.md       흐름 그림 목록

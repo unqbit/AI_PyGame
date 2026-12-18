@@ -100,7 +100,7 @@ npm ci --prefix web
 .venv/bin/python tools/build_web.py
 ```
 
-먼저 모든 메모리 파일을 검사하고([D92](ARCHITECTURE.md)), 틀린 파일이 있으면 빌드하지 않고 멈춘다. `dist/`에 페이지 넷과 페이지마다 묶은 스크립트, CSS, 메모리 목록(`board.json`), 플레이할 수 있는 메모리(`memories/NN.json`), 엔진 묶음이 생긴다(약 23MB, 대부분 pygbag 런타임). esbuild는 `web/node_modules/.bin/esbuild`를 바로 부른다. 런타임은 처음에 `pygame-web.github.io`에서 받아 `.cache/runtime/`에 두고, `web/runtime.lock`의 해시와 다르면 `MISMATCH`를 찍고 멈춘다. pygbag을 올린 뒤에는 `tools/fetch_runtime.py --relock`으로 해시를 새로 적고, 바뀐 파일이 무엇인지 확인한다.
+먼저 모든 메모리 파일을 검사하고([D92](ARCHITECTURE.md)), 틀린 파일이 있으면 빌드하지 않고 멈춘다. `dist/`에 페이지 넷과 시작 페이지를 뺀 세 페이지의 묶은 스크립트, CSS, 메모리 목록(`board.json`), 플레이할 수 있는 메모리(`memories/NN.json`), 엔진 묶음이 생긴다(약 23MB, 대부분 pygbag 런타임). esbuild는 `web/node_modules/.bin/esbuild`를 바로 부른다. 런타임은 처음에 `pygame-web.github.io`에서 받아 `.cache/runtime/`에 두고, `web/runtime.lock`의 해시와 다르면 `MISMATCH`를 찍고 멈춘다. pygbag을 올린 뒤에는 `tools/fetch_runtime.py --relock`으로 해시를 새로 적고, 바뀐 파일이 무엇인지 확인한다.
 
 ## 내 컴퓨터에 띄우기
 

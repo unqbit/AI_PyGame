@@ -15,7 +15,7 @@ import {
 } from "./keys.js";
 import { $ } from "./util.js";
 
-// 목록에서 고르는 제공사(Anthropic)의 모델. 빌드가 Python의 모델 목록(aipygame/ai_chat.py)으로
+// 목록에서 고르는 제공사(Anthropic)의 모델. 빌드가 Python의 모델 목록(aipygame/anthropic_chat.py)으로
 // 채운다. 여기 없는 제공사는 모델 이름을 직접 넣는다.
 const MODELS = AI_MODELS;
 

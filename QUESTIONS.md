@@ -2,7 +2,7 @@
 
 아직 정하지 않은 것들. 대화 중 언제든 `Q37: A`처럼 번호와 함께 답하면 된다. 답이 정해지면 [ARCHITECTURE 결정 기록](docs/ARCHITECTURE.md)으로 옮기고 여기서 지운다.
 
-새 질문은 지금 문서에 있는 가장 큰 번호 다음을 받는다(Q50). 답한 질문의 번호는 다시 쓰지 않는다.
+새 질문은 지금 문서에 있는 가장 큰 번호 다음을 받는다(Q58). 답한 질문의 번호는 다시 쓰지 않는다.
 
 ---
 
@@ -189,7 +189,7 @@ AI 연결 설계([D16](docs/ARCHITECTURE.md), [D97](docs/ARCHITECTURE.md), [D99]
 
 ## Q49. 웹 묶음에서 egg-info를 빼는가
 
-웹 빌드가 `game/`을 통째로 `game.tar.gz`에 묶어, 개발 설치가 만든 `game/aipygame.egg-info/`(README 사본 포함)도 플레이어에게 함께 내려간다. 지금 배포본의 `game.tar.gz`에 `assets/aipygame.egg-info/`가 있다 (2026-12-18). 비밀은 없고 크기는 몇 KB다. `game/build/`도 `game/` 안에 생긴다.
+웹 빌드가 `game/`을 통째로 `game.tar.gz`에 묶어, 개발 설치가 만든 `game/aipygame.egg-info/`(README 사본 포함)도 플레이어에게 함께 내려간다. 공개 사이트에 올라가 있는 `game.tar.gz`에는 `assets/aipygame.egg-info/`가 있다 (2026-12-18). 지금 개발 서버의 `game/`에는 egg-info가 없어, 0.6.22로 새로 만든 `dist/game.tar.gz`에는 들어 있지 않다 (2026-12-18). `pip install -e .`를 다시 하면 `game/` 안에 다시 생긴다. 비밀은 없고 크기는 몇 KB다. `game/build/`도 `game/` 안에 생긴다.
 
 | | 길 | 무엇이 걸리나 |
 | :--- | :--- | :--- |
@@ -197,3 +197,96 @@ AI 연결 설계([D16](docs/ARCHITECTURE.md), [D97](docs/ARCHITECTURE.md), [D99]
 | 2 | 빌드가 묶기 전에 빼거나, pygbag에 뺄 것을 알린다 | 빌드 코드가 길어질 수 있다. 쉬운 코드 원칙([D43](docs/ARCHITECTURE.md))과 견준다 |
 
 - **영향**: `tools/build_web.py`, [COMMANDS의 웹 빌드](docs/COMMANDS.md#웹-빌드).
+
+---
+
+## Q50. 로그인과 기록을 켜는가
+
+소셜 로그인, 손님 기록, 서버 검증, 랭킹을 `online/` 폴더와 설정 파일 하나로 켜는 초안이 [로그인과 기록 계획](docs/ONLINE_PLAN.md)에 있다. 계획일 뿐이고, 지금은 [D33](docs/ARCHITECTURE.md)(정적 파일만, 서버 DB와 로그인 없음) 그대로다.
+
+| | 정할 것 | 무엇이 걸리나 |
+| :--- | :--- | :--- |
+| 1 | 로그인과 기록을 켜는가. 켜면 D33을 어떻게 바꾸는가 | 서버에 DB와 API가 생긴다. 서버 운영과 백업, 개인정보 처리를 사람이 맡는다 |
+| 2 | 소셜 로그인 제공사. 후보는 GitHub, 카카오 | 제공사마다 앱 등록과 도메인이 필요하다. 도메인은 아직 없다([D17](docs/ARCHITECTURE.md)) |
+| 3 | 손님 기록을 두는가, 90일이 맞는가 | 손님 번호를 쿠키에 둔다. 쿠키 안내가 필요한지 확인해야 한다 |
+| 4 | 기록 표에 무엇을 남기는가(풀이, 시도 횟수, 플레이 시간) | 로직 글은 플레이어가 쓴 것이 아니라 AI가 쓴 것이다. 남길 칸이 늘면 지울 것도 는다 |
+| 5 | 랭킹을 무엇으로 매기는가 | 스텝 수, 메시지 수, 시각 가운데 무엇을 앞에 둘지. [Q37](#q37-꼼수를-어떻게-막는가)의 꼼수와 함께 본다 |
+| 6 | 서버 도구 후보(PostgreSQL, FastAPI, psycopg 3, Authlib, nginx `/api/`, systemd, `pg_dump`)를 그대로 쓰는가 | 새 의존성이 서버에 는다. 게임 저장소의 `requirements*.txt`와 따로 둘지도 정한다 |
+
+- **영향**: [D33](docs/ARCHITECTURE.md), [WEB](docs/WEB.md), CSP, `deploy/`, [COMMANDS의 nginx 설정](docs/COMMANDS.md#nginx-설정), [로그인과 기록 계획](docs/ONLINE_PLAN.md).
+
+## Q51. 내 컴퓨터에서 Python만으로 하는 판을 두는가
+
+지금은 자기 AI로 메모리 하나를 하려면 Python, pygbag, Node.js, JavaScript를 모두 지난다. 12-17 단순화 안은 같은 규칙 코드(`memories.py`, `cpu.py`, `ai_prompt.py`)를 불러 쓰는 `play.py`(터미널에서 AI와 플레이)와 `window.py`(pygame 창에 메모리 그리기)를 저장소 맨 위에 두자고 했다. 당시 저장소 밖에서 만든 시험판은 각각 66줄, 31줄이었고 가짜 AI로 거절, 불일치, 성공까지 됐다. 실제 AI로는 해 보지 않았다. 저장소에는 없다.
+
+| | 정할 것 | 무엇이 걸리나 |
+| :--- | :--- | :--- |
+| 1 | `play.py`를 두는가 | 초급자가 Python만 보고 플레이, 메모리 만들기, 자기 AI를 따라 만들 수 있다. 키는 `getpass`로 받고 파일에 적지 않는다 |
+| 2 | 화면은 터미널인가 pygame 창인가 | 안은 터미널을 먼저, pygame 창을 다음에 두자고 했다([Q54](#q54-pygame을-무엇에-쓰는가)) |
+| 3 | 폴더를 초급자가 볼 것과 안 봐도 되는 것으로 다시 나누는가(`memories/`를 `game/aipygame/` 안으로, `play.py`와 `window.py`를 맨 위로, `docs/learn/`) | 파일이 줄어든 뒤에 옮겨야 두 번 일하지 않는다. 학습 자료([D6](docs/ARCHITECTURE.md))와 함께 본다 |
+| 4 | 초급 쪽은 설치(`pip install -e .`) 없이 돌게 하는가 | `setuptools` 설치가 빠지면 테스트가 `aipygame`을 찾는 방법을 바꿔야 한다 |
+
+- **영향**: 저장소 맨 위, `game/aipygame/`, `tests/`, [COMMANDS](docs/COMMANDS.md), [README](README.md).
+
+## Q52. 확정한 웹 화면을 어디까지 단순하게 하는가
+
+웹 코드는 `web/src/`와 `web/css/`를 합쳐 2239줄이고 그 가운데 `screen.js`가 672줄이다. 12-17 단순화 안이 줄일 수 있다고 본 곳은 모두 이미 확정한 화면 결정을 되돌리는 일이다. 줄 수는 그때 다른 파일 구조에서 어림한 것이다.
+
+| | 줄일 것 | 대신 | 되돌리는 결정 |
+| :--- | :--- | :--- | :--- |
+| 1 | 메모리 끌기, 휠과 두 손가락 크기 바꾸기, 커서 따라가기 | 브라우저 기본 스크롤과 `scrollIntoView` | [D69](docs/ARCHITECTURE.md), [D78](docs/ARCHITECTURE.md), [D79](docs/ARCHITECTURE.md) |
+| 2 | 전체 화면과 저절로 숨는 조작 막대 | 없애거나 같은 화면을 그대로 전체 화면으로 | [D70](docs/ARCHITECTURE.md) |
+| 3 | 폰의 손잡이, 끌어 올리는 대화창, 페이지 고정 | 위에서 아래로 놓고 페이지를 스크롤 | [D71](docs/ARCHITECTURE.md), [D77](docs/ARCHITECTURE.md), [D83](docs/ARCHITECTURE.md), [D90](docs/ARCHITECTURE.md) |
+| 4 | 메모리처럼 생긴 보드 | 메모리 버튼 목록 | [D73](docs/ARCHITECTURE.md), [D76](docs/ARCHITECTURE.md) |
+| 5 | SVG로 그린 메모리 | HTML 표. 1과 함께 해야 한다 | — |
+| 6 | 재생 속도 바꾸기 등 디버거의 재생 상태(`debugger.py`) | 속도 바꾸기를 빼고 남기기 | [D54](docs/ARCHITECTURE.md) |
+
+- 안의 권함은 2와 1부터 줄이고, 3은 써 보며 정하는 것이었다.
+- **영향**: `web/src/`, `web/css/`, `web/parts/`, `game/debugger.py`, `tools/check_web.py`, [WEB](docs/WEB.md), [게임 설계](docs/GAME_DESIGN.md).
+
+## Q53. Anthropic 형식도 SDK 대신 fetch로 보내는가
+
+OpenAI 호환 형식은 이미 브라우저 기본 `fetch`로 보내고, Anthropic 형식만 공식 JavaScript SDK를 쓴다([D9](docs/ARCHITECTURE.md)). SDK를 묶은 `dist/memory.js`는 약 435KB다 (2026-12-18). SDK를 빼면 esbuild와 Node.js도 빌드에서 뺄 수 있는지 함께 본다.
+
+- **고를 것**: SDK를 그대로 둔다(공식 방식, 다시 시도와 오류 나누기를 SDK가 한다) / `fetch`로 바꾼다(내려받기가 줄고 두 형식이 같은 방식이 된다. D9를 바꾸고 다시 시도와 오류 나누기를 직접 적는다).
+- **영향**: `web/src/ai.js`, `web/package.json`, `tools/build_web.py`, [WEB](docs/WEB.md), [Q12](#q12-개발-서버의-node-판을-ci와-맞추는가).
+
+## Q54. pygame을 무엇에 쓰는가
+
+이름은 Pygame 게임이지만 화면은 모두 SVG와 JavaScript가 그리고, pygame은 숨긴 1×1 창, 탭 제목, 게임 반복의 시계에만 쓴다(`game/main.py`). 이 코드로는 pygame의 그리기와 입력을 배울 수 없다.
+
+- **고를 것**: 지금처럼 둔다 / 내 컴퓨터용 pygame 창([Q51](#q51-내-컴퓨터에서-python만으로-하는-판을-두는가)의 `window.py`)에서 제대로 쓴다 / 웹에서 빼고 순수 Python으로 돌린다(pygame-ce 휠 약 1.5MB와 켜는 시간 일부가 준다. CSP의 `'unsafe-eval'`을 뺄 수 있는지는 해 보지 않았다).
+- **영향**: `game/main.py`, `requirements*.txt`, `tools/build_web.py`, [README](README.md), [D2](docs/ARCHITECTURE.md), [D7](docs/ARCHITECTURE.md).
+
+## Q55. 테스트만 쓰는 코드를 두는가
+
+게임은 쓰지 않고 테스트만 쓰는 이름이 있다.
+
+| | 무엇 | 무엇이 걸리나 |
+| :--- | :--- | :--- |
+| 1 | `cpu.COMMANDS`(명령 이름 넷) | `tests/test_cpu.py`만 쓴다. 새 명령마다 이름을 `commands.json`, `cpu.do_command`, 여기 세 곳에 적게 한다. 빼면 그 테스트를 "명령마다 실제로 실행해 보기"로 바꾼다 |
+| 2 | `cpu.judge_all` | `tests/test_memories.py`만 쓴다. 메모리의 둘째 테스트를 남길지([Q36](#q36-판정과-pc-화면의-남은-세부))와 함께 정한다 |
+| 3 | 주소 검사 둘: `memories.address_in`과 `cpu.parse_address` | 거의 같은 일을 한다. 오류 문구가 달라 하나로 합쳐도 줄어드는 것이 작다 |
+
+- **영향**: `game/aipygame/cpu.py`, `game/aipygame/memories.py`, `tests/`.
+
+## Q56. 브라우저 검사를 줄이는가
+
+`tools/check_web.py`는 2049줄이고 `main` 함수 하나가 328줄이다 (2026-12-18). 실패를 리스트에 손으로 모은다.
+
+- **고를 것**: 그대로 둔다 / 키, 메모리, 보드, 폰처럼 일별로 나눈다(게임에는 영향 없음) / `pytest-playwright`의 `expect`로 옮긴다(의존성 하나가 늘고, 키를 지키는 검사를 빠짐없이 옮겨야 한다). [Q52](#q52-확정한-웹-화면을-어디까지-단순하게-하는가)로 화면을 줄이면 검사도 함께 준다.
+- **영향**: `tools/check_web.py`, `requirements-check.txt`, [COMMANDS의 브라우저 검사](docs/COMMANDS.md#브라우저-검사).
+
+## Q57. 따라 만드는 사람을 위해 무엇을 더 갖추는가
+
+12-17 점검에서 공개 저장소로 남은 빈 곳이다.
+
+| | 무엇 | 지금 |
+| :--- | :--- | :--- |
+| 1 | 함께 내주는 pygame-ce, CPython, Anthropic SDK의 라이선스 글 | 저장소의 `LICENSE`(MIT)는 우리 코드의 것이다. 함께 내주는 것의 라이선스를 어디에 어떻게 두어야 하는지 정리하지 않았다 |
+| 2 | 다른 컴퓨터에서 따라 해 보기 | 명령이 Linux 꼴(`.venv/bin/`)뿐이고 다른 컴퓨터나 Windows에서 해 본 적이 없다 |
+| 3 | GitHub 저장소 설명과 주소 칸 | 사람이 바꾼다. 12-17에는 설명이 옛 것이고 주소가 비어 있었다. 그 뒤로 확인하지 않았다 |
+| 4 | 흐름 그림 문법 검사기 | [COMMANDS](docs/COMMANDS.md#흐름-그림-문법-검사)의 검사기가 작업 계정에 설치되지 않아 적힌 명령이 돌지 않는다. 설치하거나, 절을 지우고 GitHub 화면으로 확인한다 |
+| 5 | README의 "메모리 게임" 칸과 WEB의 긴 줄 | 한 칸에 너무 많아 읽기 어렵고 GAME_DESIGN, PRACTICE와 겹친다. 세 줄로 줄이고 링크할지 정한다 |
+
+- **영향**: [README](README.md), [COMMANDS](docs/COMMANDS.md), [TOOLS](docs/TOOLS.md), 저장소 맨 위.

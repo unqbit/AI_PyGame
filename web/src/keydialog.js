@@ -10,7 +10,7 @@ import { describeError, listModels, apiFormatOf } from "./ai.js";
 import { PROVIDER_NAMES, defaultChoice, openKey, saveKey, saveLocal, savedKeys } from "./keys.js";
 import { $ } from "./util.js";
 
-// Anthropic에서 고를 수 있는 모델. 빌드가 Python의 모델 목록(aipygame/ai_chat.py)으로 채운다.
+// Anthropic에서 고를 수 있는 모델. 빌드가 Python의 모델 목록(aipygame/anthropic_chat.py)으로 채운다.
 const MODELS = AI_MODELS;
 
 let list = []; // 기억한 키들: {id, name, provider, port}

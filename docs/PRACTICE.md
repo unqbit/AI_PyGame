@@ -11,14 +11,14 @@
 | `game/aipygame/memories.py` | 메모리 파일을 모두 읽고(`load_memories`, 빌드와 테스트가 쓴다) `COMMANDS`를 만든다. 메모리 번호는 차례대로 00부터 붙인다. 주소와 값이 범위를 벗어나면 메모리를 거절한다. `page_memories`는 페이지에 내줄 메모리 파일들을 만들고(`memo`와 `solution`을 빼고 `number`와 `commands`를 더한다), 메모리 페이지에서는 `memory_from_page`가 페이지가 보낸 메모리 하나를 다시 검사해 읽는다([D107](ARCHITECTURE.md#결정-기록)). `memo`와 `solution`은 AI와 화면에 가지 않는다 |
 | `game/aipygame/cpu.py` | 규칙. 명령 읽기, 실행, 판정, 메시지 제한 |
 | `game/aipygame/ai_prompt.py` | AI 함수(`set_logic`), 시스템 프롬프트, 설명서, 결과 알림. 한 차례의 도구 호출 상한 `MAX_TOOL_CALLS`, 출력 토큰 상한 `OUTPUT_TOKENS` |
-| `game/aipygame/anthropic_chat.py` | Anthropic 형식의 AI 대화(`AnthropicChat`, Messages API). Anthropic 모델 목록 `MODELS` |
+| `game/aipygame/anthropic_chat.py` | Anthropic 형식의 AI 대화(`AnthropicChat`, Messages API). Anthropic 모델 목록 `MODELS`. 요청에 `output_config`의 `effort`를 `low`로 두고, `FALLBACK_MODELS`(opus, sonnet)이면 거절당했을 때 다른 모델이 대신 답하게 하는 beta(`FALLBACK_BETA`, `fallbacks`)를 단다 |
 | `game/aipygame/openai_chat.py` | OpenAI 호환 형식의 AI 대화(`OpenAIChat`, Chat Completions). `AnthropicChat`과 같은 함수, 같은 도구(`set_logic`을 `function` 모양으로), 같은 상한을 쓴다. 도구 인자는 JSON 글이라 읽지 못하면 `Error:`로 AI에게 돌려준다 |
 | `game/debugger.py` | 메모리 하나. 페이지의 동작을 그 메모리에 적용하고, 실행을 한 스텝씩 재생한다(`Debugger`) |
 | `game/chat.py` | 메모리 하나의 AI 대화(`Chat`). 설명서, `/help`, 메시지 제한, 결과 알림, AI 바꾸기, 실패한 요청 다시 보내기를 대화창과 AI 사이에서 다룬다 |
 | `game/main.py` | 화면(불러오기, 플레이, 끝)을 돌리고, 나가기 동작에 `Debugger`와 `Chat`을 멈춘다 |
 | `web/src/screen.js`, `web/src/memory.js` | `Debugger.show`가 보낸 값을 SVG 메모리(결과 줄과 기대값 줄 포함), 로직 목록, 재생 막대, 자막, 판정으로 그린다 |
 
-`aipygame/` 안의 것은 pygame을 모른다. 테스트는 `tests/test_memories.py`(메모리 파일), `tests/test_cpu.py`, `tests/test_ai_prompt.py`, `tests/test_debugger.py`, `tests/test_chat.py`이고, 화면은 `tools/check_web.py`가 확인한다.
+`aipygame/` 안의 것은 pygame을 모른다. 테스트는 `tests/test_memories.py`(메모리 파일), `tests/test_cpu.py`, `tests/test_ai_prompt.py`, `tests/test_debugger.py`, `tests/test_chat.py`, `tests/test_openai_chat.py`이고, 화면은 `tools/check_web.py`가 확인한다.
 
 ## 메모리
 
@@ -46,6 +46,7 @@
 | `memory` | 그 메모리 |
 | `logic` | 로직. 읽은 명령의 목록이고 처음에는 비어 있다 |
 | `messages_used` | AI에게 보낸 플레이어 메시지 수 |
+| `replayed` | 메시지를 다 쓴 뒤 재생을 처음부터 한 번 돌렸는가 |
 
 ## 명령과 로직
 
@@ -80,7 +81,7 @@
 | `run` | 지금 스텝부터 재생한다. 끝에 있으면 처음부터. 로직이 비어 있으면 0스텝을 재생하고 판정하지 않는다 |
 | `stop` | 그 스텝에서 일시정지한다 |
 | `seek` | 그 스텝으로 간다(처음, ◀, ▶, 끝, 진행바가 모두 이것이다) |
-| `line` | 그 줄이 시작하기 바로 전으로 간다 |
+| `line` | 그 줄이 시작하기 바로 전으로 간다. 실행되지 않은 줄이면 `이 명령은 실행되지 않았어요.`를 `notice`로 보인다 |
 | `speed` | 속도 배율(0.5, 1, 2, 4) |
 | `retry` | 같은 메모리를 처음부터 다시 한다(새 `state`) |
 | `change_ai` | `main.py`가 받아 `Chat.change_ai`를 부른다. 페이지에서 새 키와 모델을 받고(`switchAI`), 대화를 버리고 메모리를 처음부터 한다 |
@@ -89,7 +90,7 @@
 
 보드 페이지는 빌드가 만든 `board.json`(`{number, title, open}`의 목록)만 읽는다([D107](ARCHITECTURE.md#결정-기록)). `open`은 `is_ready`(필요한 명령이 모두 명령 목록에 있는가)다. 깬 기록은 두지 않아 풀 수 있는 메모리는 모두 열려 있다. `title`은 화면에서 `00 복사하기`처럼 번호와 이름으로 보인다.
 
-AI에게 닿지 못하면 `Chat.failed`가 그 차례를 멈추고, 플레이어의 메시지였으면 메시지 수를 돌려준다. 페이지가 준 `kind`가 `retry`면 `다시 보내기`와 `AI 바꾸기`를, `change`면 `AI 바꾸기`만 보이게 하고(`offer`), 그동안은 새 메시지도 결과 알림도 보내지 않는다. 새 `state`가 되면 이것을 숨긴다([D110](ARCHITECTURE.md#결정-기록)).
+AI에게 닿지 못하면 `Chat.failed`가 그 차례를 멈춘다. 페이지가 준 `kind`가 없으면(키가 없거나 나가는 중) 오류만 보이고 차례를 끝낸다. `kind`가 `retry`나 `change`면 플레이어의 메시지였을 때 메시지 수를 돌려주고, `retry`면 `다시 보내기`와 `AI 바꾸기`를, `change`면 `AI 바꾸기`만 보이게 하고(`offer`), 그동안은 새 메시지도 결과 알림도 보내지 않는다. 새 `state`가 되면 이것을 숨긴다([D110](ARCHITECTURE.md#결정-기록)).
 
 메시지를 다 쓰면 `Chat`이 마지막 AI 차례가 끝날 때 `Debugger.replay`를 불러 재생을 처음부터 한 번 돌린다(`state`의 `replayed`가 한 번만 하게 한다).
 

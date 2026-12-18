@@ -20,7 +20,7 @@
 | 파일 | 하는 일 |
 | :--- | :--- |
 | `web/template.html` | 메모리 페이지의 틀. pygbag이 이것으로 페이지를 만들고, 빌드가 `memory.html`로 쓴다. 맨 윗줄(메모리 이름, `AI 바꾸기`, `나가기`), 로직, 대화창(머리에 쓰는 AI, 아래에 `다시 보내기`와 `AI 바꾸기`), 키 고르기 창(`<dialog>`), 나가기 확인 창, AI 바꾸기 확인 창이 있다 |
-| `web/pages/` | 엔진 없는 세 페이지(`index.html`, `settings.html`, `board.html`). 빌드가 CSP만 넣어 그대로 옮긴다 |
+| `web/pages/` | 엔진 없는 세 페이지(`index.html`, `settings.html`, `board.html`). 빌드가 CSP를 넣고(보드 페이지에는 재생 화면도 넣어) 옮긴다 |
 | `web/parts/screen.html` | 재생 화면(메모리, 결과 줄과 기대값 줄, 자막, 전체 화면)과 재생 막대. 빌드가 보드 페이지와 메모리 페이지의 `<!--SCREEN-->` 자리에 넣는다 |
 | `web/src/memory.js` | 메모리 페이지의 시작점. 주소의 메모리 하나를 받아 Python에 넘기고, Python과 페이지, AI 사이에서 문자열을 옮긴다. 고른 키를 쥐고, 나가기를 맡는다 |
 | `web/src/board.js` | 보드 페이지의 시작점. `board.json`을 재생 화면 상태 모양으로 바꿔 `screen.js`로 그린다 |
@@ -58,7 +58,7 @@ Python은 `platform.window.aipg`로 `memory.js`의 함수를 부른다. 오가�
 
 | 함수 | 방향 | 하는 일 |
 | :--- | :--- | :--- |
-| `ready()` | Python → 페이지 | 엔진이 돌기 시작했다. 그 뒤로 나가기는 Python을 거친다 |
+| `ready()` | Python → 페이지 | 엔진이 돌기 시작했다. 그 뒤 Python이 화면(`show`)을 한 번 보내면 나가기는 Python을 거친다 |
 | `takeMemory()` | 페이지 → Python | `{ok: true, memory}`(메모리 파일 하나) 또는 `{ok: false, error}`, 아직 받는 중이면 `null`. Python은 `memory_from_page`로 다시 검사하고, 플레이할 수 없는 메모리면 거절한다 |
 | `showError(json)` | Python → 페이지 | 메모리를 열 수 없는 까닭을 보인다. 그 뒤 Python은 끝 화면이다 |
 | `leave()` | Python → 페이지 | 재생과 대화를 멈췄다. 페이지가 보드로 간다 |
@@ -66,14 +66,14 @@ Python은 `platform.window.aipg`로 `memory.js`의 함수를 부른다. 오가�
 | `switchAI()` | 페이지 → Python | `AI 바꾸기`로 고른 키를 이때부터 쓰고 그 제공사와 모델을 돌려준다. 그 전에 보낸 요청의 답은 버린다. Python은 `{do: "change_ai"}`를 받으면 이것을 부르고 메모리를 처음부터 한다([D109](ARCHITECTURE.md)) |
 | `takePlayerMessage()` | 페이지 → Python | 플레이어가 보낸 메시지 하나(JSON 문자열), 없으면 `null` |
 | `request(json)` | Python → 페이지 | 요청 본문을 받아 고른 제공사의 API 형식으로 보낸다. 키가 없거나 나가는 중이면 보내지 않고 오류를 돌려준다 |
-| `takeResponse()` | 페이지 → Python | `{ok, message}` 또는 `{ok: false, error, kind}`, 아직이면 `null`. `kind`는 `retry`(잠깐의 문제)나 `change`(키나 요청의 문제)다([D110](ARCHITECTURE.md)) |
+| `takeResponse()` | 페이지 → Python | `{ok: true, message}` 또는 `{ok: false, error, kind}`, 아직이면 `null`. `kind`는 `retry`(잠깐의 문제)나 `change`(키나 요청의 문제)다([D110](ARCHITECTURE.md)). 키가 없거나 나가는 중이라 보내지 않은 오류에는 `kind`가 없다 |
 | `offer(json)` | Python → 페이지 | AI에게 닿지 못했을 때 대화창 아래에 고칠 길을 보인다. `["resend", "change"]`면 `다시 보내기`와 `AI 바꾸기`, `["change"]`면 `AI 바꾸기`만, `[]`면 숨긴다. 보이는 동안 입력칸은 잠긴다 |
 | `say(json)`, `setBusy(json)` | Python → 페이지 | `{speaker, text}`로 대화창에 한 줄을 더하고, `true`/`false`로 응답을 기다리는 동안 보내기를 막는다(입력 칸은 읽기 전용이 되어 폰의 키보드가 닫히지 않는다). `speaker`는 `player`, `ai`, `system`, `hint`다. 플레이어의 메시지도 제한을 지난 뒤에 Python이 `player`로 보인다. `hint`는 시작 안내라 플레이어가 메시지를 보내면 지워진다 |
 | `clearLog()`, `giveBack(json)` | Python → 페이지 | 다시 하기에서 대화창을 비운다. 제한에 걸린 메시지를 입력 칸에 돌려준다 |
 | `takeAction()` | 페이지 → Python | `{do: "run"}`, `{do: "stop"}`, `{do: "seek", to}`, `{do: "line", index}`, `{do: "speed", value}`, `{do: "retry"}`, `{do: "leave"}`, `{do: "change_ai"}`, `{do: "resend"}` 가운데 하나, 없으면 `null`. 처음, ◀, ▶, 끝, 진행바는 모두 `seek`이다. Python은 매 프레임 쌓인 동작을 모두 꺼낸다 |
 | `show(json)` | Python → 페이지 | `{title, readonly, expected_addresses, expected, limits, left, logic, position, total, cells, cursor, register, line, stop, error, playing, speed, speeds, verdict, notice}`(`Debugger.show`). `logic`은 줄마다 `{text, from, to}`(스텝 범위), `title`은 `00 복사하기` 꼴, `expected_addresses`와 `expected`는 기대값 칸의 주소와 값, `verdict`는 마지막 스텝에서 `match`나 `mismatch`이고 그 밖에는 `null`이다. 페이지는 받은 대로 그리기만 한다. 메모리 이름과 명령은 한국어라 이 경계를 ASCII JSON으로 넘는다 |
 
-한 차례의 흐름은 [대화 한 차례](diagrams/chat-turn.md)에 그렸다. 요청을 만들고 응답을 읽는 것은 Anthropic 형식이면 `AnthropicChat`, OpenAI 호환 형식이면 `OpenAIChat`이고, `chat.new_session`이 `settings()`의 `api_format`으로 고른다. 둘은 같은 도구와 같은 검사를 쓴다. 페이지는 메모리 게임을 돌려, AI가 부르는 것은 [AI 함수](PRACTICE.md#ai-함수)이고 `ai_prompt.use_tool`이 `cpu`의 규칙으로 명령마다 검사한 뒤에만 로직을 바꾼다. 결과는 다시 AI에게 보낸다. AI가 도구를 그만 부르면 그 차례가 끝난다. 한 차례에 도구 호출이 16번(`MAX_TOOL_CALLS`)을 넘으면 멈춘다. 대화창에는 차례를 끝내는 응답의 글만 보인다. 도구를 부르는 응답에 함께 온 글은 AI의 작업 메모라 보이지 않고, 대화 기록에는 남아 AI에게 그대로 다시 간다. 시스템 프롬프트도 도구를 부르기 전과 사이에는 글을 쓰지 말고, 끝난 뒤 플레이어의 마지막 메시지와 같은 언어로 한 번만 답하라고 한다(`ai_prompt.system_prompt`). 실제 모델이 도구를 부르며 영어 메모를 함께 써서 한국어 대화에 영어 말풍선이 하나 더 나온 일이 있었다(사용자 보고).
+한 차례의 흐름은 [대화 한 차례](diagrams/chat-turn.md)에 그렸다. 요청을 만들고 응답을 읽는 것은 Anthropic 형식이면 `AnthropicChat`, OpenAI 호환 형식이면 `OpenAIChat`이고, `chat.new_session`이 `settings()`의 `api_format`으로 고른다. 둘은 같은 도구와 같은 검사를 쓴다. 페이지는 메모리 게임을 돌려, AI가 부르는 것은 [AI 함수](PRACTICE.md#ai-함수)이고 `ai_prompt.use_tool`이 `cpu`의 규칙으로 명령마다 검사한 뒤에만 로직을 바꾼다. 결과는 다시 AI에게 보낸다. AI가 도구를 그만 부르면 그 차례가 끝난다. 한 차례에 도구를 부른 응답이 16번(`MAX_TOOL_CALLS`)이 되면 그 도구 결과까지 기록에 남기고 멈춘다. 대화창에는 차례를 끝내는 응답의 글만 보인다. 도구를 부르는 응답에 함께 온 글은 AI의 작업 메모라 보이지 않고, 대화 기록에는 남아 AI에게 그대로 다시 간다. 시스템 프롬프트도 도구를 부르기 전과 사이에는 글을 쓰지 말고, 끝난 뒤 플레이어의 마지막 메시지와 같은 언어로 한 번만 답하라고 한다(`ai_prompt.system_prompt`). 실제 모델이 도구를 부르며 영어 메모를 함께 써서 한국어 대화에 영어 말풍선이 하나 더 나온 일이 있었다(사용자 보고).
 
 ### 숨은 AI 요청을 막는 곳
 
@@ -119,6 +119,8 @@ Python은 `platform.window.aipg`로 `memory.js`의 함수를 부른다. 오가�
 - **숨은 요청**: 틀린 로직이 도는 중에 나가면 결과 알림이 AI에 가지 않는다. AI의 답을 기다리는 중에 나가면 그 답으로 이어지는 요청이 없다.
 - **폰**(390×844, 터치): 보드와 메모리 페이지가 화면보다 넓지 않고 키 고르기 창이 가운데에 있다. 메모리 페이지의 맨 윗줄에 게임 이름이 없고, 대화창 머리에 `메시지 3/3 · 40토큰`과 다시 하기가 있다. 메모리, 자막, 재생 막대, 로직, 대화가 위에서 아래로 놓인다. 입력칸을 누르면 대화가 올라오지 않고 재생 막대가 숨으며, 보낸 뒤에도 입력칸이 포커스를 지키고 AI 답이 입력칸 위에 보인다. 틀린 로직은 `일치하지 않아요`를 보이고 줄은 칠하지 않는다. 접힌 대화창의 손잡이와 머리를 터치로 끌면 끈 만큼(2px 안) 높아지고, 다시 내리면 접힌다. 대화는 마지막 줄을 누르면 열리고, 손잡이를 끄는 동안 손가락을 60px 그대로 따라가며, 놓은 높이에 멈춘다. 끝까지 올리면 메모리, 자막, 재생 막대, 로직, 대화가 겹치지 않고, 로직은 높이 0으로 접히며 자막은 보이고 메모리는 90px 이상이다. 아래로 끌면 접힌다. 메모리를 끌면 `따라가기`가 나온다. 휠로 키운 뒤 손잡이를 올리면 메모리가 작아지되 크기와 가로 위치는 그대로이고, `따라가기`를 누르면 사라진다. 터치 이벤트 두 개로 벌리면 메모리가 커지고, 하나로 밀면 민 만큼 움직인다(작은 화면과 전체 화면). 전체 화면에서 키운 메모리를 아래로 밀어도 나가지지 않고, 나가기로 나가며, 처음 크기에서는 아래로 빠르게 밀면 나간다. 보드와 메모리의 전체 화면에서 빈 곳을 누르면 조작 막대가 숨거나 나오고, 끌기와 두 손가락, 3초 기다리기로는 바뀌지 않는다. 보드의 칸을 누르면 메모리만 골라지고, 메모리 페이지의 칸을 누르면 빈 곳과 같다. 재생 중에는 막대가 저절로 숨고, `일시정지`한 뒤에는 남는다. 재생 중에 끌면 `따라가기`가 나온다(PC도 같다).
 - 폰에서 보드와 메모리 페이지의 맨 윗줄, 자막, 재생 막대, 로직 칸, 대화창 머리, 마지막 한 줄, 입력칸을 손가락으로 위아래로 끌어도 브라우저가 페이지 스크롤로 가져가지 않는다. 로직 목록이 넘치면 그 목록은 스크롤된다. 매니페스트가 오류 없이 읽히고 아이콘이 적힌 크기 그대로다.
+
+위 목록에 더해, 판 1의 칸 `lock`에 암호화 키를 둔 저장소를 만든 뒤 설정 페이지를 열면 그 키가 목록에 보이고, 칸이 `crypto_key`와 `keys`로 바뀌며 옮긴 암호화 키로 키가 풀리는지도 본다(`check_old_key_store`).
 
 ## AI 연결에서 바꿀 곳
 
