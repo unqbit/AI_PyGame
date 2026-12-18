@@ -4,8 +4,9 @@
 // Python(WebAssembly에서 돈다)이 요청 본문을 모두 만들고 응답을 모두 읽는다.
 // 이 파일은 Python, 페이지, 제공사의 공식 SDK 사이에서 문자열을 옮기기만 한다.
 // Python과 주고받는 값은 모두 ASCII 문자만 쓴 JSON이라서 한글이 가는 길에 깨지지 않는다.
-// API 키는 이 모듈의 메모리에만 있다. Python에 넘기지 않고, 브라우저에 저장하지 않고,
-// 제공사 말고는 어디에도 보내지 않는다.
+// API 키는 이 모듈의 메모리에서 쓴다. Python에 넘기지 않고, 제공사 말고는 어디에도
+// 보내지 않는다. 플레이어가 "이 기기에 기억하기"를 켤 때만 암호화해서 IndexedDB에
+// 저장한다. 원래 키 글자는 어디에도 저장하지 않는다.
 
 import Anthropic from "@anthropic-ai/sdk";
 // 제공사마다의 주소다. 빌드는 페이지가 이 주소에만 연결하게 한다.
@@ -80,19 +81,40 @@ function setBusy(busy) {
   if (!busy && !phone.matches) $("message").focus();
 }
 
-function start(event) {
-  event.preventDefault();
-  const key = $("key").value.trim();
-  if (!key) return;
+// 키를 들고 게임에 들어간다. 키는 이 모듈의 변수에만 둔다.
+function enterWithKey(key, provider) {
   apiKey = key;
   $("key").value = "";
-  settings = { provider: $("provider").value, model: $("model").value };
+  settings = { provider, model: $("model").value };
   $("login").close();
   $("key-problem").textContent = "";
   $("forget-key").hidden = false;
   document.body.classList.remove("no-key");
   $("message").placeholder = "AI에게 어떻게 풀지 말해 주세요";
   setBusy(false);
+}
+
+// 키 칸에 넣은 키로 들어간다. "이 기기에 기억하기"를 켰으면 먼저 잠가 저장한다.
+async function start(event) {
+  event.preventDefault();
+  const key = $("key").value.trim();
+  if (!key) return;
+  const provider = $("provider").value;
+  let saveProblem = "";
+  if ($("remember").checked) {
+    try {
+      await saveKey($("key-name").value, provider, key);
+      await drawSavedKeys();
+    } catch (err) {
+      console.warn("saving the key failed:", err?.name ?? "");
+      saveProblem = "이 브라우저에서는 키를 기억하지 못했어요. 이번에는 이 탭에서만 써요.";
+    }
+  }
+  $("remember").checked = false;
+  $("key-name").value = "";
+  showRemember();
+  enterWithKey(key, provider);
+  if (saveProblem) show("system", saveProblem);
 }
 
 // 이 버튼은 칸을 채우기만 한다. 들어가기는 플레이어가 직접 누른다.
@@ -117,6 +139,160 @@ function forgetKey() {
   $("forget-key").hidden = true;
   lockChat();
   $("login").showModal();
+}
+
+// ---- 키 기억하기 ----
+// 브라우저가 만든 AES-GCM 열쇠(밖으로 꺼낼 수 없다)를 IndexedDB에 두고, 그 열쇠로
+// 키를 암호화해 같은 곳에 저장한다. 키를 쓸 때만 풀어서 이 모듈의 변수에 둔다.
+// 이름표와 제공사는 잠그지 않는다. 화면에는 이름표와 제공사만 보이고, 키는 끝자리도
+// 보이지 않는다.
+
+const KEY_DB = "aipygame-keys";
+const PROVIDER_NAMES = { anthropic: "Anthropic" };
+
+// IndexedDB 요청 하나가 끝나기를 기다린다.
+function finished(request) {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+// 저장소를 연다. 처음이면 "lock"(열쇠 하나)과 "keys"(잠근 키들) 두 칸을 만든다.
+function openKeyStore() {
+  const request = indexedDB.open(KEY_DB, 1);
+  request.onupgradeneeded = () => {
+    request.result.createObjectStore("lock");
+    request.result.createObjectStore("keys", { keyPath: "id", autoIncrement: true });
+  };
+  return finished(request);
+}
+
+// 저장소의 한 칸에 요청 하나를 보내고 결과를 돌려준다.
+async function inStore(name, mode, use) {
+  const db = await openKeyStore();
+  try {
+    return await finished(use(db.transaction(name, mode).objectStore(name)));
+  } finally {
+    db.close();
+  }
+}
+
+// 잠그는 열쇠. 없으면 새로 만든다. extractable이 false라서 스크립트도 열쇠 값을 꺼내지 못한다.
+async function lockKey() {
+  const saved = await inStore("lock", "readonly", (store) => store.get("main"));
+  if (saved) return saved;
+  const made = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, [
+    "encrypt",
+    "decrypt",
+  ]);
+  await inStore("lock", "readwrite", (store) => store.put(made, "main"));
+  return made;
+}
+
+// 이름표가 비었으면 "Anthropic 키 1"처럼 아직 없는 이름을 붙인다.
+async function nameFor(name, provider) {
+  const wanted = name.trim().slice(0, 40);
+  if (wanted) return wanted;
+  const names = (await savedKeys()).map((saved) => saved.name);
+  let number = 1;
+  while (names.includes(`${PROVIDER_NAMES[provider]} 키 ${number}`)) number += 1;
+  return `${PROVIDER_NAMES[provider]} 키 ${number}`;
+}
+
+async function saveKey(name, provider, key) {
+  const lock = await lockKey();
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, lock, new TextEncoder().encode(key));
+  const record = { name: await nameFor(name, provider), provider, iv, data };
+  await inStore("keys", "readwrite", (store) => store.add(record));
+}
+
+// 저장한 키의 이름표와 제공사만 돌려준다. 잠근 키는 꺼내지 않는다.
+async function savedKeys() {
+  // 저장소가 없으면 열지 않는다. 열기만 해도 빈 저장소가 생긴다.
+  const stores = await indexedDB.databases();
+  if (!stores.some((store) => store.name === KEY_DB)) return [];
+  const all = await inStore("keys", "readonly", (store) => store.getAll());
+  return all.map(({ id, name, provider }) => ({ id, name, provider }));
+}
+
+// 저장한 키 하나를 풀어서 돌려준다.
+async function openKey(id) {
+  const record = await inStore("keys", "readonly", (store) => store.get(id));
+  const lock = await lockKey();
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: record.iv }, lock, record.data);
+  return { key: new TextDecoder().decode(plain), provider: record.provider };
+}
+
+async function deleteKey(id) {
+  await inStore("keys", "readwrite", (store) => store.delete(id));
+}
+
+// 열쇠까지 통째로 지운다.
+function deleteAllKeys() {
+  return finished(indexedDB.deleteDatabase(KEY_DB));
+}
+
+// 키 입력 창에 저장한 키 목록을 그린다. 없으면 목록을 숨긴다.
+async function drawSavedKeys() {
+  let list = [];
+  try {
+    list = await savedKeys();
+  } catch (err) {
+    console.warn("reading saved keys failed:", err?.name ?? "");
+  }
+  const rows = list.map((saved) => {
+    const row = document.createElement("li");
+    const name = document.createElement("span");
+    name.className = "saved-name";
+    name.textContent = saved.name;
+    const provider = document.createElement("span");
+    provider.className = "saved-provider";
+    provider.textContent = PROVIDER_NAMES[saved.provider] ?? saved.provider;
+    const use = document.createElement("button");
+    use.type = "button";
+    use.textContent = "쓰기";
+    // 게임이 준비되기 전에는 들어가기처럼 꺼 둔다.
+    use.disabled = $("start").disabled;
+    use.onclick = () => useSavedKey(saved.id);
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "plain";
+    remove.textContent = "지우기";
+    remove.setAttribute("aria-label", `${saved.name} 지우기`);
+    remove.onclick = async () => {
+      await deleteKey(saved.id);
+      await drawSavedKeys();
+    };
+    row.append(name, provider, use, remove);
+    return row;
+  });
+  $("saved-list").replaceChildren(...rows);
+  $("saved").hidden = rows.length === 0;
+}
+
+async function useSavedKey(id) {
+  $("key-problem").textContent = "";
+  let opened;
+  try {
+    opened = await openKey(id);
+  } catch (err) {
+    console.warn("opening a saved key failed:", err?.name ?? "");
+    $("key-problem").textContent = "저장한 키를 풀지 못했어요. 지우고 다시 넣어 주세요.";
+    return;
+  }
+  // 그 키의 제공사 모델 목록으로 바꾼다. 고른 모델이 그 목록에 있으면 그대로 둔다.
+  if ($("provider").value !== opened.provider) {
+    $("provider").value = opened.provider;
+    $("provider").onchange();
+  }
+  enterWithKey(opened.key, opened.provider);
+}
+
+// "이 기기에 기억하기"를 켰을 때만 이름표 칸과 안내를 보인다.
+function showRemember() {
+  $("remember-more").hidden = !$("remember").checked;
 }
 
 function send(event) {
@@ -1030,6 +1206,11 @@ $("seek").oninput = () => seek(Number($("seek").value));
 $("no-key").onclick = startWithoutKey;
 $("paste-key").onclick = pasteKey;
 $("forget-key").onclick = forgetKey;
+$("remember").onchange = showRemember;
+$("forget-all").onclick = async () => {
+  await deleteAllKeys();
+  await drawSavedKeys();
+};
 $("full-run").onclick = () => (board && board.playing ? command({ do: "stop" }) : run());
 $("full-back").onclick = () => seek(board.position - 1);
 $("full-forward").onclick = () => seek(board.position + 1);
@@ -1051,6 +1232,7 @@ window.aipg = {
     $("start").disabled = false;
     $("start").textContent = "들어가기";
     $("no-key").disabled = false;
+    drawSavedKeys();
   },
   settings: () => (settings ? toPython(settings) : null),
   takePlayerMessage() {
@@ -1103,4 +1285,5 @@ $("setup").addEventListener("submit", start);
 // 로그인 창은 플레이어가 시작할 때까지 남는다. Escape로 닫히면 안 된다.
 $("login").addEventListener("cancel", (event) => event.preventDefault());
 $("login").showModal();
+drawSavedKeys();
 $("chat").addEventListener("submit", send);

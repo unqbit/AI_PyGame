@@ -52,7 +52,7 @@
 - 원칙은 현대성, 표준적, 초경량 순이고 보안과 안전을 늘 함께 본다([README](README.md#설계개발-3원칙)). 공식 방식에서 억지로 벗어나는 우회를 쓰지 않는다.
 - `game/aipygame/`에서 pygame을 import하지 않는다([D5](docs/ARCHITECTURE.md)).
 - 새 의존성은 `requirements*.txt`에 `==`로 판을 고정해 들인다([D12](docs/ARCHITECTURE.md)).
-- 플레이어의 API 키를 저장하거나 기록하거나 우리 서버로 보내는 코드를 쓰지 않는다([D8](docs/ARCHITECTURE.md)). 우리 서버가 내주지 않는 스크립트를 웹 페이지에 들이지 않는다([D11](docs/ARCHITECTURE.md)). 아이콘도 CDN이나 패키지로 들이지 않고 우리 코드에 SVG로 그려 넣는다([D96](docs/ARCHITECTURE.md)).
+- 플레이어의 API 키를 기록하거나 우리 서버로 보내는 코드를 쓰지 않는다. 저장은 플레이어가 켰을 때 브라우저 잠금으로만 한다([D8](docs/ARCHITECTURE.md), [D103](docs/ARCHITECTURE.md)). 우리 서버가 내주지 않는 스크립트를 웹 페이지에 들이지 않는다([D11](docs/ARCHITECTURE.md)). 아이콘도 CDN이나 패키지로 들이지 않고 우리 코드에 SVG로 그려 넣는다([D96](docs/ARCHITECTURE.md)).
 - 비밀값, 계정, 개인 경로를 코드와 문서에 박지 않는다.
 
 ## 도구

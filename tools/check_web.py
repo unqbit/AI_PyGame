@@ -17,6 +17,8 @@ api.anthropic.com으로 가는 요청은 이 스크립트가 대신 답하므로
   페이지가 움직이지 않음, 전체 화면의 막대, 홈 화면용 manifest와 아이콘.
 - API 키는 AI 제공자에게 보내는 Authorization 헤더 말고는 어디에도 없다.
   키 지우기는 가는 중인 요청을 끊고 키를 다시 묻는다.
+- 키 기억하기: 켰을 때만 IndexedDB에 암호화해 저장하고, 열쇠는 꺼낼 수 없다.
+  새로 고쳐도 이름표로 골라 쓰고, 하나씩 또는 전부 지운다. 키는 끝자리도 보이지 않는다.
 - 페이지는 다른 사이트의 스크립트를 돌리지 않고, 이 사이트와 web/ai-hosts.json의
   제공자에만 연결한다.
 
@@ -41,7 +43,7 @@ AI_HOSTS = json.loads((Path(__file__).parent.parent / "web" / "ai-hosts.json").r
 API = AI_HOSTS["anthropic"] + "/"
 ADVICE = (
     "이 게임 전용 키(워크스페이스)를 만들고 월 사용 한도를 걸어 주세요. "
-    "키는 이 탭에만 있고 닫으면 사라져요."
+    "기억하기를 켜지 않으면 키는 이 탭에만 있고 닫으면 사라져요."
 )
 PLAYER_TEXT = "00을 읽어서 01에 써 줘"
 FIX_TEXT = "02가 아니라 01로 옮겨 줘"
@@ -1007,6 +1009,136 @@ async def check_phone(browser, url: str, failures: list[str]) -> None:
     await page.close()
 
 
+# 페이지 안에서 키 저장소를 그대로 읽는다. 열쇠는 꺼낼 수 없어야 하고, 저장한 값에
+# 키 글자가 들어 있으면 안 된다.
+READ_KEY_STORE = """async () => {
+    const db = await new Promise((ok, no) => {
+        const r = indexedDB.open('aipygame-keys');
+        r.onsuccess = () => ok(r.result);
+        r.onerror = () => no(r.error);
+    });
+    const all = (name, how) => new Promise((ok, no) => {
+        const r = db.transaction(name).objectStore(name)[how]();
+        r.onsuccess = () => ok(r.result);
+        r.onerror = () => no(r.error);
+    });
+    const locks = await all('lock', 'getAll');
+    const records = await all('keys', 'getAll');
+    db.close();
+    const lock = locks[0];
+    let exported = true;
+    await crypto.subtle.exportKey('raw', lock).catch(() => { exported = false; });
+    const text = (bytes) => String.fromCharCode(...new Uint8Array(bytes));
+    return {
+        locks: locks.length,
+        lock: [lock.extractable, lock.algorithm.name, lock.algorithm.length, exported],
+        fields: records.map((r) => Object.keys(r).sort().join(',')),
+        stored: records.map((r) => r.name + r.provider + text(r.data) + text(r.iv)).join(''),
+    };
+}"""
+
+
+async def saved_names(page) -> list[str]:
+    return await page.eval_on_selector_all(
+        "#saved-list li",
+        "rows => rows.map(r => r.querySelector('.saved-name').textContent"
+        " + '/' + r.querySelector('.saved-provider').textContent)",
+    )
+
+
+async def remember_key(page, name: str) -> None:
+    """키를 넣고 기억하기를 켜서 들어간다."""
+    await page.fill("#key", FAKE_KEY)
+    await page.check("#remember")
+    await page.fill("#key-name", name)
+    await page.click("#start")
+    await page.wait_for_selector("#login", state="hidden", timeout=10_000)
+
+
+async def check_saved_keys(browser, url: str, failures: list[str]) -> None:
+    """키 기억하기: 켰을 때만 잠가 저장하고, 새로 고친 뒤 골라 쓰고, 지운다."""
+    context = await browser.new_context(viewport={"width": 1280, "height": 800})
+    page = await context.new_page()
+    page.on("pageerror", lambda e: failures.append(f"page error (saved keys): {e}"))
+    answered = []
+
+    async def answer(route):
+        if route.request.method == "OPTIONS":
+            await route.fulfill(status=204, headers=CORS)
+            return
+        headers = await route.request.all_headers()
+        answered.append(headers.get("authorization") == f"Bearer {FAKE_KEY}")
+        message = {"id": "m", "type": "message", "role": "assistant", "model": "m"}
+        await route.fulfill(json={**message, **done("네.")}, headers=CORS)
+
+    await page.route(API + "**", answer)
+    await page.goto(url)
+    await page.wait_for_selector("#start:not([disabled])", timeout=60_000)
+    if await page.is_visible("#saved") or await page.is_visible("#remember-more"):
+        failures.append("saved keys or the name field shown before anything is saved")
+    if await page.is_checked("#remember"):
+        failures.append("기억하기 is on at first")
+    # 기억하기를 끈 채 들어가면 아무것도 저장하지 않는다.
+    await page.fill("#key", FAKE_KEY)
+    await page.click("#start")
+    await page.wait_for_selector("#login", state="hidden", timeout=10_000)
+    names = await page.evaluate("async () => (await indexedDB.databases()).map(d => d.name)")
+    if "aipygame-keys" in names:
+        failures.append("a key store was made without 기억하기")
+    await page.click("#forget-key")
+    await page.check("#remember")
+    more = await page.inner_text("#remember-more")
+    if "이름에 키나 비밀번호를 쓰지 마세요" not in more or "시크릿 창" not in more:
+        failures.append(f"no word about the name or the browser keeping it: {more!r}")
+    await page.uncheck("#remember")
+    await remember_key(page, "연습용")
+    await page.click("#forget-key")
+    await remember_key(page, "")
+    await page.click("#forget-key")
+    if await saved_names(page) != ["연습용/Anthropic", "Anthropic 키 1/Anthropic"]:
+        failures.append(f"saved keys not listed by name: {await saved_names(page)}")
+    shown = await page.evaluate("() => document.documentElement.outerHTML")
+    if FAKE_KEY in shown or FAKE_KEY[-6:] in shown:
+        failures.append("the key or its last letters are on the page")
+    store = await page.evaluate(READ_KEY_STORE)
+    if store["locks"] != 1 or store["lock"] != [False, "AES-GCM", 256, False]:
+        failures.append(f"the lock is not one AES-GCM 256 key that cannot be taken out: {store}")
+    if store["fields"] != ["data,id,iv,name,provider"] * 2:
+        failures.append(f"saved keys hold other fields: {store['fields']}")
+    if FAKE_KEY in store["stored"] or FAKE_KEY[-6:] in store["stored"]:
+        failures.append("the key is saved as it is")
+    kept = await page.evaluate(
+        "() => JSON.stringify(localStorage) + JSON.stringify(sessionStorage) + document.cookie"
+    )
+    if FAKE_KEY in kept:
+        failures.append("key found in localStorage, sessionStorage or cookies")
+    # 새로 고쳐도 남고, 이름표로 골라 쓰면 AI에 그 키가 간다.
+    await page.reload()
+    await page.wait_for_selector("#start:not([disabled])", timeout=60_000)
+    if await saved_names(page) != ["연습용/Anthropic", "Anthropic 키 1/Anthropic"]:
+        failures.append(f"saved keys gone after reload: {await saved_names(page)}")
+    await page.click("#saved-list li:first-child button:has-text('쓰기')")
+    await page.wait_for_selector("#login", state="hidden", timeout=10_000)
+    await page.click("#run")
+    await page.wait_for_selector(".msg.hint", timeout=10_000)
+    await say(page, PLAYER_TEXT)
+    await page.wait_for_selector(".msg.ai:has-text('네.')", timeout=10_000)
+    if answered != [True]:
+        failures.append(f"the saved key did not reach the AI: {answered}")
+    # 하나씩 지우고, 전부 지운다.
+    await page.click("#forget-key")
+    await page.click("#saved-list li:first-child button:has-text('지우기')")
+    await page.wait_for_function("() => document.querySelectorAll('#saved-list li').length === 1")
+    if await saved_names(page) != ["Anthropic 키 1/Anthropic"]:
+        failures.append(f"지우기 removed the wrong key: {await saved_names(page)}")
+    await page.click("#forget-all")
+    await page.wait_for_selector("#saved", state="hidden", timeout=5_000)
+    names = await page.evaluate("async () => (await indexedDB.databases()).map(d => d.name)")
+    if "aipygame-keys" in names:
+        failures.append("전부 지우기 left the key store")
+    await context.close()
+
+
 async def main(url: str, shot: str | None) -> int:
     origin = "{0.scheme}://{0.netloc}".format(urlsplit(url))
     failures: list[str] = []
@@ -1261,6 +1393,7 @@ async def main(url: str, shot: str | None) -> int:
         if FAKE_KEY in stored:
             failures.append("key found in browser storage")
         await check_key(browser, url, failures)
+        await check_saved_keys(browser, url, failures)
         await check_without_key(browser, url, failures)
         await check_phone(browser, url, failures)
         await browser.close()

@@ -300,6 +300,16 @@ config = {
         /* 점으로 보이는 보통 글 칸이다. password 칸이면 브라우저가 키를 저장하자고 묻는다. */
         #key { flex: 1; min-width: 0; -webkit-text-security: disc; }
         #paste-key { flex: none; }
+        /* 기억한 키 목록. 한 줄에 이름표, 제공사, 쓰기, 지우기. */
+        #saved { display: grid; gap: 8px; }
+        #saved h3 { font-size: 14px; margin: 0; color: var(--text); }
+        #saved-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+        #saved-list li { display: flex; align-items: center; gap: 8px; }
+        .saved-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .saved-provider { color: var(--muted); font-size: 12px; }
+        #saved-list button { flex: none; padding: 6px 12px; }
+        #remember-row { display: flex; align-items: center; gap: 8px; }
+        #remember-more { display: grid; gap: 8px; }
         /* 점을 못 보여 주는 브라우저에서는 아무것도 보이지 않게 한다. */
         @supports not (-webkit-text-security: disc) {
             #key, #key::selection { color: transparent; caret-color: var(--text); }
@@ -486,9 +496,14 @@ config = {
 
     <dialog id="login" aria-labelledby="login-title">
         <form id="setup" autocomplete="off">
-            <p id="key-advice">이 게임 전용 키(워크스페이스)를 만들고 월 사용 한도를 걸어 주세요. 키는 이 탭에만 있고 닫으면 사라져요.</p>
+            <p id="key-advice">이 게임 전용 키(워크스페이스)를 만들고 월 사용 한도를 걸어 주세요. 기억하기를 켜지 않으면 키는 이 탭에만 있고 닫으면 사라져요.</p>
             <h2 id="login-title">Explain It to Me</h2>
             <p>AI가 대화로 로직을 적어요. 모델을 고르고 API 키를 넣으면 시작해요. 키 없이 둘러볼 수도 있어요.</p>
+            <section id="saved" aria-labelledby="saved-title" hidden>
+                <h3 id="saved-title">이 기기에 기억한 키</h3>
+                <ul id="saved-list"></ul>
+                <button type="button" id="forget-all" class="plain">기억한 키 전부 지우기</button>
+            </section>
             <label>제공사 <select id="provider"></select></label>
             <label>모델 <select id="model"></select></label>
             <label for="key">API 키</label>
@@ -496,8 +511,15 @@ config = {
                 <input id="key" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="key-advice" required>
                 <button type="button" id="paste-key" class="plain">붙여 넣기</button>
             </div>
+            <label id="remember-row"><input type="checkbox" id="remember"> 이 기기에 기억하기</label>
+            <div id="remember-more" hidden>
+                <label for="key-name">이름표</label>
+                <input id="key-name" type="text" maxlength="40" autocomplete="off" placeholder="비우면 Anthropic 키 1처럼 붙어요">
+                <p>이름표는 잠그지 않아요. 이름에 키나 비밀번호를 쓰지 마세요.</p>
+                <p>키는 이 브라우저에서만 풀 수 있게 잠가 저장해요. 사파리는 오래 들어오지 않으면 지울 수 있고, 시크릿 창은 닫으면 사라져요.</p>
+            </div>
             <p id="key-problem" aria-live="polite"></p>
-            <p>키는 AI 제공사에만 보내고 저장하지 않아요.</p>
+            <p>키는 AI 제공사에만 보내요. 우리 서버로는 가지 않아요.</p>
             <button id="start" disabled>불러오는 중…</button>
             <button type="button" id="no-key" class="plain" disabled>키 없이 보기</button>
         </form>
