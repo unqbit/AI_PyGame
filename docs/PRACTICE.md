@@ -6,17 +6,18 @@
 
 | 파일 | 하는 일 |
 | :--- | :--- |
-| `game/aipygame/maps/` | 주제 폴더마다 맵 파일이 있고, 파일 하나가 맵 하나다. 폴더 이름, 파일 이름 차례대로 단계 목록에 나온다([D53](ARCHITECTURE.md#결정-기록)) |
+| `maps/` | 저장소 맨 위. 주제 폴더마다 맵 파일이 있고, 파일 하나가 맵 하나다. 폴더 이름, 파일 이름 차례대로 단계 목록에 나온다([D53](ARCHITECTURE.md#결정-기록)) |
 | `game/aipygame/features.json` | 기능 목록. 설명서, 새 기능 팁, AI 규칙이 여기서 나온다 |
-| `game/aipygame/memory_maps.py` | 두 JSON을 읽어 `MAPS`와 `FEATURES`를 만든다. 단계 번호는 차례대로 00부터 붙인다. 주소와 값이 범위를 벗어나면 맵을 거절한다. `설명`과 `solution`은 `MAPS`에 넣지 않아 AI와 화면에 가지 않는다 |
+| `game/aipygame/memory_maps.py` | 맵 파일을 모두 읽고(`load_maps`, 빌드와 테스트가 쓴다) `FEATURES`를 만든다. 단계 번호는 차례대로 00부터 붙인다. 주소와 값이 범위를 벗어나면 맵을 거절한다. `page_maps`는 페이지에 내줄 맵 파일들을 만들고(`설명`과 `solution`을 빼고 `stage`와 `features`를 더한다), 게임 페이지에서는 `map_from_page`가 페이지가 보낸 맵 하나를 다시 검사해 읽는다([D107](ARCHITECTURE.md#결정-기록)). `설명`과 `solution`은 AI와 화면에 가지 않는다 |
 | `game/aipygame/memory_rules.py` | 규칙. 로직 줄 읽기, 실행, 판정, 메시지 제한 |
 | `game/aipygame/memory_ai.py` | AI 함수(`set_logic`), 시스템 프롬프트, 설명서, 결과 보고 |
 | `game/aipygame/ai_chat.py` | AI와의 대화(`AIChat`). AI 답 길이 상한 `REPLY_TOKENS` |
-| `game/practice.py` | 페이지의 명령을 하고 있는 맵에 적용하고, 실행을 한 스텝씩 재생한다(`Practice`) |
-| `game/main.py`의 `Game` | 설명서, `/help`, 메시지 제한, 결과 보고를 대화창과 AI 사이에서 다룬다 |
-| `web/src/bridge.js` | `Practice.show`가 보낸 값을 SVG 메모리 판(결과 줄과 목표 줄 포함), 로직 목록, 재생 막대, 자막, 판정으로 그린다 |
+| `game/stage.py` | 단계 하나. 페이지의 명령을 그 맵에 적용하고, 실행을 한 스텝씩 재생한다(`Stage`) |
+| `game/chat.py` | 단계 하나의 AI 대화(`Chat`). 설명서, `/help`, 메시지 제한, 결과 보고를 대화창과 AI 사이에서 다룬다 |
+| `game/main.py` | 화면(불러오기, 플레이, 끝)을 돌리고, 나가기 명령에 `Stage`와 `Chat`을 멈춘다 |
+| `web/src/screen.js`, `web/src/play.js` | `Stage.show`가 보낸 값을 SVG 메모리 판(결과 줄과 목표 줄 포함), 로직 목록, 재생 막대, 자막, 판정으로 그린다 |
 
-`aipygame/` 안의 것은 pygame을 모른다. 테스트는 `tests/test_maps.py`(맵 파일), `tests/test_memory_rules.py`, `tests/test_memory_ai.py`, `tests/test_practice.py`이고, 화면은 `tools/check_web.py`가 확인한다.
+`aipygame/` 안의 것은 pygame을 모른다. 테스트는 `tests/test_maps.py`(맵 파일), `tests/test_memory_rules.py`, `tests/test_memory_ai.py`, `tests/test_stage.py`, `tests/test_chat.py`이고, 화면은 `tools/check_web.py`가 확인한다.
 
 ## 맵
 
@@ -71,7 +72,7 @@
 
 `run(맵, 로직, 칸 값)`은 칸 값의 사본으로 로직을 돌려 프레임 목록을 돌려준다. 프레임 0은 첫 스텝 전이고, 프레임 n은 n번째 스텝 뒤다. 프레임마다 `cells`, `cursor`, `held`, `line`(그 스텝의 줄 번호, 0부터), `stop`(멈춘 까닭, 멈추지 않았으면 빈 글), `error`가 있다. 줄이 무엇을 하는지 풀어 적은 글은 만들지 않는다([D72](ARCHITECTURE.md#결정-기록)). 스텝이 여럿인 줄은 그만큼 프레임을 남긴다. 거절되는 줄은 걸린 규칙(`커서가 없어요.`, `읽은 값이 없어요.`, `쓰기 금지 칸이에요.`)을 적은 프레임 하나를 남기고 실행을 멈춘다. 틀렸을 때 AI에게 보내는 보고(`failure_report`)에는 멈춘 줄 번호와 이 까닭이 들어간다.
 
-`Practice`는 로직이 바뀔 때마다 맵의 첫 테스트로 로직을 돌려 판정해 둔다(`judge`). 화면은 그 프레임을 한 스텝씩 보여 준다.
+`Stage`는 로직이 바뀔 때마다 맵의 첫 테스트로 로직을 돌려 판정해 둔다(`judge`). 화면은 그 프레임을 한 스텝씩 보여 준다.
 
 | 페이지 명령 | 하는 일 |
 | :--- | :--- |
@@ -80,12 +81,12 @@
 | `seek` | 그 스텝으로 간다(처음, ◀, ▶, 끝, 진행바가 모두 이것이다) |
 | `line` | 그 줄이 시작하기 바로 전으로 간다 |
 | `speed` | 속도 배율(0.5, 1, 2, 4) |
-| `stage` | 선택 화면의 ▶. 그 맵을 처음부터 연다(새 `play`). 아직 열리지 않은 맵은 거절한다 |
 | `retry` | 같은 맵을 처음부터 다시 한다(새 `play`) |
+| `leave` | `main.py`가 받는다. `Stage.stop`으로 재생을 멈추고 보고하지 않은 실패를 잊으며, `Chat.end`로 대화를 닫고 페이지를 맵 선택으로 보낸다 |
 
-선택 화면에 보일 단계는 `stages`(`{number, title, open, cleared}`의 목록)다. 첫 맵은 처음부터 열려 있고, 재생이 끝에 닿아 성공한 맵(`cleared`, 마지막으로 깬 것이 맨 뒤)은 다음 맵을 연다. `needs`가 모자란 맵은 열리지 않는다. 선택 화면의 커서는 `lastCleared`에서 시작한다. 이 기록은 `Practice` 안에만 있어 페이지를 닫으면 사라진다. `title`은 `00 복사하기`처럼 번호와 이름이다.
+맵 선택 페이지는 빌드가 만든 `stages.json`(`{number, title, open}`의 목록)만 읽는다([D107](ARCHITECTURE.md#결정-기록)). `open`은 `is_ready`(필요한 기능이 모두 기능 목록에 있는가)다. 깬 기록은 두지 않아 풀 수 있는 맵은 모두 열려 있다. `title`은 화면에서 `00 복사하기`처럼 번호와 이름으로 보인다.
 
-메시지를 다 쓰면 `Game`이 마지막 AI 차례가 끝날 때 `Practice.replay`를 불러 재생을 처음부터 한 번 돌린다(`play`의 `replayed`가 한 번만 하게 한다).
+메시지를 다 쓰면 `Chat`이 마지막 AI 차례가 끝날 때 `Stage.replay`를 불러 재생을 처음부터 한 번 돌린다(`play`의 `replayed`가 한 번만 하게 한다).
 
 1배속은 한 스텝이 15프레임(`FRAMES_PER_STEP`, 30프레임/초라 약 0.5초)이다. 로직 줄 옆의 스텝 범위는 그 줄이 남긴 프레임 번호의 처음과 끝이다.
 
@@ -93,7 +94,7 @@
 
 `judge(맵, 로직, 테스트)`가 테스트 하나를 돌려 `{passed, wrong, frames}`를 만든다. `wrong`은 마지막 프레임에서 답과 다른 `answer` 주소다. 실행이 멈추면 통과하지 못한다. `grade`는 맵의 모든 테스트에 `judge`를 돌린다.
 
-화면은 결과 줄과 목표 줄로 판정을 보인다([D55](ARCHITECTURE.md#결정-기록)). `Practice.show`가 목표 칸의 주소(`answers`)와 값(`goal`)을 보내면, 페이지는 목표 칸의 지금 값을 결과 줄에(칸 위에 주소를 적는다), `goal`을 목표 줄에 그린다. 재생이 마지막 스텝에 닿으면 `verdict`가 `passed`나 `failed`가 되어 판정이 보이고, 결과 줄의 칸이 목표와 같으면 초록, 다르면 빨강이다. 틀렸으면 `Game`이 `failure_report`로 틀린 칸을 적어 AI에게 보내고, AI가 까닭을 답한다. 이 보고는 플레이어 메시지로 세지 않는다.
+화면은 결과 줄과 목표 줄로 판정을 보인다([D55](ARCHITECTURE.md#결정-기록)). `Stage.show`가 목표 칸의 주소(`answers`)와 값(`goal`)을 보내면, 페이지는 목표 칸의 지금 값을 결과 줄에(칸 위에 주소를 적는다), `goal`을 목표 줄에 그린다. 재생이 마지막 스텝에 닿으면 `verdict`가 `passed`나 `failed`가 되어 판정이 보이고, 결과 줄의 칸이 목표와 같으면 초록, 다르면 빨강이다. 틀렸으면 `Chat`이 `failure_report`로 틀린 칸을 적어 AI에게 보내고, AI가 까닭을 답한다. 이 보고는 플레이어 메시지로 세지 않는다.
 
 ## 제한
 
@@ -111,7 +112,7 @@ AI는 도구 하나로만 게임을 바꾼다.
 | :--- | :--- | :--- |
 | `set_logic` | `lines`(글줄 목록) | 로직 전체를 바꾼다. `parse_logic`이 거절하면 로직은 그대로다 |
 
-시스템 프롬프트(`system_prompt(맵)`)에는 맵 이름, 문제, 칸 수, 읽기 전용 칸, 쓸 수 있는 기능(꼴, 스텝, 팁), 게임이 처음 메모리에서 로직을 한 번 돌려 목표 칸을 비교한다는 것이 들어간다. AI는 메모리를 보지 못한다. 새 `play`가 되면 대화를 새로 시작한다(`main.py`의 `Game`).
+시스템 프롬프트(`system_prompt(맵)`)에는 맵 이름, 문제, 칸 수, 읽기 전용 칸, 쓸 수 있는 기능(꼴, 스텝, 팁), 게임이 처음 메모리에서 로직을 한 번 돌려 목표 칸을 비교한다는 것이 들어간다. AI는 메모리를 보지 못한다. 키를 처음 고르거나 새 `play`(다시 하기)가 되면 대화를 새로 시작하고, 모델은 처음 고른 것을 그대로 쓴다(`chat.py`의 `Chat`).
 
 ## 지금 있는 맵
 

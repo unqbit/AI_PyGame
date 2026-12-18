@@ -1,0 +1,100 @@
+/* 모든 페이지가 함께 쓰는 바탕: 색, 글꼴, 버튼, 카드, 위쪽 막대, 창. */
+:root {
+    --bg: #f6f6f4;
+    --panel: #ffffff;
+    --cell: #ffffff;
+    --readonly: #6e7076;
+    --readonly-line: #c4c6cb;
+    --goal: #f0f0ed;
+    --line: #d6d6d1;
+    --strong: #8a8d93;
+    --text: #222428;
+    --muted: #74777e;
+    --dark: #1c1e22;
+    --accent: #1f8f5a;
+    --accent-soft: #e3f2ea;
+    --wrong: #c0392b;
+    --wrong-soft: #fbe3e1;
+    --radius: 12px;
+    --mono: ui-monospace, "Noto Sans Mono CJK KR", monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.5 system-ui, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Noto Sans CJK KR", sans-serif;
+    height: 100vh; display: flex; flex-direction: column;
+}
+/* 게임은 이 페이지에 아무것도 그리지 않으므로 canvas를 숨긴다. */
+canvas.emscripten { display: none; }
+/* pygbag가 왼쪽 아래에 작은 canvas를 더한다. 그대로 두면 페이지로 갈 클릭을 가로챈다. */
+#canvas3d { pointer-events: none; opacity: 0; }
+#transfer { color: var(--muted); font-size: 13px; }
+[hidden] { display: none !important; }
+input, select, button, textarea {
+    font: inherit;
+    color: var(--text);
+    background: var(--cell);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px 10px;
+}
+button { background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; border: 0; }
+button:disabled { opacity: 0.45; cursor: default; }
+button.plain { background: var(--panel); color: var(--text); border: 1px solid var(--line); font-weight: 500; }
+button.icon { background: transparent; border: 0; width: 40px; height: 40px; padding: 0; display: grid; place-items: center; }
+button.icon svg { width: 18px; height: 18px; fill: var(--text); }
+h2 { font-size: 14px; font-weight: 700; margin: 0; }
+/* minmax(0, 1fr)로 카드가 화면에 맞게 줄어든다. 없으면 휴대폰에서 메모리 판이 페이지를 넓힌다. */
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; display: grid; gap: 10px; align-content: start; grid-template-columns: minmax(0, 1fr); }
+.note { margin: 0; color: var(--muted); font-size: 12px; }
+.pill { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 2px 10px; font-size: 14px; white-space: nowrap; }
+
+/* 위쪽 막대. 왼쪽에 이름 하나, 오른쪽 끝에 버튼이나 링크가 온다. */
+#top { display: flex; align-items: center; gap: 14px; padding: 10px 24px; min-height: 61px; background: var(--panel); border-bottom: 1px solid var(--line); }
+#brand, #stage-name { font-size: 17px; }
+#top-buttons > * { flex: none; padding: 6px 12px; }
+#top-buttons { margin-left: auto; flex: none; display: flex; gap: 8px; }
+#stage-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 넓은 화면. 메모리와 대화창은 가운데, 로직은 오른쪽에 둔다. */
+#app {
+    flex: 1; min-height: 0;
+    display: grid; gap: 18px; padding: 20px 24px;
+    grid-template-columns: minmax(0, 1fr) 330px;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: "play logic" "chat logic";
+}
+#play { grid-area: play; padding: 0; gap: 0; }
+#logic-card { grid-area: logic; overflow-y: auto; }
+#chat { grid-area: chat; }
+
+/* 단계를 포기하기 전에 묻는 창. */
+#give-up { width: min(320px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 12px; padding: 20px; color: var(--text); }
+#give-up::backdrop { background: rgb(0 0 0 / 0.35); }
+#give-up h2 { font-size: 16px; text-align: center; margin-bottom: 16px; }
+#give-up .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#give-up button { min-height: 44px; }
+#give-up-yes { background: var(--wrong); }
+label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+
+/* 다른 페이지로 가는 링크. 버튼과 같은 모양이다. */
+a.button { display: inline-block; text-decoration: none; border-radius: 8px; padding: 8px 14px; font-weight: 600; background: var(--accent); color: #fff; }
+a.button.plain { background: var(--panel); color: var(--text); border: 1px solid var(--line); font-weight: 500; }
+#brand { color: var(--text); text-decoration: none; font-weight: 700; }
+
+@media (max-width: 900px) {
+    /* 페이지는 움직이지 않는다. 목록과 대화창만 스크롤되고, 그 끝에 닿아도
+       다른 것은 움직이지 않는다. */
+    html { height: 100%; overflow: hidden; overscroll-behavior: none; }
+    input { touch-action: pan-x; }
+    body { position: fixed; left: 0; right: 0; top: var(--view-top, 0px); height: var(--view-height, 100dvh); overflow: hidden; }
+    #top { padding: 2px 4px 2px 12px; gap: 6px; min-height: 48px; border: 0; }
+    #top-buttons > * { min-height: 44px; border: 0; padding: 0 10px; display: grid; place-items: center; }
+    #top-buttons { gap: 0; }
+    /* 메모리, 로직, 대화창을 쌓아서 서로 가리지 않게 한다. 대화창을 열면 먼저 로직을
+       자막 줄까지 접고, 그다음 메모리를 줄이되 숨기지는 않는다.
+       아주 짧은 화면(가로로 든 휴대폰)은 마지막 수단으로 스크롤된다. */
+    #app { display: flex; flex-direction: column; padding: 0; gap: 0; overflow-y: auto; }
+}

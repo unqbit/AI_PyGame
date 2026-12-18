@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
+    <meta name="referrer" content="no-referrer">
+    <!--CSP-->
+    <title>Explain It to Me</title>
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <link rel="stylesheet" href="css/base.css">
+    <link rel="stylesheet" href="css/screen.css">
+</head>
+<!-- 맵 선택 페이지. 단계 목록 파일(stages.json)만 읽어 메모리 판처럼 보여 준다. 엔진은 없다.
+     ▶를 누르면 고른 단계의 게임 페이지로 간다. -->
+<body data-page="stages">
+    <header id="top">
+        <a id="brand" href="index.html">Explain It to Me</a>
+        <div id="top-buttons">
+            <button type="button" id="to-custom" class="plain">주소 직접 입력</button>
+            <a id="to-settings" class="button plain" href="settings.html">설정</a>
+        </div>
+    </header>
+
+    <main id="app">
+        <!--SCREEN-->
+
+        <section id="logic-card" class="card" aria-label="단계">
+            <div class="head"><h2 id="logic-title">단계</h2><span id="logic-note" class="note">고르고 ▶를 누르면 시작</span></div>
+            <p id="no-logic" class="note" hidden>단계가 없어요.</p>
+            <ol id="logic"></ol>
+            <p id="notice" aria-live="polite"></p>
+        </section>
+    </main>
+    <script type="module" src="stages.js"></script>
+</body>
+</html>

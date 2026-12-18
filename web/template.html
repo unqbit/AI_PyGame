@@ -51,8 +51,10 @@ asyncio.run(custom_site())
 
 // 런타임은 PYGPI가 가리키는 index에서 패키지(pygame-ce)를 설치하고, PYGPI는
 // 이 페이지의 query string에서 읽는다. 그것을 cdn/ 아래 우리 사본으로 돌린다.
+// 페이지 주소에 이미 있는 것(stage=03 같은 고른 단계)은 그대로 두고 뒤에 붙인다.
 if (!new URLSearchParams(location.search).has("PYGPI")) {
-    history.replaceState(null, "", "?PYGPI=" + new URL("cdn/", location.href).href)
+    const before = location.search ? location.search + "&" : "?"
+    history.replaceState(null, "", before + "PYGPI=" + new URL("cdn/", location.href).href)
 }
 
 config = {
@@ -83,391 +85,30 @@ config = {
     <!-- 휴대폰 홈 화면에 게임을 추가할 때 쓴다. -->
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-
-    <style>
-        :root {
-            --bg: #f6f6f4;
-            --panel: #ffffff;
-            --cell: #ffffff;
-            --readonly: #6e7076;
-            --readonly-line: #c4c6cb;
-            --goal: #f0f0ed;
-            --line: #d6d6d1;
-            --strong: #8a8d93;
-            --text: #222428;
-            --muted: #74777e;
-            --dark: #1c1e22;
-            --accent: #1f8f5a;
-            --accent-soft: #e3f2ea;
-            --wrong: #c0392b;
-            --wrong-soft: #fbe3e1;
-            --radius: 12px;
-            --mono: ui-monospace, "Noto Sans Mono CJK KR", monospace;
-        }
-        * { box-sizing: border-box; }
-        html, body { margin: 0; }
-        body {
-            background: var(--bg);
-            color: var(--text);
-            font: 15px/1.5 system-ui, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Noto Sans CJK KR", sans-serif;
-            height: 100vh; display: flex; flex-direction: column;
-        }
-        /* 게임은 이 페이지에 아무것도 그리지 않으므로 canvas를 숨긴다. */
-        canvas.emscripten { display: none; }
-        /* pygbag가 왼쪽 아래에 작은 canvas를 더한다. 그대로 두면 페이지로 갈 클릭을 가로챈다. */
-        #canvas3d { pointer-events: none; opacity: 0; }
-        #transfer { color: var(--muted); font-size: 13px; }
-        [hidden] { display: none !important; }
-        input, select, button, textarea {
-            font: inherit;
-            color: var(--text);
-            background: var(--cell);
-            border: 1px solid var(--line);
-            border-radius: 8px;
-            padding: 8px 10px;
-        }
-        button { background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; border: 0; }
-        button:disabled { opacity: 0.45; cursor: default; }
-        button.plain { background: var(--panel); color: var(--text); border: 1px solid var(--line); font-weight: 500; }
-        button.icon { background: transparent; border: 0; width: 40px; height: 40px; padding: 0; display: grid; place-items: center; }
-        button.icon svg { width: 18px; height: 18px; fill: var(--text); }
-        h2 { font-size: 14px; font-weight: 700; margin: 0; }
-        /* minmax(0, 1fr)로 카드가 화면에 맞게 줄어든다. 없으면 휴대폰에서 메모리 판이 페이지를 넓힌다. */
-        .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; display: grid; gap: 10px; align-content: start; grid-template-columns: minmax(0, 1fr); }
-        .note { margin: 0; color: var(--muted); font-size: 12px; }
-        .pill { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 2px 10px; font-size: 14px; white-space: nowrap; }
-
-        /* 위쪽 막대. 단계 안에서는 단계 이름과 오른쪽 끝의 포기, 고르기 화면에서는 게임 이름을 보여 준다. */
-        #top { display: flex; align-items: center; gap: 14px; padding: 10px 24px; min-height: 61px; background: var(--panel); border-bottom: 1px solid var(--line); }
-        #brand, #stage-name { font-size: 17px; }
-        #back-select { flex: none; padding: 6px 12px; }
-        #top-buttons { margin-left: auto; flex: none; display: flex; gap: 8px; }
-        #stage-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        body:not(.selecting) #brand, body.selecting #back-select, body.selecting #stage-name { display: none; }
-
-        /* 고르기 화면은 대화창만 뺀 게임 화면이다. */
-        body.selecting #chat { display: none; }
-        .board .choosable { cursor: pointer; }
-        .board .cleared .value { fill: var(--accent); font-weight: 700; }
-
-        /* 넓은 화면. 메모리와 대화창은 가운데, 로직은 오른쪽에 둔다. */
-        #app {
-            flex: 1; min-height: 0;
-            display: grid; gap: 18px; padding: 20px 24px;
-            grid-template-columns: minmax(0, 1fr) 330px;
-            grid-template-rows: auto minmax(0, 1fr);
-            grid-template-areas: "play logic" "chat logic";
-        }
-        #play { grid-area: play; padding: 0; gap: 0; }
-        #logic-card { grid-area: logic; overflow-y: auto; }
-        #chat { grid-area: chat; }
-
-        /* 메모리는 동영상처럼 보인다. 위에 스텝이 하는 일, 그 아래 판, 그다음 재생 막대. */
-        #screen { position: relative; padding: 14px 18px 10px; }
-        #topline { display: flex; align-items: center; gap: 10px; height: 44px; }
-        #step { font-family: var(--mono); font-weight: 600; }
-        #where { margin: 0; }
-        #where.error { color: var(--wrong); font-weight: 600; }
-        #held { margin-left: auto; }
-        #verdict { margin-left: auto; display: none; align-items: center; gap: 10px; padding: 6px 16px; border-radius: 999px; color: #fff; font-size: 14px; }
-        #verdict b { font-size: 16px; }
-        #verdict.passed { display: flex; background: var(--accent); }
-        #verdict.failed { display: flex; background: var(--wrong); }
-        #frame { position: relative; }
-        /* 판은 보기 영역 안에서 움직인다. 마우스나 손가락으로 어디로든 끈다. */
-        #view { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
-        #view.dragging { cursor: grabbing; }
-        #memory { position: absolute; left: 0; top: 0; display: block; }
-        #memory.glide { transition: transform 0.2s ease-out; }
-        .board { overflow: visible; }
-        .board text { font-family: var(--mono); }
-        .board .head, .board .label { fill: var(--muted); font-size: 12px; }
-        .board .label { font-family: system-ui, sans-serif; font-weight: 600; }
-        .board .value { fill: var(--text); font-size: 20px; }
-        .board .zero .value { fill: var(--strong); }
-        .board .box { fill: var(--cell); stroke: var(--strong); stroke-width: 1; }
-        /* 테두리를 칸보다 밝게 해서, 나란한 회색 칸이 서로 구분된다. */
-        .board .readonly .box { fill: var(--readonly); stroke: var(--readonly-line); stroke-width: 1.5; }
-        .board .readonly .value { fill: #fff; }
-        .board .pointed .value { font-weight: 700; }
-        .board .pointed:not(.readonly, .stopped) .box { fill: var(--accent-soft); }
-        .board .goal .box { fill: var(--goal); }
-        .board .match .box { stroke: var(--accent); stroke-width: 3; }
-        .board .miss .box, .board .stopped .box { fill: var(--wrong-soft); stroke: var(--wrong); stroke-width: 3; }
-        .board .miss .value, .board .stopped .value { fill: var(--wrong); }
-        .board #cursor { fill: none; stroke: var(--accent); stroke-width: 5; stroke-linecap: square; }
-        #to-cursor { position: absolute; right: 0; bottom: 8px; z-index: 2; font-size: 13px; padding: 6px 12px; box-shadow: 0 2px 8px rgb(0 0 0 / 0.12); }
-        #caption, #full-bar, #screen-handle { display: none; }
-
-        /* 메모리 아래의 재생 막대. */
-        #player { display: grid; gap: 10px; padding: 12px 18px 14px; border-top: 1px solid var(--line); }
-        #phone-verdict { display: none; }
-        #seek { width: 100%; padding: 0; margin: 0; accent-color: var(--accent); border: 0; }
-        #controls { display: flex; align-items: center; gap: 6px; }
-        #run, #stop { width: 44px; height: 44px; border-radius: 50%; padding: 0; display: grid; place-items: center; }
-        #run svg, #stop svg { width: 20px; height: 20px; fill: #fff; }
-        #stop { background: var(--dark); }
-        #count { margin: 0 auto 0 10px; color: var(--muted); font-size: 13px; white-space: nowrap; }
-        #speed { padding: 4px 10px; font-family: var(--mono); }
-        #full { width: 36px; height: 36px; padding: 0; display: grid; place-items: center; }
-        #full svg { width: 20px; height: 20px; fill: var(--text); }
-        #app.failed #seek { accent-color: var(--wrong); }
-
-        /* 전체 화면. 메모리와 결과 줄, 목표 줄만 들어가는 만큼 크게 보여 준다.
-           실행 중인 로직 줄이 자막이고, 마우스가 움직이는 동안 그 위에 막대가 나온다. */
-        #screen.full { position: fixed; inset: 0; z-index: 100; background: var(--panel); padding: 0; display: flex; }
-        #screen.full #topline { display: none; }
-        #screen.full #frame { flex: 1; min-width: 0; min-height: 0; display: flex; }
-        #screen.full #view { flex: 1; min-width: 0; }
-        /* 작은 화면처럼 오른쪽 아래 구석에 두고, 막대가 보이면 그 위로 올린다. */
-        #screen.full #to-cursor { right: 16px; bottom: 16px; }
-        #screen.full.show-bar #to-cursor { bottom: 124px; }
-        #screen.full #caption:not(:empty) {
-            display: block; position: absolute; left: 50%; bottom: 32px; transform: translateX(-50%); z-index: 3; margin: 0;
-            max-width: 90%; padding: 6px 16px; border-radius: 6px; background: rgb(0 0 0 / 0.75); color: #fff;
-            font: 600 20px/1.4 var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-        }
-        /* 자막을 탭하면 그 아래 메모리를 탭한 것이 된다. */
-        #screen.full #caption { pointer-events: none; }
-        #screen.full.show-bar #caption:not(:empty) { bottom: 124px; }
-        #screen.full #caption:has(#caption-line:empty) { display: none !important; }
-        #screen.full.show-bar #full-bar {
-            display: grid; gap: 6px; position: absolute; left: 0; right: 0; bottom: 0; z-index: 3;
-            padding: 12px 20px max(12px, env(safe-area-inset-bottom)); background: rgb(255 255 255 / 0.94); border-top: 1px solid var(--line);
-        }
-        #screen.full.hide-pointer { cursor: none; }
-        #full-bar .row { display: flex; align-items: center; gap: 8px; }
-        #full-bar button { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; background: transparent; }
-        #full-bar svg { width: 22px; height: 22px; fill: var(--text); }
-        #full-bar #full-run { width: 52px; height: 52px; border-radius: 50%; background: var(--accent); }
-        #full-run svg { fill: #fff; }
-        #full-run .pause, #full-run.playing .play { display: none; }
-        #full-run.playing .pause { display: block; }
-        #full-step { font-size: 14px; color: var(--muted); margin-right: auto; white-space: nowrap; }
-        #full-seek { width: 100%; padding: 0; margin: 0; accent-color: var(--accent); border: 0; }
-        body.in-full { overflow: hidden; }
-
-        /* 오른쪽의 로직. */
-        #logic-card .head { display: flex; align-items: baseline; gap: 8px; }
-        #logic { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
-        #logic li { display: flex; align-items: center; gap: 4px; }
-        #logic .line {
-            flex: 1; min-width: 0; display: flex; gap: 14px; align-items: baseline; text-align: left;
-            background: transparent; color: var(--text); font-weight: 500; padding: 8px 12px; border-radius: 8px;
-            font-family: var(--mono); font-size: 15px;
-        }
-        #logic .line.locked { color: var(--muted); }
-        #logic .num, #logic .range { color: var(--muted); font-size: 12px; }
-        #logic .range { margin-left: auto; font-family: system-ui, sans-serif; }
-        #logic .lock { width: 13px; height: 13px; margin-right: 4px; vertical-align: -2px; fill: currentColor; stroke: currentColor; stroke-width: 2.5; }
-        #logic .lock .ring { fill: none; }
-        #logic li.current .line { background: var(--dark); color: #fff; }
-        #logic li.current .num, #logic li.current .range { color: #cfd0d3; }
-        #logic li.stopped .line { background: var(--wrong); color: #fff; }
-        #logic li.stopped .num, #logic li.stopped .range { color: #fff; }
-        #notice { margin: 0; font-weight: 600; color: var(--wrong); font-size: 13px; }
-        #notice:empty { display: none; }
-
-        /* 메모리 아래의 대화창. 흔한 AI 채팅처럼 생겼다. */
-        #chat { display: flex; flex-direction: column; min-height: 0; padding: 0; gap: 0; margin: 0; }
-        #chat-handle, #recent { display: none; }
-        /* 대화창의 머리. 남은 메시지, 토큰 제한, 다시 하기가 있다. */
-        #chat-head { display: flex; align-items: center; gap: 12px; padding: 8px 12px 8px 20px; border-bottom: 1px solid var(--line); }
-        #limits { margin-left: auto; color: var(--muted); font-size: 13px; }
-        #left { display: none; }
-        #retry { padding: 6px 12px; }
-        #retry svg { display: none; }
-        #log { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 20px; display: grid; gap: 10px; align-content: start; }
-        .msg { padding: 10px 14px; border-radius: 12px; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 80%; font-size: 14px; }
-        .msg.player { background: var(--accent-soft); justify-self: end; }
-        .msg.ai { background: var(--bg); }
-        .msg.system, .msg.hint { color: var(--muted); font-size: 12px; max-width: none; padding: 0 4px; justify-self: center; }
-        #chat .row { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); }
-        #message { flex: 1; min-width: 0; }
-        #chat.busy .row::before { content: "…"; color: var(--muted); align-self: center; }
-
-        #login { width: min(400px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 12px; padding: 0; color: var(--text); }
-        #login::backdrop { background: rgb(0 0 0 / 0.35); }
-        #login h2 { font-size: 18px; margin: 0; color: var(--text); }
-        #setup { padding: 20px; display: grid; gap: 12px; }
-        #setup p { margin: 0; color: var(--muted); font-size: 13px; }
-
-        #setup #key-advice { padding: 10px 12px; border-radius: 8px; background: var(--accent-soft); color: var(--text); }
-        #setup #key-problem { color: var(--wrong); }
-        #setup #key-problem:empty { display: none; }
-        #key-row { display: flex; gap: 8px; }
-        /* 점으로 보이는 보통 글 칸이다. password 칸이면 브라우저가 키를 저장하자고 묻는다. */
-        #key { flex: 1; min-width: 0; -webkit-text-security: disc; }
-        #paste-key { flex: none; }
-        /* 기억한 키 목록. 한 줄에 이름표, 제공사, 쓰기, 지우기. */
-        #saved { display: grid; gap: 8px; }
-        #saved h3 { font-size: 14px; margin: 0; color: var(--text); }
-        #saved-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-        #saved-list li { display: flex; align-items: center; gap: 8px; }
-        .saved-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .saved-provider { color: var(--muted); font-size: 12px; }
-        #saved-list button { flex: none; padding: 6px 12px; }
-        #remember-row { display: flex; align-items: center; gap: 8px; }
-        #remember-more, #name-part { display: grid; gap: 8px; }
-        #saved-list li.chosen .saved-name { font-weight: 700; }
-        /* 점을 못 보여 주는 브라우저에서는 아무것도 보이지 않게 한다. */
-        @supports not (-webkit-text-security: disc) {
-            #key, #key::selection { color: transparent; caret-color: var(--text); }
-        }
-
-        /* 단계를 포기하기 전에 묻는 창. */
-        #give-up { width: min(320px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 12px; padding: 20px; color: var(--text); }
-        #give-up::backdrop { background: rgb(0 0 0 / 0.35); }
-        #give-up h2 { font-size: 16px; text-align: center; margin-bottom: 16px; }
-        #give-up .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-        #give-up button { min-height: 44px; }
-        #give-up-yes { background: var(--wrong); }
-        label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
-
-        /* 휴대폰. 위에 동영상 같은 메모리, 그 아래 자막으로 실행 중인 줄, 그다음 재생 막대,
-           작은 로직 목록, 맨 아래에 대화창의 마지막 줄과 입력칸을 둔다. */
-        @media (max-width: 900px) {
-            /* 페이지는 움직이지 않는다. 로직과 대화창만 스크롤되고, 그 끝에 닿아도
-               다른 것은 움직이지 않는다. */
-            html { height: 100%; overflow: hidden; overscroll-behavior: none; }
-            #app, #logic-card, #log { overscroll-behavior: none; }
-            input { touch-action: pan-x; }
-            #seek, #full-seek { touch-action: none; }
-            body { position: fixed; left: 0; right: 0; top: var(--view-top, 0px); height: var(--view-height, 100dvh); overflow: hidden; }
-            #top { padding: 2px 4px 2px 12px; gap: 6px; min-height: 48px; border: 0; }
-            #back-select { min-height: 44px; border: 0; padding: 0 10px; }
-            #top-buttons { gap: 0; }
-            /* 메모리, 로직, 대화창을 쌓아서 서로 가리지 않게 한다. 대화창을 열면 먼저 로직을
-               자막 줄까지 접고, 그다음 메모리를 줄이되 숨기지는 않는다.
-               아주 짧은 화면(가로로 든 휴대폰)은 마지막 수단으로 스크롤된다. */
-            #app { display: flex; flex-direction: column; padding: 0; gap: 0; overflow-y: auto; }
-            #app > *, #screen, #player { flex-shrink: 0; }
-            #play { display: contents; }
-            #screen { order: 1; padding: 0; background: var(--panel); border-top: 1px solid var(--line); }
-            #topline { display: none; }
-            #view { height: var(--screen-height, 200px); }
-            #to-cursor { right: 8px; bottom: 8px; }
-            #screen-handle { display: grid; place-items: center; height: 18px; touch-action: none; cursor: ns-resize; border-top: 1px solid var(--line); }
-            #screen-handle::before, #chat-handle::before { content: ""; width: 40px; height: 4px; border-radius: 2px; background: var(--line); }
-            /* 잡은 손잡이는 끝에서 끝까지 초록색이 된다. 손가락이 가운데를 가리기 때문이다. */
-            #screen-handle.held, #chat-handle.held { background: var(--accent); }
-            #screen-handle.held::before, #chat-handle.held::before { background: #fff; }
-            #caption { display: flex; gap: 10px; align-items: baseline; margin: 0; padding: 4px 14px 8px; min-height: 40px; border-bottom: 1px solid var(--line); }
-            #caption-line { font: 700 16px/1.5 var(--mono); white-space: nowrap; }
-            #app.stopped #caption-line { color: var(--wrong); }
-            #player { order: 2; padding: 8px 12px 10px; gap: 8px; border: 0; border-bottom: 1px solid var(--line); background: var(--panel); }
-            #phone-verdict { display: block; margin: 0; font-weight: 700; font-size: 14px; }
-            #phone-verdict:empty { display: none; }
-            #app.failed #phone-verdict { color: var(--wrong); }
-            #app.passed #phone-verdict { color: var(--accent); }
-            #controls { display: grid; grid-template-columns: 1fr 48px 60px 48px 1fr; gap: 10px; }
-            #controls > * { grid-row: 1; }
-            #player #first, #player #last, #player #speed { display: none; }
-            #count { grid-column: 1; margin: 0; }
-            #back { grid-column: 2; }
-            #run, #stop { grid-column: 3; width: 60px; height: 60px; }
-            #run svg, #stop svg { width: 24px; height: 24px; }
-            #forward { grid-column: 4; }
-            #full { grid-column: 5; justify-self: end; width: 44px; height: 44px; }
-            #player #back, #player #forward { width: 48px; height: 48px; border: 1px solid var(--line); border-radius: 50%; }
-            #app.failed #run, #app.failed #stop { background: var(--wrong); }
-            #logic-card { order: 3; flex: 1 1 0; min-height: 0; overflow-y: auto; border: 0; border-radius: 0; padding: 0 8px; gap: 4px; }
-            #logic-card .head .note { display: none; }
-            #logic-card .head { padding: 6px 4px 0; }
-            #logic { padding-bottom: 6px; }
-            #logic .line { min-height: 40px; align-items: center; padding: 6px 10px; }
-
-            /* 맨 아래 대화창은 손가락을 따라오고 놓은 자리에 머문다. */
-            #chat { order: 4; flex: none; border-radius: 16px 16px 0 0; border-bottom: 0; box-shadow: 0 -4px 14px rgb(0 0 0 / 0.06); }
-            #chat-handle { display: grid; place-items: center; height: 20px; border-radius: 16px 16px 0 0; touch-action: none; cursor: grab; }
-            #chat-head { padding: 0 4px 0 16px; border: 0; touch-action: none; }
-            #limits { display: none; }
-            #left { display: inline; margin-left: auto; font-size: 13px; color: var(--muted); white-space: nowrap; }
-            #retry { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border: 0; }
-            #retry span { display: none; }
-            #retry svg { display: block; width: 20px; height: 20px; fill: none; stroke: var(--text); stroke-width: 2; }
-            #chat[data-sheet="line"]:not(.dragging) #log { display: none; }
-            #recent {
-                display: flex; gap: 8px; align-items: center; width: 100%; min-height: 36px; padding: 0 16px;
-                background: transparent; color: var(--text); font-weight: 400; text-align: left; border-radius: 0;
-            }
-            #chat:not([data-sheet="line"]) #recent, #chat.dragging #recent { display: none; }
-            #chat:not([data-sheet="line"]) #log, #chat.dragging #log { flex: 1; min-height: 0; }
-            #recent span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); }
-            #recent-who { flex: none; }
-            #recent.fresh span { color: var(--text); }
-            #chat .row { padding: 6px 12px max(8px, env(safe-area-inset-bottom)); border-top: 0; }
-            #message { border-radius: 999px; padding: 10px 16px; }
-            /* 입력 중. 키보드가 아래를 차지하므로 메모리, 자막, 로직, 입력칸만 남긴다.
-               AI 답은 입력칸 위에 잠깐 보인다. */
-            #app.typing #screen-handle, #app.typing #player, #app.typing #chat-handle { display: none; }
-            #app.typing #recent:not(.fresh) { display: none; }
-
-            #screen.full #view { height: auto; }
-            #screen.full #screen-handle { display: none; }
-            #screen.full #caption:not(:empty) { display: flex; flex-direction: column; align-items: center; gap: 0; border: 0; min-height: 0; font-size: 17px; white-space: normal; }
-            #screen.full.show-bar #caption:not(:empty) { bottom: 136px; }
-        }
-    </style>
+    <link rel="stylesheet" href="css/base.css">
+    <link rel="stylesheet" href="css/screen.css">
+    <link rel="stylesheet" href="css/chat.css">
+    <link rel="stylesheet" href="css/keys.css">
 </head>
 
-<body class="selecting">
+
+<!-- 게임 페이지. 고른 단계(맵 하나)를 엔진에 싣고 플레이한다. 주소 직접 입력 페이지(custom)도
+     빌드 때 이 페이지에서 만들어지고, body의 data-page와 CSP만 다르다. -->
+<body data-page="play">
     <header id="top">
-        <b id="brand">Explain It to Me</b>
-        <b id="stage-name"></b>
-        <div id="top-buttons">
-            <button type="button" id="back-select" class="plain">포기</button>
-        </div>
+        <b id="stage-name">단계를 불러오는 중…</b>
         <div id="transfer">
             <div id="status">내려받는 중…</div>
             <progress value="0" max="100" id="progress"></progress>
+        </div>
+        <div id="top-buttons">
+            <button type="button" id="back-select" class="plain">포기</button>
         </div>
     </header>
     <canvas class="emscripten" id="canvas" width="1px" height="1px" tabindex=1></canvas>
 
     <main id="app">
-
-        <section id="play" class="card" aria-label="메모리">
-            <div id="screen">
-                <div id="topline">
-                    <span id="step" class="pill"></span>
-                    <p id="where"></p>
-                    <p id="verdict" aria-live="polite"></p>
-                    <span id="held" class="pill"></span>
-                </div>
-                <div id="frame">
-                    <div id="view"><svg id="memory" class="board" role="img" aria-label="메모리 판. 휠이나 두 손가락으로 크기를 바꿔요"></svg></div>
-                    <button type="button" id="to-cursor" class="plain" hidden>따라가기</button>
-                </div>
-                <div id="screen-handle" aria-hidden="true"></div>
-                <p id="caption"><b id="caption-line"></b></p>
-                <div id="full-bar">
-                    <input type="range" id="full-seek" min="0" max="0" value="0" aria-label="진행바">
-                    <div class="row">
-                        <button type="button" id="full-back" aria-label="한 스텝 뒤로"><svg viewBox="0 0 24 24"><path d="M17 5v14L6 12z"/></svg></button>
-                        <button type="button" id="full-run" aria-label="실행"><svg class="play" viewBox="0 0 24 24"><path d="M7 5v14l12-7z"/></svg><svg class="pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button>
-                        <button type="button" id="full-forward" aria-label="한 스텝 앞으로"><svg viewBox="0 0 24 24"><path d="M7 5v14l11-7z"/></svg></button>
-                        <span id="full-step"></span>
-                        <button type="button" id="exit" aria-label="전체 화면 나가기"><svg viewBox="0 0 24 24"><path d="M10 4v6H4V8h4V4zM14 4h2v4h4v2h-6zM4 14h6v6H8v-4H4zM14 14h6v2h-4v4h-2z"/></svg></button>
-                    </div>
-                </div>
-            </div>
-            <div id="player">
-                <p id="phone-verdict" aria-live="polite"></p>
-                <input type="range" id="seek" min="0" max="0" value="0" aria-label="진행바">
-                <div id="controls">
-                    <button type="button" id="first" class="icon" aria-label="처음"><svg viewBox="0 0 24 24"><path d="M5 5h2v14H5zM19 5v14L8 12z"/></svg></button>
-                    <button type="button" id="back" class="icon" aria-label="한 스텝 뒤로"><svg viewBox="0 0 24 24"><path d="M17 5v14L6 12z"/></svg></button>
-                    <button type="button" id="run" disabled aria-label="실행"><svg viewBox="0 0 24 24"><path d="M7 5v14l12-7z"/></svg></button>
-                    <button type="button" id="stop" hidden aria-label="중지"><svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button>
-                    <button type="button" id="forward" class="icon" aria-label="한 스텝 앞으로"><svg viewBox="0 0 24 24"><path d="M7 5v14l11-7z"/></svg></button>
-                    <button type="button" id="last" class="icon" aria-label="끝"><svg viewBox="0 0 24 24"><path d="M5 5v14l11-7zM17 5h2v14h-2z"/></svg></button>
-                    <span id="count"></span>
-                    <button type="button" id="speed" class="plain" aria-label="속도">1×</button>
-                    <button type="button" id="full" class="icon" aria-label="전체 화면"><svg viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4zM14 4h6v6h-2V6h-4zM4 14h2v4h4v2H4zM18 14h2v6h-6v-2h4z"/></svg></button>
-                </div>
-            </div>
-        </section>
+        <!--SCREEN-->
 
         <section id="logic-card" class="card" aria-label="로직">
             <div class="head"><h2 id="logic-title">로직</h2><span id="logic-note" class="note">AI가 적음 · 줄을 누르면 그 줄 직전으로</span></div>
@@ -495,36 +136,41 @@ config = {
 
     <dialog id="login" aria-labelledby="login-title">
         <form id="setup" autocomplete="off">
-            <p id="key-advice">이 게임 전용 키(워크스페이스)를 만들고 월 사용 한도를 걸어 주세요. 기억하기를 끄고 넣은 키는 이 탭에만 있고, 탭을 닫거나 새로 고치면 사라져요.</p>
-            <h2 id="login-title">Explain It to Me</h2>
-            <p>AI가 대화로 로직을 적어요. 모델을 고르고 API 키를 넣으면 시작해요. 키 없이 둘러볼 수도 있어요.</p>
-            <section id="saved" aria-labelledby="saved-title" hidden>
+            <p id="key-advice">이 게임 전용 키(워크스페이스)를 만들고 월 사용 한도를 걸어 주세요. 키는 이 브라우저에 잠가 두고, 쓸 때만 풀어요.</p>
+            <h2 id="login-title">키 고르기</h2>
+            <p>기억한 키와 모델을 고르면 시작해요. 고른 키와 모델은 이 단계가 끝날 때까지 바꿀 수 없어요.</p>
+            <section id="saved" aria-labelledby="saved-title">
                 <h3 id="saved-title">이 기기에 기억한 키</h3>
+                <p id="no-saved" class="note">기억한 키가 없어요. 새 키를 추가해 주세요.</p>
                 <ul id="saved-list"></ul>
-                <p class="note">고르면 기억하기가 켜진 채로 보여요. 끄고 들어가면 그 키는 이번 탭에서만 쓰고 기억에서 지워요. 다른 키를 넣고 기억하기를 끈 채 들어가면 기억한 키는 그대로 남아요.</p>
-                <button type="button" id="forget-all" class="plain">기억한 키 전부 지우기</button>
             </section>
-            <label>제공사 <select id="provider"></select></label>
-            <label>모델 <select id="model"></select></label>
-            <label for="key">API 키</label>
-            <div id="key-row">
-                <input id="key" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="key-advice" required>
-                <button type="button" id="paste-key" class="plain">붙여 넣기</button>
-            </div>
-            <label id="remember-row"><input type="checkbox" id="remember"> 이 기기에 기억하기</label>
-            <p id="chosen-note" aria-live="polite" hidden></p>
-            <div id="remember-more" hidden>
-                <div id="name-part">
-                    <label for="key-name">이름표</label>
-                    <input id="key-name" type="text" maxlength="40" autocomplete="off" placeholder="비우면 Anthropic 키 1처럼 붙어요">
-                    <p>이름표는 잠그지 않아요. 이름에 키나 비밀번호를 쓰지 마세요.</p>
+            <button type="button" id="add-key" class="plain">새 키 추가</button>
+            <div id="new-key" hidden>
+                <label>제공사 <select id="provider"></select></label>
+                <label for="key">API 키</label>
+                <div id="key-row">
+                    <input id="key" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="key-advice">
+                    <button type="button" id="paste-key" class="plain">붙여 넣기</button>
                 </div>
+                <label for="key-name">이름표</label>
+                <input id="key-name" type="text" maxlength="40" autocomplete="off" placeholder="비우면 Anthropic 키 1처럼 붙어요">
+                <p>이름표는 잠그지 않아요. 이름에 키나 비밀번호를 쓰지 마세요.</p>
                 <p>키는 이 브라우저에서만 풀 수 있게 잠가 저장해요. 사파리는 오래 들어오지 않으면 지울 수 있고, 시크릿 창은 닫으면 사라져요.</p>
+                <div class="row">
+                    <button type="button" id="save-key">저장</button>
+                    <button type="button" id="cancel-key" class="plain">취소</button>
+                </div>
+            </div>
+            <label>모델 <select id="model"></select></label>
+            <div id="address-part" hidden>
+                <label for="ai-address">AI 주소</label>
+                <input id="ai-address" type="url" autocomplete="off" spellcheck="false" placeholder="https://">
+                <p>https 주소만 받아요. 내 컴퓨터(localhost, 127.0.0.1)는 http도 돼요. 들어가기 전에 이 주소로 키가 간다는 것을 한 번 더 물어요.</p>
             </div>
             <p id="key-problem" aria-live="polite"></p>
-            <p>키는 AI 제공사에만 보내요. 우리 서버로는 가지 않아요.</p>
-            <button id="start" disabled>불러오는 중…</button>
-            <button type="button" id="no-key" class="plain" disabled>키 없이 보기</button>
+            <p id="key-goes">키는 AI 제공사에만 보내요. 우리 서버로는 가지 않아요.</p>
+            <button id="start" disabled>들어가기</button>
+            <button type="button" id="no-key" class="plain">키 없이 보기</button>
         </form>
     </dialog>
 
@@ -536,6 +182,6 @@ config = {
         </div>
     </dialog>
 
-    <script type="module" src="bridge.js"></script>
+    <script type="module" src="play.js"></script>
 </body>
 </html>

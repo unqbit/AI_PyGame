@@ -1,0 +1,156 @@
+/* 메모리 화면: 판, 재생 막대, 자막, 전체 화면, 목록. 맵 선택과 게임 페이지가 함께 쓴다. */
+.board .choosable { cursor: pointer; }
+.board .cleared .value { fill: var(--accent); font-weight: 700; }
+
+/* 메모리는 동영상처럼 보인다. 위에 스텝이 하는 일, 그 아래 판, 그다음 재생 막대. */
+#screen { position: relative; padding: 14px 18px 10px; }
+#topline { display: flex; align-items: center; gap: 10px; height: 44px; }
+#step { font-family: var(--mono); font-weight: 600; }
+#where { margin: 0; }
+#where.error { color: var(--wrong); font-weight: 600; }
+#held { margin-left: auto; }
+#verdict { margin-left: auto; display: none; align-items: center; gap: 10px; padding: 6px 16px; border-radius: 999px; color: #fff; font-size: 14px; }
+#verdict b { font-size: 16px; }
+#verdict.passed { display: flex; background: var(--accent); }
+#verdict.failed { display: flex; background: var(--wrong); }
+#frame { position: relative; }
+/* 판은 보기 영역 안에서 움직인다. 마우스나 손가락으로 어디로든 끈다. */
+#view { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+#view.dragging { cursor: grabbing; }
+#memory { position: absolute; left: 0; top: 0; display: block; }
+#memory.glide { transition: transform 0.2s ease-out; }
+.board { overflow: visible; }
+.board text { font-family: var(--mono); }
+.board .head, .board .label { fill: var(--muted); font-size: 12px; }
+.board .label { font-family: system-ui, sans-serif; font-weight: 600; }
+.board .value { fill: var(--text); font-size: 20px; }
+.board .zero .value { fill: var(--strong); }
+.board .box { fill: var(--cell); stroke: var(--strong); stroke-width: 1; }
+/* 테두리를 칸보다 밝게 해서, 나란한 회색 칸이 서로 구분된다. */
+.board .readonly .box { fill: var(--readonly); stroke: var(--readonly-line); stroke-width: 1.5; }
+.board .readonly .value { fill: #fff; }
+.board .pointed .value { font-weight: 700; }
+.board .pointed:not(.readonly, .stopped) .box { fill: var(--accent-soft); }
+.board .goal .box { fill: var(--goal); }
+.board .match .box { stroke: var(--accent); stroke-width: 3; }
+.board .miss .box, .board .stopped .box { fill: var(--wrong-soft); stroke: var(--wrong); stroke-width: 3; }
+.board .miss .value, .board .stopped .value { fill: var(--wrong); }
+.board #cursor { fill: none; stroke: var(--accent); stroke-width: 5; stroke-linecap: square; }
+#to-cursor { position: absolute; right: 0; bottom: 8px; z-index: 2; font-size: 13px; padding: 6px 12px; box-shadow: 0 2px 8px rgb(0 0 0 / 0.12); }
+#caption, #full-bar, #screen-handle { display: none; }
+
+/* 메모리 아래의 재생 막대. */
+#player { display: grid; gap: 10px; padding: 12px 18px 14px; border-top: 1px solid var(--line); }
+#phone-verdict { display: none; }
+#seek { width: 100%; padding: 0; margin: 0; accent-color: var(--accent); border: 0; }
+#controls { display: flex; align-items: center; gap: 6px; }
+#run, #stop { width: 44px; height: 44px; border-radius: 50%; padding: 0; display: grid; place-items: center; }
+#run svg, #stop svg { width: 20px; height: 20px; fill: #fff; }
+#stop { background: var(--dark); }
+#count { margin: 0 auto 0 10px; color: var(--muted); font-size: 13px; white-space: nowrap; }
+#speed { padding: 4px 10px; font-family: var(--mono); }
+#full { width: 36px; height: 36px; padding: 0; display: grid; place-items: center; }
+#full svg { width: 20px; height: 20px; fill: var(--text); }
+#app.failed #seek { accent-color: var(--wrong); }
+
+/* 전체 화면. 메모리와 결과 줄, 목표 줄만 들어가는 만큼 크게 보여 준다.
+   실행 중인 로직 줄이 자막이고, 마우스가 움직이는 동안 그 위에 막대가 나온다. */
+#screen.full { position: fixed; inset: 0; z-index: 100; background: var(--panel); padding: 0; display: flex; }
+#screen.full #topline { display: none; }
+#screen.full #frame { flex: 1; min-width: 0; min-height: 0; display: flex; }
+#screen.full #view { flex: 1; min-width: 0; }
+/* 작은 화면처럼 오른쪽 아래 구석에 두고, 막대가 보이면 그 위로 올린다. */
+#screen.full #to-cursor { right: 16px; bottom: 16px; }
+#screen.full.show-bar #to-cursor { bottom: 124px; }
+#screen.full #caption:not(:empty) {
+    display: block; position: absolute; left: 50%; bottom: 32px; transform: translateX(-50%); z-index: 3; margin: 0;
+    max-width: 90%; padding: 6px 16px; border-radius: 6px; background: rgb(0 0 0 / 0.75); color: #fff;
+    font: 600 20px/1.4 var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+/* 자막을 탭하면 그 아래 메모리를 탭한 것이 된다. */
+#screen.full #caption { pointer-events: none; }
+#screen.full.show-bar #caption:not(:empty) { bottom: 124px; }
+#screen.full #caption:has(#caption-line:empty) { display: none !important; }
+#screen.full.show-bar #full-bar {
+    display: grid; gap: 6px; position: absolute; left: 0; right: 0; bottom: 0; z-index: 3;
+    padding: 12px 20px max(12px, env(safe-area-inset-bottom)); background: rgb(255 255 255 / 0.94); border-top: 1px solid var(--line);
+}
+#screen.full.hide-pointer { cursor: none; }
+#full-bar .row { display: flex; align-items: center; gap: 8px; }
+#full-bar button { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; background: transparent; }
+#full-bar svg { width: 22px; height: 22px; fill: var(--text); }
+#full-bar #full-run { width: 52px; height: 52px; border-radius: 50%; background: var(--accent); }
+#full-run svg { fill: #fff; }
+#full-run .pause, #full-run.playing .play { display: none; }
+#full-run.playing .pause { display: block; }
+#full-step { font-size: 14px; color: var(--muted); margin-right: auto; white-space: nowrap; }
+#full-seek { width: 100%; padding: 0; margin: 0; accent-color: var(--accent); border: 0; }
+body.in-full { overflow: hidden; }
+
+/* 오른쪽의 로직. */
+#logic-card .head { display: flex; align-items: baseline; gap: 8px; }
+#logic { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+#logic li { display: flex; align-items: center; gap: 4px; }
+#logic .line {
+    flex: 1; min-width: 0; display: flex; gap: 14px; align-items: baseline; text-align: left;
+    background: transparent; color: var(--text); font-weight: 500; padding: 8px 12px; border-radius: 8px;
+    font-family: var(--mono); font-size: 15px;
+}
+#logic .line.locked { color: var(--muted); }
+#logic .num, #logic .range { color: var(--muted); font-size: 12px; }
+#logic .range { margin-left: auto; font-family: system-ui, sans-serif; }
+#logic .lock { width: 13px; height: 13px; margin-right: 4px; vertical-align: -2px; fill: currentColor; stroke: currentColor; stroke-width: 2.5; }
+#logic .lock .ring { fill: none; }
+#logic li.current .line { background: var(--dark); color: #fff; }
+#logic li.current .num, #logic li.current .range { color: #cfd0d3; }
+#logic li.stopped .line { background: var(--wrong); color: #fff; }
+#logic li.stopped .num, #logic li.stopped .range { color: #fff; }
+#notice { margin: 0; font-weight: 600; color: var(--wrong); font-size: 13px; }
+#notice:empty { display: none; }
+
+/* 휴대폰. 위에 동영상 같은 메모리, 그 아래 자막으로 실행 중인 줄, 그다음 재생 막대,
+   작은 로직 목록, 게임 페이지라면 맨 아래에 대화창이 온다. */
+@media (max-width: 900px) {
+    #app, #logic-card, #log { overscroll-behavior: none; }
+    #seek, #full-seek { touch-action: none; }
+    #app > *, #screen, #player { flex-shrink: 0; }
+    #play { display: contents; }
+    #screen { order: 1; padding: 0; background: var(--panel); border-top: 1px solid var(--line); }
+    #topline { display: none; }
+    #view { height: var(--screen-height, 200px); }
+    #to-cursor { right: 8px; bottom: 8px; }
+    #screen-handle { display: grid; place-items: center; height: 18px; touch-action: none; cursor: ns-resize; border-top: 1px solid var(--line); }
+    #screen-handle::before, #chat-handle::before { content: ""; width: 40px; height: 4px; border-radius: 2px; background: var(--line); }
+    /* 잡은 손잡이는 끝에서 끝까지 초록색이 된다. 손가락이 가운데를 가리기 때문이다. */
+    #screen-handle.held, #chat-handle.held { background: var(--accent); }
+    #screen-handle.held::before, #chat-handle.held::before { background: #fff; }
+    #caption { display: flex; gap: 10px; align-items: baseline; margin: 0; padding: 4px 14px 8px; min-height: 40px; border-bottom: 1px solid var(--line); }
+    #caption-line { font: 700 16px/1.5 var(--mono); white-space: nowrap; }
+    #app.stopped #caption-line { color: var(--wrong); }
+    #player { order: 2; padding: 8px 12px 10px; gap: 8px; border: 0; border-bottom: 1px solid var(--line); background: var(--panel); }
+    #phone-verdict { display: block; margin: 0; font-weight: 700; font-size: 14px; }
+    #phone-verdict:empty { display: none; }
+    #app.failed #phone-verdict { color: var(--wrong); }
+    #app.passed #phone-verdict { color: var(--accent); }
+    #controls { display: grid; grid-template-columns: 1fr 48px 60px 48px 1fr; gap: 10px; }
+    #controls > * { grid-row: 1; }
+    #player #first, #player #last, #player #speed { display: none; }
+    #count { grid-column: 1; margin: 0; }
+    #back { grid-column: 2; }
+    #run, #stop { grid-column: 3; width: 60px; height: 60px; }
+    #run svg, #stop svg { width: 24px; height: 24px; }
+    #forward { grid-column: 4; }
+    #full { grid-column: 5; justify-self: end; width: 44px; height: 44px; }
+    #player #back, #player #forward { width: 48px; height: 48px; border: 1px solid var(--line); border-radius: 50%; }
+    #app.failed #run, #app.failed #stop { background: var(--wrong); }
+    #logic-card { order: 3; flex: 1 1 0; min-height: 0; overflow-y: auto; border: 0; border-radius: 0; padding: 0 8px; gap: 4px; }
+    #logic-card .head .note { display: none; }
+    #logic-card .head { padding: 6px 4px 0; }
+    #logic { padding-bottom: 6px; }
+    #logic .line { min-height: 40px; align-items: center; padding: 6px 10px; }
+
+    #screen.full #view { height: auto; }
+    #screen.full #screen-handle { display: none; }
+    #screen.full #caption:not(:empty) { display: flex; flex-direction: column; align-items: center; gap: 0; border: 0; min-height: 0; font-size: 17px; white-space: normal; }
+    #screen.full.show-bar #caption:not(:empty) { bottom: 136px; }
+}

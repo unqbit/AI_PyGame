@@ -1,8 +1,14 @@
-"""게임의 시작점: 매 프레임 게임을 돌리고, 페이지의 대화창과 AI 대화를 잇는다.
+"""게임 페이지의 시작점: 고른 맵 하나를 받아 단계를 열고, 매 프레임 판과 AI 대화를 돌린다.
 
-게임은 브라우저(pygbag)에서 돈다. AI가 대화로 로직을 적고, 페이지가 메모리 판과
-로직, 실행 재생을 그린다(game/practice.py). pygame 캔버스는 숨겨 둔다.
-대화창은 웹 페이지에 있고 window.aipg로 이 파일과 이야기한다.
+게임은 브라우저(pygbag)에서 돈다. AI가 대화로 로직을 적고(chat.py), 페이지가
+메모리 판과 로직, 실행 재생을 그린다(stage.py). pygame 캔버스는 숨겨 둔다.
+페이지는 window.aipg로 이 파일과 이야기한다.
+
+화면은 셋이다.
+
+    loading  페이지가 맵을 보내기를 기다린다. 판도 대화도 없다
+    play     단계를 하는 중이다. 판과 대화가 돈다
+    done     단계를 나갔거나 맵을 열지 못했다. 아무것도 하지 않는다
 """
 
 import asyncio
@@ -13,11 +19,9 @@ import sys
 import pygame
 
 from aipygame import memory_rules
-from aipygame.ai_chat import MODELS, PROVIDER, AIChat
-from aipygame.memory_ai import HELP, failure_report, manual
-from practice import Practice
-
-READY = "준비됐어요. AI에게 어떤 로직을 적을지 말해 보세요."
+from aipygame.memory_maps import map_from_page
+from chat import Chat
+from stage import Stage
 
 
 def to_page(value) -> str:
@@ -42,14 +46,28 @@ class Page:
 
         self.page = platform.window.aipg
 
+    # ---- 화면 ----
+
+    def ready(self) -> None:
+        """게임이 돌기 시작했다고 알린다."""
+        self.page.ready()
+
+    def take_map(self) -> dict | None:
+        """페이지가 받아 온 맵: {"ok": True, "map": ...} 또는 {"ok": False, "error": ...}."""
+        return from_page(self.page.takeMap())
+
+    def problem(self, text: str) -> None:
+        """단계를 열 수 없는 까닭을 보인다."""
+        self.page.problem(to_page(text))
+
+    def leave(self) -> None:
+        """단계를 다 정리했으니 페이지가 맵 선택으로 가도 된다고 알린다."""
+        self.page.leave()
+
     # ---- 대화창 ----
 
-    def offer(self, choices: dict) -> None:
-        """키 입력 창에 고를 수 있는 제공사와 모델을 알린다."""
-        self.page.offer(to_page(choices))
-
     def settings(self) -> dict | None:
-        """키 입력 창에서 고른 제공사와 모델. 키가 없으면 None이다."""
+        """키 고르기 창에서 고른 제공사와 모델. 키를 고르기 전에는 None이다."""
         return from_page(self.page.settings())
 
     def take_player_message(self) -> str | None:
@@ -78,104 +96,65 @@ class Page:
     # ---- 메모리 판 ----
 
     def take_command(self) -> dict | None:
-        """판에서 누른 버튼 하나(실행, 멈춤 등)."""
-        return from_page(self.page.takePracticeCommand())
+        """판에서 누른 버튼 하나(실행, 멈춤, 나가기 등)."""
+        return from_page(self.page.takeCommand())
 
     def show(self, state: dict) -> None:
-        self.page.showPractice(to_page(state))
+        self.page.show(to_page(state))
 
 
 class Game:
-    """AI 대화와 대화창을 한 프레임씩 잇는다."""
+    """게임 페이지의 화면을 정하고, 그 화면이 할 일을 매 프레임 한다."""
 
-    def __init__(self, practice: Practice, page: Page):
-        self.practice = practice
+    def __init__(self, page: Page):
         self.page = page
-        self.play = None  # 대화창에 설명서가 떠 있는 플레이
-        self.session = None
-        self.chosen = None  # 키 입력 창에서 고른 제공사와 모델. 키가 없으면 None
-        self.waiting = False
-        page.offer({PROVIDER: MODELS})
+        self.screen = "loading"
+        self.stage = None
+        self.chat = None
+        page.ready()
 
     def update(self) -> None:
-        if self.waiting:
-            self.wait_for_ai()
-            return
+        if self.screen == "loading":
+            self.load()
+        elif self.screen == "play":
+            self.play()
 
-        # 새 플레이(다른 맵이나 다시 하기)는 설명서만 있는 깨끗한 대화창으로 시작한다.
-        new_play = self.play is not self.practice.play
-        if new_play:
-            self.play = self.practice.play
-            self.page.clear()
-            self.page.say("ai", manual(self.play["map"]))
-
-        # 새 플레이이거나 키를 넣거나 지웠으면 AI와 새 대화를 연다.
-        chosen = self.page.settings()
-        if new_play or chosen != self.chosen:
-            self.chosen = chosen
-            self.session = None
-            if chosen:
-                self.session = AIChat(self.play, model=chosen["model"])
-                self.page.say("hint", READY)
-        if self.session is None:
-            return
-
-        failed = self.practice.take_failure()
-        if failed:
-            # 틀린 결과를 AI에게 보내 이유를 묻는다. 플레이어의 메시지로 세지 않는다.
-            self.page.say("system", "틀린 칸을 AI에게 알려 이유를 물어요.")
-            self.start_turn(failure_report(self.play["map"], failed))
-            return
-
-        text = self.page.take_player_message()
-        if text:
-            self.player_says(text)
-
-    def player_says(self, text: str) -> None:
-        if text.strip() == HELP:
-            # /help는 AI에게 가지 않고 메시지 수도 쓰지 않는다.
-            self.page.say("player", text)
-            self.page.say("ai", manual(self.play["map"]))
+    def load(self) -> None:
+        """페이지가 맵을 보냈으면 단계를 연다. 열 수 없으면 그 까닭을 보인다."""
+        sent = self.page.take_map()
+        if sent is None:
             return
         try:
-            memory_rules.check_message(self.play, text)
-        except ValueError as err:
-            self.page.say("system", str(err))
-            self.page.give_back(text)
+            if not sent["ok"]:
+                raise ValueError(sent["error"])
+            the_map = map_from_page(sent["map"])
+            if not memory_rules.is_ready(the_map):
+                raise ValueError("아직 열리지 않은 단계예요.")
+        except (ValueError, KeyError, TypeError) as err:
+            self.page.problem(str(err))
+            self.screen = "done"
             return
-        self.play["used"] += 1
-        self.page.say("player", text)
-        self.start_turn(text)
+        self.stage = Stage(self.page, the_map)
+        self.chat = Chat(self.page, self.stage)
+        self.screen = "play"
 
-    def start_turn(self, text: str) -> None:
-        self.waiting = True
-        self.page.set_busy(True)
-        self.page.send(self.session.player_says(text))
+    def play(self) -> None:
+        command = self.page.take_command()
+        while command is not None:
+            if command.get("do") == "leave":
+                self.leave()
+                return
+            self.stage.handle(command)
+            command = self.page.take_command()
+        self.chat.update()
+        self.stage.step()
 
-    def wait_for_ai(self) -> None:
-        result = self.page.take_response()
-        if result is None:
-            return
-        if not result["ok"]:
-            self.page.say("system", result["error"])
-            self.finish_turn()
-            return
-        step = self.session.on_response(result["message"])
-        for speaker, text in step["say"]:
-            self.page.say(speaker, text)
-        if step["request"] is None:
-            self.finish_turn()
-        else:
-            self.page.send(step["request"])
-
-    def finish_turn(self) -> None:
-        self.waiting = False
-        self.page.set_busy(False)
-        self.practice.show()  # 남은 메시지 수가 바뀌었을 수 있다
-        # 마지막 메시지를 썼으면 실행을 처음부터 한 번 보여 결과를 알린다.
-        if memory_rules.messages_left(self.play) == 0 and not self.play["replayed"]:
-            self.play["replayed"] = True
-            self.practice.replay()
+    def leave(self) -> None:
+        """단계를 나간다. 재생과 대화를 멈춰서, 나간 뒤에는 AI에게 아무것도 가지 않는다."""
+        self.stage.stop()
+        self.chat.end()
+        self.screen = "done"
+        self.page.leave()
 
 
 async def main() -> None:
@@ -191,15 +170,11 @@ async def main() -> None:
     pygame.display.set_caption("Explain It to Me")
     pygame.display.set_mode((1, 1))
     clock = pygame.time.Clock()
-    page = Page()
-    practice = Practice(page)
-    game = Game(practice, page)
+    game = Game(Page())
 
     while True:
         pygame.event.pump()
         game.update()
-        practice.update()
-        practice.step()
         clock.tick(30)
         await asyncio.sleep(0)  # 브라우저에 차례를 돌려준다. 없으면 페이지가 멈춘다
 

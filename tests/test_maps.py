@@ -9,10 +9,19 @@ import re
 
 import pytest
 
-from aipygame.memory_maps import BIGGEST_VALUE, FEATURES, HERE, MAPS, map_files
+from aipygame.memory_maps import (
+    BIGGEST_VALUE,
+    FEATURES,
+    MAPS_DIR,
+    load_maps,
+    map_files,
+    map_from_page,
+    page_maps,
+)
 from aipygame.memory_rules import grade, is_ready, parse_logic, total_steps
 
 FILES = map_files()
+MAPS = load_maps()
 NAMES = [f"{path.parent.name}/{path.stem}" for path in FILES]
 RAWS = [json.loads(path.read_text(encoding="utf-8")) for path in FILES]
 READY = [name for name, the_map in zip(NAMES, MAPS, strict=True) if is_ready(the_map)]
@@ -48,7 +57,7 @@ def numbers_in_front(names):
 
 
 def test_folders_and_files_are_numbered_from_01_without_gaps():
-    folders = sorted((HERE / "maps").iterdir())
+    folders = sorted(MAPS_DIR.iterdir())
     for folder in folders:
         assert folder.is_dir(), f"{folder.name} is outside a topic folder"
         files = sorted(folder.iterdir())
@@ -168,3 +177,18 @@ def test_no_solution_is_suddenly_much_longer():
         if longest is not None:
             assert steps <= longest * BIGGEST_JUMP, f"{name}: {longest} -> {steps} steps"
         longest = max(steps, longest or 0)
+
+
+# ---- 페이지가 받는 맵 ----
+
+
+def test_a_page_map_has_no_notes_or_answers_and_reads_back_the_same():
+    for raw, the_map in zip(page_maps(), MAPS, strict=True):
+        assert "설명" not in raw and "solution" not in raw
+        assert map_from_page(json.loads(json.dumps(raw))) == the_map
+
+
+def test_a_page_map_with_a_broken_stage_is_refused():
+    raw = {**page_maps()[0], "stage": "0"}
+    with pytest.raises(ValueError):
+        map_from_page(raw)

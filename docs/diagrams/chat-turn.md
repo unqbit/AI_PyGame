@@ -1,14 +1,14 @@
 # 대화 한 차례
 
-플레이어의 메시지 하나가 AI의 도구 호출이 되어 게임을 바꾸고 답으로 돌아오기까지를 따라간다. 대화는 `AIChat`, 도구는 로직을 적는 [AI 함수](../PRACTICE.md#ai-함수) `set_logic`, 검사는 `use_tool`, 한 차례 상한은 16번이다. 플레이어의 메시지는 보내기 전에 `Game.player_says`가 맵의 제한으로 검사하고, `/help`는 AI에게 보내지 않는다. 단계가 바뀌거나 다시 하기를 누르면 `Game`이 `AIChat`을 새로 만든다. 따라간 코드는 `web/src/bridge.js`, `game/main.py`의 `Game.update`, `game/aipygame/ai_chat.py`, `game/aipygame/memory_ai.py`이고, 경계는 [WEB](../WEB.md), 결정은 [D8, D9](../ARCHITECTURE.md#결정-기록)다.
+플레이어의 메시지 하나가 AI의 도구 호출이 되어 게임을 바꾸고 답으로 돌아오기까지를 따라간다. 대화는 `AIChat`, 도구는 로직을 적는 [AI 함수](../PRACTICE.md#ai-함수) `set_logic`, 검사는 `use_tool`, 한 차례 상한은 16번이다. 플레이어의 메시지는 보내기 전에 `Chat.player_says`가 맵의 제한으로 검사하고, `/help`는 AI에게 보내지 않는다. 키를 처음 고르거나 다시 하기를 누르면 `Chat`이 `AIChat`을 새로 만든다. 단계를 나가면 `Chat.end`가 대화를 닫아 그 뒤로는 아무것도 보내지 않는다. 따라간 코드는 `web/src/play.js`, `web/src/chat.js`, `web/src/ai.js`, `game/chat.py`의 `Chat.update`, `game/aipygame/ai_chat.py`, `game/aipygame/memory_ai.py`이고, 경계는 [WEB](../WEB.md), 결정은 [D8, D9](../ARCHITECTURE.md#결정-기록)다.
 
 ## 누가 누구를 부르는가
 
 ```mermaid
 sequenceDiagram
     actor P as 플레이어
-    participant B as bridge.js<br/>(대화창, 키)
-    participant G as main.py<br/>Game.update
+    participant B as play.js<br/>(대화창, 키)
+    participant G as chat.py<br/>Chat.update
     participant S as AIChat<br/>(aipygame)
     participant A as AI 제공사
 
@@ -38,7 +38,7 @@ sequenceDiagram
     B-->>P: AI의 답 표시
 ```
 
-`Game.update`는 매 프레임 한 번 불리고, 기다릴 것이 아직 없으면 그냥 돌아간다. 그래서 응답을 기다리는 동안에도 화면 그리기는 멈추지 않는다.
+`Chat.update`는 플레이 화면에서 매 프레임 한 번 불리고, 기다릴 것이 아직 없으면 그냥 돌아간다. 그래서 응답을 기다리는 동안에도 화면 그리기는 멈추지 않는다.
 
 ## 응답 하나를 받으면 어디로 가는가
 

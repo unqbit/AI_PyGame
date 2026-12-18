@@ -5,9 +5,10 @@ import pytest
 
 from aipygame.ai_chat import MAX_ROUNDS, PROVIDER, REPLY_TOKENS, AIChat
 from aipygame.memory_ai import TOOLS, failure_report, manual, system_prompt, use_tool
-from aipygame.memory_maps import MAPS
+from aipygame.memory_maps import load_maps
 from aipygame.memory_rules import judge, new_play, parse_logic
 
+MAPS = load_maps()
 COPY = MAPS[0]
 AI_HOSTS = Path(__file__).parent.parent / "web" / "ai-hosts.json"
 
@@ -46,7 +47,7 @@ def test_the_prompt_carries_the_map_and_its_features():
 
 
 def test_set_logic_replaces_the_logic():
-    play = new_play(0)
+    play = new_play(MAPS[0])
     result = use(play, "set_logic", lines=["커서 00", "읽기", "이동 01", "쓰기"])
     assert result == (False, "로직을 4줄로 바꿨어요. 모두 4스텝이에요.")
     assert [line["text"] for line in play["logic"]] == ["커서 00", "읽기", "이동 01", "쓰기"]
@@ -68,7 +69,7 @@ def test_set_logic_replaces_the_logic():
     ],
 )
 def test_bad_calls_are_refused_and_change_nothing(name, arguments, error):
-    play = new_play(0)
+    play = new_play(MAPS[0])
     use(play, "set_logic", lines=["커서 00"])
     before = play["logic"]
     assert use(play, name, **arguments) == (True, error)
@@ -95,7 +96,7 @@ def test_the_failure_report_names_the_line_that_stopped():
 
 
 def test_session_runs_tools_and_shows_only_the_final_reply():
-    play = new_play(0)
+    play = new_play(MAPS[0])
     session = AIChat(play)
     body = session.player_says("00을 01에 복사해 줘")
     assert [tool["name"] for tool in body["tools"]] == ["set_logic"]
@@ -113,7 +114,7 @@ def test_session_runs_tools_and_shows_only_the_final_reply():
 
 
 def test_session_stops_a_runaway_tool_loop():
-    session = AIChat(new_play(0))
+    session = AIChat(new_play(MAPS[0]))
     session.player_says("계속해")
     looping = {
         "stop_reason": "tool_use",
@@ -138,15 +139,15 @@ def test_the_ai_never_sees_the_note_or_the_solution():
 
 
 def test_haiku_has_no_fallback():
-    with_fallback = AIChat(new_play(0)).player_says("안녕")
+    with_fallback = AIChat(new_play(MAPS[0])).player_says("안녕")
     assert with_fallback["model"] == "claude-opus-5-5" and with_fallback["fallbacks"] == "default"
-    haiku = AIChat(new_play(0), model="claude-haiku-5-5")
+    haiku = AIChat(new_play(MAPS[0]), model="claude-haiku-5-5")
     body = haiku.player_says("안녕")
     assert "fallbacks" not in body and "betas" not in body
 
 
 def test_the_ai_gets_its_own_response_back_unchanged():
-    session = AIChat(new_play(0))
+    session = AIChat(new_play(MAPS[0]))
     session.player_says("적어 줘")
     content = [
         {"type": "thinking", "thinking": "", "signature": "abc"},
@@ -158,7 +159,7 @@ def test_the_ai_gets_its_own_response_back_unchanged():
 
 
 def test_a_refusal_drops_the_whole_turn():
-    session = AIChat(new_play(0))
+    session = AIChat(new_play(MAPS[0]))
     session.player_says("적어 줘")
     call = {"type": "tool_use", "id": "t1", "name": "set_logic", "input": {"lines": []}}
     session.on_response({"stop_reason": "tool_use", "content": [call]})

@@ -26,16 +26,16 @@
 - **고를 것** (여럿을 고를 수 있다)
   - **들여다보기 창**: 플레이 중에 AI에게 간 요청 본문, AI의 답, 엔진이 돌려준 결과와 판정을 옆에서 보여 준다.
   - **프롬프트 바꿔 보기**: 페이지에서 시스템 프롬프트를 고쳐 AI의 행동이 어떻게 바뀌는지 본다. 키를 쓰는 사람의 비용이 늘 수 있고, 규칙을 깨려는 프롬프트를 넣어도 엔진이 막는 것을 보여 줄 수 있다([D31](docs/ARCHITECTURE.md)).
-- **영향**: `web/template.html`, `web/src/bridge.js`, `game/main.py`, [WEB](docs/WEB.md).
+- **영향**: `web/template.html`, `web/src/`, `game/main.py`, [WEB](docs/WEB.md).
 
 ---
 
 ## Q22. 단계 진행을 기억하는가
 
-지금은 새로 고치면 처음부터다. 푼 단계를 브라우저의 `localStorage`에 남길지 정한다. 키를 다루는 규칙([D8](docs/ARCHITECTURE.md), [D103](docs/ARCHITECTURE.md))과는 따로이고, 남기는 것은 진행만이다. 서버에는 올리지 않는다([D33](docs/ARCHITECTURE.md)).
+지금은 깬 기록을 어디에도 남기지 않는다. 페이지 사이에 기록을 넘길 곳이 없어 맵 선택에 깬 표시가 없고, 풀 수 있는 단계는 모두 열려 있다([D107](docs/ARCHITECTURE.md)). 푼 단계를 브라우저의 `localStorage`에 남길지 정한다. 깬 기록, DB, 기록 경쟁은 보류다(2026-12-18). 키를 다루는 규칙([D8](docs/ARCHITECTURE.md), [D103](docs/ARCHITECTURE.md))과는 따로이고, 남기는 것은 진행만이다. 서버에는 올리지 않는다([D33](docs/ARCHITECTURE.md)).
 
 - **고를 것**: 기억하지 않는다, 브라우저에 진행만 남긴다.
-- **영향**: `web/src/bridge.js`, [게임하기](docs/PLAY.md).
+- **영향**: `web/src/stages.js`, `web/src/play.js`, `tools/build_web.py`, [게임하기](docs/PLAY.md).
 
 ---
 
@@ -67,7 +67,7 @@ D48은 값 하나를 담는 칸을 "블록"이라 부르는데, 문서와 화면
   - **응답의 사용량**: AI가 응답에 적어 주는 사용량으로 센다. 그 AI의 실제 수다. 보낸 뒤에만 알 수 있어 긴 메시지를 미리 막지 못하고, 규칙과 앞선 대화까지 함께 세어진다. 어느 AI를 고르느냐에 따라 같은 맵의 난이도가 달라진다.
   - **글자 수**: 제한을 토큰이 아니라 글자 수로 바꾼다. 어느 AI에서나 같고, 보내기 전에 막을 수 있고, 플레이어가 바로 이해한다. 맵의 `limits.tokens`와 화면의 "토큰"을 바꿔야 한다.
   - **어림 셈**: 지금 그대로다. 어느 AI에서나 같지만 숫자가 실제 청구와 다르다.
-- **영향**: 맵 파일의 `limits`, `memory_rules.py`, `tests/test_maps.py`, `web/src/bridge.js`, [메모리 게임 구조](docs/PRACTICE.md#제한), [게임 설계](docs/GAME_DESIGN.md#제한).
+- **영향**: 맵 파일의 `limits`, `memory_rules.py`, `tests/test_maps.py`, `web/src/`, [메모리 게임 구조](docs/PRACTICE.md#제한), [게임 설계](docs/GAME_DESIGN.md#제한).
 
 ---
 
@@ -84,7 +84,7 @@ D53~D59를 코드로 옮기며 결정에 적히지 않은 곳을 아래처럼 �
 | 6 | 읽은 값은 하나만 기억한다(`읽기`가 덮어쓴다). 화면에 "읽은 값"으로 보인다 | 기억 칸을 메모리 안에 둔다 |
 | 7 | AI 답 길이 상한은 1024토큰이다(요청의 `max_tokens`) | 다른 값 |
 
-- **영향**: `game/practice.py`, `game/main.py`, `game/aipygame/memory_ai.py`, [게임 설계](docs/GAME_DESIGN.md).
+- **영향**: `game/stage.py`, `game/main.py`, `game/aipygame/memory_ai.py`, [게임 설계](docs/GAME_DESIGN.md).
 
 ---
 
@@ -101,7 +101,7 @@ D53~D59를 코드로 옮기며 결정에 적히지 않은 곳을 아래처럼 �
 - 틀렸을 때 부르는 말은 `일치하지 않아요`로 정했다([D67](docs/ARCHITECTURE.md)).
 - **지금 코드(임시)**: 2는 건너뛰어 끝에 닿아도 판정한다. 3은 목록 꼴을 두고 첫 테스트만 재생하고 판정한다. 4의 정보 창은 아직 없다.
 
-- **영향**: `web/template.html`, `web/src/bridge.js`, `game/practice.py`, `game/aipygame/memory_rules.py`, `game/aipygame/maps/`, `tools/check_web.py`, [게임 설계](docs/GAME_DESIGN.md), [PLAY](docs/PLAY.md).
+- **영향**: `web/template.html`, `web/src/`, `game/stage.py`, `game/aipygame/memory_rules.py`, `maps/`, `tools/check_web.py`, [게임 설계](docs/GAME_DESIGN.md), [PLAY](docs/PLAY.md).
 
 ---
 
@@ -126,7 +126,7 @@ D53~D59를 코드로 옮기며 결정에 적히지 않은 곳을 아래처럼 �
 | 8 | 메모리를 밀 수 있다는 것을 어떻게 알리는가 | 따로 알리지 않는다. 밀면 `따라가기` 버튼이 나온다 |
 | 9 | 폰을 가로로 들었을 때(전체 화면이 아닐 때)의 배치 | 세로와 같은 배치라 로직 자리가 좁다 |
 
-- **영향**: `web/template.html`, `web/src/bridge.js`, `tools/check_web.py`, [게임 설계의 폰 화면](docs/GAME_DESIGN.md#폰-화면), [PLAY](docs/PLAY.md).
+- **영향**: `web/template.html`, `web/src/`, `tools/check_web.py`, [게임 설계의 폰 화면](docs/GAME_DESIGN.md#폰-화면), [PLAY](docs/PLAY.md).
 
 ---
 
@@ -142,8 +142,8 @@ D53~D59를 코드로 옮기며 결정에 적히지 않은 곳을 아래처럼 �
 | 연출만 | 글 없이 화면 연출(빛, 소리, 칸이 차례로 초록으로 바뀜)로 알린다 | 결과 칸이 하나씩 초록으로 바뀌고 목표 줄과 맞물린다 |
 
 - 고를 것: 부르는 말(`성공`, `클리어`, `완료` 등), 기록을 보이는가, 별 같은 등급을 두는가, 다음 단계로 바로 넘기는가.
-- 서버에는 기록을 두지 않는다([D33](docs/ARCHITECTURE.md)). 등급이나 기록을 남긴다면 브라우저 안이고 [Q22](#q22-단계-진행을-기억하는가)와 이어진다. 깬 단계는 선택 화면에서 번호가 초록이다([D73](docs/ARCHITECTURE.md)).
-- **영향**: `web/src/bridge.js`, `web/template.html`, [게임 설계의 성공](docs/GAME_DESIGN.md#성공), [D55](docs/ARCHITECTURE.md), [D67](docs/ARCHITECTURE.md).
+- 서버에는 기록을 두지 않는다([D33](docs/ARCHITECTURE.md)). 등급이나 기록을 남긴다면 브라우저 안이고 [Q22](#q22-단계-진행을-기억하는가)와 이어진다. 지금은 깬 기록이 없어 맵 선택에 깬 표시도 없다([D107](docs/ARCHITECTURE.md)).
+- **영향**: `web/src/`, `web/template.html`, [게임 설계의 성공](docs/GAME_DESIGN.md#성공), [D55](docs/ARCHITECTURE.md), [D67](docs/ARCHITECTURE.md).
 
 ---
 
@@ -151,27 +151,27 @@ D53~D59를 코드로 옮기며 결정에 적히지 않은 곳을 아래처럼 �
 
 지금 `다시 하기`는 몇 번이든 된다([D57](docs/ARCHITECTURE.md)). 사용자가 나중에 다시 정하기로 했다(2026-12-15).
 
-- **영향**: `game/practice.py`, `game/aipygame/memory_rules.py`, 맵 파일의 `limits`, [게임 설계의 다시 하기](docs/GAME_DESIGN.md#다시-하기).
+- **영향**: `game/stage.py`, `game/aipygame/memory_rules.py`, 맵 파일의 `limits`, [게임 설계의 다시 하기](docs/GAME_DESIGN.md#다시-하기).
 
 ---
 
-## Q45. 선택 화면의 수는 무엇을 세는가
+## Q45. 맵 선택의 수는 무엇을 세는가
 
-선택 화면의 재생 막대는 지금 `단계 1 / 8`처럼 고른 차례와 전체 수를 보인다.
+맵 선택의 재생 막대는 지금 `단계 1 / 8`처럼 고른 차례와 전체 수를 보인다.
 
 - **고를 것**
   - **연 수 / 전체 수**: 얼마나 왔는지 보인다. 고른 것은 커서와 자막이 이미 보인다. 커서를 옮겨도 수가 그대로다.
   - **고른 차례 / 전체 수**: 게임의 `스텝 n / N`과 뜻이 같고 진행 막대와 맞는다. 번호가 00부터라 `00`에서 `1 / 8`이 보여 헷갈린다.
-- **영향**: `web/src/bridge.js`, `tools/check_web.py`.
+- **영향**: `web/src/`, `tools/check_web.py`.
 
 ---
 
 ## Q46. 잠금 없이 추천 순서만 두는가
 
-지금은 단계를 깨야 다음 단계가 열린다([D73](docs/ARCHITECTURE.md)).
+지금은 깬 기록이 없어 풀 수 있는 단계가 모두 열려 있다([D107](docs/ARCHITECTURE.md)). 깬 기록([Q22](#q22-단계-진행을-기억하는가))을 정하면 다시 고른다.
 
 - **고를 것**: 지금처럼 차례로 연다, 모두 열어 두고 추천 순서만 보인다. 필요한 기능이 없는 맵([D80](docs/ARCHITECTURE.md))은 어느 쪽이든 풀 수 없다.
-- **영향**: `game/practice.py`, `web/src/bridge.js`, `tools/check_web.py`, [게임 설계](docs/GAME_DESIGN.md).
+- **영향**: `tools/build_web.py`, `web/src/stages.js`, `tools/check_web.py`, [게임 설계](docs/GAME_DESIGN.md).
 
 ---
 
@@ -179,7 +179,7 @@ D53~D59를 코드로 옮기며 결정에 적히지 않은 곳을 아래처럼 �
 
 서버에는 아무것도 올리지 않는다([D33](docs/ARCHITECTURE.md)). 플레이어가 만든 맵을 다른 사람과 나누게 할지, 한다면 어떤 길로 할지 정하지 않았다.
 
-- **영향**: `game/aipygame/memory_maps.py`, `web/src/bridge.js`, [게임 설계](docs/GAME_DESIGN.md).
+- **영향**: `game/aipygame/memory_maps.py`, `web/src/`, [게임 설계](docs/GAME_DESIGN.md).
 
 ---
 
@@ -193,11 +193,9 @@ AI 연결 설계([D16](docs/ARCHITECTURE.md), [D97~D99](docs/ARCHITECTURE.md))�
 | 2 | `내 컴퓨터`가 되지 않는 브라우저를 어떻게 하는가 | Safari는 HTTPS 페이지에서 `http://localhost`로 가는 요청을 막는 것으로 보이고, Chrome은 142부터 허락을 묻는다. 실제 브라우저로 확인하지 않았다 |
 | 3 | 모델 목록에서 무엇을 먼저 고른 채로 두고, 무엇을 거르는가 | OpenRouter의 목록은 길다. 글을 쓰지 못하는 모델도 섞일 수 있다 |
 | 4 | 로직을 받는 글 형식의 꼴, 형식이 어긋났을 때 다시 묻는 횟수 | 다시 물을 때마다 플레이어의 비용이 든다. 지금 한 차례 상한은 16번이다 |
-| 5 | 주소를 직접 넣는 페이지에서 게임까지 하는가 | 키는 탭의 메모리에 있고(기억한 키는 같은 주소의 페이지만 푼다) CSP는 페이지마다 따로라, 기본 페이지로 옮겨 가면 키와 넓힌 CSP가 함께 사라진다 |
 | 6 | 맨 위 안내([D94](docs/ARCHITECTURE.md))를 AI마다 다르게 적는가 | "워크스페이스"는 Anthropic의 말이다. `내 컴퓨터`에는 키가 없다 |
-| 7 | 화면의 "로그인"이라는 말을 바꾸는가 | 계정이 없는데 키 없이 들어가 입력칸을 누르면 `AI와 대화하려면 로그인이 필요해요.`가 나온다. 예: `AI와 대화하려면 키가 필요해요.` |
 
-- **영향**: `web/template.html`, `web/src/bridge.js`, `web/ai-hosts.json`, `tools/build_web.py`, `tools/check_web.py`, `game/main.py`, `game/aipygame/`, [WEB](docs/WEB.md), [PLAY](docs/PLAY.md).
+- **영향**: `web/template.html`, `web/src/`, `web/ai-hosts.json`, `tools/build_web.py`, `tools/check_web.py`, `game/main.py`, `game/aipygame/`, [WEB](docs/WEB.md), [PLAY](docs/PLAY.md).
 
 ## Q49. 웹 묶음에서 egg-info를 빼는가
 

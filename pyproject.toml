@@ -17,11 +17,11 @@ version = { file = "VERSION" }
 where = ["game"]
 
 [tool.setuptools.package-data]
-aipygame = ["features.json", "maps/*/*.json"]
+aipygame = ["features.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["game"]  # 테스트가 game/practice.py를 import할 수 있게 한다
+pythonpath = ["game"]  # 테스트가 game/stage.py와 game/chat.py를 import할 수 있게 한다
 
 [tool.ruff]
 line-length = 100
@@ -31,7 +31,7 @@ target-version = "py312"
 select = ["E", "F", "W", "I", "B", "UP", "S"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["aipygame", "practice"]
+known-first-party = ["aipygame", "chat", "stage"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]

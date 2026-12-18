@@ -1,0 +1,97 @@
+// 기억한 키의 저장소다. 게임 페이지(키 고르기 창)와 설정 페이지가 함께 쓴다.
+//
+// 브라우저가 만든 AES-GCM 열쇠(밖으로 꺼낼 수 없다)를 IndexedDB에 두고, 그 열쇠로
+// 키를 암호화해 같은 곳에 저장한다. 키는 쓸 때만 풀어서 그 페이지의 메모리에 둔다.
+// 이름표와 제공사는 잠그지 않는다. 화면에는 이름표와 제공사만 보이고, 키는 끝자리도
+// 보이지 않는다.
+
+const KEY_DB = "aipygame-keys";
+export const PROVIDER_NAMES = { anthropic: "Anthropic" };
+
+// IndexedDB 요청 하나가 끝나기를 기다린다.
+function finished(request) {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+// 저장소를 연다. 처음이면 "lock"(열쇠 하나)과 "keys"(잠근 키들) 두 칸을 만든다.
+function openKeyStore() {
+  const request = indexedDB.open(KEY_DB, 1);
+  request.onupgradeneeded = () => {
+    request.result.createObjectStore("lock");
+    request.result.createObjectStore("keys", { keyPath: "id", autoIncrement: true });
+  };
+  return finished(request);
+}
+
+// 저장소의 한 칸에 요청 하나를 보내고 결과를 돌려준다.
+async function inStore(name, mode, use) {
+  const db = await openKeyStore();
+  try {
+    return await finished(use(db.transaction(name, mode).objectStore(name)));
+  } finally {
+    db.close();
+  }
+}
+
+// 잠그는 열쇠. 없으면 새로 만든다. extractable이 false라서 스크립트도 열쇠 값을 꺼내지 못한다.
+async function lockKey() {
+  const saved = await inStore("lock", "readonly", (store) => store.get("main"));
+  if (saved) return saved;
+  const made = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, [
+    "encrypt",
+    "decrypt",
+  ]);
+  await inStore("lock", "readwrite", (store) => store.put(made, "main"));
+  return made;
+}
+
+// 이름표가 비었으면 "Anthropic 키 1"처럼 아직 없는 이름을 붙인다.
+async function nameFor(name, provider) {
+  const wanted = name.trim().slice(0, 40);
+  if (wanted) return wanted;
+  const names = (await savedKeys()).map((saved) => saved.name);
+  let number = 1;
+  while (names.includes(`${PROVIDER_NAMES[provider]} 키 ${number}`)) number += 1;
+  return `${PROVIDER_NAMES[provider]} 키 ${number}`;
+}
+
+// 키를 잠가 저장하고 새 키의 id를 돌려준다.
+export async function saveKey(name, provider, key) {
+  const lock = await lockKey();
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, lock, new TextEncoder().encode(key));
+  const record = { name: await nameFor(name, provider), provider, iv, data };
+  return inStore("keys", "readwrite", (store) => store.add(record));
+}
+
+// 저장한 키의 이름표와 제공사만 돌려준다. 잠근 키는 꺼내지 않는다.
+export async function savedKeys() {
+  // 저장소가 없으면 열지 않는다. 열기만 해도 빈 저장소가 생긴다.
+  const stores = await indexedDB.databases();
+  if (!stores.some((store) => store.name === KEY_DB)) return [];
+  const all = await inStore("keys", "readonly", (store) => store.getAll());
+  return all.map(({ id, name, provider }) => ({ id, name, provider }));
+}
+
+// 저장한 키 하나를 풀어서 돌려준다.
+export async function openKey(id) {
+  const record = await inStore("keys", "readonly", (store) => store.get(id));
+  const lock = await lockKey();
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: record.iv }, lock, record.data);
+  return { key: new TextDecoder().decode(plain), provider: record.provider };
+}
+
+// 키 하나를 지운다. 남은 키가 없으면 열쇠까지 지운다.
+export async function deleteKey(id) {
+  await inStore("keys", "readwrite", (store) => store.delete(id));
+  const left = await inStore("keys", "readonly", (store) => store.count());
+  if (left === 0) await deleteAllKeys();
+}
+
+// 열쇠까지 통째로 지운다.
+export function deleteAllKeys() {
+  return finished(indexedDB.deleteDatabase(KEY_DB));
+}

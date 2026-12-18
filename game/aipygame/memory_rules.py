@@ -15,15 +15,15 @@
 글과 함께 ValueError를 낸다.
 """
 
-from aipygame.memory_maps import FEATURES, MAPS
+from aipygame.memory_maps import FEATURES
 
 # 이 파일이 실행할 줄 아는 기능. features.json에는 이것만 올 수 있다.
 KNOWN_FEATURES = ("커서", "읽기", "이동", "쓰기")
 
 
-def new_play(index: int) -> dict:
+def new_play(the_map: dict) -> dict:
     """새 플레이: 로직 없음, 쓴 메시지 없음."""
-    return {"map": MAPS[index], "logic": [], "used": 0, "replayed": False}
+    return {"map": the_map, "logic": [], "used": 0, "replayed": False}
 
 
 def hex_address(address: int) -> str:

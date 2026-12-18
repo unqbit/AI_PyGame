@@ -3,7 +3,7 @@ import json
 import pytest
 
 from aipygame import memory_rules
-from aipygame.memory_maps import FEATURES, MAPS, map_files, read_map
+from aipygame.memory_maps import FEATURES, load_maps, map_files, read_map
 from aipygame.memory_rules import (
     check_message,
     estimate_tokens,
@@ -15,6 +15,7 @@ from aipygame.memory_rules import (
     run,
 )
 
+MAPS = load_maps()
 COPY = MAPS[0]
 SOLUTION = ["커서 00", "읽기", "이동 01", "쓰기"]
 
@@ -137,7 +138,7 @@ def test_tokens_are_estimated_the_same_way_everywhere():
 
 
 def test_messages_are_limited_by_count_and_tokens():
-    play = new_play(0)
+    play = new_play(MAPS[0])
     assert messages_left(play) == 3
     check_message(play, "커서 00 읽기")
     with pytest.raises(ValueError, match="41토큰이라 .* 40토큰을 넘어요. 1토큰 줄여"):
@@ -148,7 +149,7 @@ def test_messages_are_limited_by_count_and_tokens():
 
 
 def test_a_map_without_limits_takes_any_message():
-    play = new_play(0)
+    play = new_play(MAPS[0])
     play["map"] = {**play["map"], "limits": None}
     play["used"] = 100
     assert messages_left(play) is None

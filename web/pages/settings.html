@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer">
+    <!--CSP-->
+    <title>설정 · Explain It to Me</title>
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <link rel="stylesheet" href="css/base.css">
+    <link rel="stylesheet" href="css/keys.css">
+    <link rel="stylesheet" href="css/pages.css">
+</head>
+<!-- 설정 페이지. 이 기기에 기억한 키를 보고 지운다. 엔진은 없다. -->
+<body data-page="settings">
+    <header id="top">
+        <a id="brand" href="index.html">Explain It to Me</a>
+        <div id="top-buttons">
+            <a class="button plain" href="stages.html">맵 선택</a>
+        </div>
+    </header>
+    <main class="page">
+        <section id="saved" class="card" aria-labelledby="saved-title">
+            <h2 id="saved-title">이 기기에 기억한 키</h2>
+            <p class="note">화면에는 이름표와 제공사만 보여요. 키는 끝자리도 보이지 않아요.</p>
+            <p id="no-saved">기억한 키가 없어요. 게임에 들어갈 때 키 고르기 창의 새 키 추가로 넣을 수 있어요.</p>
+            <ul id="saved-list"></ul>
+            <div class="actions">
+                <button type="button" id="forget-all" class="plain" hidden>기억한 키 전부 지우기</button>
+            </div>
+            <p class="note">키를 모두 지우면 키를 잠그던 열쇠도 함께 지워요. 사파리는 오래 들어오지 않으면 기억한 키를 지울 수 있고, 시크릿 창은 닫으면 사라져요.</p>
+        </section>
+    </main>
+    <script type="module" src="settings.js"></script>
+</body>
+</html>

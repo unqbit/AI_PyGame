@@ -1,0 +1,42 @@
+<!-- 메모리 화면. 맵 선택 페이지와 게임 페이지가 빌드 때 이 자리를 똑같이 받는다. -->
+        <section id="play" class="card" aria-label="메모리">
+            <div id="screen">
+                <div id="topline">
+                    <span id="step" class="pill"></span>
+                    <p id="where"></p>
+                    <p id="verdict" aria-live="polite"></p>
+                    <span id="held" class="pill"></span>
+                </div>
+                <div id="frame">
+                    <div id="view"><svg id="memory" class="board" role="img" aria-label="메모리 판. 휠이나 두 손가락으로 크기를 바꿔요"></svg></div>
+                    <button type="button" id="to-cursor" class="plain" hidden>따라가기</button>
+                </div>
+                <div id="screen-handle" aria-hidden="true"></div>
+                <p id="caption"><b id="caption-line"></b></p>
+                <div id="full-bar">
+                    <input type="range" id="full-seek" min="0" max="0" value="0" aria-label="진행바">
+                    <div class="row">
+                        <button type="button" id="full-back" aria-label="한 스텝 뒤로"><svg viewBox="0 0 24 24"><path d="M17 5v14L6 12z"/></svg></button>
+                        <button type="button" id="full-run" aria-label="실행"><svg class="play" viewBox="0 0 24 24"><path d="M7 5v14l12-7z"/></svg><svg class="pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button>
+                        <button type="button" id="full-forward" aria-label="한 스텝 앞으로"><svg viewBox="0 0 24 24"><path d="M7 5v14l11-7z"/></svg></button>
+                        <span id="full-step"></span>
+                        <button type="button" id="exit" aria-label="전체 화면 나가기"><svg viewBox="0 0 24 24"><path d="M10 4v6H4V8h4V4zM14 4h2v4h4v2h-6zM4 14h6v6H8v-4H4zM14 14h6v2h-4v4h-2z"/></svg></button>
+                    </div>
+                </div>
+            </div>
+            <div id="player">
+                <p id="phone-verdict" aria-live="polite"></p>
+                <input type="range" id="seek" min="0" max="0" value="0" aria-label="진행바">
+                <div id="controls">
+                    <button type="button" id="first" class="icon" aria-label="처음"><svg viewBox="0 0 24 24"><path d="M5 5h2v14H5zM19 5v14L8 12z"/></svg></button>
+                    <button type="button" id="back" class="icon" aria-label="한 스텝 뒤로"><svg viewBox="0 0 24 24"><path d="M17 5v14L6 12z"/></svg></button>
+                    <button type="button" id="run" disabled aria-label="실행"><svg viewBox="0 0 24 24"><path d="M7 5v14l12-7z"/></svg></button>
+                    <button type="button" id="stop" hidden aria-label="중지"><svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button>
+                    <button type="button" id="forward" class="icon" aria-label="한 스텝 앞으로"><svg viewBox="0 0 24 24"><path d="M7 5v14l11-7z"/></svg></button>
+                    <button type="button" id="last" class="icon" aria-label="끝"><svg viewBox="0 0 24 24"><path d="M5 5v14l11-7zM17 5h2v14h-2z"/></svg></button>
+                    <span id="count"></span>
+                    <button type="button" id="speed" class="plain" aria-label="속도">1×</button>
+                    <button type="button" id="full" class="icon" aria-label="전체 화면"><svg viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4zM14 4h6v6h-2V6h-4zM4 14h2v4h4v2H4zM18 14h2v6h-6v-2h4z"/></svg></button>
+                </div>
+            </div>
+        </section>

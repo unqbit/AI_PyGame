@@ -1,10 +1,14 @@
-"""맵과 기능 목록을 이 파일 옆의 JSON 파일에서 읽는다.
+"""맵과 기능 목록을 JSON 파일에서 읽는다.
 
-    maps/01-copy/01-one-cell.json   파일 하나가 맵(단계) 하나, 폴더 하나가 주제 하나
-    features.json                   로직 줄에 쓸 수 있는 모든 기능
+    maps/01-copy/01-one-cell.json   저장소 맨 위의 maps/. 파일 하나가 맵(단계) 하나,
+                                    폴더 하나가 주제 하나
+    features.json                   이 파일 옆. 로직 줄에 쓸 수 있는 모든 기능
 
 폴더와 파일 이름 앞의 숫자가 학습 순서다. 맵 목록은 다른 곳에 없다.
 첫 맵이 단계 0, 다음 맵이 단계 1이다.
+
+게임 꾸러미에는 maps/가 들어가지 않는다. 빌드가 맵마다 페이지용 파일(page_maps)을
+따로 만들고, 게임 페이지는 고른 맵 하나만 받아 map_from_page로 읽는다.
 
 맵 파일의 열쇠:
 
@@ -29,6 +33,7 @@ import json
 from pathlib import Path
 
 HERE = Path(__file__).parent  # 이 파일이 있는 폴더
+MAPS_DIR = HERE.parent.parent / "maps"  # 저장소의 maps/. 검사와 빌드만 읽는다
 BIGGEST_VALUE = 255  # 한 칸에 들어가는 가장 큰 값
 
 
@@ -57,19 +62,23 @@ def cells_in(values: dict, size: int, where: str) -> dict:
 
 def read_map(path: Path) -> dict:
     """맵 파일 하나를 읽는다. 메모(설명)와 답(solution)은 남겨 두어 AI가 보지 못하게 한다."""
-    raw = read_json(path)
+    return map_from_raw(read_json(path), path.name)
+
+
+def map_from_raw(raw: dict, where: str) -> dict:
+    """맵 파일의 내용을 게임이 쓰는 모양으로 바꾼다. 틀린 값은 거절한다."""
     size = raw["size"]
     tests = []
     for test in raw["tests"]:
         tests.append(
             {
-                "start": cells_in(test["start"], size, path.name),
-                "answer": cells_in(test["answer"], size, path.name),
+                "start": cells_in(test["start"], size, where),
+                "answer": cells_in(test["answer"], size, where),
             }
         )
     readonly = []
     for text in raw["readonly"]:
-        readonly.append(address_in(text, size, path.name))
+        readonly.append(address_in(text, size, where))
     return {
         "title": raw["title"],
         "text": raw["text"],
@@ -84,7 +93,7 @@ def read_map(path: Path) -> dict:
 
 def map_files() -> list[Path]:
     """모든 맵 파일을 학습 순서로: 폴더 이름, 그다음 파일 이름 순."""
-    return sorted((HERE / "maps").glob("*/*.json"))
+    return sorted(MAPS_DIR.glob("*/*.json"))
 
 
 def load_maps() -> list[dict]:
@@ -100,5 +109,29 @@ def load_maps() -> list[dict]:
     return maps
 
 
+def page_maps() -> list[dict]:
+    """페이지가 받을 맵 파일들. 메모와 답은 빼고, 단계 번호와 그때까지 나온 기능을 더한다."""
+    pages = []
+    for the_map, path in zip(load_maps(), map_files(), strict=True):
+        raw = read_json(path)
+        raw.pop("설명", None)
+        raw.pop("solution", None)
+        raw["stage"] = the_map["stage"]
+        raw["features"] = the_map["features"]
+        pages.append(raw)
+    return pages
+
+
+def map_from_page(raw: dict) -> dict:
+    """페이지가 보낸 맵 하나(page_maps의 한 항목)를 읽는다."""
+    stage = raw["stage"]
+    features = raw["features"]
+    if not isinstance(stage, int) or not all(isinstance(name, str) for name in features):
+        raise ValueError("map file: stage or features are wrong")
+    the_map = map_from_raw(raw, f"stage {stage}")
+    the_map["stage"] = stage
+    the_map["features"] = features
+    return the_map
+
+
 FEATURES = read_json(HERE / "features.json")
-MAPS = load_maps()
