@@ -1,8 +1,9 @@
 // 메모리 화면이다. 보드 페이지와 메모리 페이지가 같은 코드로 그린다.
 //
-// 그리는 것: SVG 메모리, 커서, 판정한 칸의 기대값, 칸 아래 레지스터와 스텝 글,
-// 목록, 명령마다 나뉜 재생 막대, 전체 화면과 그 아래 세 줄 로직. 다루는 것: 휠과 두 손가락으로
+// 그리는 것: SVG 메모리, 커서, 판정한 칸의 기대값, 칸 아래 한 줄 상태, 목록, 두 줄 재생 막대
+// (챕터 바, 버튼과 스텝 글), 전체 화면과 그 아래 세 줄 로직. 다루는 것: 휠과 두 손가락으로
 // 크기 바꾸기, 마우스와 한 손가락으로 메모리 옮기기, 커서 따라가기, 휴대폰의 메모리 높이 손잡이.
+// 전체 화면도 같은 재생 막대를 쓴다.
 //
 // 페이지는 setupScreen으로 버튼이 할 일을 한 번 주고, 그릴 것이 바뀔 때마다
 // drawScreen에 화면 상태를 넘긴다. 이 파일은 그 상태만 보고 그린다.
@@ -145,7 +146,9 @@ function drawLine(line, index, state) {
     range.prepend(drawLock());
   }
   button.onclick = () => actions.line(index);
+  // 지금 줄은 바탕과 ▶로, 다 지나간 줄은 흐리게 보인다.
   if (index === state.line) item.classList.add(state.error ? "stopped" : "current");
+  else if (line.to !== undefined && line.to !== null && line.to < state.position) item.classList.add("done");
   item.append(button);
   return item;
 }
@@ -229,7 +232,7 @@ const MIN_LIST = 140; // 휴대폰에서 메모리 아래 목록(로직, 대화)
 
 // 휴대폰에서 메모리 말고 늘 보이는 것들의 높이. 아래 목록은 넣지 않는다.
 function besideMemory() {
-  let total = $("screen").offsetHeight - $("view").offsetHeight + $("player").offsetHeight;
+  let total = $("screen").offsetHeight - $("view").offsetHeight;
   for (const id of ["top", "tabs", "hint"]) total += $(id)?.offsetHeight ?? 0;
   return total;
 }
@@ -387,7 +390,8 @@ function onPointerDown(event) {
   touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
   startPress(event.clientX, event.clientY, false);
   // 보드 페이지에서는 칸이 따로 버튼 노릇을 한다.
-  press.onCell = actions.cell !== undefined && event.target.closest("g[data-address]") !== null;
+  // 전체 화면은 재생만 보는 화면이라 칸도 빈 곳과 같다.
+  press.onCell = actions.cell !== undefined && !inFull() && event.target.closest("g[data-address]") !== null;
   if (touches.size === 2) {
     pinch = { ...twoFingers(), zoom: currentZoom() };
     press = null;
@@ -437,6 +441,14 @@ function onPointerUp(event) {
 }
 
 $("view").addEventListener("pointerdown", onPointerDown);
+// 전체 화면에서는 칸을 눌러도 아무것도 열지 않는다. 끌어서 옮기기는 그대로다.
+$("view").addEventListener(
+  "click",
+  (event) => {
+    if (inFull()) event.stopPropagation();
+  },
+  true,
+);
 $("view").addEventListener("pointermove", onPointerMove);
 // 페이지 전체에 단다. 손가락이 아직 닿아 있는 동안 메모리가 다시 그려질 수 있기 때문이다.
 document.addEventListener("pointerup", onPointerUp);
@@ -458,6 +470,7 @@ let swipe = null;
 
 function enterFull() {
   $("screen").classList.add("full", "show-bar");
+  $("full").setAttribute("aria-label", "전체 화면 나가기");
   document.body.classList.add("in-full");
   const screen = $("screen");
   if (document.fullscreenEnabled && screen.requestFullscreen) screen.requestFullscreen().catch(() => {});
@@ -469,6 +482,7 @@ function enterFull() {
 export function leaveFull() {
   if (!inFull()) return;
   $("screen").classList.remove("full", "show-bar", "hide-pointer");
+  $("full").setAttribute("aria-label", "전체 화면");
   document.body.classList.remove("in-full");
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   resetView();
@@ -493,7 +507,7 @@ function hideBarSoon() {
   barTimer = setTimeout(() => {
     if (!inFull()) return;
     // 탭한 버튼은 손가락을 뗀 뒤에도 :hover가 남아서, 마우스일 때만 :hover를 본다.
-    if (mouseInFull ? $("full-bar").matches(":hover") : !board.playing) return;
+    if (mouseInFull ? $("player").matches(":hover") : !board.playing) return;
     $("screen").classList.remove("show-bar");
     $("screen").classList.toggle("hide-pointer", mouseInFull);
   }, 2500);
@@ -509,16 +523,9 @@ $("screen").addEventListener("pointermove", (event) => {
   showBar();
 });
 
-function drawFullBar(state) {
-  $("full-seek").max = state.total;
-  $("full-seek").value = state.position;
-  drawChapters("full-seek-box", state);
-  $("full-step").textContent = state.count;
-  $("full-run").classList.toggle("playing", state.playing);
-  $("full-run").setAttribute("aria-label", state.playing ? "일시정지" : actions.runLabel);
-}
-
-$("full-bar").addEventListener("pointerdown", hideBarSoon);
+$("player").addEventListener("pointerdown", () => {
+  if (inFull()) hideBarSoon();
+});
 document.addEventListener("fullscreenchange", () => {
   if (!document.fullscreenElement) leaveFull();
 });
@@ -539,78 +546,115 @@ $("screen").addEventListener("touchend", (event) => {
   swipe = null;
 });
 
-// ---- 명령마다 나뉜 진행바 ----
-// 진행바를 명령 한 줄마다 한 구간으로 나눈다. 구간의 너비는 그 줄이 쓴 스텝 수에 비례하고,
-// 구간 사이에 작은 틈이 있다. 지나간 만큼 초록으로 찬다. 구간에 마우스를 올리거나 누르면
-// 그 명령이 진행바 위에 보인다. 실행되지 않은 줄(건너뛴 줄)은 구간이 없다.
-// 보드 페이지의 목록에는 스텝이 없으므로 보통 진행바로 남는다.
+// ---- 챕터 바 ----
+// 재생 막대의 윗줄. 화면 폭을 다 쓰는 얇은 바를 구간으로 나눈다. 메모리 페이지는 로직 한 줄이,
+// 보드는 메모리 하나가 한 구간이다. 구간의 너비는 그 구간의 스텝 수에 비례하고, 구간 사이에
+// 작은 틈이 있으며, 지나간 만큼 초록으로 찬다. 지금 위치에 작은 점이 있다. 누르거나 끌면 그 자리로
+// 가고(맨 앞은 처음, 맨 끝은 끝), 마우스를 올리거나 누르면 그 구간의 이름이 바 위에 뜬다.
+// 실행되지 않은 줄(건너뛴 줄)은 구간이 없다.
 
-const THUMB = 7; // 진행바 손잡이의 반지름. 구간은 손잡이가 닿는 범위 안에 그린다
+const EDGE = 6; // 바 맨 앞에서 이만큼 안을 누르면 처음(스텝 0)으로 간다
 
-// 스텝이 있는 줄만 실행 순서대로.
+// 구간 목록 [{name, from, to}]. 페이지가 주지 않으면 스텝이 있는 로직 줄로 만든다.
 function chapters(state) {
-  return state.logic.map((line, index) => ({ ...line, index })).filter((line) => line.from !== null && line.from !== undefined);
+  if (state.chapters) return state.chapters;
+  return state.logic
+    .map((line, index) => ({ name: lineName(state, index), from: line.from, to: line.to }))
+    .filter((line) => line.from !== null && line.from !== undefined);
 }
 
-function drawChapters(id, state) {
-  const box = $(id);
-  const lines = chapters(state);
-  box.classList.toggle("chaptered", lines.length > 0 && state.total > 0);
-  const parts = lines.map((line) => {
-    const steps = line.to - line.from + 1;
+function drawSeek(state) {
+  const seek = $("seek");
+  const parts = chapters(state).map((chapter) => {
+    const steps = chapter.to - chapter.from + 1;
     const part = document.createElement("span");
     part.style.flexGrow = String(steps);
     const fill = document.createElement("i");
-    fill.style.width = `${clamp((state.position - line.from + 1) / steps, 0, 1) * 100}%`;
+    fill.style.width = `${clamp((state.position - chapter.from + 1) / steps, 0, 1) * 100}%`;
     part.append(fill);
     return part;
   });
-  box.querySelector(".chapters").replaceChildren(...parts);
+  // 구간이 없으면(빈 로직) 빈 바 하나를 그린다.
+  if (parts.length === 0) {
+    const empty = document.createElement("span");
+    empty.style.flexGrow = "1";
+    parts.push(empty);
+  }
+  seek.querySelector(".chapters").replaceChildren(...parts);
+  const at = state.total > 0 ? state.position / state.total : 0;
+  seek.style.setProperty("--at", `${at * 100}%`);
+  seek.setAttribute("aria-valuemax", String(state.total));
+  seek.setAttribute("aria-valuenow", String(state.position));
+  seek.setAttribute("aria-valuetext", state.count);
 }
 
-// 진행바 위의 x 자리가 가리키는 스텝.
-function stepAt(box, x) {
-  const rect = box.getBoundingClientRect();
-  const ratio = clamp((x - rect.left - THUMB) / (rect.width - 2 * THUMB), 0, 1);
-  return Math.round(ratio * board.total);
+// 바 위의 x 자리가 가리키는 스텝. 구간 안 어디를 눌러도 그 구간의 스텝으로 간다.
+function stepAt(x) {
+  const rect = $("seek").getBoundingClientRect();
+  if (!board || x - rect.left <= EDGE) return 0;
+  const ratio = clamp((x - rect.left) / rect.width, 0, 1);
+  return Math.ceil(ratio * board.total - 1e-9);
 }
 
-// x 자리의 명령을 진행바 위에 보인다. 명령이 없는 자리(시작 전)면 숨긴다.
-function showChapter(box, x) {
-  const tip = box.querySelector(".chapter-tip");
-  const step = stepAt(box, x);
-  const line = board ? chapters(board).find((line) => line.from <= step && step <= line.to) : undefined;
-  if (!box.classList.contains("chaptered") || line === undefined) {
+// x 자리의 구간 이름을 바 위에 보인다. 구간이 없으면 숨긴다.
+function showChapter(x) {
+  const tip = $("seek").querySelector(".chapter-tip");
+  const step = Math.max(1, stepAt(x));
+  const chapter = board ? chapters(board).find((one) => one.from <= step && step <= one.to) : undefined;
+  if (chapter === undefined) {
     tip.hidden = true;
     return;
   }
-  tip.textContent = lineName(board, line.index);
+  tip.textContent = chapter.name;
   tip.hidden = false;
-  const rect = box.getBoundingClientRect();
+  const rect = $("seek").getBoundingClientRect();
   const half = tip.offsetWidth / 2;
   tip.style.left = `${clamp(x - rect.left, half, rect.width - half)}px`;
 }
 
-function setupChapters(id) {
-  const box = $(id);
-  const tip = box.querySelector(".chapter-tip");
+function seekTo(step) {
+  if (board && step !== board.position) actions.seek(clamp(step, 0, board.total));
+}
+
+function setupSeek() {
+  const seek = $("seek");
+  const tip = seek.querySelector(".chapter-tip");
   let hideTimer = null;
-  box.addEventListener("pointermove", (event) => {
-    // 손가락은 누르고 끄는 동안만 보인다.
-    if (event.pointerType === "mouse" || event.buttons) showChapter(box, event.clientX);
-  });
-  box.addEventListener("pointerdown", (event) => {
+  seek.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
     clearTimeout(hideTimer);
-    showChapter(box, event.clientX);
+    seek.setPointerCapture(event.pointerId);
+    seek.classList.add("held");
+    showChapter(event.clientX);
+    seekTo(stepAt(event.clientX));
   });
-  box.addEventListener("pointerleave", (event) => {
-    if (event.pointerType === "mouse") tip.hidden = true;
+  seek.addEventListener("pointermove", (event) => {
+    const held = seek.classList.contains("held");
+    // 손가락은 누르고 끄는 동안만 이름이 보인다.
+    if (held || event.pointerType === "mouse") showChapter(event.clientX);
+    if (held) seekTo(stepAt(event.clientX));
   });
-  // 손가락을 떼면 잠깐 보이다가 사라진다.
-  box.addEventListener("pointerup", (event) => {
+  const release = (event) => {
+    seek.classList.remove("held");
     if (event.pointerType === "mouse") return;
+    // 손가락을 떼면 이름이 잠깐 보이다가 사라진다.
     clearTimeout(hideTimer);
     hideTimer = setTimeout(() => (tip.hidden = true), 1500);
+  };
+  seek.addEventListener("pointerup", release);
+  seek.addEventListener("pointercancel", release);
+  seek.addEventListener("pointerleave", (event) => {
+    if (event.pointerType === "mouse" && !seek.classList.contains("held")) tip.hidden = true;
+  });
+  // 키보드: 화살표는 한 스텝씩, Home과 End는 처음과 끝으로.
+  seek.addEventListener("keydown", (event) => {
+    if (!board) return;
+    const moves = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 };
+    if (event.key in moves) seekTo(board.position + moves[event.key]);
+    else if (event.key === "Home") seekTo(0);
+    else if (event.key === "End") seekTo(board.total);
+    else return;
+    event.preventDefault();
   });
 }
 
@@ -685,53 +729,40 @@ new ResizeObserver(() => {
 export function setupScreen(given) {
   actions = given;
   $("run").setAttribute("aria-label", actions.runLabel);
-  $("run").onclick = actions.run;
-  $("stop").onclick = actions.stop;
-  $("first").onclick = () => actions.seek(0);
-  $("back").onclick = () => actions.seek((board?.position ?? 0) - 1);
-  $("forward").onclick = () => actions.seek((board?.position ?? 0) + 1);
-  $("last").onclick = () => actions.seek(board?.total ?? 0);
-  $("seek").oninput = () => actions.seek(Number($("seek").value));
-  $("full-run").onclick = () => (board && board.playing ? actions.stop() : actions.run());
-  $("full-back").onclick = () => actions.seek((board?.position ?? 0) - 1);
-  $("full-forward").onclick = () => actions.seek((board?.position ?? 0) + 1);
-  $("full-seek").oninput = () => actions.seek(Number($("full-seek").value));
+  $("run").onclick = () => (board && board.playing ? actions.stop() : actions.run());
+  $("back").onclick = () => seekTo((board?.position ?? 0) - 1);
+  $("forward").onclick = () => seekTo((board?.position ?? 0) + 1);
   $("speed").onclick = () => actions.speed();
-  $("full").onclick = enterFull;
-  $("exit").onclick = leaveFull;
+  $("full").onclick = () => (inFull() ? leaveFull() : enterFull());
   $("to-cursor").onclick = followAgain;
-  setupChapters("seek-box");
-  setupChapters("full-seek-box");
+  setupSeek();
 }
 
 // 화면 상태 하나를 그린다. 상태에 있는 것:
 //   cells, readonly, expected_addresses, expected, cursor, register, carry, logic, line, position, total,
 //   stop, error, playing, verdict, notice  — 메모리와 목록과 재생
-//   count  — 칸 아래와 전체 화면 막대에 보일 진행 글("스텝 1 / 8", "메모리 1 / 8")
+//   count  — 재생 막대에 보일 진행 글("스텝 1 / 8", "1 / 8")
+//   status  — 칸 아래 한 줄 상태에 레지스터 대신 보일 글(보드의 고른 메모리). 없으면 레지스터
+//   chapters  — 챕터 바의 구간 [{name, from, to}]. 없으면 로직 줄로 만든다
 //   speed  — 재생 속도. 없으면 속도 버튼을 숨긴다
 //   canRun  — 재생(보드에서는 들어가기) 버튼을 누를 수 있는가
 export function drawScreen(state) {
   board = state;
   drawMemory(state);
   $("logic").replaceChildren(...state.logic.map((line, index) => drawLine(line, index, state)));
-  $("no-logic").hidden = state.logic.length > 0;
-  $("seek").max = state.total;
-  $("seek").value = state.position;
-  drawChapters("seek-box", state);
+  drawSeek(state);
   $("count").textContent = state.count;
-  // 보드 페이지에는 레지스터가 없다. 더하기가 255를 넘으면 레지스터 옆에 올림이 붙는다.
-  $("register").hidden = state.register === undefined;
-  $("register").textContent = `레지스터 ${state.register ?? "없음"}${state.carry ? " · 올림" : ""}`;
+  // 더하기가 255를 넘으면 레지스터 옆에 올림이 붙는다.
+  $("register").textContent =
+    state.status ?? `레지스터 ${state.register ?? "없음"}${state.carry ? " · 올림" : ""}`;
   $("speed").hidden = state.speed === undefined;
   $("speed").textContent = `${state.speed}×`;
   $("notice").textContent = state.notice;
-  $("run").hidden = state.playing;
-  $("stop").hidden = !state.playing;
+  $("run").classList.toggle("playing", state.playing);
+  $("run").setAttribute("aria-label", state.playing ? "일시정지" : actions.runLabel);
   $("run").disabled = !state.canRun;
-  $("full-run").disabled = !state.canRun;
   markVerdict(state);
   drawLyrics(state);
-  drawFullBar(state);
   followCursor(state.playing);
   showCurrentLine();
 }

@@ -17,6 +17,8 @@ import { $ } from "./util.js";
 
 const asked = new URLSearchParams(location.search).get("memory") ?? "";
 const memoryNumber = /^[0-9A-F]{2}$/.test(asked) ? asked : null;
+// 맨 윗줄에는 게임 이름과 메모리 번호만 적는다. 요구사항은 AI에게만 가는 글이라 화면에 없다.
+if (memoryNumber !== null) $("memory-name").textContent = `Explain It to Me · ${memoryNumber}`;
 
 let picked = null; // 고른 키, 제공사, 모델, 이름표, (내 컴퓨터면) 포트. 고르기 전에는 null
 let nextPicked = null; // AI 바꾸기로 고른 것. Python이 메모리를 처음부터 할 때 picked가 된다
@@ -47,9 +49,6 @@ async function fetchMemory() {
     const answer = await fetch(`memories/${memoryNumber}.json`);
     if (!answer.ok) throw new Error(String(answer.status));
     const memory = await answer.json();
-    // 엔진을 싣는 동안에도 어느 메모리인지 보이게 이름부터 적는다.
-    // 요구사항은 AI에게만 가는 글이라 화면에 적지 않는다.
-    if (!latest) $("memory-name").textContent = `${memoryNumber} ${memory.title}`;
     memoryForPython = toPython({ ok: true, memory });
   } catch (err) {
     console.warn("loading the memory failed:", err?.message ?? "");
@@ -133,7 +132,7 @@ function showTab(name) {
   $("tab-chat").setAttribute("aria-selected", String(!logic));
 }
 
-// 판정 한 줄. 재생이 마지막 스텝에 닿으면 레지스터와 스텝 아래에 생긴다.
+// 판정. 재생이 마지막 스텝에 닿으면 칸 아래 한 줄 상태에서 레지스터 옆에 생긴다.
 function drawVerdict(state) {
   const verdict = $("verdict");
   verdict.className = state.verdict ?? "";
@@ -152,7 +151,6 @@ function drawVerdict(state) {
 function drawMemory(state) {
   const before = latest;
   latest = state;
-  $("memory-name").textContent = state.title;
   $("limits").textContent = state.limits
     ? `남은 메시지 ${state.left} / ${state.limits.messages} · 메시지당 ${state.limits.tokens}토큰`
     : "제한 없음";

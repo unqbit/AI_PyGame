@@ -16,7 +16,7 @@
 | `game/debugger.py` | 메모리 하나. 페이지의 동작을 그 메모리에 적용하고, 실행을 한 스텝씩 재생한다(`Debugger`) |
 | `game/chat.py` | 메모리 하나의 AI 대화(`Chat`). 설명서, `/help`, 메시지 제한, 결과 알림, AI 바꾸기, 실패한 요청 다시 보내기를 대화창과 AI 사이에서 다룬다 |
 | `game/main.py` | 화면(불러오기, 플레이, 끝)을 돌리고, 나가기 동작에 `Debugger`와 `Chat`을 멈춘다 |
-| `web/src/screen.js`, `web/src/memory.js` | `Debugger.show`가 보낸 값을 SVG 메모리, 레지스터와 스텝 글, 판정 줄, 로직 목록과 탭, 명령마다 나뉜 재생 막대, 전체 화면의 로직 세 줄로 그린다 |
+| `web/src/screen.js`, `web/src/memory.js` | `Debugger.show`가 보낸 값을 SVG 메모리, 한 줄 상태(레지스터와 판정), 로직 목록과 탭, 두 줄 재생 막대(챕터 바, 스텝 글), 전체 화면의 로직 세 줄로 그린다 |
 
 `aipygame/` 안의 것은 pygame을 모른다. 테스트는 `tests/test_memories.py`(메모리 파일), `tests/test_cpu.py`, `tests/test_ai_prompt.py`, `tests/test_debugger.py`, `tests/test_chat.py`, `tests/test_openai_chat.py`이고, 화면은 `tools/check_web.py`가 확인한다.
 
@@ -83,7 +83,7 @@
 | :--- | :--- |
 | `run` | 지금 스텝부터 재생한다. 끝에 있으면 처음부터. 로직이 비어 있으면 0스텝을 재생하고 판정하지 않는다 |
 | `stop` | 그 스텝에서 일시정지한다 |
-| `seek` | 그 스텝으로 간다(처음, ◀, ▶, 끝, 진행바가 모두 이것이다) |
+| `seek` | 그 스텝으로 간다(◀, ▶, 챕터 바와 그 맨 앞·끝, 키보드가 모두 이것이다) |
 | `line` | 그 줄이 시작하기 바로 전으로 간다. 실행되지 않은 줄이면 `이 명령은 실행되지 않았어요.`를 `notice`로 보인다 |
 | `speed` | 속도 배율(0.5, 1, 2, 4) |
 | `retry` | 같은 메모리를 처음부터 다시 한다(새 `state`) |
@@ -103,7 +103,7 @@ AI에게 닿지 못하면 `Chat.failed`가 그 차례를 멈춘다. 페이지가
 
 `judge(메모리, 로직, 테스트)`가 테스트 하나를 돌려 `{matched, mismatched, frames}`를 만든다. `mismatched`는 마지막 프레임의 결과값이 기대값과 다른 `expected` 주소다. 실행이 중단되면 일치하지 않는다. `judge_all`은 메모리의 모든 테스트에 `judge`를 돌린다.
 
-화면은 판정을 레지스터와 스텝 아래 한 줄과 기대값 칸으로 보인다([D55](ARCHITECTURE.md#결정-기록), [D114](ARCHITECTURE.md#결정-기록)). `Debugger.show`가 기대값 칸의 주소(`expected_addresses`)와 값(`expected`)을 보낸다. 재생이 마지막 스텝에 닿으면 `verdict`가 `match`나 `mismatch`가 되어 판정 줄이 생기고, 기대값 칸이 기대값과 같으면 초록, 다르면 빨간 테두리가 되며 판정한 칸마다 `기대 N`이 붙는다. 틀렸으면 `Chat`이 `result_notice`로 틀린 칸을 적어 AI에게 보내고, AI가 까닭을 답한다. 이 알림은 플레이어 메시지로 세지 않는다.
+화면은 판정을 칸 아래 한 줄 상태(레지스터 옆)와 기대값 칸으로 보인다([D55](ARCHITECTURE.md#결정-기록), [D114](ARCHITECTURE.md#결정-기록)). `Debugger.show`가 기대값 칸의 주소(`expected_addresses`)와 값(`expected`)을 보낸다. 재생이 마지막 스텝에 닿으면 `verdict`가 `match`나 `mismatch`가 되어 판정 줄이 생기고, 기대값 칸이 기대값과 같으면 초록, 다르면 빨간 테두리가 되며 판정한 칸마다 `기대 N`이 붙는다. 틀렸으면 `Chat`이 `result_notice`로 틀린 칸을 적어 AI에게 보내고, AI가 까닭을 답한다. 이 알림은 플레이어 메시지로 세지 않는다.
 
 ## 제한
 

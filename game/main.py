@@ -158,9 +158,8 @@ class Game:
             elif do == "resend":
                 self.chat.resend()
             elif do == "without_key":
-                # 예시 로직이 있으면 넣어 두고, 대화창에 할 수 있는 것을 알린다.
+                # 키 없이 보면 메모리의 예시 로직이 있을 때 넣어 둔다.
                 self.debugger.handle({"do": "example"})
-                self.chat.without_key(bool(self.debugger.state["logic"]))
             else:
                 self.debugger.handle(action)
             action = self.page.take_action()

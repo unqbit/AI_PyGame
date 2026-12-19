@@ -1,26 +1,6 @@
-/* 메모리 페이지의 배치. 위에서부터 메모리, 레지스터와 스텝, 판정, 재생 막대, 그 아래 로직과
-   AI 대화 탭이 화면 폭을 다 쓴다. 탭은 하나만 보인다. */
-#app {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(0, 1fr);
-    grid-template-areas: "play" "tabs" "panel";
-}
-
-/* 탭. 고른 탭 아래에 초록 선이 있다. */
-#tabs { grid-area: tabs; display: flex; border-bottom: 1px solid var(--line); }
-#tabs button {
-    flex: 1; background: transparent; color: var(--muted); font-weight: 600; border-radius: 0;
-    padding: 10px 12px; border-bottom: 2px solid transparent; margin-bottom: -1px;
-}
-#tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
-#logic-card, #chat { grid-area: panel; }
-#logic-card[hidden] { display: none; }
-#logic-note { padding: 0 4px; }
+/* 메모리 페이지에만 있는 것. 탭 내용 가운데 대화창의 자리다. 틀은 보드와 같다(screen.css). */
+#chat { grid-area: panel; }
 
 @media (max-width: 900px) {
-    #tabs button { min-height: 44px; padding: 0 12px; }
-    #logic-card, #chat { flex: 1 1 0; min-height: 0; }
-    #logic-note { display: none; }
-    /* 입력 중. 키보드가 아래를 차지하므로 재생 막대와 손잡이를 숨긴다. */
-    #app.typing #screen-handle, #app.typing #player { display: none; }
+    #chat { flex: 1 1 0; min-height: 0; }
 }

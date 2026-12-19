@@ -41,7 +41,9 @@ input, select, button, textarea {
 }
 button { background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; border: 0; }
 button:disabled { opacity: 0.45; cursor: default; }
-button.plain { background: var(--panel); color: var(--text); border: 1px solid var(--line); font-weight: 500; }
+/* 글자 버튼. 테두리와 바탕 없이 글자만 있다. 맨 윗줄, 재생 막대, 창의 덜 중요한 버튼이 쓴다. */
+button.plain { background: transparent; color: var(--text); border: 0; font-weight: 500; padding: 6px 8px; }
+button.plain:not(:disabled):hover, a.button.plain:hover { background: var(--bg); }
 button.icon { background: transparent; border: 0; width: 40px; height: 40px; padding: 0; display: grid; place-items: center; }
 button.icon svg { width: 18px; height: 18px; fill: var(--text); }
 h2 { font-size: 14px; font-weight: 700; margin: 0; }
@@ -53,19 +55,10 @@ h2 { font-size: 14px; font-weight: 700; margin: 0; }
 /* 위쪽 막대. 왼쪽에 이름 하나, 오른쪽 끝에 버튼이나 링크가 온다. */
 #top { display: flex; align-items: center; gap: 14px; padding: 10px 24px; min-height: 61px; background: var(--panel); border-bottom: 1px solid var(--line); }
 #brand, #memory-name { font-size: 17px; }
-#top-buttons > * { flex: none; padding: 6px 12px; }
-#top-buttons { margin-left: auto; flex: none; display: flex; gap: 8px; }
+#top-buttons > * { flex: none; }
+#top-buttons { margin-left: auto; flex: none; display: flex; gap: 4px; }
 #memory-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* 넓은 화면. 메모리는 왼쪽, 목록은 오른쪽에 두고 얇은 선으로 나눈다. */
-#app {
-    flex: 1; min-height: 0; background: var(--panel);
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 340px;
-    grid-template-rows: minmax(0, 1fr);
-    grid-template-areas: "play logic";
-}
-#logic-card { border-left: 1px solid var(--line); }
 
 /* 메모리에서 나가거나 AI를 바꾸기 전에 묻는 창. */
 #leave, #change-ask { width: min(320px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 12px; padding: 20px; color: var(--text); }
@@ -79,7 +72,7 @@ label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 
 /* 다른 페이지로 가는 링크. 버튼과 같은 모양이다. */
 a.button { display: inline-block; text-decoration: none; border-radius: 8px; padding: 8px 14px; font-weight: 600; background: var(--accent); color: #fff; }
-a.button.plain { background: var(--panel); color: var(--text); border: 1px solid var(--line); font-weight: 500; }
+a.button.plain { background: transparent; color: var(--text); border: 0; font-weight: 500; padding: 6px 8px; }
 #brand { color: var(--text); text-decoration: none; font-weight: 700; }
 
 @media (max-width: 900px) {
@@ -89,12 +82,7 @@ a.button.plain { background: var(--panel); color: var(--text); border: 1px solid
     input { touch-action: pan-x; }
     body { position: fixed; left: 0; right: 0; top: var(--view-top, 0px); height: var(--view-height, 100dvh); overflow: hidden; }
     #top { padding: 2px 4px 2px 12px; gap: 6px; min-height: 48px; border: 0; }
-    /* 얇은 테두리 버튼. 보이는 높이는 36px이고, 누를 수 있는 곳은 위아래로 늘려 44px이다. */
-    #top-buttons > * { position: relative; min-height: 36px; padding: 0 12px; display: grid; place-items: center; font-size: 14px; }
-    #top-buttons > *::after { content: ""; position: absolute; inset: -4px 0; }
-    #top-buttons { gap: 6px; padding-right: 6px; }
-    /* 메모리와 목록을 위아래로 쌓아서 서로 가리지 않게 한다. 목록이 남은 높이를 차지한다.
-       아주 짧은 화면(가로로 든 휴대폰)은 마지막 수단으로 스크롤된다. */
-    #app { display: flex; flex-direction: column; overflow-y: auto; }
-    #logic-card { border-left: 0; }
+    /* 글자 버튼. 누를 수 있는 곳은 44px 높이다. */
+    #top-buttons > * { min-height: 44px; padding: 0 10px; display: grid; place-items: center; font-size: 14px; }
+    #top-buttons { gap: 0; }
 }

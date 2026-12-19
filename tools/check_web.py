@@ -9,15 +9,16 @@ AI 제공사(Anthropic, OpenAI, 내 컴퓨터)로 가는 요청은 이 스크립
   메모리 페이지는 명단(providers.json)의 주소에만 연결한다.
 - 페이지는 자기 사이트에서만 불러오고 UTF-8을 맨 앞에 밝힌다. 한국어와 이모지는
   Python을 오가도 그대로다.
-- 보드: 커서, 목록, 모두 열린 메모리, 재생 막대 아래 시작 안내, 따라가기, 들어가기,
-  돌아오면 그 메모리에 커서.
+- 보드: 메모리 페이지와 같은 한 열 틀, 메모리 탭의 목록, 모두 열린 메모리, 시작 말풍선,
+  메모리마다 한 구간인 챕터 바, 따라가기, 들어가기, 돌아오면 그 메모리에 커서.
 - 키 고르기 창: 엔진을 싣는 동안 맨 앞에 뜨고, 고를 때까지 남고 대화창은 잠긴다.
   새 키 추가의 키 칸은 점으로 보이는 보통 글자 칸이고 붙여 넣기가 된다.
 - 대화창은 진짜 키 입력을 받고, 시작 안내는 말을 걸면 사라지고, AI가 도구 호출 옆에
   쓴 글은 대화에 나오지 않는다.
 - 메모리 00: 요구사항은 화면에 없음, 설명서, /help, 토큰 제한, 틀린 로직과 맞는 로직의
   실행과 판정 줄, 판정한 칸의 기대값, 로직과 AI 대화 탭의 저절로 바뀜, 재생 버튼,
-  명령마다 나뉜 진행바, 메시지 수 제한, 다시 하기, 나가기, 전체 화면의 세 줄 로직,
+  명령 한 줄이 한 구간인 챕터 바, 글자 버튼, 고정 안내 문장 없음, 메시지 수 제한,
+  다시 하기, 나가기, 전체 화면의 세 줄 로직,
   휠과 마우스로 보드 움직이기. 넓은 화면은 한 열이다.
 - 키 없이 보기: 로직을 쓸 수 없고 AI에 아무것도 보내지 않는다. 예시 로직이 있는 메모리는
   그것을 재생해 레지스터와 판정, 기대값이 보인다. 더하기와 비교를 쓰는 메모리도 열린다.
@@ -51,6 +52,7 @@ from urllib.parse import urlsplit
 from playwright.async_api import async_playwright
 
 NAME = "Explain It to Me"
+BOARD_TITLE = NAME + " · 보드"
 GREEN = "rgb(31, 143, 90)"
 FAKE_KEY = "sk-ant-fake-key-for-checking-0000"
 OTHER_KEY = "sk-ant-other-fake-key-for-checking-1111"
@@ -378,8 +380,9 @@ async def check_pages(browser, base: str, failures: list[str]) -> None:
         ]
         if engine or "memory.js" in fetched:
             failures.append(f"{name or 'first page'} loaded the engine or memories: {engine}")
-        if await page.text_content("#brand") != NAME:
-            failures.append(f"{name or 'first page'} does not show the game's name")
+        title = NAME + (" · 보드" if name == "board.html" else "")
+        if await page.text_content("#brand") != title:
+            failures.append(f"{name or 'first page'} does not show {title!r}")
     # 시작 페이지: 소개, 시작하기는 보드로, 설정은 설정 페이지로.
     await page.goto(base)
     if await page.locator("script").count():
@@ -420,8 +423,8 @@ async def check_chosen(
     page, failures: list[str], index: int, name: str, can_play: bool, where: str
 ) -> None:
     """고르기 커서, 전체 화면의 세 줄, 목록, 재생 버튼이 같은 메모리를 가리키는지 본다."""
-    if await page.text_content("#brand") != NAME or await page.title() != NAME:
-        failures.append(f"the game's name is not {NAME!r} ({where})")
+    if await page.text_content("#brand") != BOARD_TITLE or await page.title() != NAME:
+        failures.append(f"the board title is not {BOARD_TITLE!r} ({where})")
     pointed = await page.eval_on_selector_all("#memory g.pointed", "cells => cells.length")
     if pointed != 1:
         failures.append(f"{pointed} cells are marked under the cursor ({where})")
@@ -432,10 +435,16 @@ async def check_chosen(
     if await now_line(page) != name:
         failures.append(f"the chosen line is not {name!r} ({where}): {await now_line(page)!r}")
     line = await page.get_attribute(f"#logic li:nth-child({index + 1})", "class")
-    if line != "current":
+    if line != "current" or await page.locator("#logic li.done").count():
         failures.append(f"line {index + 1} of the list is not the chosen one ({where}): {line}")
     if await page.is_enabled("#run") != can_play:
         failures.append(f"play button enabled should be {can_play} ({where})")
+    # 칸 아래 한 줄 상태는 고른 메모리, 재생 막대의 글은 몇 번째 메모리인지다.
+    if await page.inner_text("#register") != name:
+        status = await page.inner_text("#register")
+        failures.append(f"the status line is not {name!r} ({where}): {status!r}")
+    if await page.inner_text("#count") != f"{index + 1} / 8":
+        failures.append(f"the bar count is wrong ({where}): {await page.inner_text('#count')!r}")
 
 
 async def check_memories(page, failures: list[str], where: str) -> None:
@@ -446,7 +455,7 @@ async def check_memories(page, failures: list[str], where: str) -> None:
     size, place = await page.get_attribute("#memory", "width"), await board_place(page)
     if not await page.is_visible("#brand") or await page.locator("#back-select").count():
         failures.append(f"board top bar is not the game's name ({where})")
-    for part in ["#memory", "#player", "#run", "#full", "#logic-card"]:
+    for part in ["#memory", "#readout", "#player", "#run", "#full", "#tabs", "#logic-card"]:
         if not await page.is_visible(part):
             failures.append(f"{part} not on the board ({where})")
     if await page.locator("#to-custom").count():
@@ -462,13 +471,21 @@ async def check_memories(page, failures: list[str], where: str) -> None:
         failures.append(f"select cells have the wrong colors ({where}): {kinds}")
     if await page.locator("#logic .lock, #memory .lock").count():
         failures.append(f"a memory is still locked ({where})")
-    # 재생 막대 아래에 AI 대화 같은 말풍선 하나로 시작 안내가 있다.
-    hint = await page.locator("#hint").bounding_box()
-    player = await page.locator("#player").bounding_box()
-    if await page.inner_text("#hint") != "▶를 누르면 고른 메모리를 시작해요.":
+    # 메모리 페이지와 같은 한 열 틀이다. 칸, 한 줄 상태, 재생 막대, 시작 말풍선, 메모리 탭 하나가
+    # 위에서 아래로 쌓이고, 탭과 목록은 화면 폭을 다 쓴다.
+    await check_stack(page, failures, BOARD_STACK, where)
+    if await page.inner_text("#hint") != "재생을 누르면 시작해요":
         failures.append(f"start hint wrong ({where}): {await page.inner_text('#hint')!r}")
-    elif hint["y"] < player["y"] + player["height"] - 1:
-        failures.append(f"start hint is not under the play bar ({where})")
+    tabs = await page.eval_on_selector_all("#tabs [role=tab]", "ts => ts.map(t => t.textContent)")
+    if tabs != ["메모리"]:
+        failures.append(f"the board tabs are not one 메모리 tab ({where}): {tabs}")
+    width = page.viewport_size["width"]
+    for part in ["#tabs", "#logic-card", "#player"]:
+        if (await page.locator(part).bounding_box())["width"] < width - 1:
+            failures.append(f"{part} does not use the whole width ({where})")
+    await check_bar(page, failures, 8, where)
+    await check_notes(page, failures, where)
+    await check_text_buttons(page, failures, ["#to-settings"], where)
     if await heads(page) != [*"01234567", "00"] or await page.locator("#memory .expected").count():
         failures.append(f"select board is not the game's memory ({where})")
     await check_chosen(page, failures, 0, "00 복사하기", True, where)
@@ -486,8 +503,15 @@ async def check_memories(page, failures: list[str], where: str) -> None:
     await check_chosen(page, failures, 7, "07 개수 세기", True, f"list, {where}")
     await page.click("#memory g.cell >> nth=0")
     await check_chosen(page, failures, 0, "00 복사하기", True, f"cell, {where}")
-    if await page.inner_text("#count") != "메모리 1 / 8":
-        failures.append(f"select count wrong ({where}): {await page.inner_text('#count')!r}")
+    # 챕터 바의 구간을 누르면 그 메모리를 고르고, 마우스를 올리면 메모리 번호가 뜬다.
+    await click_seek(page, 3.5 / 8)
+    await check_chosen(page, failures, 3, "03 자리 바꾸기", True, f"bar, {where}")
+    if page.viewport_size["width"] > 900:
+        tip = await hover_seek(page, 5.5 / 8)
+        if tip != "메모리 05":
+            failures.append(f"hovering the board bar did not name the memory ({where}): {tip!r}")
+    await click_seek(page, 0)
+    await check_chosen(page, failures, 0, "00 복사하기", True, f"bar start, {where}")
     if await page.evaluate("document.documentElement.scrollWidth > innerWidth"):
         failures.append(f"select screen wider than the page ({where})")
     # 따라가기는 크기와 위치를 되돌린다. 크기만 바꿨을 때도 그렇다.
@@ -523,6 +547,11 @@ async def enter_memory(page, failures: list[str], where: str, memory: str = "00"
     name = await page.locator("#memory-name").bounding_box()
     if abs(name["x"] - brand["x"]) > 0.5:
         failures.append(f"names start at {brand['x']} and {name['x']} ({where})")
+    # 맨 윗줄은 게임 이름과 메모리 번호만, 한 줄로 적는다.
+    title = await page.inner_text("#memory-name")
+    if title != f"{NAME} · {memory}" or name["height"] > 30:
+        failures.append(f"memory title wrong or wrapped ({where}): {title!r} {name['height']}")
+    await check_text_buttons(page, failures, ["#change-ai", "#back-select"], where)
     button = await page.locator("#back-select").bounding_box()
     if page.viewport_size["width"] - button["x"] - button["width"] > 24:
         failures.append(f"나가기 is not at the right end ({where}): {button}")
@@ -572,7 +601,11 @@ async def check_without_key(browser, base: str, failures: list[str]) -> None:
     await page.wait_for_selector(".msg.ai", timeout=60_000)
     if "메모리 02 · 한 칸씩 밀기" not in await page.inner_text(".msg.ai"):
         failures.append("no-key mode does not show the manual")
-    await page.wait_for_selector(".msg.system:has-text('화면만 둘러볼 수 있어요')", timeout=5_000)
+    # 키 없이 보기 안내 같은 고정 문장은 없다. 설명서만 있다.
+    await page.wait_for_timeout(500)
+    if await page.locator(".msg.system").count():
+        failures.append(f"no-key mode still says a guide: {await page.inner_text('.msg.system')!r}")
+    await check_notes(page, failures, "no key")
     # 대화창은 남는다. 쓰려고 하면 키를 골라야 한다고 하고 키 고르기 창을 다시 연다.
     if not await page.is_visible("#message") or await page.is_enabled("#send"):
         failures.append("no-key chat box hidden, or 보내기 enabled")
@@ -623,8 +656,7 @@ async def keyless_memory(browser, base: str, number: str, failures: list[str]):
     await page.goto(base + f"memory.html?memory={number}")
     await page.wait_for_selector("#login[open]")
     await page.click("#no-key")
-    await page.wait_for_selector(".msg.system:has-text('예시 로직이 들어 있어요')", timeout=60_000)
-    await page.wait_for_selector("#logic li", state="attached")
+    await page.wait_for_selector("#logic li", state="attached", timeout=60_000)
     return page
 
 
@@ -650,8 +682,9 @@ async def check_examples(browser, base: str, failures: list[str]) -> None:
 
     # 04의 예시는 더하기를 쓴다. 더하기는 2스텝이라 그 구간이 두 배 넓다.
     page = await keyless_memory(browser, base, "04", failures)
+    await check_bar(page, failures, 5, "example 04")
     widths = await page.eval_on_selector_all(
-        "#seek-box .chapters span", "ss => ss.map(s => s.getBoundingClientRect().width)"
+        "#seek .chapters span", "ss => ss.map(s => s.getBoundingClientRect().width)"
     )
     if len(widths) != 5 or abs(widths[2] - 2 * widths[0]) > 2:
         failures.append(f"the play bar is not cut into the commands: {widths}")
@@ -661,16 +694,26 @@ async def check_examples(browser, base: str, failures: list[str]) -> None:
     register = await page.inner_text("#register")
     if register != "레지스터 7":
         failures.append(f"adding did not change the register: {register!r}")
-    box = await page.locator("#seek-box").bounding_box()
-    await page.mouse.move(box["x"] + box["width"] * 0.55, box["y"] + box["height"] / 2)
-    tip = page.locator("#seek-box .chapter-tip")
-    shown = await tip.inner_text()
-    if not await tip.is_visible() or shown != "3 더하기 01":
+    # 로직 목록: 지금 줄은 바탕과 ▶, 지나간 줄은 흐리고, 남은 줄은 보통이다.
+    await page.click("#tab-logic")
+    marks = await page.eval_on_selector_all("#logic li", "ls => ls.map(l => l.className)")
+    if marks != ["done", "done", "current", "", ""]:
+        failures.append(f"logic lines are not marked done, current and left: {marks}")
+    look = await page.eval_on_selector(
+        "#logic li.current .line",
+        "b => [getComputedStyle(b).backgroundColor, getComputedStyle(b, '::before').content]",
+    )
+    if look[0] in ["rgba(0, 0, 0, 0)", "transparent"] or "▶" not in look[1]:
+        failures.append(f"the current line has no green row or ▶: {look}")
+    shown = await hover_seek(page, 0.55)
+    if shown != "3 더하기 01":
         failures.append(f"hovering the play bar did not show the command: {shown!r}")
-    await page.mouse.move(0, 0)
-    if await tip.is_visible():
+    if await page.is_visible("#seek .chapter-tip"):
         failures.append("the command stayed over the play bar after the mouse left")
-    await page.click("#last")
+    # 바 맨 앞은 처음, 맨 끝은 끝이다.
+    await click_seek(page, 0)
+    await wait_where(page, "스텝 0 / 6")
+    await click_seek(page, 1)
     await page.wait_for_selector("#verdict.match", timeout=15_000)
     if await judged(page) != ["02 cell pointed match 기대 7"]:
         failures.append(f"example 04 cells wrong: {await judged(page)}")
@@ -707,22 +750,18 @@ async def check_followed(page, failures: list[str], width: float, where: str) ->
 
 
 async def check_full_button(page, failures: list[str], where: str) -> None:
-    """전체 화면에서 따라가기는 오른쪽 아래 모서리에 있고 막대나 세 줄 로직과 겹치지 않는다."""
+    """따라가기는 메모리 위에 뜨지 않고 재생 막대의 아랫줄 오른쪽(속도 왼쪽)에 있다.
+    전체 화면에서 막대가 숨으면 함께 숨는다."""
     button = await page.locator("#to-cursor").bounding_box()
-    screen = await page.locator("#screen").bounding_box()
-    if not button:
-        failures.append(f"따라가기 not shown in full screen ({where})")
+    count = await page.locator("#count").bounding_box()
+    full = await page.locator("#full").bounding_box()
+    if not button or not count:
+        failures.append(f"따라가기 not in the play bar ({where})")
         return
-    right, bottom = button["x"] + button["width"], button["y"] + button["height"]
-    if screen["width"] - right > 20 or button["y"] < screen["height"] / 2:
-        failures.append(f"따라가기 is not in the lower right corner ({where}): {button}")
-    for other in ["#full-bar", "#lyrics"]:
-        box = await page.locator(other).bounding_box()
-        if not box:
-            continue
-        beside = right <= box["x"] or box["x"] + box["width"] <= button["x"]
-        if not beside and bottom > box["y"] and button["y"] < box["y"] + box["height"]:
-            failures.append(f"따라가기 is over {other} in full screen ({where})")
+    if abs(button["y"] + button["height"] / 2 - (full["y"] + full["height"] / 2)) > 2:
+        failures.append(f"따라가기 is not on the play bar row ({where}): {button}")
+    if not count["x"] + count["width"] <= button["x"] < full["x"]:
+        failures.append(f"따라가기 is not on the right of the play bar ({where}): {button}")
 
 
 async def check_key_field(page, failures: list[str]) -> None:
@@ -822,10 +861,10 @@ async def check_key(browser, base: str, failures: list[str]) -> None:
 
 async def check_touch_bar(page, failures: list[str], where: str) -> None:
     """휴대폰 전체 화면에서는 탭만 막대를 보이거나 숨기고, 시간이 지나도 그대로다.
-    옮기기와 크기 바꾸기는 막대를 건드리지 않는다. 고르기 화면에서는 탭이 칸을 고른다."""
+    옮기기와 크기 바꾸기는 막대를 건드리지 않는다. 칸을 탭해도 빈 곳과 같다."""
 
     async def expect(shown: bool, after: str) -> None:
-        if await page.is_visible("#full-bar") != shown:
+        if await page.is_visible("#player") != shown:
             failures.append(f"the bar is {'hidden' if shown else 'shown'} after {after} ({where})")
 
     async def tap_cell(address: int) -> None:
@@ -841,18 +880,17 @@ async def check_touch_bar(page, failures: list[str], where: str) -> None:
         await expect(shown, "a drag")
         await pinch(page, 195, 150, 60, 50)
         await expect(shown, "a pinch")
-        await page.tap("#to-cursor")
+        # 막대가 숨어 있으면 따라가기도 함께 숨으므로 코드로 누른다.
+        await page.eval_on_selector("#to-cursor", "b => b.click()")
         await page.wait_for_timeout(300)
-        if where == "select screen":
-            for address in [2, 0]:
-                await tap_cell(address)
-                await expect(shown, "picking a cell")
-                if not (await now_line(page)).startswith(f"{address:02X}"):
-                    failures.append(f"a tap did not pick cell {address} ({where})")
-        else:
-            for now in [not shown, shown]:
-                await tap_cell(2)
-                await expect(now, "a tap on a cell")
+        # 전체 화면은 재생만 보는 화면이라 칸을 눌러도 빈 곳과 같다.
+        # 보드에서도 메모리를 고르지 않는다.
+        before = await now_line(page)
+        for now in [not shown, shown]:
+            await tap_cell(2)
+            await expect(now, "a tap on a cell")
+        if await now_line(page) != before:
+            failures.append(f"a tap on a cell in full screen picked it ({where})")
         await page.touchscreen.tap(195, 120)
         await page.wait_for_timeout(150)
         await expect(not shown, "a tap beside the cells")
@@ -865,27 +903,27 @@ async def check_bar_playing(page, failures: list[str]) -> None:
     while await page.eval_on_selector("#speed", "e => e.textContent") != "0.5×":
         await page.eval_on_selector("#speed", "e => e.click()")
         await page.wait_for_timeout(200)
-    await page.tap("#full-run")
-    await page.wait_for_selector("#full-run.playing")
+    await page.tap("#run")
+    await page.wait_for_selector("#run.playing")
     await page.wait_for_timeout(1500)
-    if not await page.is_visible("#full-bar"):
+    if not await page.is_visible("#player"):
         failures.append("the bar went at once when the logic started to play (phone)")
     # 끌기는 막대를 건드리지 않고 커서 따라가기를 멈춘다.
     await finger(page, [(195, 150), (195, 130), (180, 120)], 30)
-    if not await page.is_visible("#to-cursor") or not await page.is_visible("#full-bar"):
+    if not await page.is_visible("#to-cursor") or not await page.is_visible("#player"):
         failures.append("a drag while playing hid the bar or kept following (phone)")
-    await page.wait_for_selector("#full-bar", state="hidden", timeout=2000)
-    if not await page.locator("#full-run.playing").count():
+    await page.wait_for_selector("#player", state="hidden", timeout=2000)
+    if not await page.locator("#run.playing").count():
         failures.append("the run was too short to see the bar go (phone)")
     # 실행이 끝나면 탭이 막대를 다시 보인다. 다시 돌리고 중간에 멈춘다.
-    await page.wait_for_selector("#full-run:not(.playing)", state="attached")
+    await page.wait_for_selector("#run:not(.playing)", state="attached")
     await page.touchscreen.tap(195, 120)
-    await page.tap("#full-run")
-    await page.wait_for_selector("#full-run.playing")
-    await page.tap("#full-run")
-    await page.wait_for_selector("#full-run:not(.playing)")
+    await page.tap("#run")
+    await page.wait_for_selector("#run.playing")
+    await page.tap("#run")
+    await page.wait_for_selector("#run:not(.playing)")
     await page.wait_for_timeout(3000)
-    if not await page.is_visible("#full-bar"):
+    if not await page.is_visible("#player"):
         failures.append("the bar went by itself after 일시정지 (phone)")
 
 
@@ -903,17 +941,18 @@ async def check_view(page, failures: list[str]) -> None:
         failures.append(f"full screen is not the memory with the register and the step: {screen}")
     await check_lyrics(page, failures, ["2 읽기", "3 이동 01", "4 쓰기"], "wide")
     # 스텝이 넘어가면 세 줄이 한 줄 위로 올라간다.
-    await page.click("#full-forward")
+    await page.click("#forward")
     await wait_where(page, "스텝 4 / 4")
     await check_lyrics(page, failures, ["3 이동 01", "4 쓰기", ""], "wide, a step later")
-    await page.click("#full-back")
+    await page.click("#back")
     await wait_where(page, "스텝 3 / 4")
     await check_move(page, failures, "wide full screen")
     await check_full_button(page, failures, "wide, bar shown")
     await page.wait_for_timeout(3000)
-    if await page.is_visible("#full-bar"):
+    if await page.is_visible("#player"):
         failures.append("the bar stayed after the mouse rested")
-    await check_full_button(page, failures, "wide, bar hidden")
+    if await page.is_visible("#to-cursor"):
+        failures.append("따라가기 stayed over the memory after the bar went")
     await page.keyboard.press("Escape")
     if await page.locator("#screen.full").count():
         failures.append("Escape did not leave full screen")
@@ -931,12 +970,13 @@ async def check_view(page, failures: list[str]) -> None:
     await page.click("#to-cursor")
     await check_followed(page, failures, before, "wide")
     # 로직이 도는 동안 끌면 커서 따라가기를 멈춘다.
-    await page.click("#first")
+    await click_seek(page, 0)
     await page.click("#run")
     await drag(page, "#view", 30, 10)
     if not await page.is_visible("#to-cursor"):
         failures.append("dragging while playing did not stop following the cursor (wide)")
-    await page.wait_for_selector("#run:not([hidden])")
+    await check_full_button(page, failures, "wide, small screen")
+    await page.wait_for_selector("#run:not(.playing)")
     await page.click("#to-cursor")
 
 
@@ -1004,18 +1044,99 @@ async def fake_phone_api(route):
     )
 
 
-async def check_stack(page, failures: list[str], where: str) -> None:
-    """휴대폰에서 메모리, 레지스터와 스텝, 재생 막대, 탭, 대화가 이 순서로
-    겹치지 않고 화면 안에 쌓이는지 본다. 메모리는 가장 작은 높이보다 작지 않다."""
-    parts = ["#view", "#readout", "#player", "#tabs", "#chat"]
+async def check_stack(page, failures: list[str], parts: list[str], where: str) -> None:
+    """`parts`가 이 순서로 겹치지 않고 화면 안에 위에서 아래로 쌓이는지 본다.
+    메모리는 가장 작은 높이보다 작지 않다."""
     boxes = [await page.locator(part).bounding_box() for part in parts]
     for i in range(len(parts) - 1):
         if boxes[i]["y"] + boxes[i]["height"] > boxes[i + 1]["y"] + 1:
-            failures.append(f"{parts[i]} and {parts[i + 1]} overlap on the phone ({where})")
+            failures.append(f"{parts[i]} is not above {parts[i + 1]} ({where})")
     if boxes[0]["height"] < 89:
-        failures.append(f"the memory is too small on the phone ({where}): {boxes[0]['height']}")
-    if boxes[-1]["y"] + boxes[-1]["height"] > 844 + 1:
-        failures.append(f"the chat goes past the bottom of the phone ({where})")
+        failures.append(f"the memory is too small ({where}): {boxes[0]['height']}")
+    if boxes[-1]["y"] + boxes[-1]["height"] > page.viewport_size["height"] + 1:
+        failures.append(f"{parts[-1]} goes past the bottom of the screen ({where})")
+
+
+MEMORY_STACK = ["#view", "#readout", "#player", "#tabs", "#chat"]
+BOARD_STACK = ["#view", "#readout", "#player", "#hint", "#tabs", "#logic-card"]
+
+
+async def check_text_buttons(page, failures: list[str], buttons: list[str], where: str) -> None:
+    """맨 윗줄과 재생 막대의 버튼은 테두리와 바탕이 없는 글자 버튼이다."""
+    for button in buttons:
+        look = await page.eval_on_selector(
+            button,
+            "b => [getComputedStyle(b).borderTopWidth, getComputedStyle(b).backgroundColor]",
+        )
+        if look[0] != "0px" or look[1] not in ["rgba(0, 0, 0, 0)", "transparent"]:
+            failures.append(f"{button} is not a text button ({where}): {look}")
+
+
+async def check_notes(page, failures: list[str], where: str) -> None:
+    """고정 안내 문장이 없다. 탭과 목록에는 제목만 있다."""
+    for text in ["줄을 누르면", "고르고 ▶", "키 없이 보기:", "아직 로직이 없어요"]:
+        if await page.locator(f"#app :text('{text}')").count():
+            failures.append(f"a fixed guide line is still shown ({where}): {text!r}")
+    if await page.locator("#app .note").count():
+        failures.append(f"a note is still on the screen ({where})")
+
+
+async def check_bar(page, failures: list[str], parts: int, where: str) -> None:
+    """두 줄 재생 막대: 윗줄은 화면 폭의 얇은 챕터 바(구간 `parts`개, 지금 자리의 점),
+    아랫줄은 원 없는 뒤로·재생·앞으로, 스텝 글, 그리고 오른쪽의 속도와 전체 화면이다.
+    처음·끝 버튼과 칸 위에 뜬 따라가기는 없다."""
+    if await page.locator("#first, #last, #stop, #full-bar, #exit, #frame #to-cursor").count():
+        failures.append(f"an old play bar button is still there ({where})")
+    seek = await page.locator("#seek").bounding_box()
+    player = await page.locator("#player").bounding_box()
+    line = await page.eval_on_selector("#seek .chapters", "c => c.getBoundingClientRect().height")
+    if line > 3.5 or seek["width"] < player["width"] - 40:
+        failures.append(f"the chapter bar is not a thin line across ({where}): {line} {seek}")
+    count = await page.locator("#seek .chapters span").count()
+    if count != parts:
+        failures.append(f"the chapter bar has {count} parts, not {parts} ({where})")
+    if not await page.is_visible("#seek .dot"):
+        failures.append(f"no dot on the chapter bar ({where})")
+    names = ["#back", "#run", "#forward", "#count", "#full"]
+    row = [await page.locator(name).bounding_box() for name in names]
+    if any(box["y"] < seek["y"] + seek["height"] - 1 for box in row):
+        failures.append(f"the play buttons are not under the chapter bar ({where})")
+    if not row[0]["x"] < row[1]["x"] < row[2]["x"] < row[3]["x"] < row[4]["x"]:
+        failures.append(f"the play bar row is out of order ({where})")
+    if player["x"] + player["width"] - row[4]["x"] - row[4]["width"] > 24:
+        failures.append(f"the full screen button is not at the right end ({where})")
+    look = await page.eval_on_selector(
+        "#run", "b => [getComputedStyle(b).backgroundColor, getComputedStyle(b).borderRadius]"
+    )
+    if look[0] not in ["rgba(0, 0, 0, 0)", "transparent"]:
+        failures.append(f"the play button is still a filled circle ({where}): {look}")
+
+
+async def seek_point(page, ratio: float) -> tuple[float, float]:
+    box = await page.locator("#seek").bounding_box()
+    x = box["x"] + min(max(ratio * box["width"], 1), box["width"] - 1)
+    return x, box["y"] + box["height"] / 2
+
+
+async def click_seek(page, ratio: float) -> None:
+    """챕터 바의 `ratio`(0~1) 자리를 누른다. 0은 맨 앞, 1은 맨 끝이다."""
+    x, y = await seek_point(page, ratio)
+    await page.mouse.click(x, y)
+    await page.wait_for_timeout(200)
+
+
+async def hover_seek(page, ratio: float) -> str:
+    """챕터 바 위에 마우스를 올려 뜬 구간 이름을 돌려준다. 뜨지 않으면 빈 글이다."""
+    x, y = await seek_point(page, ratio)
+    await page.mouse.move(x, y)
+    await page.wait_for_timeout(150)
+    tip = page.locator("#seek .chapter-tip")
+    shown = await tip.inner_text() if await tip.is_visible() else ""
+    thick = await page.eval_on_selector("#seek .chapters", "c => c.getBoundingClientRect().height")
+    if thick <= 3.5:
+        shown += " (bar not thicker)"
+    await page.mouse.move(0, 0)
+    return shown
 
 
 async def check_phone(browser, base: str, failures: list[str]) -> None:
@@ -1034,9 +1155,11 @@ async def check_phone(browser, base: str, failures: list[str]) -> None:
     await check_handles(page, failures, "select screen")
     await check_list_scrolls(page, failures)
     await page.evaluate("document.activeElement.blur()")
+    await check_stack(page, failures, BOARD_STACK, "phone board")
+    await check_bar(page, failures, 8, "phone board")
     await page.tap("#full")
     await check_touch_bar(page, failures, "select screen")
-    await page.tap("#exit")
+    await page.tap("#full")
     await page.tap("#run")
     await page.wait_for_url(lambda u: "/memory.html?memory=00" in u, timeout=10_000)
     await page.wait_for_selector("#login[open]")
@@ -1056,13 +1179,14 @@ async def check_phone(browser, base: str, failures: list[str]) -> None:
         failures.append(f"phone message count wrong: {await page.inner_text('#limits')!r}")
     if REQUIREMENT in await page.inner_text("body"):
         failures.append("the requirement is on the phone screen")
-    # 위쪽 막대의 AI 바꾸기와 나가기는 얇은 테두리 버튼이다.
+    # 위쪽 막대의 AI 바꾸기와 나가기는 테두리 없는 글자 버튼이고, 누를 곳은 44px 높이다.
+    await check_text_buttons(page, failures, ["#change-ai", "#back-select"], "phone")
     for button in ["#change-ai", "#back-select"]:
-        line = await page.eval_on_selector(button, "b => getComputedStyle(b).borderTopWidth")
-        if line != "1px":
-            failures.append(f"{button} has no thin border on the phone: {line}")
-    await check_stack(page, failures, "at the start")
-    for hidden in ["#first", "#speed", "#logic-card", "#lyrics"]:
+        if (await page.locator(button).bounding_box())["height"] < 44:
+            failures.append(f"{button} is too small to tap on the phone")
+    await check_stack(page, failures, MEMORY_STACK, "phone, at the start")
+    await check_bar(page, failures, 1, "phone memory")
+    for hidden in ["#speed", "#logic-card", "#lyrics"]:
         if await page.is_visible(hidden):
             failures.append(f"{hidden} shown on the phone")
 
@@ -1092,7 +1216,7 @@ async def check_phone(browser, base: str, failures: list[str]) -> None:
     if await judged(page) != ["01 cell mismatch zero 기대 3"]:
         failures.append(f"phone wrong cell not marked: {await judged(page)}")
     await check_tab(page, failures, "chat", "phone, after a mismatch")
-    await check_stack(page, failures, "with the verdict line")
+    await check_stack(page, failures, MEMORY_STACK, "phone, with the verdict")
 
     # 보드를 끌면 따라가기를 누를 때까지 커서를 따라가지 않는다.
     # 메모리 높이를 바꿔도 키운 크기와 옮긴 위치는 그대로다.
@@ -1134,9 +1258,9 @@ async def check_phone(browser, base: str, failures: list[str]) -> None:
     await finger(page, [(195, 300), (195, 360), (195, 450)])
     if not await page.locator("#screen.full").count():
         failures.append("moving a bigger board down left full screen")
-    await page.tap("#exit")
+    await page.tap("#full")
     if await page.locator("#screen.full").count():
-        failures.append("exit button did not leave full screen")
+        failures.append("the full screen button did not leave full screen")
     await page.tap("#full")
     await finger(page, [(195, 300), (195, 360), (195, 450)])
     if await page.locator("#screen.full").count():
@@ -1841,7 +1965,7 @@ async def main(base: str, shot: str | None) -> int:
             # 키 고르기 창은 엔진을 싣는 동안 맨 앞에 뜬다. 고를 때까지 남는다.
             if await page.locator("#log .msg").count():
                 failures.append("the key dialog did not come before the engine")
-            if await page.inner_text("#memory-name") != "00 복사하기":
+            if await page.inner_text("#memory-name") != f"{NAME} · 00":
                 failures.append(f"memory name wrong: {await page.inner_text('#memory-name')!r}")
             if await page.is_enabled("#start") or not await page.is_visible("#no-saved"):
                 failures.append("들어가기 enabled with no saved key")
@@ -1891,6 +2015,10 @@ async def main(base: str, shot: str | None) -> int:
             tabs = await page.locator("#tabs").bounding_box()
             if tabs["y"] < bar["y"] + bar["height"] - 1 or tabs["width"] < 1279:
                 failures.append(f"the tabs are not under the play bar across the page: {tabs}")
+            await check_bar(page, failures, 1, "memory page")
+            await check_notes(page, failures, "memory page")
+            buttons = ["#change-ai", "#back-select", "#speed"]
+            await check_text_buttons(page, failures, buttons, "wide")
             if await page.is_visible("#verdict"):
                 failures.append("a verdict line before any run")
             await check_tab(page, failures, "chat", "at the start")
@@ -1991,8 +2119,8 @@ async def main(base: str, shot: str | None) -> int:
             if await where(page) != "스텝 4 / 4 · 4 쓰기":
                 failures.append(f"last step wrong: {await where(page)}")
 
-            # 재생 버튼들.
-            await page.click("#first")
+            # 재생 막대: 챕터 바 맨 앞은 처음, 구간 안은 그 스텝, 키보드 End는 끝이다.
+            await click_seek(page, 0)
             await wait_where(page, "스텝 0 / 4")
             await page.click("#forward")
             await wait_where(page, "스텝 1 / 4")
@@ -2000,9 +2128,10 @@ async def main(base: str, shot: str | None) -> int:
             await wait_where(page, "스텝 2 / 4")
             await page.click("#back")
             await wait_where(page, "스텝 1 / 4")
-            await page.fill("#seek", "3")
+            await click_seek(page, 2.5 / 4)
             await wait_where(page, "스텝 3 / 4")
-            await page.click("#last")
+            await page.focus("#seek")
+            await page.keyboard.press("End")
             await wait_where(page, "스텝 4 / 4")
             await check_view(page, failures)
 
@@ -2063,7 +2192,7 @@ async def main(base: str, shot: str | None) -> int:
                 failures.append("the only saved key is not chosen")
             await go_in(page)
             await page.wait_for_function(
-                "() => document.querySelector('#memory-name').textContent === '01 두 칸에 복사하기'"
+                "() => document.querySelector('#memory g.cell .value')?.textContent === '5'"
             )
             if await cell_values(page) != ["5"] + ["0"] * 7 or await judged(page):
                 failures.append(f"memory 01 not drawn: {await cell_values(page)}")

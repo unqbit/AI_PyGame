@@ -4,7 +4,8 @@
 // 받지 않는다. 메모리 페이지와 같은 코드(screen.js)로, 칸 하나가 메모리 하나인 보드를
 // 그린다. 칸은 00번부터 있고 값은 그 칸의 번호이며, 메모리가 없는 번호와 열리지 않은
 // 메모리는 읽기 전용 칸처럼 회색이다. 칸, 줄, 재생 막대는 커서만 옮기고, ▶는 커서 아래
-// 메모리가 열려 있으면 그 메모리 페이지로 간다. 깬 기록은 남기지 않는다.
+// 메모리가 열려 있으면 그 메모리 페이지로 간다. 챕터 바는 메모리 하나가 한 구간이다.
+// 깬 기록은 남기지 않는다.
 
 import { drawScreen, setupScreen } from "./screen.js";
 import { $, clamp, hex } from "./util.js";
@@ -24,6 +25,9 @@ function memoriesState() {
     if (!memories[address]?.open) gray.push(address);
   }
   const logic = memories.map((memory) => ({ number: memory.number, text: memory.title, note: memory.open ? "" : "잠김" }));
+  // 챕터 바의 위치는 1부터 센다. 메모리 하나가 한 스텝짜리 구간이다.
+  const chapters = memories.map((memory, index) => ({ name: `메모리 ${memory.number}`, from: index + 1, to: index + 1 }));
+  const now = memories[chosen];
   return {
     cells,
     readonly: gray,
@@ -32,15 +36,17 @@ function memoriesState() {
     cursor: chosen,
     logic,
     line: chosen,
-    position: chosen,
-    total: memories.length - 1,
+    position: chosen + 1,
+    total: memories.length,
+    chapters,
     stop: "",
     error: false,
     playing: false,
     verdict: null,
     notice: "",
-    count: `메모리 ${chosen + 1} / ${memories.length}`,
-    canRun: memories[chosen].open,
+    count: `${chosen + 1} / ${memories.length}`,
+    status: `${now.number} ${now.title}${now.open ? "" : " · 잠김"}`,
+    canRun: now.open,
   };
 }
 
@@ -88,7 +94,7 @@ setupScreen({
   runLabel: "들어가기",
   run: enter,
   stop: () => {},
-  seek: choose,
+  seek: (position) => choose(position - 1),
   line: choose,
   cell: choose,
 });
