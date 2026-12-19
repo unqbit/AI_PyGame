@@ -140,7 +140,7 @@ rsync -rcn --delete --itemize-changes ~/aipygame-ready/ /var/www/aipygame/
 aipygame-publish
 ```
 
-같은 내용을 준비해 돌리면 `바뀐 파일이 없어요.`가 나온다 (2026-12-17). 목록, 거절, 올리기, 되돌리기는 임시 폴더에서 확인했고 (2026-12-17), 실제 사이트에 `y`로 올려 보지는 않았다.
+같은 내용을 준비해 돌리면 `바뀐 파일이 없어요.`가 나온다 (2026-12-17). 목록, 거절, 올리기, 되돌리기는 임시 폴더에서 확인했고 (2026-12-17), 사용자가 0.6.23을 실제 사이트에 `y`로 올렸다 (2026-12-19).
 
 **3. 공개 검사 — 작업 계정.** [브라우저 검사](#브라우저-검사)를 `https://explain.unqbit.com/`에 돌린다.
 
@@ -162,7 +162,7 @@ sudo -u claude cat /home/claude/workspace/AI_PyGame/deploy/aipygame-publish | su
 
 ## nginx 설정
 
-개발 서버의 관리 계정. 작업 계정은 하지 않고, 바꿀 일이 생기면 바뀐 `deploy/*.conf`와 아래 명령을 정리해 요청한다. nginx 사이트는 `deploy/nginx-aipygame-public.conf` 하나다. 공개 사이트(80 → 443)로 `/var/www/aipygame/`을 내준다. `gzip_*` 줄은 wasm과 엔진 데이터까지 압축해, 처음 열 때 받는 양을 약 23MB에서 약 11MB로 줄인다. 공개 주소에 적용돼 있다 (2026-12-17). 캐시 규칙은 둘이다([D101](ARCHITECTURE.md)). `/cdn/` 아래의 런타임은 `public, max-age=31536000, immutable`이라 브라우저가 1년 동안 다시 묻지 않고 쓴다. 나머지(페이지, 페이지 스크립트, `board.json`과 `memories/`, `game.tar.gz`, `manifest.json`, 아이콘, 오류 응답)는 `no-cache`라 쓸 때마다 바뀌었는지 묻고, 안 바뀌었으면 304로 끝난다. `location /cdn/` 안에는 보안 헤더를 다시 적는다. nginx는 location에 `add_header`가 하나라도 있으면 server 단의 것을 물려받지 않는다. `/cdn/`의 `Cache-Control`에는 `always`를 붙이지 않아 404가 1년 동안 남지 않는다. 저장소 파일은 서버에 깔린 설정과 같고, 공개 주소에서 두 규칙과 보안 헤더가 나오는 것을 확인했다 (2026-12-18).
+개발 서버의 관리 계정. 작업 계정은 하지 않고, 바꿀 일이 생기면 바뀐 `deploy/*.conf`와 아래 명령을 정리해 요청한다. 이 저장소의 nginx 사이트는 `deploy/nginx-aipygame-public.conf` 하나다. 443은 `explain.unqbit.com`만 받고, IP와 `unqbit.com`, `www.unqbit.com`은 서버 운영 쪽 nginx 파일이 새 주소로 넘긴다([D115](ARCHITECTURE.md)). 공개 사이트(80 → 443)로 `/var/www/aipygame/`을 내준다. `gzip_*` 줄은 wasm과 엔진 데이터까지 압축해, 처음 열 때 받는 양을 약 23MB에서 약 11MB로 줄인다. 공개 주소에 적용돼 있다 (2026-12-17). 캐시 규칙은 둘이다([D101](ARCHITECTURE.md)). `/cdn/` 아래의 런타임은 `public, max-age=31536000, immutable`이라 브라우저가 1년 동안 다시 묻지 않고 쓴다. 나머지(페이지, 페이지 스크립트, `board.json`과 `memories/`, `game.tar.gz`, `manifest.json`, 아이콘, 오류 응답)는 `no-cache`라 쓸 때마다 바뀌었는지 묻고, 안 바뀌었으면 304로 끝난다. `location /cdn/` 안에는 보안 헤더를 다시 적는다. nginx는 location에 `add_header`가 하나라도 있으면 server 단의 것을 물려받지 않는다. `/cdn/`의 `Cache-Control`에는 `always`를 붙이지 않아 404가 1년 동안 남지 않는다. 저장소 파일은 서버에 깔린 설정과 같고, 공개 주소에서 두 규칙과 보안 헤더가 나오는 것을 확인했다 (2026-12-18).
 
 바꿀 때는 넣을 파일을 읽어 보고, 지금 설정을 `/root`에 남긴 뒤 넣는다.
 
@@ -218,23 +218,23 @@ for p in / /memory.html /memory.js /board.json /memories/00.json /game.tar.gz /m
 .venv/bin/python tools/check_web.py http://127.0.0.1:8090/ check_web.png
 ```
 
-배포한 뒤에는 공개 주소 `https://explain.unqbit.com/`을 같은 방법으로 검사한다. 작업 계정에서 두 방법 모두 통과한다 (2026-12-12). 모두 통과하면 `ok`, 아니면 `FAIL`과 까닭을 찍고 종료 코드 1로 끝난다. 두 번째 인자를 주면 마지막 화면을 PNG로 남긴다.
+배포한 뒤에는 공개 주소 `https://explain.unqbit.com/`을 같은 방법으로 검사한다. 작업 계정에서 두 방법 모두 통과한다 (2026-12-19). 모두 통과하면 `ok`, 아니면 `FAIL`과 까닭을 찍고 종료 코드 1로 끝난다. 두 번째 인자를 주면 마지막 화면을 PNG로 남긴다.
 
 ## HTTPS 인증서
 
-개발 서버의 관리 계정. `/var/www/acme`도 관리 계정이 쥔다. `explain.unqbit.com`의 도메인 인증서로 옮기는 중이고([D115](ARCHITECTURE.md)), 넣고 나면 이 절을 그 명령으로 바꾼다. 아래는 지금 쓰는 IP 주소 인증서다. 인증서는 Let's Encrypt의 IP 주소용 단기 인증서이고 160시간 동안 유효하다. certbot은 snap으로 설치했고(`sudo snap install --classic certbot`), 하루 두 번 도는 `snap.certbot.renew.timer`가 남은 기간이 절반 아래로 내려가면 갱신한 뒤 nginx를 다시 읽힌다. 처음 받을 때 쓴 명령은 아래다. 이메일은 등록하지 않았다.
+개발 서버의 관리 계정. `/var/www/acme`도 관리 계정이 쥔다. 게임 주소의 인증서는 Let's Encrypt의 도메인 인증서 하나로 `unqbit.com`, `www.unqbit.com`, `explain.unqbit.com` 셋을 담고, 이름은 `unqbit.com`이다([D115](ARCHITECTURE.md)). 기본 프로필(약 90일)이고 키는 ecdsa다. certbot은 snap으로 설치했고(`sudo snap install --classic certbot`), 하루 두 번 도는 `snap.certbot.renew.timer`가 만료가 가까우면 갱신한 뒤 nginx를 다시 읽힌다. 처음 받을 때 쓴 명령은 아래다. 이메일은 등록하지 않았다. 지금 인증서는 2027-03-19까지다 (2026-12-19).
 
 ```bash
-sudo certbot certonly --non-interactive --agree-tos --register-unsafely-without-email --preferred-profile shortlived --webroot --webroot-path /var/www/acme --ip-address 161.33.157.173 --deploy-hook "systemctl reload nginx"
+sudo certbot certonly --non-interactive --agree-tos --register-unsafely-without-email --webroot --webroot-path /var/www/acme --key-type ecdsa --cert-name unqbit.com -d unqbit.com -d www.unqbit.com -d explain.unqbit.com --deploy-hook "systemctl reload nginx"
 ```
 
 갱신이 되는지는 아래로 확인한다. `--non-interactive`가 없으면 입력을 기다리며 멈춘다.
 
 ```bash
-sudo certbot renew --dry-run --non-interactive
+sudo certbot renew --dry-run --non-interactive --cert-name unqbit.com
 ```
 
-`all simulated renewals succeeded`가 나오면 된다. 공인 IP가 바뀌면 위 발급 명령을 새 주소로 다시 하고 `deploy/nginx-aipygame-public.conf`의 인증서 경로를 고친다.
+`all simulated renewals succeeded`가 나오면 된다. 서버의 IP 주소 인증서는 IP로 오는 접속을 새 주소로 넘기는 데 계속 쓰고, 서버 운영 쪽에서 다룬다.
 
 ## 흐름 그림 문법 검사
 
