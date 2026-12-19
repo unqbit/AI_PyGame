@@ -171,6 +171,7 @@ class Debugger:
         self.page.show(
             {
                 "title": f"{cpu.hex_address(self.memory['number'])} {self.memory['title']}",
+                "requirement": self.memory["requirement"],
                 "readonly": self.memory["readonly"],
                 "expected_addresses": sorted(expected),
                 "expected": [expected[address] for address in sorted(expected)],

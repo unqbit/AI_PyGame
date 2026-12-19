@@ -1,8 +1,8 @@
 // 메모리 화면이다. 보드 페이지와 메모리 페이지가 같은 코드로 그린다.
 //
-// 그리는 것: SVG 메모리, 커서, 결과 줄과 기대값 줄, 오른쪽(휴대폰은 아래) 목록,
-// 재생 막대, 자막, 전체 화면. 다루는 것: 휠과 두 손가락으로 크기 바꾸기, 마우스와
-// 한 손가락으로 메모리 옮기기, 커서 따라가기, 휴대폰의 메모리 높이 손잡이.
+// 그리는 것: SVG 메모리, 커서, 불일치한 칸의 기대값, 칸 아래 레지스터와 스텝 글,
+// 목록, 재생 막대, 전체 화면과 그 아래 세 줄 로직. 다루는 것: 휠과 두 손가락으로
+// 크기 바꾸기, 마우스와 한 손가락으로 메모리 옮기기, 커서 따라가기, 휴대폰의 메모리 높이 손잡이.
 //
 // 페이지는 setupScreen으로 버튼이 할 일을 한 번 주고, 그릴 것이 바뀔 때마다
 // drawScreen에 화면 상태를 넘긴다. 이 파일은 그 상태만 보고 그린다.
@@ -12,17 +12,16 @@ import { $, clamp, hex, phone } from "./util.js";
 let board = null; // 지금 그린 화면 상태
 // 페이지가 준 버튼의 할 일: run, stop, seek(to), line(index), speed(), cell(index), runLabel
 let actions = null;
-// 손잡이(메모리 높이, 대화창)를 잡고 있는가. 잡고 있는 동안은 페이지가 움직이지 않는다.
-export const grip = { held: false };
+// 메모리 높이 손잡이를 잡고 있는가. 잡고 있는 동안은 페이지가 움직이지 않는다.
+const grip = { held: false };
 
 const SVG = "http://www.w3.org/2000/svg";
 const CELL = 52; // 배율 1에서 칸 하나의 너비와 높이
 const HEAD = 28; // 칸 위에 열 머리글을 적을 자리
-const LABEL = 50; // 칸 왼쪽에 행 이름과 결과/기대값을 적을 자리
+const LABEL = 36; // 칸 왼쪽에 행 이름을 적을 자리
 const PER_ROW = 16;
 const CORNER = 14; // 커서 모서리 꺾쇠의 팔 길이
 const GAP = 5; // 메모리 오른쪽과 아래의 여백. 없으면 그쪽에서 커서가 잘린다
-const ROWS_GAP = 30; // 메모리와 결과 줄 사이 간격
 
 function svg(name, attributes, text) {
   const element = document.createElementNS(SVG, name);
@@ -31,21 +30,11 @@ function svg(name, attributes, text) {
   return element;
 }
 
-// 배율 1에서 메모리 위 모든 것의 자리를 정한다. 결과 줄과 기대값 줄은 메모리 아래에
-// 있고, 기대값 칸은 저마다 자기 열 아래에 놓인다.
+// 배율 1에서 메모리의 열 수, 줄 수, 너비, 높이를 정한다.
 function layout(state) {
   const columns = Math.min(state.cells.length, PER_ROW);
   const rows = Math.ceil(state.cells.length / PER_ROW);
-  const resultY = HEAD + rows * CELL + ROWS_GAP;
-  const expectedY = resultY + CELL + 8;
-  const bottom = state.expected_addresses.length > 0 ? expectedY + CELL : HEAD + rows * CELL;
-  const under = [];
-  for (const address of state.expected_addresses) {
-    let column = address % PER_ROW;
-    while (under.includes(column)) column = (column + 1) % columns;
-    under.push(column);
-  }
-  return { columns, rows, resultY, expectedY, under, width: LABEL + columns * CELL + GAP, height: bottom + GAP };
+  return { columns, rows, width: LABEL + columns * CELL + GAP, height: HEAD + rows * CELL + GAP };
 }
 
 // 메모리 칸의 왼쪽 위 모서리를 돌려준다.
@@ -53,18 +42,18 @@ function corner(address) {
   return { x: LABEL + (address % PER_ROW) * CELL, y: HEAD + Math.floor(address / PER_ROW) * CELL };
 }
 
-// 가운데에 값이 있는 상자를 그린다. 상자는 모두 이 함수로 그린다.
-function drawBox(x, y, value, kinds) {
+// 가운데에 값이 있는 칸을 그린다. `wish`가 있으면 칸 아래쪽에 작게 기대값을 적는다.
+function drawBox(x, y, value, kinds, wish) {
   const group = svg("g", { class: ["cell", ...kinds].join(" ") });
   if (value === 0) group.classList.add("zero");
   group.append(svg("rect", { class: "box", x, y, width: CELL, height: CELL }));
+  const middle = wish === undefined ? y + CELL / 2 : y + CELL / 2 - 6;
   group.append(
-    svg(
-      "text",
-      { class: "value", x: x + CELL / 2, y: y + CELL / 2, "text-anchor": "middle", "dominant-baseline": "central" },
-      String(value),
-    ),
+    svg("text", { class: "value", x: x + CELL / 2, y: middle, "text-anchor": "middle", "dominant-baseline": "central" }, String(value)),
   );
+  if (wish !== undefined) {
+    group.append(svg("text", { class: "wish", x: x + CELL / 2, y: y + CELL - 9, "text-anchor": "middle", "dominant-baseline": "central" }, wish));
+  }
   return group;
 }
 
@@ -72,7 +61,7 @@ function label(x, y, text, kind) {
   return svg("text", { class: kind, x, y, "text-anchor": "end", "dominant-baseline": "central" }, text);
 }
 
-// 커서를 그린다. 칸의 네 모서리에 꺾쇠만 그려서, 맞은 결과 칸의 테두리와
+// 커서를 그린다. 칸의 네 모서리에 꺾쇠만 그려서, 일치한 칸의 테두리와
 // 헷갈리지 않게 한다.
 function drawCursor(x, y) {
   const right = x + CELL;
@@ -99,31 +88,25 @@ function drawMemory(state) {
   // 쓰기가 거절되면 그 칸에서 중단하고, 그 칸이 빨개진다.
   const stopped = state.error && state.cursor !== null ? state.cursor : null;
   for (let address = 0; address < state.cells.length; address++) {
+    const value = state.cells[address];
     const kinds = [];
+    let wish;
     if (state.readonly.includes(address)) kinds.push("readonly");
     if (address === stopped) kinds.push("stopped");
     if (address === state.cursor) kinds.push("pointed");
+    // 판정이 나면 기대값이 있는 칸이 일치는 초록, 불일치는 빨강 테두리가 되고,
+    // 틀린 칸에는 기대값을 작게 단다.
+    const index = state.expected_addresses.indexOf(address);
+    if (state.verdict && index >= 0) {
+      const right = value === state.expected[index];
+      kinds.push(right ? "match" : "mismatch");
+      if (!right) wish = `기대 ${state.expected[index]}`;
+    }
     const { x, y } = corner(address);
-    const cell = drawBox(x, y, state.cells[address], kinds);
+    const cell = drawBox(x, y, value, kinds, wish);
     cell.dataset.address = hex(address);
     parts.push(cell);
   }
-  // 결과 줄은 기대값 칸의 지금 값(결과값)을 위에 주소를 달아 보여 주고,
-  // 기대값 줄은 그 칸이 되어야 할 값을 보여 준다.
-  if (state.expected_addresses.length > 0) {
-    parts.push(label(LABEL - 10, place.resultY + CELL / 2, "결과", "label"));
-    parts.push(label(LABEL - 10, place.expectedY + CELL / 2, "기대값", "label"));
-  }
-  state.expected_addresses.forEach((address, index) => {
-    const x = LABEL + place.under[index] * CELL;
-    const where = { class: "head address", x: x + CELL / 2, y: place.resultY - 9, "text-anchor": "middle" };
-    parts.push(svg("text", where, hex(address)));
-    const value = state.cells[address];
-    const kinds = ["result"];
-    if (state.verdict) kinds.push(value === state.expected[index] ? "match" : "mismatch");
-    parts.push(drawBox(x, place.resultY, value, kinds));
-    parts.push(drawBox(x, place.expectedY, state.expected[index], ["expected"]));
-  });
   if (state.cursor !== null) {
     const { x, y } = corner(state.cursor);
     parts.push(drawCursor(x, y));
@@ -178,35 +161,31 @@ function showCurrentLine() {
   }
 }
 
-// 실행이 끝난 결과를 게임처럼 점수 없이 보여 준다. 초록이나 빨강의 한 줄이다.
-function drawVerdict(state) {
-  let kind = "";
-  let word = "";
-  let text = "";
-  if (state.error) [kind, word, text] = ["mismatch", "중단", state.stop];
-  else if (state.verdict === "match") [kind, word, text] = ["match", "성공", "결과 줄이 기대값 줄과 같아요"];
-  else if (state.verdict === "mismatch") [kind, word] = ["mismatch", "일치하지 않아요"];
-  $("app").classList.toggle("match", kind === "match");
-  $("app").classList.toggle("mismatch", kind === "mismatch");
+// 판정을 페이지 전체의 class로 단다. 불일치면 재생 막대가 빨개진다.
+function markVerdict(state) {
+  $("app").classList.toggle("match", state.verdict === "match");
+  $("app").classList.toggle("mismatch", state.verdict === "mismatch");
   $("app").classList.toggle("stopped", state.error);
-  const verdict = $("verdict");
-  verdict.className = kind;
-  verdict.replaceChildren();
-  if (kind) {
-    const strong = document.createElement("b");
-    strong.textContent = word;
-    verdict.append(strong, text);
-  }
-  // 보드 페이지에는 레지스터가 없다.
-  $("register").hidden = kind !== "" || state.register === undefined;
-  $("phone-verdict").textContent = [word, text].filter(Boolean).join(" · ");
 }
 
-// 실행 중인 로직 줄을 적힌 그대로 돌려준다("4 쓰기" 꼴). 페이지는 줄이 무엇을
+// 로직 한 줄을 적힌 그대로 돌려준다("4 쓰기" 꼴). 페이지는 줄이 무엇을
 // 하는지 풀어 주지 않는다. 로직을 읽는 것은 플레이어와 AI의 몫이다.
-function lineName(state) {
-  const line = state.line === null ? null : state.logic[state.line];
-  return line ? `${line.number ?? state.line + 1} ${line.text}` : "";
+function lineName(state, index) {
+  const line = state.logic[index];
+  return `${line.number ?? index + 1} ${line.text}`;
+}
+
+// 전체 화면의 세 줄 로직. 앞 줄, 지금 줄(굵게), 다음 줄이 보이고, 지금 줄이 바뀌면
+// 노래 가사처럼 한 줄씩 위로 올라간다. 아직 시작 전이면 첫 줄이 맨 아래에 있다.
+function drawLyrics(state) {
+  const lines = state.logic.map((line, index) => {
+    const row = document.createElement("p");
+    row.textContent = lineName(state, index);
+    if (index === state.line) row.className = state.error ? "stopped" : "now";
+    return row;
+  });
+  $("lyrics-lines").replaceChildren(...lines);
+  $("lyrics-lines").style.setProperty("--line", state.line ?? -1);
 }
 
 // ---- 메모리 보기: 크기, 커서 따라가기, 끌기, 전체 화면 ----
@@ -234,29 +213,37 @@ function fitZoom() {
   return Math.min(view.clientWidth / width, view.clientHeight / height);
 }
 
-// 기본 크기. 넓은 화면에서는 그린 그대로, 휴대폰과 전체 화면에서는 상자를 채운다.
+// 기본 크기. 칸이 크게 보이도록 보기 영역의 너비를 채운다. 전체 화면에서는 다 들어가게 한다.
 function defaultZoom() {
   if (inFull()) return 0.94 * fitZoom();
-  if (phone.matches) return clamp($("view").clientWidth / boardSize().width, 0.7, 2.2);
-  return 1;
+  const across = $("view").clientWidth / boardSize().width;
+  return phone.matches ? clamp(across, 0.7, 2.2) : clamp(across, 1, 1.6);
 }
 
 function currentZoom() {
   return userZoom === null ? defaultZoom() : clamp(userZoom, 0.4, 3);
 }
 
-export const MIN_MEMORY = 90; // 휴대폰의 메모리는 이보다 작아지지 않는다
+const MIN_MEMORY = 90; // 휴대폰의 메모리는 이보다 작아지지 않는다
+const MIN_LIST = 140; // 휴대폰에서 메모리 아래 목록(로직, 대화)에 늘 남기는 높이
+
+// 휴대폰에서 메모리 말고 늘 보이는 것들의 높이. 아래 목록은 넣지 않는다.
+function besideMemory() {
+  let total = $("screen").offsetHeight - $("view").offsetHeight + $("player").offsetHeight;
+  for (const id of ["top", "brief", "tabs"]) total += $(id)?.offsetHeight ?? 0;
+  return total;
+}
 
 // 휴대폰에서는 메모리가 위쪽을 차지한다. 메모리 전체가 들어갈 만큼 높되 화면의 42%를
-// 넘지 않는다. 대화창이 자리를 쓰면 메모리는 MIN_MEMORY까지 작아진다.
+// 넘지 않는다. 화면이 짧아지면(키보드가 열리면) MIN_MEMORY까지 작아진다.
 function placeScreen() {
   if (!phone.matches || !board) return;
   const { width, height } = boardSize();
   const fill = height * Math.min($("view").clientWidth / width, 2.2);
-  // 짧은 화면(가로로 든 휴대폰)에서는 메모리를 줄여, 로직과 입력칸이 들어가게 한다.
+  // 짧은 화면(가로로 든 휴대폰)에서는 메모리를 줄여, 목록이 들어가게 한다.
   const share = window.innerHeight < 520 ? 0.3 : 0.42;
   const wanted = screenHeight ?? Math.min(fill, window.innerHeight * share);
-  const room = $("app").clientHeight - underMemory() - ($("chat")?.offsetHeight ?? 0);
+  const room = document.body.clientHeight - besideMemory() - MIN_LIST;
   const memory = Math.max(MIN_MEMORY, Math.min(wanted, room));
   document.documentElement.style.setProperty("--screen-height", `${Math.round(memory)}px`);
 }
@@ -265,8 +252,8 @@ export function sizeBoard() {
   if (!board) return;
   placeScreen();
   const { width, height } = boardSize();
-  // 넓은 화면에서는 보기 영역이 메모리의 그린 높이를 지켜서, 확대가 그 안에서 일어난다.
-  $("view").style.height = inFull() || phone.matches ? "" : `${height + 2 * TOP}px`;
+  // 넓은 화면에서는 보기 영역이 기본 크기의 메모리 높이를 지켜서, 확대가 그 안에서 일어난다.
+  $("view").style.height = inFull() || phone.matches ? "" : `${height * defaultZoom() + 2 * TOP}px`;
   const z = currentZoom();
   $("memory").setAttribute("width", width * z);
   $("memory").setAttribute("height", height * z);
@@ -551,7 +538,7 @@ $("screen").addEventListener("touchend", (event) => {
   swipe = null;
 });
 
-// 메모리 아래 손잡이를 위로 끌면 메모리가 작아지고 로직이 커진다.
+// 메모리 아래 손잡이를 위로 끌면 메모리가 작아지고 목록이 커진다.
 let screenDrag = null;
 $("screen-handle").addEventListener("pointerdown", (event) => {
   screenDrag = { y: event.clientY, height: $("view").clientHeight };
@@ -613,10 +600,10 @@ if (window.visualViewport) {
 }
 window.addEventListener("resize", sizeBoard);
 fitPage();
-// 메모리 말고 위쪽과 대화창 사이에 늘 남는 것들의 높이.
-export function underMemory() {
-  return $("screen-handle").offsetHeight + $("caption").offsetHeight + $("player").offsetHeight;
-}
+// 휴대폰에서 화면 높이가 바뀌면(키보드, 탭 바꾸기) 메모리 크기를 다시 맞춘다.
+new ResizeObserver(() => {
+  if (phone.matches) sizeBoard();
+}).observe($("app"));
 
 // 버튼이 할 일을 단다. 페이지마다 한 번 부른다.
 export function setupScreen(given) {
@@ -642,7 +629,7 @@ export function setupScreen(given) {
 // 화면 상태 하나를 그린다. 상태에 있는 것:
 //   cells, readonly, expected_addresses, expected, cursor, register, logic, line, position, total,
 //   stop, error, playing, verdict, notice  — 메모리와 목록과 재생
-//   step, count  — 위쪽과 재생 막대에 보일 진행 글("1 / 8", "메모리 1 / 8")
+//   count  — 칸 아래와 전체 화면 막대에 보일 진행 글("스텝 1 / 8", "메모리 1 / 8")
 //   speed  — 재생 속도. 없으면 속도 버튼을 숨긴다
 //   canRun  — 재생(보드에서는 들어가기) 버튼을 누를 수 있는가
 export function drawScreen(state) {
@@ -652,11 +639,10 @@ export function drawScreen(state) {
   $("no-logic").hidden = state.logic.length > 0;
   $("seek").max = state.total;
   $("seek").value = state.position;
-  $("step").textContent = state.step;
   $("count").textContent = state.count;
+  // 보드 페이지에는 레지스터가 없다.
+  $("register").hidden = state.register === undefined;
   $("register").textContent = `레지스터 ${state.register ?? "없음"}`;
-  $("where").textContent = lineName(state);
-  $("where").classList.toggle("error", state.error);
   $("speed").hidden = state.speed === undefined;
   $("speed").textContent = `${state.speed}×`;
   $("notice").textContent = state.notice;
@@ -664,8 +650,8 @@ export function drawScreen(state) {
   $("stop").hidden = !state.playing;
   $("run").disabled = !state.canRun;
   $("full-run").disabled = !state.canRun;
-  drawVerdict(state);
-  $("caption-line").textContent = lineName(state); // 자막에 실행 중인 로직 줄
+  markVerdict(state);
+  drawLyrics(state);
   drawFullBar(state);
   followCursor(state.playing);
   showCurrentLine();

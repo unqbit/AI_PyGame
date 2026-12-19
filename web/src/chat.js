@@ -1,17 +1,13 @@
 // 대화창이다. 메모리 페이지만 쓴다.
 //
 // AI와 주고받은 말을 보이고, 플레이어의 메시지를 Python이 가져갈 때까지 쌓아 둔다.
-// 휴대폰에서는 아래에 붙은 시트이고, 끌면 손가락을 따라온다. 키가 없으면 잠겨 있다.
+// 로직과 탭을 나눠 쓰고, 둘 중 하나만 보인다. 키가 없으면 잠겨 있다.
 
-import { MIN_MEMORY, grip, sizeBoard, underMemory } from "./screen.js";
-import { $, clamp, phone } from "./util.js";
+import { $, phone } from "./util.js";
 
 export const playerMessages = []; // Python이 아직 가져가지 않은 플레이어 메시지
 let open = false; // 키를 골라 AI와 대화할 수 있는가
 let stuck = false; // AI에게 닿지 못해 다시 보내기나 AI 바꾸기를 기다리는가
-
-const SPEAKERS = { ai: "AI", player: "나", system: "알림", hint: "알림" };
-let freshTimer = null;
 
 export function show(speaker, text) {
   const line = document.createElement("div");
@@ -19,15 +15,6 @@ export function show(speaker, text) {
   line.textContent = text;
   $("log").append(line);
   $("log").scrollTop = $("log").scrollHeight;
-  // 휴대폰의 대화창은 접혀 있을 때 마지막 메시지를 한 줄로 보여 준다.
-  // 새 AI 답은 플레이어가 입력하는 동안에도 입력칸 위에 잠깐 보인다.
-  $("recent-who").textContent = SPEAKERS[speaker] ?? "";
-  $("recent-text").textContent = text;
-  if (speaker === "ai") {
-    $("recent").classList.add("fresh");
-    clearTimeout(freshTimer);
-    freshTimer = setTimeout(() => $("recent").classList.remove("fresh"), 6000);
-  }
 }
 
 export const clearLog = () => $("log").replaceChildren();
@@ -100,84 +87,8 @@ function send(event) {
   playerMessages.push(text);
 }
 
-// 대화창은 로직 아래에 있고, 접으면 머리, 마지막 줄, 입력칸만 남는다.
-// 끌면 손가락을 따라오고 놓은 자리에 머문다. 접힌 높이 근처에서 놓으면 접힌다.
-// 더 높이 끌면 먼저 로직을 접고 그다음 메모리를 줄여서, 서로 가리지 않는다.
-let foldedHeight = 0; // 접힌 대화창의 높이. 접혀 있을 때마다 잰다
-
-// 대화창이 가장 커질 수 있는 높이. 가장 작은 메모리만 남긴 나머지다.
-function chatRoom() {
-  return Math.max(foldedHeight, $("app").clientHeight - MIN_MEMORY - underMemory());
-}
-
-// 대화창에 높이를 주거나 접는다(null이거나 접힌 높이에 가까울 때).
-function placeChat(height) {
-  const chat = $("chat");
-  if (!phone.matches || height === null || height < foldedHeight + 16) {
-    chat.dataset.sheet = "line";
-    chat.style.height = "";
-  } else {
-    chat.dataset.sheet = "open";
-    chat.style.height = `${Math.round(Math.min(height, chatRoom()))}px`;
-    $("log").scrollTop = $("log").scrollHeight;
-  }
-  sizeBoard();
-}
-
-// 메모리와 대화창은 함께 크기가 바뀐다. 접힌 높이는 접혀 있을 때 잰다.
-const sizeTogether = new ResizeObserver(() => {
-  const chat = $("chat");
-  if (chat.dataset.sheet === "line" && !chat.style.height) foldedHeight = chat.offsetHeight;
-  if (phone.matches) sizeBoard();
-});
-sizeTogether.observe($("chat"));
-sizeTogether.observe($("app"));
-
-let sheetDrag = null;
-function startSheetDrag(event) {
-  // 넓은 화면에서는 대화창 자리가 정해져 있어서 끌지 않는다.
-  if (!phone.matches || event.target.closest("button")) return;
-  const height = $("chat").offsetHeight;
-  sheetDrag = { y: event.clientY, height, moved: false };
-  // 메시지가 나타나는 동안 이 높이를 지킨다. 없으면 대화창이 한 번에 다 펼쳐진다.
-  $("chat").style.height = `${height}px`;
-  $("chat").classList.add("dragging");
-  $("chat-handle").classList.add("held");
-  grip.held = true;
-  event.currentTarget.setPointerCapture(event.pointerId);
-}
-function moveSheet(event) {
-  if (!sheetDrag) return;
-  const pulled = sheetDrag.y - event.clientY;
-  if (Math.abs(pulled) > 6) sheetDrag.moved = true;
-  $("chat").style.height = `${clamp(sheetDrag.height + pulled, foldedHeight, chatRoom())}px`;
-  sizeBoard();
-}
-function endSheetDrag() {
-  if (!sheetDrag) return;
-  const chat = $("chat");
-  chat.classList.remove("dragging");
-  $("chat-handle").classList.remove("held");
-  const moved = sheetDrag.moved;
-  sheetDrag = null;
-  grip.held = false;
-  if (moved) placeChat(chat.offsetHeight);
-  else toggleChat();
-}
-// 탭하면 접힌 대화창은 반쯤 열고, 열린 대화창은 접는다.
-function toggleChat() {
-  if ($("chat").dataset.sheet === "line") placeChat((foldedHeight + chatRoom()) / 2);
-  else placeChat(null);
-}
-for (const handle of [$("chat-handle"), $("chat-head")]) {
-  handle.addEventListener("pointerdown", startSheetDrag);
-  handle.addEventListener("pointermove", moveSheet);
-  handle.addEventListener("pointerup", endSheetDrag);
-  handle.addEventListener("pointercancel", endSheetDrag);
-}
-$("recent").onclick = toggleChat;
-
-// 입력해도 대화창은 열리지 않는다. 메모리, 자막, 로직이 키보드 위에 남는다.
+// 휴대폰에서 입력하는 동안은 키보드가 아래를 차지하므로, 재생 막대를 숨겨
+// 메모리와 대화가 키보드 위에 남게 한다.
 $("message").addEventListener("focus", () => {
   const typing = phone.matches && !document.body.classList.contains("no-key");
   $("app").classList.toggle("typing", typing);
@@ -189,7 +100,3 @@ $("send").addEventListener("pointerdown", (event) => {
 });
 
 $("chat").addEventListener("submit", send);
-window.addEventListener("resize", () => {
-  const chat = $("chat");
-  placeChat(chat.dataset.sheet === "open" ? chat.offsetHeight : null);
-});

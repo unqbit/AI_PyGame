@@ -37,6 +37,7 @@ def test_the_screen_starts_with_the_first_test_and_no_logic():
     state = page.shown
     assert "memories" not in state
     assert state["title"] == "00 복사하기"
+    assert state["requirement"] == "00에 있는 값을 01에도 똑같이 만들어라"
     assert state["cells"] == [3, 0, 0, 0, 0, 0, 0, 0]
     assert state["readonly"] == [0]
     assert state["expected_addresses"] == [1] and state["expected"] == [3]

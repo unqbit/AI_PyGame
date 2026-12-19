@@ -5,7 +5,6 @@
     --cell: #ffffff;
     --readonly: #6e7076;
     --readonly-line: #c4c6cb;
-    --expected: #f0f0ed;
     --line: #d6d6d1;
     --strong: #8a8d93;
     --text: #222428;
@@ -58,17 +57,15 @@ h2 { font-size: 14px; font-weight: 700; margin: 0; }
 #top-buttons { margin-left: auto; flex: none; display: flex; gap: 8px; }
 #memory-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* 넓은 화면. 메모리와 대화창은 가운데, 로직은 오른쪽에 둔다. */
+/* 넓은 화면. 메모리는 왼쪽, 목록은 오른쪽에 두고 얇은 선으로 나눈다. */
 #app {
-    flex: 1; min-height: 0;
-    display: grid; gap: 18px; padding: 20px 24px;
-    grid-template-columns: minmax(0, 1fr) 330px;
-    grid-template-rows: auto minmax(0, 1fr);
-    grid-template-areas: "play logic" "chat logic";
+    flex: 1; min-height: 0; background: var(--panel);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: "play logic";
 }
-#play { grid-area: play; padding: 0; gap: 0; }
-#logic-card { grid-area: logic; overflow-y: auto; }
-#chat { grid-area: chat; }
+#logic-card { border-left: 1px solid var(--line); }
 
 /* 메모리에서 나가거나 AI를 바꾸기 전에 묻는 창. */
 #leave, #change-ask { width: min(320px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 12px; padding: 20px; color: var(--text); }
@@ -94,8 +91,8 @@ a.button.plain { background: var(--panel); color: var(--text); border: 1px solid
     #top { padding: 2px 4px 2px 12px; gap: 6px; min-height: 48px; border: 0; }
     #top-buttons > * { min-height: 44px; border: 0; padding: 0 10px; display: grid; place-items: center; }
     #top-buttons { gap: 0; }
-    /* 메모리, 로직, 대화창을 쌓아서 서로 가리지 않게 한다. 대화창을 열면 먼저 로직을
-       자막 줄까지 접고, 그다음 메모리를 줄이되 숨기지는 않는다.
+    /* 메모리와 목록을 위아래로 쌓아서 서로 가리지 않게 한다. 목록이 남은 높이를 차지한다.
        아주 짧은 화면(가로로 든 휴대폰)은 마지막 수단으로 스크롤된다. */
-    #app { display: flex; flex-direction: column; padding: 0; gap: 0; overflow-y: auto; }
+    #app { display: flex; flex-direction: column; overflow-y: auto; }
+    #logic-card { border-left: 0; }
 }

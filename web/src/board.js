@@ -24,7 +24,6 @@ function memoriesState() {
     if (!memories[address]?.open) gray.push(address);
   }
   const logic = memories.map((memory) => ({ number: memory.number, text: memory.title, note: memory.open ? "" : "잠김" }));
-  const step = `${chosen + 1} / ${memories.length}`;
   return {
     cells,
     readonly: gray,
@@ -40,8 +39,7 @@ function memoriesState() {
     playing: false,
     verdict: null,
     notice: "",
-    step,
-    count: `메모리 ${step}`,
+    count: `메모리 ${chosen + 1} / ${memories.length}`,
     canRun: memories[chosen].open,
   };
 }

@@ -89,6 +89,7 @@ config = {
     <link rel="stylesheet" href="css/screen.css">
     <link rel="stylesheet" href="css/chat.css">
     <link rel="stylesheet" href="css/keys.css">
+    <link rel="stylesheet" href="css/memory.css">
 </head>
 
 
@@ -108,25 +109,31 @@ config = {
     <canvas class="emscripten" id="canvas" width="1px" height="1px" tabindex=1></canvas>
 
     <main id="app">
+        <div id="brief">
+            <p id="requirement"></p>
+            <p id="verdict" aria-live="polite"></p>
+        </div>
+
         <!--SCREEN-->
 
-        <section id="logic-card" class="card" aria-label="로직">
-            <div class="head"><h2 id="logic-title">로직</h2><span id="logic-note" class="note">AI가 적음 · 줄을 누르면 그 줄 직전으로</span></div>
+        <div id="tabs" role="tablist" aria-label="로직과 AI 대화">
+            <button type="button" id="tab-logic" role="tab" aria-controls="logic-card" aria-selected="false">로직</button>
+            <button type="button" id="tab-chat" role="tab" aria-controls="chat" aria-selected="true">AI 대화</button>
+        </div>
+
+        <section id="logic-card" role="tabpanel" aria-labelledby="tab-logic" hidden>
+            <p id="logic-note" class="note">AI가 적음 · 줄을 누르면 그 줄 직전으로</p>
             <p id="no-logic" class="note">아직 로직이 없어요.</p>
             <ol id="logic"></ol>
             <p id="notice" aria-live="polite"></p>
         </section>
 
-        <form id="chat" class="card" autocomplete="off" data-sheet="line" aria-label="AI와 대화">
-            <div id="chat-handle" aria-hidden="true"></div>
+        <form id="chat" role="tabpanel" aria-labelledby="tab-chat" autocomplete="off">
             <div id="chat-head">
-                <h2>대화</h2>
                 <span id="ai-name"></span>
                 <span id="limits"></span>
-                <span id="left"></span>
                 <button type="button" id="retry" class="plain" disabled aria-label="다시 하기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v5h5"/></svg><span>다시 하기</span></button>
             </div>
-            <button type="button" id="recent" aria-label="대화 펼치기"><b id="recent-who"></b><span id="recent-text"></span></button>
             <div id="log" aria-live="polite"></div>
             <div id="trouble" hidden>
                 <button type="button" id="resend">다시 보내기</button>

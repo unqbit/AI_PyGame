@@ -16,7 +16,7 @@
 | `game/debugger.py` | 메모리 하나. 페이지의 동작을 그 메모리에 적용하고, 실행을 한 스텝씩 재생한다(`Debugger`) |
 | `game/chat.py` | 메모리 하나의 AI 대화(`Chat`). 설명서, `/help`, 메시지 제한, 결과 알림, AI 바꾸기, 실패한 요청 다시 보내기를 대화창과 AI 사이에서 다룬다 |
 | `game/main.py` | 화면(불러오기, 플레이, 끝)을 돌리고, 나가기 동작에 `Debugger`와 `Chat`을 멈춘다 |
-| `web/src/screen.js`, `web/src/memory.js` | `Debugger.show`가 보낸 값을 SVG 메모리(결과 줄과 기대값 줄 포함), 로직 목록, 재생 막대, 자막, 판정으로 그린다 |
+| `web/src/screen.js`, `web/src/memory.js` | `Debugger.show`가 보낸 값을 요구사항과 판정 줄, SVG 메모리, 레지스터와 스텝 글, 로직 목록과 탭, 재생 막대, 전체 화면의 로직 세 줄로 그린다 |
 
 `aipygame/` 안의 것은 pygame을 모른다. 테스트는 `tests/test_memories.py`(메모리 파일), `tests/test_cpu.py`, `tests/test_ai_prompt.py`, `tests/test_debugger.py`, `tests/test_chat.py`, `tests/test_openai_chat.py`이고, 화면은 `tools/check_web.py`가 확인한다.
 
@@ -100,11 +100,11 @@ AI에게 닿지 못하면 `Chat.failed`가 그 차례를 멈춘다. 페이지가
 
 `judge(메모리, 로직, 테스트)`가 테스트 하나를 돌려 `{matched, mismatched, frames}`를 만든다. `mismatched`는 마지막 프레임의 결과값이 기대값과 다른 `expected` 주소다. 실행이 중단되면 일치하지 않는다. `judge_all`은 메모리의 모든 테스트에 `judge`를 돌린다.
 
-화면은 결과 줄과 기대값 줄로 판정을 보인다([D55](ARCHITECTURE.md#결정-기록)). `Debugger.show`가 기대값 칸의 주소(`expected_addresses`)와 값(`expected`)을 보내면, 페이지는 기대값 칸의 지금 값을 결과 줄에(칸 위에 주소를 적는다), `expected`를 기대값 줄에 그린다. 재생이 마지막 스텝에 닿으면 `verdict`가 `match`나 `mismatch`가 되어 판정이 보이고, 결과 줄의 칸이 기대값과 같으면 초록, 다르면 빨강이다. 틀렸으면 `Chat`이 `result_notice`로 틀린 칸을 적어 AI에게 보내고, AI가 까닭을 답한다. 이 알림은 플레이어 메시지로 세지 않는다.
+화면은 판정을 요구사항 아래 한 줄과 기대값 칸으로 보인다([D55](ARCHITECTURE.md#결정-기록), [D114](ARCHITECTURE.md#결정-기록)). `Debugger.show`가 요구사항(`requirement`), 기대값 칸의 주소(`expected_addresses`)와 값(`expected`)을 보낸다. 재생이 마지막 스텝에 닿으면 `verdict`가 `match`나 `mismatch`가 되어 판정 줄이 생기고, 기대값 칸이 기대값과 같으면 초록, 다르면 빨간 테두리가 되며 틀린 칸 안에 `기대 N`이 붙는다. 틀렸으면 `Chat`이 `result_notice`로 틀린 칸을 적어 AI에게 보내고, AI가 까닭을 답한다. 이 알림은 플레이어 메시지로 세지 않는다.
 
 ## 제한
 
-`check_message`가 보내기 전에 막는다. 메시지 횟수를 다 썼거나 메시지의 토큰이 `limits.tokens`를 넘으면 거절하고, 거절한 글은 입력 칸에 돌려준다. 토큰은 `estimate_tokens`의 어림 셈이다 — 띄어쓰기는 0, ASCII 글자·숫자는 4개까지 묶어 1, 다른 글자는 하나에 1. 실제 모델의 토큰 수와는 다르다([Q34](../QUESTIONS.md)). 남은 횟수는 대화창 머리에 `남은 메시지 2 / 3 · 메시지당 40토큰`(폰은 `메시지 2/3 · 40토큰`)처럼 보인다. 출력 토큰 상한 `OUTPUT_TOKENS`(1024)는 모든 메모리에 같고, 요청의 `max_tokens`로 간다.
+`check_message`가 보내기 전에 막는다. 메시지 횟수를 다 썼거나 메시지의 토큰이 `limits.tokens`를 넘으면 거절하고, 거절한 글은 입력 칸에 돌려준다. 토큰은 `estimate_tokens`의 어림 셈이다 — 띄어쓰기는 0, ASCII 글자·숫자는 4개까지 묶어 1, 다른 글자는 하나에 1. 실제 모델의 토큰 수와는 다르다([Q34](../QUESTIONS.md)). 남은 횟수는 대화창 머리에 `남은 메시지 2 / 3 · 메시지당 40토큰`처럼 보인다(PC와 폰이 같다). 출력 토큰 상한 `OUTPUT_TOKENS`(1024)는 모든 메모리에 같고, 요청의 `max_tokens`로 간다.
 
 ## 설명서와 /help
 

@@ -47,8 +47,11 @@ async function fetchMemory() {
     const answer = await fetch(`memories/${memoryNumber}.json`);
     if (!answer.ok) throw new Error(String(answer.status));
     const memory = await answer.json();
-    // 엔진을 싣는 동안에도 어느 메모리인지 보이게 이름부터 적는다.
-    if (!latest) $("memory-name").textContent = `${memoryNumber} ${memory.title}`;
+    // 엔진을 싣는 동안에도 어느 메모리인지 보이게 이름과 요구사항부터 적는다.
+    if (!latest) {
+      $("memory-name").textContent = `${memoryNumber} ${memory.title}`;
+      $("requirement").textContent = memory.requirement;
+    }
     memoryForPython = toPython({ ok: true, memory });
   } catch (err) {
     console.warn("loading the memory failed:", err?.message ?? "");
@@ -122,18 +125,45 @@ async function begin() {
   else openKeyDialog(enter, withoutKey, "키 없이 보기");
 }
 
-// Python이 보낸 화면 상태를 그린다.
+// 로직 탭이나 AI 대화 탭 하나만 보인다. 대화는 지우지 않아서 언제든 오갈 수 있다.
+function showTab(name) {
+  const logic = name === "logic";
+  $("logic-card").hidden = !logic;
+  $("chat").hidden = logic;
+  $("tab-logic").setAttribute("aria-selected", String(logic));
+  $("tab-chat").setAttribute("aria-selected", String(!logic));
+}
+
+// 판정 한 줄. 재생이 마지막 스텝에 닿으면 요구사항 아래에 생긴다.
+function drawVerdict(state) {
+  const verdict = $("verdict");
+  verdict.className = state.verdict ?? "";
+  verdict.replaceChildren();
+  if (!state.verdict) return;
+  const word = document.createElement("b");
+  word.textContent = state.verdict === "match" ? "일치" : "불일치";
+  let text = "기대값과 같아요";
+  if (state.error) text = state.stop;
+  else if (state.verdict === "mismatch") text = "빨간 칸에 기대값을 적었어요";
+  verdict.append(word, ` · ${text}`);
+}
+
+// Python이 보낸 화면 상태를 그린다. 재생을 시작하면 로직 탭을 열고,
+// 재생이 끝나 불일치면 AI 대화 탭으로 돌아간다.
 function drawMemory(state) {
+  const before = latest;
   latest = state;
   $("memory-name").textContent = state.title;
-  const limited = state.limits !== null;
-  $("limits").textContent = limited
+  $("requirement").textContent = state.requirement;
+  $("limits").textContent = state.limits
     ? `남은 메시지 ${state.left} / ${state.limits.messages} · 메시지당 ${state.limits.tokens}토큰`
     : "제한 없음";
-  $("left").textContent = limited ? `메시지 ${state.left}/${state.limits.messages} · ${state.limits.tokens}토큰` : "제한 없음";
   $("retry").disabled = false;
-  const step = `${state.position} / ${state.total}`;
-  drawScreen({ ...state, step, count: `스텝 ${step}`, canRun: true });
+  drawVerdict(state);
+  drawScreen({ ...state, count: `스텝 ${state.position} / ${state.total}`, canRun: true });
+  const wasPlaying = before?.playing ?? false;
+  if (state.playing && !wasPlaying) showTab("logic");
+  if (wasPlaying && !state.playing && state.verdict === "mismatch") showTab("chat");
 }
 
 setupScreen({
@@ -150,6 +180,8 @@ setupScreen({
     actions.push({ do: "speed", value: next });
   },
 });
+$("tab-logic").onclick = () => showTab("logic");
+$("tab-chat").onclick = () => showTab("chat");
 $("retry").onclick = () => actions.push({ do: "retry" });
 $("resend").onclick = () => {
   showTrouble([]);
