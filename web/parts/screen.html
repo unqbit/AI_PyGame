@@ -6,10 +6,15 @@
                     <button type="button" id="to-cursor" class="plain" hidden>따라가기</button>
                 </div>
                 <p id="readout"><span id="register"></span><span id="count"></span></p>
+                <p id="verdict" aria-live="polite"></p>
                 <div id="lyrics" aria-hidden="true"><div id="lyrics-lines"></div></div>
                 <div id="screen-handle" aria-hidden="true"></div>
                 <div id="full-bar">
-                    <input type="range" id="full-seek" min="0" max="0" value="0" aria-label="진행바">
+                    <div id="full-seek-box" class="seek-box">
+                        <div class="chapters" aria-hidden="true"></div>
+                        <input type="range" id="full-seek" min="0" max="0" value="0" aria-label="진행바">
+                        <span class="chapter-tip" hidden></span>
+                    </div>
                     <div class="row">
                         <button type="button" id="full-back" aria-label="한 스텝 뒤로"><svg viewBox="0 0 24 24"><path d="M17 5v14L6 12z"/></svg></button>
                         <button type="button" id="full-run" aria-label="재생"><svg class="play" viewBox="0 0 24 24"><path d="M7 5v14l12-7z"/></svg><svg class="pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button>
@@ -26,7 +31,11 @@
                 <button type="button" id="stop" hidden aria-label="일시정지"><svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button>
                 <button type="button" id="forward" class="icon" aria-label="한 스텝 앞으로"><svg viewBox="0 0 24 24"><path d="M7 5v14l11-7z"/></svg></button>
                 <button type="button" id="last" class="icon" aria-label="끝"><svg viewBox="0 0 24 24"><path d="M5 5v14l11-7zM17 5h2v14h-2z"/></svg></button>
-                <input type="range" id="seek" min="0" max="0" value="0" aria-label="진행바">
+                <div id="seek-box" class="seek-box">
+                    <div class="chapters" aria-hidden="true"></div>
+                    <input type="range" id="seek" min="0" max="0" value="0" aria-label="진행바">
+                    <span class="chapter-tip" hidden></span>
+                </div>
                 <button type="button" id="speed" class="plain" aria-label="속도">1×</button>
                 <button type="button" id="full" class="icon" aria-label="전체 화면"><svg viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4zM14 4h6v6h-2V6h-4zM4 14h2v4h4v2H4zM18 14h2v6h-6v-2h4z"/></svg></button>
             </div>

@@ -66,9 +66,11 @@ The memory has {memory["size"]} cells, addresses 00 to {last} in hexadecimal.
 Each cell holds one byte, 0 to 255. Read-only cells: {readonly}.
 
 The logic is a list of commands, one per line. Write each command exactly like
-its form below, with a real 2-digit hex address in place of 주소:
+its form below, with a real 2-digit hex address in place of 주소
+and a decimal number in place of 수:
 {commands_for_ai(memory)}
 The CPU also has one register: 읽기 sets it and 쓰기 writes it.
+Values wrap like a real byte: above 255 they start again from 0.
 
 The game runs the logic once on the start values: some cells are set first and
 every other cell starts at 0. At the end it compares the result values with the

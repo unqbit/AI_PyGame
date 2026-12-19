@@ -1,7 +1,7 @@
 // 메모리 화면이다. 보드 페이지와 메모리 페이지가 같은 코드로 그린다.
 //
-// 그리는 것: SVG 메모리, 커서, 불일치한 칸의 기대값, 칸 아래 레지스터와 스텝 글,
-// 목록, 재생 막대, 전체 화면과 그 아래 세 줄 로직. 다루는 것: 휠과 두 손가락으로
+// 그리는 것: SVG 메모리, 커서, 판정한 칸의 기대값, 칸 아래 레지스터와 스텝 글,
+// 목록, 명령마다 나뉜 재생 막대, 전체 화면과 그 아래 세 줄 로직. 다루는 것: 휠과 두 손가락으로
 // 크기 바꾸기, 마우스와 한 손가락으로 메모리 옮기기, 커서 따라가기, 휴대폰의 메모리 높이 손잡이.
 //
 // 페이지는 setupScreen으로 버튼이 할 일을 한 번 주고, 그릴 것이 바뀔 때마다
@@ -43,6 +43,7 @@ function corner(address) {
 }
 
 // 가운데에 값이 있는 칸을 그린다. `wish`가 있으면 칸 아래쪽에 작게 기대값을 적는다.
+// 그러면 칸 하나에 결과값(가운데)과 기대값(아래)이 함께 보인다.
 function drawBox(x, y, value, kinds, wish) {
   const group = svg("g", { class: ["cell", ...kinds].join(" ") });
   if (value === 0) group.classList.add("zero");
@@ -95,12 +96,11 @@ function drawMemory(state) {
     if (address === stopped) kinds.push("stopped");
     if (address === state.cursor) kinds.push("pointed");
     // 판정이 나면 기대값이 있는 칸이 일치는 초록, 불일치는 빨강 테두리가 되고,
-    // 틀린 칸에는 기대값을 작게 단다.
+    // 칸 아래쪽에 기대값을 작게 단다.
     const index = state.expected_addresses.indexOf(address);
     if (state.verdict && index >= 0) {
-      const right = value === state.expected[index];
-      kinds.push(right ? "match" : "mismatch");
-      if (!right) wish = `기대 ${state.expected[index]}`;
+      kinds.push(value === state.expected[index] ? "match" : "mismatch");
+      wish = `기대 ${state.expected[index]}`;
     }
     const { x, y } = corner(address);
     const cell = drawBox(x, y, value, kinds, wish);
@@ -230,7 +230,7 @@ const MIN_LIST = 140; // 휴대폰에서 메모리 아래 목록(로직, 대화)
 // 휴대폰에서 메모리 말고 늘 보이는 것들의 높이. 아래 목록은 넣지 않는다.
 function besideMemory() {
   let total = $("screen").offsetHeight - $("view").offsetHeight + $("player").offsetHeight;
-  for (const id of ["top", "brief", "tabs"]) total += $(id)?.offsetHeight ?? 0;
+  for (const id of ["top", "tabs", "hint"]) total += $(id)?.offsetHeight ?? 0;
   return total;
 }
 
@@ -512,6 +512,7 @@ $("screen").addEventListener("pointermove", (event) => {
 function drawFullBar(state) {
   $("full-seek").max = state.total;
   $("full-seek").value = state.position;
+  drawChapters("full-seek-box", state);
   $("full-step").textContent = state.count;
   $("full-run").classList.toggle("playing", state.playing);
   $("full-run").setAttribute("aria-label", state.playing ? "일시정지" : actions.runLabel);
@@ -537,6 +538,81 @@ $("screen").addEventListener("touchend", (event) => {
   if (quick && end.clientY - swipe.y > 90 && Math.abs(end.clientX - swipe.x) < 60) leaveFull();
   swipe = null;
 });
+
+// ---- 명령마다 나뉜 진행바 ----
+// 진행바를 명령 한 줄마다 한 구간으로 나눈다. 구간의 너비는 그 줄이 쓴 스텝 수에 비례하고,
+// 구간 사이에 작은 틈이 있다. 지나간 만큼 초록으로 찬다. 구간에 마우스를 올리거나 누르면
+// 그 명령이 진행바 위에 보인다. 실행되지 않은 줄(건너뛴 줄)은 구간이 없다.
+// 보드 페이지의 목록에는 스텝이 없으므로 보통 진행바로 남는다.
+
+const THUMB = 7; // 진행바 손잡이의 반지름. 구간은 손잡이가 닿는 범위 안에 그린다
+
+// 스텝이 있는 줄만 실행 순서대로.
+function chapters(state) {
+  return state.logic.map((line, index) => ({ ...line, index })).filter((line) => line.from !== null && line.from !== undefined);
+}
+
+function drawChapters(id, state) {
+  const box = $(id);
+  const lines = chapters(state);
+  box.classList.toggle("chaptered", lines.length > 0 && state.total > 0);
+  const parts = lines.map((line) => {
+    const steps = line.to - line.from + 1;
+    const part = document.createElement("span");
+    part.style.flexGrow = String(steps);
+    const fill = document.createElement("i");
+    fill.style.width = `${clamp((state.position - line.from + 1) / steps, 0, 1) * 100}%`;
+    part.append(fill);
+    return part;
+  });
+  box.querySelector(".chapters").replaceChildren(...parts);
+}
+
+// 진행바 위의 x 자리가 가리키는 스텝.
+function stepAt(box, x) {
+  const rect = box.getBoundingClientRect();
+  const ratio = clamp((x - rect.left - THUMB) / (rect.width - 2 * THUMB), 0, 1);
+  return Math.round(ratio * board.total);
+}
+
+// x 자리의 명령을 진행바 위에 보인다. 명령이 없는 자리(시작 전)면 숨긴다.
+function showChapter(box, x) {
+  const tip = box.querySelector(".chapter-tip");
+  const step = stepAt(box, x);
+  const line = board ? chapters(board).find((line) => line.from <= step && step <= line.to) : undefined;
+  if (!box.classList.contains("chaptered") || line === undefined) {
+    tip.hidden = true;
+    return;
+  }
+  tip.textContent = lineName(board, line.index);
+  tip.hidden = false;
+  const rect = box.getBoundingClientRect();
+  const half = tip.offsetWidth / 2;
+  tip.style.left = `${clamp(x - rect.left, half, rect.width - half)}px`;
+}
+
+function setupChapters(id) {
+  const box = $(id);
+  const tip = box.querySelector(".chapter-tip");
+  let hideTimer = null;
+  box.addEventListener("pointermove", (event) => {
+    // 손가락은 누르고 끄는 동안만 보인다.
+    if (event.pointerType === "mouse" || event.buttons) showChapter(box, event.clientX);
+  });
+  box.addEventListener("pointerdown", (event) => {
+    clearTimeout(hideTimer);
+    showChapter(box, event.clientX);
+  });
+  box.addEventListener("pointerleave", (event) => {
+    if (event.pointerType === "mouse") tip.hidden = true;
+  });
+  // 손가락을 떼면 잠깐 보이다가 사라진다.
+  box.addEventListener("pointerup", (event) => {
+    if (event.pointerType === "mouse") return;
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(() => (tip.hidden = true), 1500);
+  });
+}
 
 // 메모리 아래 손잡이를 위로 끌면 메모리가 작아지고 목록이 커진다.
 let screenDrag = null;
@@ -624,10 +700,12 @@ export function setupScreen(given) {
   $("full").onclick = enterFull;
   $("exit").onclick = leaveFull;
   $("to-cursor").onclick = followAgain;
+  setupChapters("seek-box");
+  setupChapters("full-seek-box");
 }
 
 // 화면 상태 하나를 그린다. 상태에 있는 것:
-//   cells, readonly, expected_addresses, expected, cursor, register, logic, line, position, total,
+//   cells, readonly, expected_addresses, expected, cursor, register, carry, logic, line, position, total,
 //   stop, error, playing, verdict, notice  — 메모리와 목록과 재생
 //   count  — 칸 아래와 전체 화면 막대에 보일 진행 글("스텝 1 / 8", "메모리 1 / 8")
 //   speed  — 재생 속도. 없으면 속도 버튼을 숨긴다
@@ -639,10 +717,11 @@ export function drawScreen(state) {
   $("no-logic").hidden = state.logic.length > 0;
   $("seek").max = state.total;
   $("seek").value = state.position;
+  drawChapters("seek-box", state);
   $("count").textContent = state.count;
-  // 보드 페이지에는 레지스터가 없다.
+  // 보드 페이지에는 레지스터가 없다. 더하기가 255를 넘으면 레지스터 옆에 올림이 붙는다.
   $("register").hidden = state.register === undefined;
-  $("register").textContent = `레지스터 ${state.register ?? "없음"}`;
+  $("register").textContent = `레지스터 ${state.register ?? "없음"}${state.carry ? " · 올림" : ""}`;
   $("speed").hidden = state.speed === undefined;
   $("speed").textContent = `${state.speed}×`;
   $("notice").textContent = state.notice;

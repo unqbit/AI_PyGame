@@ -17,6 +17,7 @@ from aipygame.memories import COMMANDS, load_memories, memory_files, read_memory
 
 MEMORIES = load_memories()
 COPY = MEMORIES[0]
+COUNT = MEMORIES[-1]  # 더하기와 비교를 모두 쓸 수 있는 메모리
 SOLUTION = ["커서 00", "읽기", "이동 01", "쓰기"]
 
 
@@ -51,8 +52,10 @@ def test_a_memory_with_a_bad_address_or_value_is_refused(tmp_path):
 
 def test_a_line_is_read_by_its_command():
     line = parse_command(COPY, "커서 07")
-    assert line == {"text": "커서 07", "name": "커서", "address": 7, "steps": 1}
+    assert line == {"text": "커서 07", "name": "커서", "address": 7, "count": None, "steps": 1}
     assert parse_command(COPY, "읽기")["address"] is None
+    assert parse_command(COUNT, "비교 12")["count"] == 12
+    assert parse_command(COUNT, "더하기 06")["steps"] == 2
 
 
 @pytest.mark.parametrize(
@@ -71,6 +74,41 @@ def test_bad_lines_are_refused(text, error):
     with pytest.raises(ValueError) as caught:
         parse_command(COPY, text)
     assert str(caught.value) == error
+
+
+@pytest.mark.parametrize("text", ["비교 0", "비교 100", "비교 -1", "비교 a"])
+def test_a_bad_count_is_refused(text):
+    with pytest.raises(ValueError, match="^수는 1~99 사이의 10진수로 써요."):
+        parse_command(COUNT, text)
+
+
+def test_adding_past_255_starts_again_from_0_and_sets_the_carry():
+    logic = parse_logic(COUNT, ["커서 00", "읽기", "더하기 01", "이동 07", "쓰기"])
+    frames = run(COUNT, logic, [200, 100] + [0] * 6)
+    assert frames[-1]["cells"][7] == 44 and frames[-1]["register"] == 44
+    assert frames[-1]["carry"] and not frames[2]["carry"]
+    frames = run(COUNT, logic, [2, 3] + [0] * 6)
+    assert frames[-1]["cells"][7] == 5 and not frames[-1]["carry"]
+
+
+def test_compare_skips_lines_only_when_the_register_is_0():
+    logic = parse_logic(COUNT, ["커서 00", "읽기", "비교 2", "이동 07", "쓰기", "커서 01"])
+    skipped = run(COUNT, logic, [0] * 8)
+    assert [frame["line"] for frame in skipped] == [None, 0, 1, 2, 5]
+    kept = run(COUNT, logic, [4] + [0] * 7)
+    assert [frame["line"] for frame in kept] == [None, 0, 1, 2, 3, 4, 5]
+    assert kept[-1]["cells"][7] == 4
+
+
+def test_compare_without_a_value_stops_the_run():
+    frames = run(COUNT, parse_logic(COUNT, ["커서 03", "비교 1"]), [0] * 8)
+    assert frames[-1]["stop"] == "레지스터에 값이 없어요."
+
+
+def test_compare_may_skip_past_the_last_line():
+    logic = parse_logic(COUNT, ["커서 00", "읽기", "비교 9", "쓰기"])
+    frames = run(COUNT, logic, [0] * 8)
+    assert [frame["line"] for frame in frames] == [None, 0, 1, 2] and not frames[-1]["error"]
 
 
 def test_one_bad_line_refuses_the_logic_and_names_the_line():

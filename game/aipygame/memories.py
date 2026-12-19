@@ -23,6 +23,7 @@
     limits       {"messages": 메시지 수, "tokens": 메시지당 토큰}. 제한이 없으면 null
     tests        [{"start": {주소: 시작값}, "expected": {주소: 기대값}}, ...]
                  "start"에 없는 칸은 0이다. "expected"의 칸만 맞춰 본다
+    example      키 없이 볼 때 미리 넣어 두는 로직. 일치하지 않아도 된다. 없으면 뺀다
     solution     메모리를 푸는 로직. tests/test_memories.py만 쓴다. 메모리가 잠겨 있는 동안은 뺀다
 
 주소는 파일에서는 16진수 두 자리 글("0F"), 코드에서는 정수다.
@@ -84,6 +85,7 @@ def memory_from_raw(raw: dict, where: str) -> dict:
         "requirement": raw["requirement"],
         "new": raw.get("new", []),
         "needs": raw.get("needs", []),
+        "example": raw.get("example", []),
         "size": size,
         "readonly": readonly,
         "limits": raw["limits"],

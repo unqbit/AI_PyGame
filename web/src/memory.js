@@ -47,11 +47,9 @@ async function fetchMemory() {
     const answer = await fetch(`memories/${memoryNumber}.json`);
     if (!answer.ok) throw new Error(String(answer.status));
     const memory = await answer.json();
-    // 엔진을 싣는 동안에도 어느 메모리인지 보이게 이름과 요구사항부터 적는다.
-    if (!latest) {
-      $("memory-name").textContent = `${memoryNumber} ${memory.title}`;
-      $("requirement").textContent = memory.requirement;
-    }
+    // 엔진을 싣는 동안에도 어느 메모리인지 보이게 이름부터 적는다.
+    // 요구사항은 AI에게만 가는 글이라 화면에 적지 않는다.
+    if (!latest) $("memory-name").textContent = `${memoryNumber} ${memory.title}`;
     memoryForPython = toPython({ ok: true, memory });
   } catch (err) {
     console.warn("loading the memory failed:", err?.message ?? "");
@@ -95,9 +93,10 @@ function askForKey() {
   openKeyDialog(enter, () => {}, "키 없이 보기");
 }
 
+// 키 없이 보기. Python이 메모리에 예시 로직이 있으면 넣어 두고 대화창에 알린다.
 function withoutKey() {
   lockChat(askForKey);
-  show("system", "키 없이 보기: AI는 꺼져 있어요. 로직은 AI만 적을 수 있어서 화면만 둘러볼 수 있어요.");
+  actions.push({ do: "without_key" });
 }
 
 // AI 바꾸기 창에서 새 키를 골랐다. 게임이 돌고 있으면 Python에 알려 메모리를 처음부터
@@ -134,7 +133,7 @@ function showTab(name) {
   $("tab-chat").setAttribute("aria-selected", String(!logic));
 }
 
-// 판정 한 줄. 재생이 마지막 스텝에 닿으면 요구사항 아래에 생긴다.
+// 판정 한 줄. 재생이 마지막 스텝에 닿으면 레지스터와 스텝 아래에 생긴다.
 function drawVerdict(state) {
   const verdict = $("verdict");
   verdict.className = state.verdict ?? "";
@@ -154,7 +153,6 @@ function drawMemory(state) {
   const before = latest;
   latest = state;
   $("memory-name").textContent = state.title;
-  $("requirement").textContent = state.requirement;
   $("limits").textContent = state.limits
     ? `남은 메시지 ${state.left} / ${state.limits.messages} · 메시지당 ${state.limits.tokens}토큰`
     : "제한 없음";

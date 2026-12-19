@@ -1,9 +1,10 @@
 """한 메모리의 디버거: 페이지와 상태를 잇고, 실행을 한 스텝씩 다시 보여 준다.
 
-로직은 AI만 대화로 적는다(chat.py). 로직이 바뀔 때마다 메모리의 첫 테스트로 돌려
-본다(cpu.judge). 페이지는 그 실행을 한 스텝씩 보여 준다: 재생, 일시정지,
-스텝으로 건너뛰기, 명령 누르기. 결과 줄은 기대값 칸을 따라가고, 마지막 스텝에
-닿으면 기대값 줄과 일치하는지 보여 준다. 빈 로직은 아무것도 돌리지 않고 판정하지도 않는다.
+로직은 AI만 대화로 적는다(chat.py). 키 없이 볼 때만 메모리 파일의 예시 로직을
+미리 넣는다. 로직이 바뀔 때마다 메모리의 첫 테스트로 돌려 본다(cpu.judge).
+페이지는 그 실행을 한 스텝씩 보여 준다: 재생, 일시정지, 스텝으로 건너뛰기, 명령 누르기.
+마지막 스텝에 닿으면 기대값 칸이 기대값과 일치하는지 보여 준다. 빈 로직은 아무것도
+돌리지 않고 판정하지도 않는다. 요구사항은 AI에게만 가고 화면에는 보내지 않는다.
 
 깬 기록은 남기지 않는다. 판정은 이 메모리 안에서만 보인다.
 """
@@ -76,6 +77,10 @@ class Debugger:
         elif do == "line":
             self.playing = False
             self.seek(self.first_step(int(action["index"])) - 1)
+        elif do == "example":
+            # 키 없이 보기: 로직이 비어 있을 때만 예시 로직을 넣는다.
+            if not self.state["logic"] and self.memory["example"]:
+                self.state["logic"] = cpu.parse_logic(self.memory, self.memory["example"])
         elif do == "speed":
             if action["value"] in SPEEDS:
                 self.speed = action["value"]
@@ -171,7 +176,6 @@ class Debugger:
         self.page.show(
             {
                 "title": f"{cpu.hex_address(self.memory['number'])} {self.memory['title']}",
-                "requirement": self.memory["requirement"],
                 "readonly": self.memory["readonly"],
                 "expected_addresses": sorted(expected),
                 "expected": [expected[address] for address in sorted(expected)],
@@ -183,6 +187,7 @@ class Debugger:
                 "cells": frame["cells"],
                 "cursor": frame["cursor"],
                 "register": frame["register"],
+                "carry": frame["carry"],
                 "line": frame["line"],
                 "stop": frame["stop"],
                 "error": frame["error"],

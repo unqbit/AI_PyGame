@@ -1,35 +1,25 @@
-/* 메모리 페이지의 배치. 위에 요구사항과 판정, 가운데 메모리와 재생 막대,
-   아래(넓은 화면은 오른쪽)에 로직과 AI 대화 탭이 온다. 탭은 하나만 보인다. */
+/* 메모리 페이지의 배치. 위에서부터 메모리, 레지스터와 스텝, 판정, 재생 막대, 그 아래 로직과
+   AI 대화 탭이 화면 폭을 다 쓴다. 탭은 하나만 보인다. */
 #app {
-    grid-template-columns: minmax(0, 1fr) 380px;
-    grid-template-rows: auto minmax(0, 1fr);
-    grid-template-areas: "brief tabs" "play panel";
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas: "play" "tabs" "panel";
 }
-#brief { grid-area: brief; padding: 12px 18px 0; display: grid; gap: 2px; }
-#requirement { margin: 0; font-size: 15px; }
-#verdict { margin: 0; font-size: 14px; }
-#verdict:empty { display: none; }
-#verdict b { font-weight: 700; }
-#verdict.match { color: var(--accent); }
-#verdict.mismatch { color: var(--wrong); }
 
 /* 탭. 고른 탭 아래에 초록 선이 있다. */
-#tabs { grid-area: tabs; display: flex; border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+#tabs { grid-area: tabs; display: flex; border-bottom: 1px solid var(--line); }
 #tabs button {
     flex: 1; background: transparent; color: var(--muted); font-weight: 600; border-radius: 0;
     padding: 10px 12px; border-bottom: 2px solid transparent; margin-bottom: -1px;
 }
 #tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
-#logic-card, #chat { grid-area: panel; border-left: 1px solid var(--line); }
+#logic-card, #chat { grid-area: panel; }
 #logic-card[hidden] { display: none; }
 #logic-note { padding: 0 4px; }
 
 @media (max-width: 900px) {
-    #brief { padding: 8px 14px 6px; }
-    #requirement { font-size: 14px; }
-    #tabs { border-left: 0; border-top: 1px solid var(--line); }
     #tabs button { min-height: 44px; padding: 0 12px; }
-    #logic-card, #chat { flex: 1 1 0; min-height: 0; border-left: 0; }
+    #logic-card, #chat { flex: 1 1 0; min-height: 0; }
     #logic-note { display: none; }
     /* 입력 중. 키보드가 아래를 차지하므로 재생 막대와 손잡이를 숨긴다. */
     #app.typing #screen-handle, #app.typing #player { display: none; }

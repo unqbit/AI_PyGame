@@ -7,8 +7,8 @@
     messages_used  AI에게 보낸 플레이어 메시지 수
     replayed       메시지를 다 쓴 뒤 실행을 처음부터 다시 보여 줬는가
 
-명령 하나는 commands.json의 "line"처럼 쓰고, "주소" 자리에 진짜 주소를 넣는다:
-"커서 00", "읽기". 명령 하나는 그 명령의 스텝 수만큼 든다.
+명령 하나는 commands.json의 "line"처럼 쓰고, "주소" 자리에 진짜 주소를, "수" 자리에
+10진수를 넣는다: "커서 00", "읽기", "비교 4". 명령 하나는 그 명령의 스텝 수만큼 든다.
 
 로직을 돌리면 프레임 목록이 나온다. 프레임 0은 첫 스텝 전의 메모리이고,
 프레임 n은 스텝 n 뒤의 메모리다. 규칙에 어긋난 명령은 플레이어에게 보일
@@ -18,7 +18,9 @@
 from aipygame import memories
 
 # 이 파일이 실행할 줄 아는 명령. commands.json에는 이것만 올 수 있다.
-COMMANDS = ("커서", "읽기", "이동", "쓰기")
+COMMANDS = ("커서", "읽기", "이동", "쓰기", "더하기", "비교")
+BYTE = 256  # 한 칸과 레지스터에 담기는 값의 수. 더해서 이것을 넘으면 0부터 다시 센다
+MOST_SKIPPED = 99  # 비교가 한 번에 건너뛸 수 있는 가장 많은 줄
 
 
 def new_state(memory: dict) -> dict:
@@ -41,6 +43,13 @@ def parse_address(text: str, size: int) -> int:
     if len(text) != 2 or address >= size:
         raise ValueError(f"주소는 00~{last} 같은 16진수 두 자리로 써요.")
     return address
+
+
+def parse_count(text: str) -> int:
+    """비교가 건너뛸 줄 수("4")를 읽는다. 1부터 MOST_SKIPPED까지의 10진수다."""
+    if not text.isdigit() or not 1 <= int(text) <= MOST_SKIPPED:
+        raise ValueError(f"수는 1~{MOST_SKIPPED} 사이의 10진수로 써요.")
+    return int(text)
 
 
 # ---- 명령 목록 ----
@@ -66,7 +75,7 @@ def is_ready(memory: dict) -> bool:
 
 
 def parse_command(memory: dict, text: str) -> dict:
-    """명령 하나를 읽는다: {"text", "name", "address", "steps"}."""
+    """명령 하나를 읽는다: {"text", "name", "address", "count", "steps"}."""
     words = text.split()
     if not words:
         raise ValueError("빈 줄이에요.")
@@ -82,10 +91,14 @@ def parse_command(memory: dict, text: str) -> dict:
     address = None
     if "주소" in form:
         address = parse_address(words[form.index("주소")], memory["size"])
+    count = None
+    if "수" in form:
+        count = parse_count(words[form.index("수")])
     return {
         "text": " ".join(words),
         "name": command["name"],
         "address": address,
+        "count": count,
         "steps": command["steps"],
     }
 
@@ -124,8 +137,16 @@ def need_cursor(cpu: dict) -> int:
     return cpu["cursor"]
 
 
-def do_command(memory: dict, cpu: dict, line: dict) -> None:
-    """CPU에 명령 하나를 한다. 규칙이 거절하면 ValueError를 낸다.
+def need_register(cpu: dict) -> int:
+    """레지스터의 값. 아직 읽은 값이 없으면 거절한다."""
+    if cpu["register"] is None:
+        raise ValueError("레지스터에 값이 없어요.")
+    return cpu["register"]
+
+
+def do_command(memory: dict, cpu: dict, line: dict) -> int:
+    """CPU에 명령 하나를 하고, 그 뒤에 건너뛸 줄 수를 돌려준다. 보통은 0이다.
+    규칙이 거절하면 ValueError를 낸다.
 
     거절 이유는 중단한 규칙만 말하고 로직이 무엇을 하려 했는지는 말하지 않는다.
     로직을 읽는 것은 플레이어와 AI의 몫이다.
@@ -141,13 +162,21 @@ def do_command(memory: dict, cpu: dict, line: dict) -> None:
         cpu["register"] = cpu["cells"][cursor]
     elif name == "쓰기":
         cursor = need_cursor(cpu)
-        if cpu["register"] is None:
-            raise ValueError("레지스터에 값이 없어요.")
+        value = need_register(cpu)
         if cursor in memory["readonly"]:
             raise ValueError("읽기 전용 칸이에요.")
-        cpu["cells"][cursor] = cpu["register"]
+        cpu["cells"][cursor] = value
+    elif name == "더하기":
+        # 실제 1바이트 CPU처럼 255를 넘으면 0부터 다시 세고, 넘었다는 것을 올림으로 남긴다.
+        total = need_register(cpu) + cpu["cells"][line["address"]]
+        cpu["register"] = total % BYTE
+        cpu["carry"] = total >= BYTE
+    elif name == "비교":
+        if need_register(cpu) == 0:
+            return line["count"]
     else:
         raise ValueError(f"모르는 명령이에요: {name}")
+    return 0
 
 
 def frame(cpu: dict, line, stop: str = "") -> dict:
@@ -156,6 +185,7 @@ def frame(cpu: dict, line, stop: str = "") -> dict:
         "cells": list(cpu["cells"]),
         "cursor": cpu["cursor"],
         "register": cpu["register"],
+        "carry": cpu["carry"],
         "line": line,
         "stop": stop,
         "error": stop != "",
@@ -165,19 +195,22 @@ def frame(cpu: dict, line, stop: str = "") -> dict:
 def run(memory: dict, logic: list[dict], cells: list[int]) -> list[dict]:
     """칸의 복사본에 로직을 돌려 모든 프레임을 돌려준다.
 
-    n스텝짜리 명령은 프레임을 n개 더한다. 거절된 명령은 이유를 담은 프레임 하나를
-    더하고 실행을 중단한다.
+    n스텝짜리 명령은 프레임을 n개 더한다. 비교가 건너뛴 줄은 프레임이 없다.
+    거절된 명령은 이유를 담은 프레임 하나를 더하고 실행을 중단한다.
     """
-    cpu = {"cells": list(cells), "cursor": None, "register": None}
+    cpu = {"cells": list(cells), "cursor": None, "register": None, "carry": False}
     frames = [frame(cpu, None)]
-    for index, line in enumerate(logic):
+    index = 0
+    while index < len(logic):
+        line = logic[index]
         try:
-            do_command(memory, cpu, line)
+            skipped = do_command(memory, cpu, line)
         except ValueError as err:
             frames.append(frame(cpu, index, str(err)))
             break
         for _ in range(line["steps"]):
             frames.append(frame(cpu, index))
+        index += 1 + skipped
     return frames
 
 

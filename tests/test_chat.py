@@ -172,3 +172,15 @@ def test_an_openai_style_provider_gets_a_chat_completions_request():
     body = page.sent[0]
     assert body["model"] == "llama3.1" and body["messages"][0]["role"] == "system"
     assert body["tools"][0]["type"] == "function"
+
+
+def test_without_a_key_the_note_comes_after_the_manual():
+    page = FakePage()
+    debugger = Debugger(page, COPY)
+    chat = Chat(page, debugger)
+    debugger.handle({"do": "example"})
+    chat.without_key(bool(debugger.state["logic"]))
+    chat.update()
+    assert [speaker for speaker, _ in page.said] == ["ai", "system"]
+    assert "예시 로직" in page.said[-1][1]
+    assert page.sent == []

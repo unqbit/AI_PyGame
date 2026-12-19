@@ -109,11 +109,6 @@ config = {
     <canvas class="emscripten" id="canvas" width="1px" height="1px" tabindex=1></canvas>
 
     <main id="app">
-        <div id="brief">
-            <p id="requirement"></p>
-            <p id="verdict" aria-live="polite"></p>
-        </div>
-
         <!--SCREEN-->
 
         <div id="tabs" role="tablist" aria-label="로직과 AI 대화">
@@ -122,7 +117,7 @@ config = {
         </div>
 
         <section id="logic-card" role="tabpanel" aria-labelledby="tab-logic" hidden>
-            <p id="logic-note" class="note">AI가 적음 · 줄을 누르면 그 줄 직전으로</p>
+            <p id="logic-note" class="note">줄을 누르면 그 줄 직전으로</p>
             <p id="no-logic" class="note">아직 로직이 없어요.</p>
             <ol id="logic"></ol>
             <p id="notice" aria-live="polite"></p>

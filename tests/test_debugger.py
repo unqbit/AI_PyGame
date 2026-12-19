@@ -5,6 +5,7 @@ from debugger import FRAMES_PER_STEP, Debugger
 SOLUTION = ["커서 00", "읽기", "이동 01", "쓰기"]
 WRONG = ["커서 00", "읽기", "이동 02", "쓰기"]
 COPY = load_memories()[0]
+COPY_EXAMPLE = ["커서 00", "읽기", "이동 01", "쓰기"]
 
 
 class FakePage:
@@ -37,7 +38,7 @@ def test_the_screen_starts_with_the_first_test_and_no_logic():
     state = page.shown
     assert "memories" not in state
     assert state["title"] == "00 복사하기"
-    assert state["requirement"] == "00에 있는 값을 01에도 똑같이 만들어라"
+    assert "requirement" not in state and not state["carry"]
     assert state["cells"] == [3, 0, 0, 0, 0, 0, 0, 0]
     assert state["readonly"] == [0]
     assert state["expected_addresses"] == [1] and state["expected"] == [3]
@@ -133,3 +134,10 @@ def test_stop_ends_the_playback_and_forgets_an_unreported_failure():
 def test_an_unknown_action_is_ignored():
     debugger, page = debugger_after(SOLUTION, {"do": "jump", "index": 1})
     assert page.shown["title"] == "00 복사하기" and page.shown["notice"] == ""
+
+
+def test_the_example_fills_only_an_empty_logic():
+    debugger, page = debugger_after([], {"do": "example"})
+    assert [line["text"] for line in page.shown["logic"]] == COPY_EXAMPLE
+    _, kept = debugger_after(WRONG, {"do": "example"})
+    assert [line["text"] for line in kept.shown["logic"]] == WRONG

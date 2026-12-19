@@ -1,4 +1,4 @@
-/* 메모리 화면: 메모리, 레지스터와 스텝, 재생 막대, 전체 화면, 목록. 보드와 메모리 페이지가 함께 쓴다.
+/* 메모리 화면: 메모리, 레지스터와 스텝, 판정, 재생 막대, 전체 화면, 목록. 보드와 메모리 페이지가 함께 쓴다.
    상자를 겹쳐 두지 않고, 구역은 얇은 선으로만 나눈다. */
 .board .choosable { cursor: pointer; }
 .board .cleared .value { fill: var(--accent); font-weight: 700; }
@@ -15,7 +15,9 @@
 .board text { font-family: var(--mono); }
 .board .head { fill: var(--muted); font-size: 12px; }
 .board .value { fill: var(--text); font-size: 20px; }
-.board .wish { fill: var(--wrong); font-size: 10px; font-weight: 600; font-family: system-ui, sans-serif; }
+.board .wish { fill: var(--muted); font-size: 10px; font-weight: 600; font-family: system-ui, sans-serif; }
+.board .match .wish { fill: var(--accent); }
+.board .mismatch .wish { fill: var(--wrong); }
 .board .zero .value { fill: var(--strong); }
 .board .box { fill: var(--cell); stroke: var(--strong); stroke-width: 1; }
 /* 테두리를 칸보다 밝게 해서, 나란한 회색 칸이 서로 구분된다. */
@@ -34,16 +36,42 @@
 #readout { display: flex; gap: 18px; margin: 0; padding: 6px 0 8px; font-family: var(--mono); font-size: 15px; }
 #count { color: var(--muted); }
 
+/* 판정 한 줄. 재생이 마지막 스텝에 닿으면 레지스터와 스텝 아래에 생긴다. */
+#verdict { margin: 0; padding: 0 0 8px; font-size: 14px; }
+#verdict:empty { display: none; }
+#verdict b { font-weight: 700; }
+#verdict.match { color: var(--accent); }
+#verdict.mismatch { color: var(--wrong); }
+
 /* 얇은 재생 막대. 버튼과 진행바가 한 줄에 있다. */
 #player { display: flex; align-items: center; gap: 4px; padding: 4px 12px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 #player button.icon { width: 34px; height: 34px; }
-#seek { flex: 1; min-width: 0; padding: 0; margin: 0 8px; accent-color: var(--accent); border: 0; background: transparent; }
+#seek-box { flex: 1; min-width: 0; margin: 0 8px; }
+#seek, #full-seek { width: 100%; padding: 0; margin: 0; accent-color: var(--accent); border: 0; background: transparent; }
+
+/* 명령마다 나뉜 진행바. 구간 줄은 손잡이 뒤에 깔리고, 진행바의 원래 줄은 감춘다. */
+.seek-box { position: relative; display: flex; align-items: center; min-height: 34px; }
+.chapters { display: none; position: absolute; left: 7px; right: 7px; top: 50%; height: 6px; margin-top: -3px; gap: 2px; pointer-events: none; }
+.chapters span { flex-basis: 0; position: relative; overflow: hidden; border-radius: 2px; background: var(--line); }
+.chapters i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); }
+#app.mismatch .chapters i { background: var(--wrong); }
+.seek-box.chaptered .chapters { display: flex; }
+.seek-box.chaptered input { position: relative; -webkit-appearance: none; appearance: none; height: 34px; background: transparent; }
+.seek-box.chaptered input::-webkit-slider-runnable-track { height: 6px; background: transparent; }
+.seek-box.chaptered input::-moz-range-track { height: 6px; background: transparent; }
+.seek-box.chaptered input::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -4px; border-radius: 50%; background: var(--dark); border: 2px solid var(--panel); }
+.seek-box.chaptered input::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--dark); border: 2px solid var(--panel); }
+/* 구간에 마우스를 올리거나 누르면 그 명령이 진행바 위에 뜬다. */
+.chapter-tip {
+    position: absolute; bottom: calc(100% + 2px); transform: translateX(-50%); z-index: 3; pointer-events: none;
+    background: var(--dark); color: #fff; border-radius: 6px; padding: 3px 8px; font: 13px var(--mono); white-space: nowrap;
+}
 #run, #stop { width: 34px; height: 34px; border-radius: 50%; padding: 0; display: grid; place-items: center; flex: none; }
 #run svg, #stop svg { width: 16px; height: 16px; fill: #fff; }
 #stop { background: var(--dark); }
 #speed { padding: 2px 8px; font-family: var(--mono); font-size: 13px; }
 #full svg { width: 18px; height: 18px; fill: var(--text); }
-#app.mismatch #seek { accent-color: var(--wrong); }
+#app.mismatch #seek, #app.mismatch #full-seek { accent-color: var(--wrong); }
 #app.mismatch #run, #app.mismatch #stop { background: var(--wrong); }
 
 /* 전체 화면. 메모리를 들어가는 만큼 크게 보이고, 그 아래 레지스터와 스텝, 세 줄 로직이 온다.
@@ -75,7 +103,6 @@
 #full-run .pause, #full-run.playing .play { display: none; }
 #full-run.playing .pause { display: block; }
 #full-step { font-size: 14px; color: var(--muted); margin-right: auto; white-space: nowrap; }
-#full-seek { width: 100%; padding: 0; margin: 0; accent-color: var(--accent); border: 0; }
 body.in-full { overflow: hidden; }
 
 /* 목록(메모리 페이지의 로직, 보드의 메모리 목록). 지금 줄은 굵게 보인다. */
@@ -98,10 +125,19 @@ body.in-full { overflow: hidden; }
 #notice { margin: 0; font-weight: 600; color: var(--wrong); font-size: 13px; }
 #notice:empty { display: none; }
 
+/* 보드 페이지에서 재생 막대 아래의 시작 안내. AI 대화의 말풍선처럼 생겼다. */
+body[data-page="board"] #app { grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "play logic" "hint logic"; }
+#hint { grid-area: hint; align-self: start; justify-self: start; margin: 14px 18px; }
+.bubble { background: var(--bg); border-radius: 12px; padding: 10px 14px; font-size: 14px; max-width: 85%; }
+
 /* 휴대폰. 위에서부터 메모리, 레지스터와 스텝, 재생 막대, 그 아래 목록이 화면 끝까지 온다. */
 @media (max-width: 900px) {
     #app, #logic-card, #log { overscroll-behavior: none; }
     #seek, #full-seek { touch-action: none; }
+    .seek-box { min-height: 44px; }
+    .seek-box.chaptered input { height: 44px; }
+    #hint { margin: 10px 14px; }
+    #verdict { padding: 0 14px 6px; }
     #app > *, #screen, #player { flex-shrink: 0; }
     #play { display: contents; }
     #screen { padding: 0; }

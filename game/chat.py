@@ -37,6 +37,7 @@ class Chat:
         self.waiting = False
         self.counted = False  # 지금 차례가 플레이어의 메시지라서 메시지 수를 썼는가
         self.trouble = None  # 실패 뒤 고칠 길을 기다린다: "retry", "change", 아니면 None
+        self.note = None  # 설명서 다음에 보일 안내. 키 없이 보기를 고르면 생긴다
 
     def update(self) -> None:
         if self.waiting:
@@ -50,6 +51,9 @@ class Chat:
             self.page.clear()
             self.page.say("ai", manual(self.state["memory"]))
             self.show_trouble(None)
+        if self.note:
+            self.page.say("system", self.note)
+            self.note = None
 
         # 키를 처음 골랐거나 새 플레이면 AI와 새 대화를 연다. 모델은 AI 바꾸기로만 바뀐다.
         just_chosen = False
@@ -101,6 +105,14 @@ class Chat:
         self.waiting = True
         self.page.set_busy(True)
         self.page.send(self.session.request())
+
+    def without_key(self, has_example: bool) -> None:
+        """키 없이 보기를 골랐다. 설명서 다음에 무엇을 할 수 있는지 알린다."""
+        self.note = "키 없이 보기: AI는 꺼져 있어요. "
+        if has_example:
+            self.note += "예시 로직이 들어 있어요. ▶ 재생을 눌러 보세요."
+        else:
+            self.note += "로직은 AI만 적을 수 있어서 화면만 둘러볼 수 있어요."
 
     def show_trouble(self, kind) -> None:
         """실패 뒤 고칠 길을 페이지에 보인다. None이면 숨긴다."""
