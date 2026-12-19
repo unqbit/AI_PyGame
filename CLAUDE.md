@@ -75,4 +75,4 @@
 
 명령은 [docs/COMMANDS.md](docs/COMMANDS.md)에 있다.
 
-개발 환경은 화면이 없는 Ubuntu 24.04 ARM64 서버의 작업 계정 `claude`(sudo 없음), 그 안의 Python 3.12 가상환경(`.venv`)이고, 대상은 플레이어의 웹 브라우저(pygbag)다. 공개 주소는 `https://161.33.157.173/`이다([D17](docs/ARCHITECTURE.md)).
+개발 환경은 화면이 없는 Ubuntu 24.04 ARM64 서버의 작업 계정 `claude`(sudo 없음), 그 안의 Python 3.12 가상환경(`.venv`)이고, 대상은 플레이어의 웹 브라우저(pygbag)다. 공개 주소는 `https://explain.unqbit.com/`이다([D115](docs/ARCHITECTURE.md)).

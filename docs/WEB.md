@@ -145,7 +145,7 @@ Python은 `platform.window.aipg`로 `memory.js`의 함수를 부른다. 오가�
 
 ### 알아본 것
 
-공식 문서를 읽은 것과 키 없이 사전 요청(`Origin: https://161.33.157.173`)을 보내 본 것이다 (2026-12-18). 실제 키나 실제 로컬 AI로 해 보지는 않았다.
+공식 문서를 읽은 것과 키 없이 사전 요청(`Origin`은 그때의 사이트 주소 `https://161.33.157.173`)을 보내 본 것이다 (2026-12-18). 실제 키나 실제 로컬 AI로 해 보지는 않았다.
 
 - **Anthropic**: 공식 TypeScript SDK의 README가 브라우저에서 쓰는 것은 기본으로 꺼져 있고 `dangerouslyAllowBrowser: true`로 켠다고 적는다. API 문서에는 CORS를 말하는 곳이 없다. SDK가 붙이는 `anthropic-dangerous-direct-browser-access` 헤더를 넣은 사전 요청에 `/v1/messages`가 200과 `access-control-allow-origin: *`로 답한다. 이 헤더가 없으면 400이다.
 - **OpenAI**: 공식 SDK의 README도 같은 말(`dangerouslyAllowBrowser`)을 적고, API 문서는 키를 브라우저 코드에 드러내지 말라고 한다. CORS를 말하는 곳은 없다. 사전 요청에 `/v1/chat/completions`는 200과 보낸 `Origin`, `access-control-allow-headers: authorization,content-type`으로, `/v1/models`는 200과 `*`로 답한다. 이 게임은 플레이어가 자기 키를 자기 브라우저에 잠가 쓰므로 그 경고가 막으려는 "남이 쓰는 페이지에 내 키를 심기"와 다르다([D8](ARCHITECTURE.md)).

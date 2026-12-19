@@ -4,7 +4,7 @@
 
 ## 접속
 
-**https://161.33.157.173/** 을 연다. 도메인이 없어 서버의 IP 주소에 인증서를 붙였다([D17](ARCHITECTURE.md)). PC와 폰의 브라우저로 연다. 사용자가 폰에서 플레이와 조작을 확인했고, 헤드리스 Chromium 검사가 PC와 폰 크기에서 통과한다 (2026-12-17). 처음 열면 Python과 pygame 런타임을 내려받느라 `내려받는 중…`과 진행 막대가 잠시 보인다.
+**https://explain.unqbit.com/** 을 연다([D115](ARCHITECTURE.md)). 예전 주소 `https://161.33.157.173/`은 새 주소로 넘어간다. 예전 주소에서 기억한 키는 새 주소에서 보이지 않는다. 브라우저가 키를 사이트 주소마다 따로 두기 때문이다. 새 주소에서 키를 다시 넣는다. 홈 화면에 추가한 아이콘도 새 주소로 다시 만든다. PC와 폰의 브라우저로 연다. 사용자가 폰에서 플레이와 조작을 확인했고, 헤드리스 Chromium 검사가 PC와 폰 크기에서 통과한다 (2026-12-17). 처음 열면 Python과 pygame 런타임을 내려받느라 `내려받는 중…`과 진행 막대가 잠시 보인다.
 
 ## 폰의 홈 화면에 추가하기
 
@@ -68,14 +68,15 @@ AI 하나가 필요하다. 셋 중에서 고른다.
 
 게임을 연 그 컴퓨터에서 돌리는 AI를 키 없이 쓸 수 있다. 페이지가 `http://localhost`와 `http://127.0.0.1`에만 연결하므로, 다른 컴퓨터나 폰에서 돌리는 AI는 쓸 수 없다([D99](ARCHITECTURE.md)).
 
-1. 로컬 AI가 **우리 사이트 주소 `https://161.33.157.173` 하나만** 받게 한다(아래 표). 모든 사이트(`*`)를 허용하지 않는다. 그러면 아무 웹 페이지나 몰래 그 AI를 쓸 수 있다.
+1. 로컬 AI가 **우리 사이트 주소 `https://explain.unqbit.com` 하나만** 받게 한다(아래 표). 모든 사이트(`*`)를 허용하지 않는다. 그러면 아무 웹 페이지나 몰래 그 AI를 쓸 수 있다.
 2. 키 고르기 창의 `새 키 추가`에서 제공사 `내 컴퓨터`를 고르고 포트를 넣는다. Ollama는 11434, LM Studio는 1234가 기본이다. 키는 넣지 않는다.
 3. 모델 목록을 바로 불러온다. 안 되면 모델 이름을 직접 넣는다. 도구 호출(function calling)을 하는 모델이어야 하고, 모델에 따라 도구를 잘못 부르거나 로직을 틀리게 적을 수 있다.
 4. Chrome은 처음에 이 사이트가 내 컴퓨터(로컬 네트워크)에 접근해도 되는지 묻는다. 허락해야 한다.
 
 | 로컬 AI | 우리 사이트만 받게 하는 법 |
 | :--- | :--- |
-| Ollama | 환경 변수 `OLLAMA_ORIGINS`를 `https://161.33.157.173`으로 두고 Ollama를 다시 켠다. macOS 앱은 `launchctl setenv OLLAMA_ORIGINS "https://161.33.157.173"` 뒤 앱을 다시 연다. Linux 서비스는 `systemctl edit ollama.service`로 `[Service]` 아래 `Environment="OLLAMA_ORIGINS=https://161.33.157.173"`을 넣고 `systemctl daemon-reload`, `systemctl restart ollama`. Windows는 사용자 환경 변수에 넣고 Ollama를 다시 켠다 |
+| Ollama | 환경 변수 `OLLAMA_ORIGINS`를 `https://explain.unqbit.com`으로 두고 Ollama를 다시 켠다. macOS 앱은 `launchctl setenv OLLAMA_ORIGINS "https://explain.unqbit.com"` 뒤 앱을 다시 연다. Linux 서비스는 `systemctl edit ollama.service`로 `[Service]` 아래 `Environment="OLLAMA_ORIGINS=https://explain.unqbit.com"`을 넣고 `systemctl daemon-reload`, `systemctl restart ollama`. Windows는 사용자 환경 변수에 넣고 Ollama를 다시 켠다 |
+| 예전 주소로 설정했으면 | `OLLAMA_ORIGINS`를 위처럼 새 주소로 바꾸고 Ollama를 다시 켠다 |
 | LM Studio | 사이트를 골라 받는 설정이 없다. `Enable CORS`(또는 `lms server start --cors`)를 켜면 모든 사이트를 받으므로, 게임하는 동안만 켜고 끝나면 끈다 |
 
 게임을 다 불러온 뒤로는 우리 서버에 묻지 않아서 인터넷이 끊겨도 메모리를 깰 수 있다. 가짜 로컬 AI로 확인했다 (2026-12-18). 실제 Ollama와 LM Studio, Safari로는 해 보지 않았다. Safari는 HTTPS 페이지에서 `http://localhost`로 가는 요청을 막는 것으로 보인다([Q48](../QUESTIONS.md)).

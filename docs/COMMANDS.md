@@ -142,7 +142,7 @@ aipygame-publish
 
 같은 내용을 준비해 돌리면 `바뀐 파일이 없어요.`가 나온다 (2026-12-17). 목록, 거절, 올리기, 되돌리기는 임시 폴더에서 확인했고 (2026-12-17), 실제 사이트에 `y`로 올려 보지는 않았다.
 
-**3. 공개 검사 — 작업 계정.** [브라우저 검사](#브라우저-검사)를 `https://161.33.157.173/`에 돌린다.
+**3. 공개 검사 — 작업 계정.** [브라우저 검사](#브라우저-검사)를 `https://explain.unqbit.com/`에 돌린다.
 
 **되돌리기 — `ubuntu`.** 바로 전 사이트로 돌린다. 더 앞으로 가려면 그 main 커밋을 다시 빌드해 1번부터 한다.
 
@@ -150,7 +150,7 @@ aipygame-publish
 rsync -rpc --delete --chmod=D755,F644 ~/aipygame-prev/ /var/www/aipygame/
 ```
 
-**배포 명령 설치 — `ubuntu`.** `deploy/aipygame-publish`를 고쳤을 때만 한다. 관리 계정은 작업 계정의 홈을 바로 읽지 못하므로, 작업 계정의 권한으로 읽어 넣는다. 넣기 전에 내용을 읽어 본다.
+**배포 명령 설치 — `ubuntu`.** `deploy/aipygame-publish`를 고쳤을 때만 한다. 배포 명령은 준비 폴더에 꼭 있어야 할 파일(페이지 넷, 페이지 스크립트 셋, `board.json`, `memories/00.json`, `css/base.css`, `manifest.json`, 엔진 묶음, 런타임)이 있는지 먼저 본다. 관리 계정은 작업 계정의 홈을 바로 읽지 못하므로, 작업 계정의 권한으로 읽어 넣는다. 넣기 전에 내용을 읽어 본다.
 
 ```bash
 sudo -u claude cat /home/claude/workspace/AI_PyGame/deploy/aipygame-publish
@@ -184,7 +184,7 @@ sudo ln -sf /etc/nginx/sites-available/aipygame-public /etc/nginx/sites-enabled/
 
 Ubuntu nginx의 `default` 사이트는 지워 둔다.
 
-공개 주소 `https://161.33.157.173/`로 들어오는 길은 두 겹이 모두 열려 있어야 한다. Oracle Cloud 콘솔의 서브넷 Default Security List에 TCP 80·443 수신 규칙(`0.0.0.0/0`)이 있고, 서버의 iptables에도 같은 두 포트가 열려 있다. iptables는 `sudo netfilter-persistent save`로 저장해 재부팅 뒤에도 남는다.
+공개 주소로 들어오는 길은 두 겹이 모두 열려 있어야 한다. Oracle Cloud 콘솔의 서브넷 Default Security List에 TCP 80·443 수신 규칙(`0.0.0.0/0`)이 있고, 서버의 iptables에도 같은 두 포트가 열려 있다. iptables는 `sudo netfilter-persistent save`로 저장해 재부팅 뒤에도 남는다.
 
 ```bash
 sudo nginx -t && sudo systemctl reload nginx
@@ -193,7 +193,7 @@ sudo nginx -t && sudo systemctl reload nginx
 `nginx -t`가 실패하면 reload하지 말고 남긴 설정을 다시 넣는다. 넣은 뒤에는 헤더를 본다. `/cdn/`은 `immutable`, 나머지는 `no-cache`가 나오고 모든 응답에 보안 헤더가 있어야 한다.
 
 ```bash
-for p in / /memory.html /memory.js /board.json /memories/00.json /game.tar.gz /manifest.json /cdn/0.9.3/pythons.js /nope; do echo "== $p"; curl -sI "https://161.33.157.173$p" | grep -iE '^(HTTP|cache-control|x-content-type|cross-origin)'; done
+for p in / /memory.html /memory.js /board.json /memories/00.json /game.tar.gz /manifest.json /cdn/0.9.3/pythons.js /nope; do echo "== $p"; curl -sI "https://explain.unqbit.com$p" | grep -iE '^(HTTP|cache-control|x-content-type|cross-origin)'; done
 ```
 
 ## 브라우저 검사
@@ -218,11 +218,11 @@ for p in / /memory.html /memory.js /board.json /memories/00.json /game.tar.gz /m
 .venv/bin/python tools/check_web.py http://127.0.0.1:8090/ check_web.png
 ```
 
-배포한 뒤에는 공개 주소 `https://161.33.157.173/`을 같은 방법으로 검사한다. 작업 계정에서 두 방법 모두 통과한다 (2026-12-12). 모두 통과하면 `ok`, 아니면 `FAIL`과 까닭을 찍고 종료 코드 1로 끝난다. 두 번째 인자를 주면 마지막 화면을 PNG로 남긴다.
+배포한 뒤에는 공개 주소 `https://explain.unqbit.com/`을 같은 방법으로 검사한다. 작업 계정에서 두 방법 모두 통과한다 (2026-12-12). 모두 통과하면 `ok`, 아니면 `FAIL`과 까닭을 찍고 종료 코드 1로 끝난다. 두 번째 인자를 주면 마지막 화면을 PNG로 남긴다.
 
 ## HTTPS 인증서
 
-개발 서버의 관리 계정. `/var/www/acme`도 관리 계정이 쥔다. 인증서는 Let's Encrypt의 IP 주소용 단기 인증서이고 160시간 동안 유효하다. certbot은 snap으로 설치했고(`sudo snap install --classic certbot`), 하루 두 번 도는 `snap.certbot.renew.timer`가 남은 기간이 절반 아래로 내려가면 갱신한 뒤 nginx를 다시 읽힌다. 처음 받을 때 쓴 명령은 아래다. 이메일은 등록하지 않았다.
+개발 서버의 관리 계정. `/var/www/acme`도 관리 계정이 쥔다. `explain.unqbit.com`의 도메인 인증서로 옮기는 중이고([D115](ARCHITECTURE.md)), 넣고 나면 이 절을 그 명령으로 바꾼다. 아래는 지금 쓰는 IP 주소 인증서다. 인증서는 Let's Encrypt의 IP 주소용 단기 인증서이고 160시간 동안 유효하다. certbot은 snap으로 설치했고(`sudo snap install --classic certbot`), 하루 두 번 도는 `snap.certbot.renew.timer`가 남은 기간이 절반 아래로 내려가면 갱신한 뒤 nginx를 다시 읽힌다. 처음 받을 때 쓴 명령은 아래다. 이메일은 등록하지 않았다.
 
 ```bash
 sudo certbot certonly --non-interactive --agree-tos --register-unsafely-without-email --preferred-profile shortlived --webroot --webroot-path /var/www/acme --ip-address 161.33.157.173 --deploy-hook "systemctl reload nginx"
