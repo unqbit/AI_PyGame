@@ -154,12 +154,28 @@ async def now_line(page) -> str:
     )
 
 
+def wide(page) -> bool:
+    """넓은 화면(두 열)인가. 좁은 화면은 한 열이고 탭이 있다."""
+    return page.viewport_size["width"] > 900
+
+
+async def pick_tab(page, name: str) -> None:
+    """`name`(logic, chat) 탭을 누른다. 넓은 화면은 둘 다 보여서 탭이 숨어 있다."""
+    if wide(page):
+        # 숨은 탭도 고른 것은 기억한다. 좁은 화면으로 바뀌면 그 탭이 열린다.
+        await page.eval_on_selector(f"#tab-{name}", "b => b.click()")
+    else:
+        await page.click(f"#tab-{name}")
+
+
 async def check_tab(page, failures: list[str], name: str, where: str) -> None:
-    """로직 탭과 AI 대화 탭 가운데 `name`(logic, chat)만 열려 있는지 본다."""
+    """좁은 화면에서는 로직 탭과 AI 대화 탭 가운데 `name`(logic, chat)만 열려 있는지 본다.
+    넓은 화면에서는 둘 다 보이고, 고른 탭은 좁은 화면으로 바뀔 때를 위해 그대로 기억한다."""
     shown = [await page.is_visible("#logic-card"), await page.is_visible("#chat")]
     picked = await page.get_attribute(f"#tab-{name}", "aria-selected")
-    if shown != [name == "logic", name == "chat"] or picked != "true":
-        failures.append(f"the {name} tab is not the only one open ({where}): {shown} {picked}")
+    right = [True, True] if wide(page) else [name == "logic", name == "chat"]
+    if shown != right or picked != "true":
+        failures.append(f"the {name} tab is not the one open ({where}): {shown} {picked}")
 
 
 async def where(page) -> str:
@@ -195,7 +211,8 @@ async def check_move(page, failures: list[str], where: str) -> None:
             for _ in range(4):
                 await page.mouse.wheel(0, -300)
             await page.wait_for_timeout(200)
-        for dx, dy in [(-50, -25), (70, 35)]:
+        # 메모리는 칸 하나만큼은 보기 영역에 남으므로, 먼저 안쪽으로 옮긴다.
+        for dx, dy in [(70, 35), (-50, -25)]:
             x, y = await board_place(page)
             await drag(page, "#view", dx, dy)
             now = await board_place(page)
@@ -455,7 +472,7 @@ async def check_memories(page, failures: list[str], where: str) -> None:
     size, place = await page.get_attribute("#memory", "width"), await board_place(page)
     if not await page.is_visible("#brand") or await page.locator("#back-select").count():
         failures.append(f"board top bar is not the game's name ({where})")
-    for part in ["#memory", "#readout", "#player", "#run", "#full", "#tabs", "#logic-card"]:
+    for part in ["#memory", "#readout", "#player", "#run", "#full", "#logic-card"]:
         if not await page.is_visible(part):
             failures.append(f"{part} not on the board ({where})")
     if await page.locator("#to-custom").count():
@@ -471,18 +488,23 @@ async def check_memories(page, failures: list[str], where: str) -> None:
         failures.append(f"select cells have the wrong colors ({where}): {kinds}")
     if await page.locator("#logic .lock, #memory .lock").count():
         failures.append(f"a memory is still locked ({where})")
-    # 메모리 페이지와 같은 한 열 틀이다. 칸, 한 줄 상태, 재생 막대, 시작 말풍선, 메모리 탭 하나가
-    # 위에서 아래로 쌓이고, 탭과 목록은 화면 폭을 다 쓴다.
-    await check_stack(page, failures, BOARD_STACK, where)
+    # 메모리 페이지와 같은 틀이다. 넓은 화면은 두 열(왼쪽은 칸, 한 줄 상태, 재생 막대, 시작 말풍선,
+    # 오른쪽은 메모리 목록)이고, 좁은 화면은 한 열에 메모리 탭 하나다.
     if await page.inner_text("#hint") != "재생을 누르면 시작해요":
         failures.append(f"start hint wrong ({where}): {await page.inner_text('#hint')!r}")
     tabs = await page.eval_on_selector_all("#tabs [role=tab]", "ts => ts.map(t => t.textContent)")
     if tabs != ["메모리"]:
         failures.append(f"the board tabs are not one 메모리 tab ({where}): {tabs}")
-    width = page.viewport_size["width"]
-    for part in ["#tabs", "#logic-card", "#player"]:
-        if (await page.locator(part).bounding_box())["width"] < width - 1:
-            failures.append(f"{part} does not use the whole width ({where})")
+    if wide(page):
+        await check_columns(page, failures, BOARD_LEFT, ["#logic-card"], where)
+        if await page.inner_text("#logic-card .panel-title") != "메모리":
+            failures.append(f"the board list has no 메모리 title ({where})")
+    else:
+        await check_stack(page, failures, BOARD_STACK, where)
+        width = page.viewport_size["width"]
+        for part in ["#tabs", "#logic-card", "#player"]:
+            if (await page.locator(part).bounding_box())["width"] < width - 1:
+                failures.append(f"{part} does not use the whole width ({where})")
     await check_bar(page, failures, 8, where)
     await check_notes(page, failures, where)
     await check_text_buttons(page, failures, ["#to-settings"], where)
@@ -695,7 +717,7 @@ async def check_examples(browser, base: str, failures: list[str]) -> None:
     if register != "레지스터 7":
         failures.append(f"adding did not change the register: {register!r}")
     # 로직 목록: 지금 줄은 바탕과 ▶, 지나간 줄은 흐리고, 남은 줄은 보통이다.
-    await page.click("#tab-logic")
+    await pick_tab(page, "logic")
     marks = await page.eval_on_selector_all("#logic li", "ls => ls.map(l => l.className)")
     if marks != ["done", "done", "current", "", ""]:
         failures.append(f"logic lines are not marked done, current and left: {marks}")
@@ -1059,6 +1081,91 @@ async def check_stack(page, failures: list[str], parts: list[str], where: str) -
 
 MEMORY_STACK = ["#view", "#readout", "#player", "#tabs", "#chat"]
 BOARD_STACK = ["#view", "#readout", "#player", "#hint", "#tabs", "#logic-card"]
+MEMORY_LEFT = ["#view", "#readout", "#player"]
+BOARD_LEFT = ["#view", "#readout", "#player", "#hint"]
+
+
+async def check_columns(
+    page, failures: list[str], left: list[str], right: list[str], where: str
+) -> None:
+    """넓은 화면의 두 열. `left`는 왼쪽 열(약 60%)에서, `right`는 경계선 오른쪽에서 위에서
+    아래로 쌓인다. 왼쪽 열은 화면 아래 끝까지 채우고, 탭은 없다."""
+    await check_stack(page, failures, left, where)
+    await check_stack(page, failures, right, where)
+    line = await page.locator("#split-x").bounding_box()
+    width, height = page.viewport_size["width"], page.viewport_size["height"]
+    if not 0.55 * width < line["x"] < 0.65 * width:
+        failures.append(f"the left column is not about 60% wide ({where}): {line}")
+    for part in left:
+        box = await page.locator(part).bounding_box()
+        if box["x"] + box["width"] > line["x"] + 1:
+            failures.append(f"{part} is not in the left column ({where})")
+    for part in right:
+        if (await page.locator(part).bounding_box())["x"] < line["x"]:
+            failures.append(f"{part} is not in the right column ({where})")
+    bottom = await page.locator(left[-1]).bounding_box()
+    if bottom["y"] + bottom["height"] < height - 20:
+        failures.append(f"the left column does not reach the bottom ({where}): {bottom}")
+    if await page.is_visible("#tabs"):
+        failures.append(f"tabs on a wide screen ({where})")
+
+
+async def check_splits(page, failures: list[str]) -> None:
+    """경계선을 끌면 왼쪽 열 너비와 로직 높이가 바뀌고, 메모리도 새 너비에 맞는다.
+    끝나면 처음 크기로 돌려 둔다."""
+    size = await page.get_attribute("#memory", "width")
+    view = (await page.locator("#view").bounding_box())["width"]
+    await drag(page, "#split-x", -200, 0)
+    await page.wait_for_timeout(200)
+    narrower = (await page.locator("#view").bounding_box())["width"]
+    if narrower > view - 150 or await page.get_attribute("#memory", "width") == size:
+        failures.append(f"dragging the column line did not narrow the memory: {view} {narrower}")
+    logic = (await page.locator("#logic-card").bounding_box())["height"]
+    await drag(page, "#split-y", 0, 100)
+    taller = (await page.locator("#logic-card").bounding_box())["height"]
+    if abs(taller - logic - 100) > 3:
+        failures.append(f"dragging the panel line did not move it: {logic} {taller}")
+    await page.evaluate("document.querySelector('#app').removeAttribute('style')")
+    await page.wait_for_timeout(200)
+
+
+async def check_rows(browser, base: str, failures: list[str]) -> None:
+    """칸이 많은 메모리. 넓은 화면은 한 줄에 16칸(줄 앞 주소 00, 10, 20…), 좁은 화면은 8칸
+    (00, 08, 10…)이다. 넓은 화면에서 메모리가 길면 휠은 메모리만 위아래로 스크롤하고,
+    따라가기가 켜져 있으면 커서 줄이 보이게 스크롤한다. 메모리 목록을 늘려 보드로 본다."""
+    many = [{"number": f"{n:02X}", "title": f"m{n}", "open": True} for n in range(256)]
+    sizes = [
+        ({"width": 1280, "height": 800}, [f"{n:X}" for n in range(16)], ["00", "10", "20"]),
+        ({"width": 390, "height": 844}, [f"{n}" for n in range(8)], ["00", "08", "10"]),
+    ]
+    body = json.dumps(many)
+    for viewport, columns, rows in sizes:
+        page = await browser.new_page(viewport=viewport)
+        await page.route("**/board.json", lambda route: route.fulfill(body=body))
+        await page.goto(base + "board.html")
+        await page.wait_for_selector("#memory #cursor")
+        found = await heads(page)
+        where = f"{viewport['width']}px"
+        if found[: len(columns)] != columns or found[len(columns) : len(columns) + 3] != rows:
+            failures.append(f"cells per row or row addresses wrong ({where}): {found[:20]}")
+        if wide(page):
+            top = await board_place(page)
+            await page.hover("#view")
+            await page.mouse.wheel(0, 400)
+            await page.wait_for_timeout(200)
+            moved = await board_place(page)
+            size = await page.get_attribute("#memory", "width")
+            await page.wait_for_selector("#to-cursor:visible")
+            if moved[1] > top[1] - 100 or moved[0] != top[0]:
+                failures.append(f"the wheel did not scroll a long memory: {top} {moved} {size}")
+            await page.click("#to-cursor")
+            await page.click("#logic li:nth-child(250) .line")
+            await page.wait_for_timeout(500)
+            cell = await page.locator("#memory g.pointed").bounding_box()
+            view = await page.locator("#view").bounding_box()
+            if not view["y"] <= cell["y"] <= view["y"] + view["height"] - cell["height"] + 1:
+                failures.append(f"following did not scroll to the cursor row: {cell} {view}")
+        await page.close()
 
 
 async def check_text_buttons(page, failures: list[str], buttons: list[str], where: str) -> None:
@@ -1456,7 +1563,7 @@ async def check_saved_keys(browser, base: str, failures: list[str]) -> None:
     await page.select_option("#model", "claude-haiku-5-5")
     await go_in(page)
     await talk()
-    await page.click("#tab-chat")
+    await pick_tab(page, "chat")
     await page.click("#chat-head #retry")
     await page.wait_for_selector(".msg.hint", state="attached", timeout=10_000)
     await talk()
@@ -1603,7 +1710,7 @@ async def check_default_and_change(browser, base: str, failures: list[str]) -> N
         left = await read_left(page)
 
     # 메시지를 다 썼으니 다시 하기로 처음부터 한다. 다시 하기는 AI를 바꾸지 않는다.
-    await page.click("#tab-chat")
+    await pick_tab(page, "chat")
     await page.click("#chat-head #retry")
     await page.wait_for_function("() => !document.querySelector('.msg.player')")
     left = await read_left(page)
@@ -2010,11 +2117,16 @@ async def main(base: str, shot: str | None) -> int:
             # 요구사항은 AI에게만 가고 화면에는 없다. 판정 줄은 아직 없다. 대화 탭이 열려 있다.
             if REQUIREMENT in await page.inner_text("body"):
                 failures.append("the requirement is on the memory page")
-            # 넓은 화면도 한 열이다. 탭과 대화는 재생 막대 아래에서 화면 폭을 다 쓴다.
-            bar = await page.locator("#player").bounding_box()
-            tabs = await page.locator("#tabs").bounding_box()
-            if tabs["y"] < bar["y"] + bar["height"] - 1 or tabs["width"] < 1279:
-                failures.append(f"the tabs are not under the play bar across the page: {tabs}")
+            # 넓은 화면은 두 열이다. 왼쪽은 칸, 한 줄 상태, 재생 막대이고, 오른쪽은 위에 로직,
+            # 아래에 AI 대화가 함께 보인다. 경계선을 끌면 크기가 바뀐다.
+            right = ["#logic-card", "#split-y", "#chat"]
+            await check_columns(page, failures, MEMORY_LEFT, right, "memory page")
+            titles = await page.eval_on_selector_all(
+                ".panel-title", "ts => ts.map(t => t.textContent)"
+            )
+            if titles != ["로직", "AI 대화"]:
+                failures.append(f"the right column titles are wrong: {titles}")
+            await check_splits(page, failures)
             await check_bar(page, failures, 1, "memory page")
             await check_notes(page, failures, "memory page")
             buttons = ["#change-ai", "#back-select", "#speed"]
@@ -2110,11 +2222,11 @@ async def main(base: str, shot: str | None) -> int:
             # 일치하면 로직 탭에 남는다. 대화는 탭으로 오가도 그대로다.
             await check_tab(page, failures, "logic", "after a match")
             talk = await page.text_content("#log")
-            await page.click("#tab-chat")
+            await pick_tab(page, "chat")
             await check_tab(page, failures, "chat", "the chat tab pressed")
             if await page.text_content("#log") != talk:
                 failures.append("going between the tabs changed the chat")
-            await page.click("#tab-logic")
+            await pick_tab(page, "logic")
             await check_tab(page, failures, "logic", "the logic tab pressed")
             if await where(page) != "스텝 4 / 4 · 4 쓰기":
                 failures.append(f"last step wrong: {await where(page)}")
@@ -2146,7 +2258,7 @@ async def main(base: str, shot: str | None) -> int:
                     }).observe(document.querySelector('#count'), {childList: true});
                 }"""
             )
-            await page.click("#tab-chat")
+            await pick_tab(page, "chat")
             await say(page, LAST_TEXT)
             await page.wait_for_selector(
                 ".msg.ai:has-text('천만에요.')", state="attached", timeout=30_000
@@ -2155,7 +2267,7 @@ async def main(base: str, shot: str | None) -> int:
             if "스텝 0 / 4" not in await page.evaluate("window.seenSteps"):
                 failures.append("the last message did not replay the run from the start")
             # 네 번째 메시지는 거절된다.
-            await page.click("#tab-chat")
+            await pick_tab(page, "chat")
             await say(page, "하나 더")
             await page.wait_for_selector(
                 ".msg.system:has-text('메시지를 다 썼어요')", timeout=10_000
@@ -2163,7 +2275,7 @@ async def main(base: str, shot: str | None) -> int:
 
             # 다시 하기: 처음 메모리, 빈 로직, 다시 나온 설명서, 되돌려 받은 메시지 수.
             log = await page.inner_text("#log")
-            await page.click("#tab-chat")
+            await pick_tab(page, "chat")
             await page.click("#chat-head #retry")
             await page.wait_for_function(
                 "() => document.querySelectorAll('#log .msg').length === 2"
@@ -2176,10 +2288,9 @@ async def main(base: str, shot: str | None) -> int:
                 failures.append("retry did not bring back the first memory")
             if await page.inner_text("#limits") != "남은 메시지 3 / 3 · 메시지당 40토큰":
                 failures.append("retry did not give the messages back")
-            if (
-                await page.inner_text("#chat-head")
-                != "연습용 · claude-opus-5-5\n남은 메시지 3 / 3 · 메시지당 40토큰\n다시 하기"
-            ):
+            head = "AI 대화\n연습용 · claude-opus-5-5\n남은 메시지 3 / 3 · 메시지당 40토큰"
+            head += "\n다시 하기"
+            if await page.inner_text("#chat-head") != head:
                 failures.append(f"chat head wrong: {await page.inner_text('#chat-head')!r}")
 
             # 나가면 보드로 돌아가고, 커서는 그 메모리에 있다.
@@ -2218,6 +2329,7 @@ async def main(base: str, shot: str | None) -> int:
             await check_local(browser, base, failures)
             await check_leave(browser, base, failures)
             await check_phone(browser, base, failures)
+            await check_rows(browser, base, failures)
             await browser.close()
     except Exception as err:  # noqa: BLE001 - 멈춘 곳까지의 실패도 보인다
         traceback.print_exc()

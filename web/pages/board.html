@@ -13,8 +13,8 @@
     <link rel="stylesheet" href="css/screen.css">
 </head>
 <!-- 보드 페이지. 메모리 목록 파일(board.json)만 읽어 메모리처럼 보여 준다. 엔진은 없다.
-     ▶를 누르면 고른 메모리의 메모리 페이지로 간다. 틀은 메모리 페이지와 같은 한 열이고,
-     탭 자리에 메모리 목록 탭 하나가 있다. -->
+     ▶를 누르면 고른 메모리의 메모리 페이지로 간다. 틀은 메모리 페이지와 같다. 좁은 화면은 한 열이고
+     탭 자리에 메모리 목록 탭 하나가 있다. 넓은 화면은 두 열이고 오른쪽에 메모리 목록이 있다. -->
 <body data-page="board">
     <header id="top">
         <a id="brand" href="index.html">Explain It to Me · 보드</a>
@@ -33,6 +33,7 @@
         </div>
 
         <section id="logic-card" role="tabpanel" aria-labelledby="tab-memories">
+            <h2 class="panel-title">메모리</h2>
             <ol id="logic"></ol>
             <p id="notice" aria-live="polite"></p>
         </section>

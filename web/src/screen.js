@@ -2,8 +2,8 @@
 //
 // 그리는 것: SVG 메모리, 커서, 판정한 칸의 기대값, 칸 아래 한 줄 상태, 목록, 두 줄 재생 막대
 // (챕터 바, 버튼과 스텝 글), 전체 화면과 그 아래 세 줄 로직. 다루는 것: 휠과 두 손가락으로
-// 크기 바꾸기, 마우스와 한 손가락으로 메모리 옮기기, 커서 따라가기, 휴대폰의 메모리 높이 손잡이.
-// 전체 화면도 같은 재생 막대를 쓴다.
+// 크기 바꾸기, 마우스와 한 손가락으로 메모리 옮기기, 커서 따라가기, 휴대폰의 메모리 높이 손잡이,
+// 넓은 화면의 경계선 끌기. 전체 화면도 같은 재생 막대를 쓴다.
 //
 // 페이지는 setupScreen으로 버튼이 할 일을 한 번 주고, 그릴 것이 바뀔 때마다
 // drawScreen에 화면 상태를 넘긴다. 이 파일은 그 상태만 보고 그린다.
@@ -20,7 +20,6 @@ const SVG = "http://www.w3.org/2000/svg";
 const CELL = 52; // 배율 1에서 칸 하나의 너비와 높이
 const HEAD = 28; // 칸 위에 열 머리글을 적을 자리
 const LABEL = 36; // 칸 왼쪽에 행 이름을 적을 자리
-const PER_ROW = 16;
 const CORNER = 14; // 커서 모서리 꺾쇠의 팔 길이
 const GAP = 5; // 메모리 오른쪽과 아래의 여백. 없으면 그쪽에서 커서가 잘린다
 
@@ -31,16 +30,19 @@ function svg(name, attributes, text) {
   return element;
 }
 
+// 한 줄의 칸 수. 넓은 화면은 16칸, 좁은 화면은 8칸이다.
+const perRow = () => (phone.matches ? 8 : 16);
+
 // 배율 1에서 메모리의 열 수, 줄 수, 너비, 높이를 정한다.
 function layout(state) {
-  const columns = Math.min(state.cells.length, PER_ROW);
-  const rows = Math.ceil(state.cells.length / PER_ROW);
+  const columns = Math.min(state.cells.length, perRow());
+  const rows = Math.ceil(state.cells.length / perRow());
   return { columns, rows, width: LABEL + columns * CELL + GAP, height: HEAD + rows * CELL + GAP };
 }
 
 // 메모리 칸의 왼쪽 위 모서리를 돌려준다.
 function corner(address) {
-  return { x: LABEL + (address % PER_ROW) * CELL, y: HEAD + Math.floor(address / PER_ROW) * CELL };
+  return { x: LABEL + (address % perRow()) * CELL, y: HEAD + Math.floor(address / perRow()) * CELL };
 }
 
 // 가운데에 값이 있는 칸을 그린다. `wish`가 있으면 칸 아래쪽에 작게 기대값을 적는다.
@@ -84,8 +86,9 @@ function drawMemory(state) {
     const x = LABEL + column * CELL + CELL / 2;
     parts.push(svg("text", { class: "head", x, y: HEAD / 2 - 2, "text-anchor": "middle", "dominant-baseline": "central" }, column.toString(16).toUpperCase()));
   }
+  // 줄 앞에는 그 줄 첫 칸의 주소를 적는다(00, 10, 20 또는 00, 08, 10).
   for (let row = 0; row < place.rows; row++) {
-    parts.push(label(LABEL - 10, HEAD + row * CELL + CELL / 2, hex(row * PER_ROW), "head"));
+    parts.push(label(LABEL - 10, HEAD + row * CELL + CELL / 2, hex(row * perRow()), "head"));
   }
   // 쓰기가 거절되면 그 칸에서 중단하고, 그 칸이 빨개진다.
   const stopped = state.error && state.cursor !== null ? state.cursor : null;
@@ -192,7 +195,8 @@ function drawLyrics(state) {
 }
 
 // ---- 메모리 보기: 크기, 커서 따라가기, 끌기, 전체 화면 ----
-// 넓은 화면에서는 메모리가 크기를 그대로 지킨다. 휴대폰과 전체 화면에서는 상자를 채운다.
+// 넓은 화면에서는 메모리가 왼쪽 열의 너비에 맞는다. 휴대폰과 전체 화면에서는 상자를 채운다.
+// 넓은 화면에서 메모리가 보기 영역보다 길면 휠은 위아래로 스크롤한다.
 // 휠(또는 트랙패드 핀치)과 두 손가락은 크기를 바꾸고, 마우스나 한 손가락은 크기와
 // 상관없이 메모리를 어디로든 옮긴다. 커서를 따라가는 동안에는 커서 칸이 늘 보인다.
 // 손으로 메모리를 옮기면 따라가기나 실행을 누를 때까지 따라가지 않는다.
@@ -220,7 +224,7 @@ function fitZoom() {
 function defaultZoom() {
   if (inFull()) return 0.94 * fitZoom();
   const across = $("view").clientWidth / boardSize().width;
-  return phone.matches ? clamp(across, 0.7, 2.2) : clamp(across, 1, 1.6);
+  return phone.matches ? clamp(across, 0.7, 2.2) : clamp(across, 0.5, 1.6);
 }
 
 function currentZoom() {
@@ -255,8 +259,6 @@ export function sizeBoard() {
   if (!board) return;
   placeScreen();
   const { width, height } = boardSize();
-  // 넓은 화면에서는 보기 영역이 기본 크기의 메모리 높이를 지켜서, 확대가 그 안에서 일어난다.
-  $("view").style.height = inFull() || phone.matches ? "" : `${height * defaultZoom() + 2 * TOP}px`;
   const z = currentZoom();
   $("memory").setAttribute("width", width * z);
   $("memory").setAttribute("height", height * z);
@@ -453,11 +455,25 @@ $("view").addEventListener("pointermove", onPointerMove);
 // 페이지 전체에 단다. 손가락이 아직 닿아 있는 동안 메모리가 다시 그려질 수 있기 때문이다.
 document.addEventListener("pointerup", onPointerUp);
 document.addEventListener("pointercancel", onPointerUp);
-// 휠이나 트랙패드 핀치는 마우스 자리를 중심으로 크기를 바꾼다.
+// 휠이나 트랙패드 핀치는 마우스 자리를 중심으로 크기를 바꾼다. 다만 메모리가 보기 영역보다 길면
+// 휠은 메모리를 위아래로 스크롤하고, 크기는 Ctrl과 휠(트랙패드 핀치)로 바꾼다.
+function scrollBoard(event) {
+  const { height, viewHeight } = sizes();
+  if (event.ctrlKey || height + 2 * TOP <= viewHeight) return false;
+  // 줄 단위로 오는 휠(Firefox)은 픽셀로 바꾼다.
+  const dy = event.deltaMode === 1 ? event.deltaY * 20 : event.deltaY;
+  const now = boardPlace();
+  following = false;
+  pan = { x: now.x, y: clamp(now.y - dy, viewHeight - height - TOP, TOP) };
+  placeBoard(false);
+  return true;
+}
+
 $("view").addEventListener(
   "wheel",
   (event) => {
     event.preventDefault();
+    if (scrollBoard(event)) return;
     const point = viewPoint(event.clientX, event.clientY);
     setZoom(currentZoom() * (event.deltaY < 0 ? 1.1 : 1 / 1.1), point.x, point.y);
   },
@@ -724,6 +740,59 @@ fitPage();
 new ResizeObserver(() => {
   if (phone.matches) sizeBoard();
 }).observe($("app"));
+// 넓은 화면에서 왼쪽 열의 크기가 바뀌면(창, 경계선) 메모리 크기를 다시 맞춘다.
+new ResizeObserver(() => {
+  if (!phone.matches) sizeBoard();
+}).observe($("view"));
+// 넓은 화면과 좁은 화면을 오가면 한 줄의 칸 수가 바뀌므로 메모리를 다시 그린다.
+phone.addEventListener("change", () => {
+  if (!board) return;
+  pan = null;
+  drawMemory(board);
+  followCursor(false, true);
+});
+
+// ---- 넓은 화면의 경계선 ----
+// 왼쪽과 오른쪽 열 사이 세로선을 끌면 왼쪽 열 너비가, 로직과 AI 대화 사이 가로선을 끌면
+// 로직 높이가 바뀐다. 선에 초점을 두고 화살표 키로도 옮긴다.
+
+function setLeft(x) {
+  const app = $("app").getBoundingClientRect();
+  const share = clamp((x - app.left) / app.width, 0.35, 0.8);
+  $("app").style.setProperty("--left", `${(share * 100).toFixed(1)}%`);
+}
+
+function setUpper(_x, y) {
+  const app = $("app").getBoundingClientRect();
+  const upper = clamp(y - app.top, 80, app.height - 160);
+  $("app").style.setProperty("--upper", `${Math.round(upper)}px`);
+}
+
+function dragSplit(split, setSize) {
+  if (!split) return;
+  split.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
+    split.setPointerCapture(event.pointerId);
+    split.classList.add("held");
+  });
+  split.addEventListener("pointermove", (event) => {
+    if (split.classList.contains("held")) setSize(event.clientX, event.clientY);
+  });
+  const release = () => split.classList.remove("held");
+  split.addEventListener("pointerup", release);
+  split.addEventListener("pointercancel", release);
+  split.addEventListener("keydown", (event) => {
+    const moves = { ArrowLeft: [-20, 0], ArrowRight: [20, 0], ArrowUp: [0, -20], ArrowDown: [0, 20] };
+    if (!(event.key in moves)) return;
+    event.preventDefault();
+    const [dx, dy] = moves[event.key];
+    const line = split.getBoundingClientRect();
+    setSize(line.left + dx, line.top + dy);
+  });
+}
+
+dragSplit($("split-x"), setLeft);
+dragSplit($("split-y"), setUpper);
 
 // 버튼이 할 일을 단다. 페이지마다 한 번 부른다.
 export function setupScreen(given) {

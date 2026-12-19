@@ -1,5 +1,6 @@
-/* 메모리 페이지에만 있는 것. 탭 내용 가운데 대화창의 자리다. 틀은 보드와 같다(screen.css). */
-#chat { grid-area: panel; }
+/* 메모리 페이지에만 있는 것. 대화창의 자리다. 넓은 화면은 오른쪽 열 아래, 좁은 화면은 탭 내용이다.
+   틀은 보드와 같다(screen.css). */
+#chat { grid-area: chat; }
 
 @media (max-width: 900px) {
     #chat { flex: 1 1 0; min-height: 0; }

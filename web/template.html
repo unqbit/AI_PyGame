@@ -117,12 +117,16 @@ config = {
         </div>
 
         <section id="logic-card" role="tabpanel" aria-labelledby="tab-logic" hidden>
+            <h2 class="panel-title">로직</h2>
             <ol id="logic"></ol>
             <p id="notice" aria-live="polite"></p>
         </section>
 
+        <div id="split-y" class="split" role="separator" aria-orientation="horizontal" aria-label="로직 높이" tabindex="0"></div>
+
         <form id="chat" role="tabpanel" aria-labelledby="tab-chat" autocomplete="off">
             <div id="chat-head">
+                <h2 class="panel-title">AI 대화</h2>
                 <span id="ai-name"></span>
                 <span id="limits"></span>
                 <button type="button" id="retry" class="plain" disabled aria-label="다시 하기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v5h5"/></svg><span>다시 하기</span></button>

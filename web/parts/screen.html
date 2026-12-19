@@ -1,5 +1,6 @@
 <!-- 메모리 화면. 보드 페이지와 메모리 페이지가 빌드 때 이 자리를 똑같이 받는다.
-     위에서부터 칸, 한 줄 상태, 두 줄 재생 막대다. 전체 화면에서는 세 줄 로직이 상태와 막대 사이에 온다. -->
+     위에서부터 칸, 한 줄 상태, 두 줄 재생 막대다. 전체 화면에서는 세 줄 로직이 상태와 막대 사이에 온다.
+     넓은 화면에서는 이것이 왼쪽 열이고, 그 오른쪽의 세로 경계선을 끌어 너비를 바꾼다. -->
         <section id="play" aria-label="메모리">
             <div id="screen">
                 <div id="frame">
@@ -26,3 +27,4 @@
                 </div>
             </div>
         </section>
+        <div id="split-x" class="split" role="separator" aria-orientation="vertical" aria-label="왼쪽 열 너비" tabindex="0"></div>
