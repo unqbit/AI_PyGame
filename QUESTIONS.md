@@ -1,8 +1,8 @@
 # 질문
 
-아직 정하지 않은 것들. 대화 중 언제든 `Q64: A`처럼 번호와 함께 답하면 된다. 답이 정해지면 [ARCHITECTURE 결정 기록](docs/ARCHITECTURE.md)으로 옮기고 여기서 지운다.
+아직 정하지 않은 것들. 대화 중 언제든 `Q65: A`처럼 번호와 함께 답하면 된다. 답이 정해지면 [ARCHITECTURE 결정 기록](docs/ARCHITECTURE.md)으로 옮기고 여기서 지운다.
 
-새 질문은 지금 문서에 있는 가장 큰 번호 다음을 받는다(Q65). 답한 질문의 번호는 다시 쓰지 않는다.
+새 질문은 지금 문서에 있는 가장 큰 번호 다음을 받는다(Q66). 답한 질문의 번호는 다시 쓰지 않는다.
 
 ---
 
@@ -213,7 +213,7 @@ OpenAI 호환 형식은 이미 브라우저 기본 `fetch`로 보내고, Anthrop
 | | 무엇 | 무엇이 걸리나 |
 | :--- | :--- | :--- |
 | 1 | `cpu.COMMANDS`(명령 이름 넷) | `tests/test_cpu.py`만 쓴다. 새 명령마다 이름을 `commands.json`, `cpu.do_command`, 여기 세 곳에 적게 한다. 빼면 그 테스트를 "명령마다 실제로 실행해 보기"로 바꾼다 |
-| 2 | `cpu.judge_all` | `tests/test_memories.py`만 쓴다. 검증 도구가 시작값을 바꿔 가며 판정하면([D120](docs/ARCHITECTURE.md)) 게임도 쓰게 된다 |
+| 2 | `cpu.judge_all` | `tests/test_memories.py`만 쓴다. 게임의 검증은 고른 여덟 벌마다 `judge`를 부른다([D127](docs/ARCHITECTURE.md)) |
 | 3 | 주소 검사 둘: `memories.address_in`과 `cpu.parse_address` | 거의 같은 일을 한다. 오류 문구가 달라 하나로 합쳐도 줄어드는 것이 작다 |
 
 - **영향**: `game/aipygame/cpu.py`, `game/aipygame/memories.py`, `tests/`.
@@ -245,3 +245,10 @@ AI는 플레이어의 말을 명령으로 옮기는 일을 뒤에서 한다([D12
 
 - **정할 것**: AI가 게임 규칙을 벗어나지 않게 하는 법을 정리한 문서를 언제, 어디에(`docs/` 아래 새 문서) 두는지. 예: 플레이어가 말하지 않은 일을 하지 않기, 칸 값이나 목적지를 짐작해 맞추지 않기, 명령 목록 밖의 일을 하지 않기, 답의 길이.
 - **영향**: `game/aipygame/ai_prompt.py`, [WEB](docs/WEB.md#ai-연결에서-바꿀-곳), CLAUDE.md의 문서 표.
+
+## Q65. 검증을 어떻게 굳히는가
+
+지금 검증은 임시다([D127](docs/ARCHITECTURE.md)). 빌드가 메모리마다 시작값 32벌을 미리 만들고, 게임은 화면의 1벌과 나머지 7벌로 판정하며, 다른 벌에서만 틀리면 `다른 시작값에서 불일치`만 보인다.
+
+- **정할 것**: 벌 수(8), 미리 만든 32벌에서 고르는 것과 게임 안에서 시작값을 새로 만드는 것 가운데 무엇을 둘지(새로 만들려면 기대값을 셈할 방법이 페이지에 있어야 한다), 메모리마다의 범위(`ranges`), 화면과 AI에게 가는 문구, 처음 들어갈 때의 시작값을 파일의 첫 테스트로 둘지.
+- **영향**: `game/debugger.py`, `game/aipygame/starts.py`, `tools/build_web.py`, `memories/`, [게임 설계](docs/GAME_DESIGN.md), [PRACTICE](docs/PRACTICE.md).
