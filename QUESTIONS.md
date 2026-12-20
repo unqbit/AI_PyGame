@@ -258,7 +258,7 @@ OpenAI 호환 형식은 이미 브라우저 기본 `fetch`로 보내고, Anthrop
 
 CPU와 계산 장치는 화면에 보이지 않는다([D122](docs/ARCHITECTURE.md)). 보드의 레지스터 줄은 접혀 있다([D119](docs/ARCHITECTURE.md)).
 
-- **제안**: 보드에 CPU 사양 한 줄(레지스터 수, 쓸 수 있는 명령 같은 것)을 둔다. 무엇을 적고 어디에 둘지(접힌 레지스터 줄, 설명 탭)도 함께 정한다.
+- **제안**: 보드에 CPU 사양 한 줄(레지스터 수, 쓸 수 있는 명령 같은 것)을 둔다. 무엇을 적고 어디에 둘지(접힌 레지스터 줄, 메모리 목록)도 함께 정한다.
 - **다른 길**: 두지 않는다.
 - **영향**: `web/pages/board.html`, `web/src/board.js`, `tools/build_web.py`, [D122](docs/ARCHITECTURE.md).
 
@@ -275,11 +275,3 @@ CPU와 계산 장치는 화면에 보이지 않는다([D122](docs/ARCHITECTURE.m
 
 - **고를 것**: 요구사항 글을 계속 준다 / 빼고 메모리 이름과 목적지 칸만 준다(메모리 이름만으로 할 일이 분명해야 한다, [D120](docs/ARCHITECTURE.md)).
 - **영향**: 메모리 파일의 `requirement`, `game/aipygame/ai_prompt.py`, [게임 설계](docs/GAME_DESIGN.md).
-
-## Q63. 보드 설명 탭의 메모와 하는 법을 어디에 두는가
-
-보드의 `설명` 탭에는 고른 메모리의 메모와 짧은 하는 법이 있다([D118](docs/ARCHITECTURE.md)). 지금 코드는 메모리 파일에 원래 있던 `memo`(만드는 사람이 쓰던 -다체 메모)를 빌드가 `board.json`에 넣어 보이고([D107](docs/ARCHITECTURE.md)), 하는 법은 `web/pages/board.html`에 적은 한 글을 모든 메모리에 같게 보인다. AI는 메모를 보지 않는다.
-
-- **정할 것**: 이대로 둘지, 플레이어용 메모 키를 따로 두고 해요체로 쓸지, 하는 법 글을 메모리마다 다르게 할지.
-- **영향**: 메모리 파일, `tools/build_web.py`, `web/src/board.js`, `web/pages/board.html`.
-

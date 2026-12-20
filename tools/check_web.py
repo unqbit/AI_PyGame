@@ -218,26 +218,13 @@ async def check_top_line(page, failures: list[str], where: str) -> None:
         failures.append(f"the tab bar is not light green with a dark green tab ({where}): {tabs}")
 
 
-async def check_explain(page, failures: list[str], where: str) -> None:
-    """보드의 설명은 고른 메모리의 메모와 짧은 하는 법이다. 메모리를 고르면 ▶가 한 번 반짝인다."""
-    if not wide(page):
-        await page.click("#tab-explain")
-    if not await page.is_visible("#explain") or not await page.is_visible("#how-to"):
-        failures.append(f"the 설명 panel is not shown ({where})")
-    if "읽고, 옮기고, 쓰는" not in await page.inner_text("#memo"):
-        failures.append(f"the 설명 panel lacks the memo of 00 ({where})")
+async def check_choose_blinks(page, failures: list[str], where: str) -> None:
+    """보드에서 메모리를 고르면 ▶가 한 번 반짝인다."""
     await page.click("#forward")
     blinking = await page.eval_on_selector("#run", "r => r.classList.contains('blink')")
-    memo = await page.inner_text("#memo")
     await page.click("#back")
     if not blinking:
         failures.append(f"▶ did not blink when a memory was chosen ({where})")
-    if "읽고, 옮기고, 쓰는" in memo or not memo:
-        failures.append(f"the memo did not follow the chosen memory ({where}): {memo!r}")
-    if not wide(page):
-        await page.click("#tab-memories")
-        if await page.is_visible("#explain") or not await page.is_visible("#logic-card"):
-            failures.append(f"the 메모리 tab did not come back ({where})")
 
 
 async def board_place(page) -> tuple[float, float]:
@@ -533,20 +520,19 @@ async def check_memories(page, failures: list[str], where: str) -> None:
     if await page.locator("#logic .lock, #memory .lock").count():
         failures.append(f"a memory is still locked ({where})")
     # 메모리 페이지와 같은 틀이다. 넓은 화면은 두 열(왼쪽은 칸, 한 줄 상태, 재생 막대,
-    # 오른쪽은 위에 메모리 목록, 아래에 설명)이고, 좁은 화면은 한 열에 메모리와 설명 탭이다.
-    # 시작 말풍선은 없다.
-    if await page.locator("#hint, .bubble").count():
-        failures.append(f"the start bubble is still on the board ({where})")
+    # 오른쪽은 메모리 목록)이고, 좁은 화면은 한 열에 메모리 탭 하나다. 시작 말풍선과 설명은 없다.
+    if await page.locator("#hint, .bubble, #explain, #memo").count():
+        failures.append(f"the start bubble or an explanation is still on the board ({where})")
     tabs = await page.eval_on_selector_all("#tabs [role=tab]", "ts => ts.map(t => t.textContent)")
-    if tabs != ["메모리", "설명"]:
-        failures.append(f"the board tabs are not 메모리 and 설명 ({where}): {tabs}")
+    if tabs != ["메모리"]:
+        failures.append(f"the board tabs are not one 메모리 tab ({where}): {tabs}")
     await check_top_line(page, failures, where)
-    await check_explain(page, failures, where)
+    await check_choose_blinks(page, failures, where)
     if wide(page):
-        await check_columns(page, failures, BOARD_LEFT, ["#logic-card", "#explain"], where)
+        await check_columns(page, failures, BOARD_LEFT, ["#logic-card"], where)
         titles = await page.eval_on_selector_all(".panel-title", "ts => ts.map(t => t.textContent)")
-        if titles != ["메모리", "설명"]:
-            failures.append(f"the board panels are not 메모리 and 설명 ({where}): {titles}")
+        if titles != ["메모리"]:
+            failures.append(f"the board panel is not 메모리 ({where}): {titles}")
     else:
         await check_stack(page, failures, BOARD_STACK, where)
         width = page.viewport_size["width"]
@@ -670,7 +656,7 @@ async def check_without_key(browser, base: str, failures: list[str]) -> None:
         failures.append("no-key button did not close the key dialog")
     await page.wait_for_selector(".msg.ai >> nth=1", timeout=60_000)
     said = await page.eval_on_selector_all(".msg.ai", "ms => ms.map(m => m.textContent)")
-    if said[0] != "메모리 02" or not said[1].startswith("한 칸씩 밀기"):
+    if not said[0].startswith("메모리 02\n\n앞 칸부터") or not said[1].startswith("한 칸씩 밀기"):
         failures.append(f"no-key mode does not show the notice and the manual: {said[:2]}")
     # 키 없이 보기 안내 같은 고정 문장은 없다. 설명서만 있다.
     await page.wait_for_timeout(500)
@@ -1229,10 +1215,9 @@ async def check_text_buttons(page, failures: list[str], buttons: list[str], wher
 
 
 async def check_notes(page, failures: list[str], where: str) -> None:
-    """고정 안내 문장이 없다. 탭과 목록에는 제목만 있다. 보드의 설명 탭은 플레이어가 열어 보는
-    글이라 하는 법이 있어도 된다."""
+    """고정 안내 문장이 없다. 탭과 목록에는 제목만 있다."""
     for text in ["줄을 누르면", "고르고 ▶", "키 없이 보기:", "아직 로직이 없어요"]:
-        if await page.locator(f"#app :text('{text}'):not(#explain *)").count():
+        if await page.locator(f"#app :text('{text}')").count():
             failures.append(f"a fixed guide line is still shown ({where}): {text!r}")
     if await page.locator("#app .note").count():
         failures.append(f"a note is still on the screen ({where})")
@@ -2152,10 +2137,14 @@ async def main(base: str, shot: str | None) -> int:
                 failures.append("key field was not cleared")
 
             # 설명서가 AI의 첫 메시지이고, 보드는 첫 테스트를 보여 준다.
-            # 대화 맨 위는 게임이 넣는 메모리 번호 알림이고, 설명서가 그다음이다.
+            # 대화 맨 위는 게임이 넣는 알림(메모리 번호, 플레이어에게 하는 메모, 하는 법)이고,
+            # 설명서가 그다음이다.
             said = await page.eval_on_selector_all(".msg.ai", "ms => ms.map(m => m.textContent)")
-            if said[0] != "메모리 00":
+            first = said[0].split("\n\n")
+            if len(first) != 3 or first[0] != "메모리 00" or not first[1].startswith("기본 명령"):
                 failures.append(f"the memory notice is not first: {said[:1]!r}")
+            if not first[-1].startswith("하는 법:"):
+                failures.append(f"the memory notice lacks how to play: {said[:1]!r}")
             manual = said[1] if len(said) > 1 else ""
             if not manual.startswith("복사하기") or "- 커서 주소 (1스텝)" not in manual:
                 failures.append(f"manual not shown after the notice: {manual!r}")
@@ -2345,7 +2334,7 @@ async def main(base: str, shot: str | None) -> int:
                 "() => document.querySelectorAll('#log .msg').length === 3"
             )
             said = await page.eval_on_selector_all(".msg.ai", "ms => ms.map(m => m.textContent)")
-            if said[0] != "메모리 00" or not said[1].startswith("복사하기"):
+            if not said[0].startswith("메모리 00\n") or not said[1].startswith("복사하기"):
                 failures.append(f"retry did not show the notice and the manual: {said}")
             if await page.locator("#logic li").count():
                 failures.append("retry did not clear the logic")

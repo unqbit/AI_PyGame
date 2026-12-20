@@ -12,14 +12,14 @@
     grid-template-areas: "play split-x panel" "play split-x split-y" "play split-x chat";
 }
 body[data-page="board"] #app {
-    grid-template-rows: minmax(0, 1fr) minmax(0, auto);
-    grid-template-areas: "play split-x panel" "play split-x explain";
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: "play split-x panel";
 }
 #tabs { display: none; }
 .panel-title { margin: 0; padding: 10px 18px 4px; font-size: 14px; font-weight: 700; }
 #chat-head .panel-title { padding: 0; margin-right: auto; }
 /* 탭이 숨긴 쪽도 넓은 화면에서는 보인다. 탭은 좁은 화면만의 것이다. */
-#logic-card[hidden], #explain[hidden] { display: grid !important; }
+#logic-card[hidden] { display: grid !important; }
 #chat[hidden] { display: flex !important; }
 .split { position: relative; z-index: 2; background: var(--line); touch-action: none; outline: none; }
 /* 선은 1px이지만 잡는 자리는 양쪽으로 넓다. */
@@ -119,11 +119,6 @@ body[data-page="board"] #app {
 #screen.full.hide-pointer { cursor: none; }
 body.in-full { overflow: hidden; }
 
-/* 보드의 설명: 고른 메모리의 메모와 짧은 하는 법. 넓은 화면은 메모리 목록 아래에 있다. */
-#explain { grid-area: explain; overflow-y: auto; display: grid; gap: 8px; align-content: start; padding: 0 0 14px; border-top: 1px solid var(--line); }
-#explain p { margin: 0 18px; font-size: 14px; }
-#how-to { color: var(--muted); }
-
 /* 탭(좁은 화면만). 옅은 초록 바탕이고, 고른 탭은 진한 초록 글씨에 밑줄이다. */
 #tabs { grid-area: tabs; background: var(--accent-soft); }
 #tabs button {
@@ -167,7 +162,7 @@ body.in-full { overflow: hidden; }
     #app { display: flex; flex-direction: column; overflow-y: auto; }
     #tabs { display: flex; }
     .panel-title, .split { display: none; }
-    #logic-card[hidden], #chat[hidden], #explain[hidden] { display: none !important; }
+    #logic-card[hidden], #chat[hidden] { display: none !important; }
     #play, #screen, #frame { display: block; }
     #screen { flex: none; }
     #app, #logic-card, #log { overscroll-behavior: none; }

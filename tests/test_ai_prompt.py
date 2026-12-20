@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 from aipygame.ai_prompt import (
+    HOW_TO,
     MAX_TOOL_CALLS,
     OUTPUT_TOKENS,
     TOOLS,
@@ -44,8 +45,10 @@ def test_the_manual_lists_commands_tips_and_limits():
     assert "/help" in text
 
 
-def test_the_memory_notice_carries_only_the_number():
-    assert memory_notice(COPY) == "메모리 00"
+def test_the_memory_notice_carries_the_number_the_intro_and_how_to_play():
+    text = memory_notice(COPY)
+    assert text.startswith("메모리 00\n\n기본 명령 넷")
+    assert text.endswith(HOW_TO)
 
 
 def test_a_memory_without_limits_says_so():

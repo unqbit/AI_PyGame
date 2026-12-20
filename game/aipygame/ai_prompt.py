@@ -12,6 +12,8 @@ from aipygame import cpu
 from aipygame.cpu import commands_for, hex_address, new_commands
 
 HELP = "/help"  # 이 메시지는 AI에게 가지 않고 설명서를 다시 보여 준다
+# 대화 맨 위 알림의 하는 법. 모든 메모리에 같다.
+HOW_TO = "하는 법: AI에게 어떻게 풀지 말해 주세요. AI가 로직을 적으면 ▶로 한 스텝씩 실행해 봐요."
 
 # AI가 한 차례에 도구를 끝없이 부르면 이만큼에서 멈춘다. 두 대화 파일이 함께 쓴다.
 MAX_TOOL_CALLS = 16
@@ -48,8 +50,9 @@ def manual(memory: dict) -> str:
 
 
 def memory_notice(memory: dict) -> str:
-    """대화 맨 위에 게임이 넣는 알림. AI가 쓴 글이 아니다."""
-    return f"메모리 {hex_address(memory['number'])}"
+    """대화 맨 위에 게임이 넣는 알림: 메모리 번호, 플레이어에게 하는 메모, 하는 법.
+    AI가 쓴 글이 아니다."""
+    return f"메모리 {hex_address(memory['number'])}\n\n{memory['intro']}\n\n{HOW_TO}"
 
 
 def commands_for_ai(memory: dict) -> str:

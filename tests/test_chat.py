@@ -1,4 +1,4 @@
-from aipygame.ai_prompt import manual
+from aipygame.ai_prompt import manual, memory_notice
 from aipygame.memories import load_memories
 from chat import Chat
 from debugger import Debugger
@@ -181,5 +181,5 @@ def test_without_a_key_only_the_notice_and_the_manual_are_said():
     chat = Chat(page, debugger)
     debugger.handle({"do": "example"})
     chat.update()
-    assert page.said == [("ai", "메모리 00"), ("ai", manual(COPY))]
+    assert page.said == [("ai", memory_notice(COPY)), ("ai", manual(COPY))]
     assert page.sent == []
