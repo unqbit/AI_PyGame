@@ -15,7 +15,7 @@ from aipygame.ai_prompt import (
     use_tool,
 )
 from aipygame.anthropic_chat import PROVIDER, AnthropicChat
-from aipygame.cpu import judge, new_state, parse_logic
+from aipygame.cpu import new_state
 from aipygame.memories import load_memories
 
 MEMORIES = load_memories()
@@ -55,11 +55,13 @@ def test_a_memory_without_limits_says_so():
     assert "제한: 없음" in manual({**COPY, "limits": None})
 
 
-def test_the_prompt_carries_the_memory_and_its_commands():
+def test_the_prompt_carries_only_the_commands_and_one_register():
     prompt = system_prompt(COPY)
-    assert "00에 있는 값을 01에도 똑같이 만들어라" in prompt
-    assert "addresses 00 to 07" in prompt and "Read-only cells: 00." in prompt
+    assert "00 to 07" in prompt and "one register" in prompt
     assert '- "이동 주소" (1 step): 커서를 그 주소 칸으로 옮겨요. 예: 이동 01' in prompt
+    # 메모리 이름, 할 일, 읽기 전용 칸, 목적지, 값은 AI에게 가지 않는다.
+    assert COPY["title"] not in prompt and "Read-only" not in prompt
+    assert "expected" not in prompt and "start values" not in prompt
 
 
 def test_set_logic_replaces_the_logic():
@@ -92,23 +94,10 @@ def test_bad_calls_are_refused_and_change_nothing(name, arguments, error):
     assert state["logic"] is before
 
 
-def test_the_result_notice_names_each_wrong_cell():
-    result = judge(
-        COPY, parse_logic(COPY, ["커서 00", "읽기", "이동 02", "쓰기"]), COPY["tests"][0]
-    )
-    assert result_notice(COPY, result) == (
-        "[결과] 결과 줄이 기대값 줄과 달라요.\n"
-        "01 칸이 3이어야 하는데 0이에요.\n"
-        "왜 틀렸는지 플레이어에게 짧게 설명해 주세요. 로직은 고치지 마세요."
-    )
-
-
-def test_the_result_notice_names_the_line_that_stopped():
-    result = judge(COPY, parse_logic(COPY, ["커서 00", "읽기", "쓰기"]), COPY["tests"][0])
-    assert (
-        result_notice(COPY, result).splitlines()[1]
-        == "3줄에서 실행이 중단됐어요: 읽기 전용 칸이에요."
-    )
+def test_the_result_notice_names_no_cell_value_or_reason():
+    notice = result_notice()
+    assert notice.startswith("[결과] 불일치예요.")
+    assert "칸이" not in notice and "중단" not in notice and "기대값" not in notice
 
 
 def test_session_runs_tools_and_shows_only_the_final_reply():

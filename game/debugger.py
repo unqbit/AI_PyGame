@@ -1,10 +1,12 @@
 """한 메모리의 디버거: 페이지와 상태를 잇고, 실행을 한 스텝씩 다시 보여 준다.
 
 로직은 AI만 대화로 적는다(chat.py). 키 없이 볼 때만 메모리 파일의 예시 로직을
-미리 넣는다. 로직이 바뀔 때마다 메모리의 첫 테스트로 돌려 본다(cpu.judge).
+미리 넣는다. 로직이 바뀔 때마다 검증한다: 메모리의 모든 테스트(시작값이 다른 여러 벌)로
+돌려 보고, 모두 맞아야 일치다(cpu.judge_all). 화면에는 첫 테스트의 실행만 보인다.
 페이지는 그 실행을 한 스텝씩 보여 준다: 재생, 일시정지, 스텝으로 건너뛰기, 명령 누르기.
-마지막 스텝에 닿으면 목적지 칸이 기대값과 일치하는지 보여 준다. 진행한 스텝까지
-커서가 거쳐 간 칸에 발자국(처음 거친 차례)이 남는다. 빈 로직은 아무것도
+클리어 전에는 진행한 스텝 안에서만 앞뒤로 가고, 더 나아가는 것은 재생뿐이다.
+마지막 스텝에 닿으면 판정을 보여 준다. 진행한 스텝까지 커서가 거쳐 간 칸에
+발자국(처음 거친 차례)이 남는다. 빈 로직은 아무것도
 돌리지 않고 판정하지도 않는다. 요구사항은 AI에게만 가고 화면에는 보내지 않는다.
 
 깬 기록은 남기지 않는다. 판정은 이 메모리 안에서만 보인다.
@@ -34,9 +36,11 @@ class Debugger:
         self.judge()
 
     def judge(self) -> None:
-        """지금 로직을 첫 테스트로 돌리고 스텝 0으로 돌아간다."""
+        """지금 로직을 모든 테스트로 검증하고 스텝 0으로 돌아간다. 진행과 발자국도 지운다."""
         self.logic = self.state["logic"]  # 이 결과를 만든 로직
-        self.result = cpu.judge(self.memory, self.logic, self.memory["tests"][0])
+        results = cpu.judge_all(self.memory, self.logic)
+        self.result = results[0]  # 화면에 보이는 실행
+        self.matched = all(result["matched"] for result in results)  # 검증 결과
         self.position = 0  # 화면에 보이는 프레임 번호
         self.reached = 0  # 지금까지 진행한 가장 먼 프레임 번호. 발자국이 여기까지 남는다
         self.playing = False  # 재생 중인가
@@ -51,6 +55,14 @@ class Debugger:
     def last(self) -> int:
         """마지막 프레임의 번호."""
         return len(self.frames()) - 1
+
+    def cleared(self) -> bool:
+        """클리어했는가: 실행이 끝까지 한 번 닿았고 검증이 일치다."""
+        return self.ended and self.matched
+
+    def limit(self) -> int:
+        """앞뒤로 갈 수 있는 가장 먼 스텝. 클리어 전에는 진행한 곳까지다."""
+        return self.last() if self.cleared() else self.reached
 
     def handle(self, action: dict) -> None:
         """페이지가 보낸 동작 하나를 하고 화면 상태를 다시 보낸다. 거절은 화면에 글로 보인다."""
@@ -75,10 +87,13 @@ class Debugger:
             self.playing = False
         elif do == "seek":
             self.playing = False
-            self.seek(int(action["to"]))
+            self.seek(min(int(action["to"]), self.limit()))
         elif do == "line":
-            self.playing = False
-            self.seek(self.first_step(int(action["index"])) - 1)
+            # 클리어 전에는 진행한 줄에만 간다. 아직 가지 않은 줄은 누르면 그대로다.
+            step = self.first_step(int(action["index"])) - 1
+            if step <= self.limit():
+                self.playing = False
+                self.seek(step)
         elif do == "example":
             # 키 없이 보기: 로직이 비어 있을 때만 예시 로직을 넣는다.
             if not self.state["logic"] and self.memory["example"]:
@@ -125,7 +140,7 @@ class Debugger:
         self.reached = max(self.reached, self.position)
         if self.position == self.last() and self.logic and not self.ended:
             self.ended = True
-            self.mismatch_unreported = not self.result["matched"]
+            self.mismatch_unreported = not self.matched
 
     def step(self) -> None:
         """때가 되면 재생을 한 스텝 앞으로 옮긴다. 매 프레임 부른다."""
@@ -144,12 +159,12 @@ class Debugger:
         self.reach()
         self.show()
 
-    def take_mismatch(self) -> dict | None:
-        """불일치한 실행의 결과를 한 번만 내준다. AI에게 이유를 묻는 데 쓴다."""
+    def take_mismatch(self) -> bool:
+        """아직 알리지 않은 불일치가 있으면 한 번만 True다. AI에게 이유를 묻는 데 쓴다."""
         if not self.mismatch_unreported:
-            return None
+            return False
         self.mismatch_unreported = False
-        return self.result
+        return True
 
     def lines(self) -> list[dict]:
         """명령마다 화면의 실행에서 차지한 스텝 범위."""
@@ -184,7 +199,7 @@ class Debugger:
         # 판정은 실행이 마지막 스텝에 닿은 뒤, 마지막 스텝에서만 보인다.
         verdict = None
         if self.ended and self.position == self.last():
-            verdict = "match" if self.result["matched"] else "mismatch"
+            verdict = "match" if self.matched else "mismatch"
         self.page.show(
             {
                 "title": f"{cpu.hex_address(self.memory['number'])} {self.memory['title']}",
@@ -203,8 +218,9 @@ class Debugger:
                 "footprints": self.footprints(),
                 "used": self.state["messages_used"],
                 "line": frame["line"],
-                "stop": frame["stop"],
                 "error": frame["error"],
+                "limit": self.limit(),
+                "cleared": self.cleared(),
                 "playing": self.playing,
                 "speed": self.speed,
                 "speeds": list(SPEEDS),

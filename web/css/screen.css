@@ -121,6 +121,7 @@ body[data-page="board"] #app {
 .chapters i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); }
 .seek .dot { position: absolute; top: 50%; left: var(--at, 0%); width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%; background: var(--accent); transition: transform 0.1s; }
 .seek:hover .chapters, .seek.held .chapters { height: 5px; }
+.seek.pending .chapters i, .seek.pending .dot { background: var(--strong); }
 .seek:hover .dot, .seek.held .dot { transform: scale(1.25); }
 .chapter-tip {
     position: absolute; bottom: calc(100% + 2px); transform: translateX(-50%); z-index: 3; pointer-events: none;

@@ -15,7 +15,6 @@
     title        화면에 보이는 메모리 이름
     memo         메모리를 쓰는 사람을 위한 메모. 게임은 보여 주지 않는다
     intro        플레이어에게 하는 메모. 해요체로 쓴다. 대화 맨 위 알림에 보인다
-    requirement  요구사항. 쉬운 한국어로 쓴다
     new          이 메모리에서 처음 나오는 명령. 이 메모리와 뒤 메모리들이 쓸 수 있다. 없으면 뺀다
     needs        이것 없이는 풀 수 없는 명령. 기본 명령으로 되면 뺀다.
                  commands.json에 모두 있어야 메모리가 열린다
@@ -84,7 +83,6 @@ def memory_from_raw(raw: dict, where: str) -> dict:
     return {
         "title": raw["title"],
         "intro": raw["intro"],
-        "requirement": raw["requirement"],
         "new": raw.get("new", []),
         "needs": raw.get("needs", []),
         "example": raw.get("example", []),

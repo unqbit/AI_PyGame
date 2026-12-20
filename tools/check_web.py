@@ -571,9 +571,9 @@ async def check_memories(page, failures: list[str], where: str) -> None:
     if await heads(page) != [*"01234567", "00"] or await page.locator("#memory .expected").count():
         failures.append(f"select board is not the game's memory ({where})")
     await check_chosen(page, failures, 0, "00 복사하기", True, where)
-    # ◀와 ▶는 커서를 옆 칸(회색 칸도)으로 옮기고, 양 끝에서 멈춘다.
-    await page.click("#back")
-    await check_chosen(page, failures, 0, "00 복사하기", True, f"◀ at the end, {where}")
+    # ◀와 ▶는 커서를 옆 칸(회색 칸도)으로 옮긴다. 더 갈 수 없는 쪽의 버튼은 꺼진다.
+    if await page.is_enabled("#back") or not await page.is_enabled("#forward"):
+        failures.append(f"on the first memory ◀ should be off and ▶ on ({where})")
     await page.click("#forward")
     await check_chosen(page, failures, 1, "01 두 칸에 복사하기", True, f"▶, {where}")
     await page.click("#back")
@@ -583,6 +583,8 @@ async def check_memories(page, failures: list[str], where: str) -> None:
         failures.append(f"the list does not show every memory ({where})")
     await page.click("#logic li:nth-child(8) button.line")
     await check_chosen(page, failures, 7, "07 개수 세기", True, f"list, {where}")
+    if await page.is_enabled("#forward") or not await page.is_enabled("#back"):
+        failures.append(f"on the last memory ▶ should be off and ◀ on ({where})")
     await page.click("#memory g.cell >> nth=0")
     await check_chosen(page, failures, 0, "00 복사하기", True, f"cell, {where}")
     # 챕터 바의 구간을 누르면 그 메모리를 고르고, 마우스를 올리면 메모리 번호가 뜬다.
@@ -780,6 +782,30 @@ async def check_examples(browser, base: str, failures: list[str]) -> None:
     )
     if len(widths) != 5 or abs(widths[2] - 2 * widths[0]) > 2:
         failures.append(f"the play bar is not cut into the commands: {widths}")
+    # 클리어 전: 진행한 스텝이 없어 ◀와 ▶가 꺼져 있고, 챕터 바 끝을 눌러도 처음에 머문다.
+    # 지나간 만큼은 초록이 아니라 회색으로 찬다.
+    if await page.is_enabled("#back") or await page.is_enabled("#forward"):
+        failures.append("before any run the step buttons are not both off")
+    await click_seek(page, 1)
+    await wait_where(page, "스텝 0 / 6")
+    if not await page.locator("#seek.pending").count():
+        failures.append("the play bar is not gray before a clear")
+    # 재생은 진행을 늘린다. 둘째 스텝(읽기)에서 멈추면 그 안에서만 앞뒤로 간다.
+    await set_speed(page, "0.5×")  # 느리게 해서 스텝 2에서 멈출 틈을 둔다
+    await page.click("#run")
+    await wait_where(page, "스텝 2 / 6")
+    await page.click("#run")
+    await page.wait_for_selector("#run:not(.playing)")
+    stopped_at = await page.inner_text("#count")
+    if await page.is_enabled("#forward") or not await page.is_enabled("#back"):
+        failures.append(f"at the progress edge ▶ should be off and ◀ on ({stopped_at})")
+    await click_seek(page, 1)
+    if await page.inner_text("#count") != stopped_at:
+        failures.append(f"the play bar went past the progress: {await page.inner_text('#count')}")
+    await click_seek(page, 0)
+    await wait_where(page, "스텝 0 / 6")
+    if await page.is_enabled("#back") or not await page.is_enabled("#forward"):
+        failures.append("at step 0 inside the progress ◀ should be off and ▶ on")
     # 읽기 스텝에서는 값이 칸에서 레지스터로 날아간다.
     await page.click("#forward")
     await wait_where(page, "스텝 1 / 6")
@@ -789,13 +815,30 @@ async def check_examples(browser, base: str, failures: list[str]) -> None:
     except PlaywrightTimeout:
         failures.append("the value did not move from the cell to the register on 읽기")
     await page.wait_for_selector(".flying", state="detached", timeout=3000)
-    for _ in range(2):
+    # 끝까지 재생해 클리어한다. 그 뒤에는 바가 초록이고 어디로든 간다.
+    await set_speed(page, "4×")
+    await page.click("#run")
+    await page.wait_for_selector("#verdict.match", timeout=15_000)
+    if await judged(page) != ["02 cell pointed won"]:
+        failures.append(f"example 04 cells wrong: {await judged(page)}")
+    if await page.locator("#seek.pending").count() or await page.is_enabled("#forward"):
+        failures.append("after the clear the bar is not green or ▶ is on at the end")
+    # 클리어: 큰 체크, 일치, 쓴 스텝 수와 메시지 수. 발자국은 거쳐 간 차례대로 남는다.
+    verdict = " ".join((await page.inner_text("#verdict")).split())
+    if verdict != "일치 스텝 6 · 메시지 0" or not await page.is_visible("#verdict .check"):
+        failures.append(f"example 04 clear display wrong: {verdict!r}")
+    check = await page.locator("#verdict .check").bounding_box()
+    if check["height"] < 28:
+        failures.append(f"the clear check is not big: {check}")
+    if await footprints(page) != {"00": "1", "02": "2"}:
+        failures.append(f"example 04 footprints wrong: {await footprints(page)}")
+    await click_seek(page, 0)
+    await wait_where(page, "스텝 0 / 6")
+    for _ in range(4):
         await page.click("#forward")
     await wait_where(page, "스텝 4 / 6")
     if await registers(page) != ["0:7"]:
         failures.append(f"adding did not change the register: {await registers(page)}")
-    if await footprints(page) != {"00": "1"}:
-        failures.append(f"footprints after adding wrong: {await footprints(page)}")
     # 로직 목록: 모든 줄이 같은 모양이고 지금 줄만 굵다. 바탕, ▶, 흐린 줄은 없다.
     await pick_tab(page, "logic")
     marks = await page.eval_on_selector_all("#logic li", "ls => ls.map(l => l.className)")
@@ -816,22 +859,9 @@ async def check_examples(browser, base: str, failures: list[str]) -> None:
         failures.append(f"hovering the play bar did not show the command: {shown!r}")
     if await page.is_visible("#seek .chapter-tip"):
         failures.append("the command stayed over the play bar after the mouse left")
-    # 바 맨 앞은 처음, 맨 끝은 끝이다.
-    await click_seek(page, 0)
-    await wait_where(page, "스텝 0 / 6")
+    # 클리어 뒤에는 바 맨 끝을 누르면 끝으로 간다.
     await click_seek(page, 1)
-    await page.wait_for_selector("#verdict.match", timeout=15_000)
-    if await judged(page) != ["02 cell pointed won"]:
-        failures.append(f"example 04 cells wrong: {await judged(page)}")
-    # 클리어: 큰 체크, 일치, 쓴 스텝 수와 메시지 수. 발자국은 거쳐 간 차례대로 남는다.
-    verdict = " ".join((await page.inner_text("#verdict")).split())
-    if verdict != "일치 스텝 6 · 메시지 0" or not await page.is_visible("#verdict .check"):
-        failures.append(f"example 04 clear display wrong: {verdict!r}")
-    check = await page.locator("#verdict .check").bounding_box()
-    if check["height"] < 28:
-        failures.append(f"the clear check is not big: {check}")
-    if await footprints(page) != {"00": "1", "02": "2"}:
-        failures.append(f"example 04 footprints wrong: {await footprints(page)}")
+    await wait_where(page, "스텝 6 / 6")
     await page.close()
 
     # 07은 비교를 쓰는 메모리다. 예시는 없지만 열려서 플레이할 수 있다.
@@ -1318,6 +1348,18 @@ async def seek_point(page, ratio: float) -> tuple[float, float]:
     box = await page.locator("#seek").bounding_box()
     x = box["x"] + min(max(ratio * box["width"], 1), box["width"] - 1)
     return x, box["y"] + box["height"] / 2
+
+
+async def set_speed(page, speed: str) -> None:
+    """속도 버튼을 그 배율이 될 때까지 누른다. 한 번 누를 때마다 답을 기다린다."""
+    for _ in range(4):
+        if await page.inner_text("#speed") == speed:
+            return
+        before = await page.inner_text("#speed")
+        await page.click("#speed")
+        await page.wait_for_function(
+            "b => document.querySelector('#speed').textContent !== b", arg=before
+        )
 
 
 async def click_seek(page, ratio: float) -> None:
@@ -2477,16 +2519,18 @@ async def main(base: str, shot: str | None) -> int:
             failures.append(f"unexpected first message: {first['messages'][0]['content']!r}")
         if [t["name"] for t in first["tools"]] != ["set_logic"] or first["max_tokens"] != 1024:
             failures.append("tools or reply cap wrong")
-        if "00에 있는 값을 01에도" not in first["system"]:
-            failures.append("system prompt does not carry the map")
+        if "00에 있는 값을 01에도" in first["system"] or "복사하기" in first["system"]:
+            failures.append("the system prompt still carries the memory's task or name")
+        if "one register" not in first["system"] or "읽기" not in first["system"]:
+            failures.append("the system prompt does not carry the commands and the register")
         result = second["messages"][-1]["content"][0]
         if result["is_error"] or result["content"] != "로직을 4줄로 바꿨어요. 모두 4스텝이에요.":
             failures.append(f"unexpected tool result: {result}")
         if second["messages"][1]["content"][0].get("signature") != "sig":
             failures.append("thinking block was not sent back unchanged")
         report = third["messages"][-1]["content"]
-        if not report.startswith("[결과]") or "01 칸이 3이어야 하는데 0이에요." not in report:
-            failures.append(f"wrong result not sent to the AI: {report!r}")
+        if not report.startswith("[결과] 불일치") or "칸이" in report or "기대값" in report:
+            failures.append(f"the mismatch notice to the AI is wrong or names cells: {report!r}")
         if sixth["messages"][-1]["content"] != LAST_TEXT:
             failures.append("third player message not sent")
     if foreign:

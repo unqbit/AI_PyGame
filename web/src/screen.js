@@ -637,7 +637,7 @@ $("screen").addEventListener("touchend", (event) => {
 // ---- 챕터 바 ----
 // 재생 막대의 윗줄. 화면 폭을 다 쓰는 얇은 바를 구간으로 나눈다. 메모리 페이지는 로직 한 줄이,
 // 보드는 메모리 하나가 한 구간이다. 구간의 너비는 그 구간의 스텝 수에 비례하고, 구간 사이에
-// 작은 틈이 있으며, 지나간 만큼 초록으로 찬다. 지금 위치에 작은 점이 있다. 누르거나 끌면 그 자리로
+// 작은 틈이 있으며, 지나간 만큼 초록으로 찬다(클리어 전 메모리 페이지는 회색). 지금 위치에 작은 점이 있다. 누르거나 끌면 그 자리로
 // 가고(맨 앞은 처음, 맨 끝은 끝), 마우스를 올리거나 누르면 그 구간의 이름이 바 위에 뜬다.
 // 실행되지 않은 줄(건너뛴 줄)은 구간이 없다.
 
@@ -672,6 +672,8 @@ function drawSeek(state) {
   const at = state.total > 0 ? state.position / state.total : 0;
   seek.style.setProperty("--at", `${at * 100}%`);
   seek.setAttribute("aria-valuemax", String(state.total));
+  // 클리어 전 메모리 페이지에서는 지나간 만큼이 초록이 아니라 회색으로 찬다.
+  seek.classList.toggle("pending", state.cleared === false);
   seek.setAttribute("aria-valuenow", String(state.position));
   seek.setAttribute("aria-valuetext", state.count);
 }
@@ -700,8 +702,14 @@ function showChapter(x) {
   tip.style.left = `${clamp(x - rect.left, half, rect.width - half)}px`;
 }
 
+// 갈 수 있는 첫 스텝과 마지막 스텝. 클리어 전 메모리 페이지는 진행한 곳(limit)까지다.
+const firstStep = () => board?.first ?? 0;
+const lastStep = () => board?.limit ?? board?.total ?? 0;
+
 function seekTo(step) {
-  if (board && step !== board.position) actions.seek(clamp(step, 0, board.total));
+  if (!board) return;
+  const to = clamp(step, firstStep(), lastStep());
+  if (to !== board.position) actions.seek(to);
 }
 
 function setupSeek() {
@@ -740,7 +748,7 @@ function setupSeek() {
     const moves = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 };
     if (event.key in moves) seekTo(board.position + moves[event.key]);
     else if (event.key === "Home") seekTo(0);
-    else if (event.key === "End") seekTo(board.total);
+    else if (event.key === "End") seekTo(lastStep());
     else return;
     event.preventDefault();
   });
@@ -897,6 +905,8 @@ export function setupScreen(given) {
 //   count  — 재생 막대에 보일 진행 글("스텝 1 / 8", "1 / 8")
 //   status  — 레지스터 줄 오른쪽에 보일 글(보드의 고른 메모리)
 //   chapters  — 챕터 바의 구간 [{name, from, to}]. 없으면 로직 줄로 만든다
+//   first, limit  — 갈 수 있는 첫 스텝과 마지막 스텝. 없으면 0과 total
+//   cleared  — 클리어했는가. false면 챕터 바가 회색으로 찬다(없으면 초록)
 //   speed  — 재생 속도. 없으면 속도 버튼을 숨긴다
 //   canRun  — 재생(보드에서는 들어가기) 버튼을 누를 수 있는가
 export function drawScreen(state) {
@@ -914,6 +924,9 @@ export function drawScreen(state) {
   if (state.playing) $("run").classList.remove("blink");
   $("run").setAttribute("aria-label", state.playing ? "일시정지" : actions.runLabel);
   $("run").disabled = !state.canRun;
+  // 더 갈 수 없는 쪽의 한 스텝 버튼은 꺼진다.
+  $("back").disabled = state.position <= firstStep();
+  $("forward").disabled = state.position >= lastStep();
   drawLyrics(state);
   followCursor(state.playing);
   showCurrentLine();

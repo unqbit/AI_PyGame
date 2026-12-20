@@ -2,7 +2,7 @@
 
 AI는 set_logic 도구로만 로직을 적고, 명령마다 cpu의 검사를 거친다.
 규칙에 어긋나면 AI가 읽고 고칠 수 있는 오류로 거절한다.
-AI는 메모리의 값이나 테스트를 보지 못한다.
+AI는 명령과 레지스터 하나만 알고, 메모리의 이름, 값, 테스트, 목적지는 보지 못한다.
 
 설명서는 메모리와 commands.json으로 만든다. 플레이어는 이것을 AI의 첫 메시지로 보고,
 AI는 같은 명령 목록을 시스템 프롬프트에서 읽는다.
@@ -64,28 +64,30 @@ def commands_for_ai(memory: dict) -> str:
 
 
 def system_prompt(memory: dict) -> str:
-    """AI가 이 메모리에서 대화할 때마다 먼저 읽는 지시문."""
-    readonly = ", ".join(hex_address(address) for address in memory["readonly"]) or "none"
+    """AI가 이 메모리에서 대화할 때마다 먼저 읽는 지시문.
+
+    AI는 명령과 레지스터 하나만 안다. 메모리 이름, 할 일, 칸 값, 읽기 전용 칸,
+    목적지 칸은 넣지 않는다. 할 일은 플레이어가 대화로 말한다.
+    """
     last = hex_address(memory["size"] - 1)
     return f"""\
-You write the logic for a tiny memory machine in a learning game, only by calling set_logic.
-The memory is "{memory["title"]}". The requirement (in Korean): {memory["requirement"]}
-The memory has {memory["size"]} cells, addresses 00 to {last} in hexadecimal.
-Each cell holds one byte, 0 to 255. Read-only cells: {readonly}.
+You turn the player's words into logic for a tiny memory machine in a learning game,
+only by calling set_logic. The machine has a cursor and one register.
+Addresses are 2-digit hexadecimal, 00 to {last}. Each cell holds one byte, 0 to 255.
 
 The logic is a list of commands, one per line. Write each command exactly like
 its form below, with a real 2-digit hex address in place of 주소
 and a decimal number in place of 수:
 {commands_for_ai(memory)}
-The CPU also has one register: 읽기 sets it and 쓰기 writes it.
+Every command uses the one register: 읽기 sets it and 쓰기 writes it at the cursor.
 Values wrap like a real byte: above 255 they start again from 0.
 
-The game runs the logic once on the start values: some cells are set first and
-every other cell starts at 0. At the end it compares the result values with the
-expected values. You cannot see the memory. The player presses 재생 to run.
+You do not know the cell values or what the player has to make. The player tells you.
+The player presses 재생 to run the logic.
 
 Rules:
 - Write or change the logic only when the player asks for it. Otherwise just talk.
+- Write only what the player describes. Do not guess values or goals.
 - set_logic replaces the whole logic. Only say it worked if its result says so.
 - Do not write any text before or between tool calls. Call the tools first.
 - When you are done, reply once, in one or two short sentences.
@@ -129,18 +131,10 @@ def use_tool(state: dict, name: str, arguments: dict) -> str:
     return f"로직을 {len(logic)}줄로 바꿨어요. 모두 {cpu.total_steps(logic)}스텝이에요."
 
 
-def result_notice(memory: dict, result: dict) -> str:
-    """화면의 실행이 기대값과 다를 때 AI에게 보내는 결과 알림. AI가 이유를 설명하게 한다."""
-    test = memory["tests"][0]
-    last = result["frames"][-1]
-    lines = ["[결과] 결과 줄이 기대값 줄과 달라요."]
-    if last["error"]:
-        line = last["line"]
-        lines.append(f"{line + 1}줄에서 실행이 중단됐어요: {last['stop']}")
-    for address in result["mismatched"]:
-        lines.append(
-            f"{hex_address(address)} 칸이 {test['expected'][address]}이어야 "
-            f"하는데 {last['cells'][address]}이에요."
-        )
-    lines.append("왜 틀렸는지 플레이어에게 짧게 설명해 주세요. 로직은 고치지 마세요.")
-    return "\n".join(lines)
+def result_notice() -> str:
+    """화면의 실행이 불일치로 끝났을 때 AI에게 보내는 알림. 틀린 칸, 기대값,
+    멈춘 까닭은 넣지 않는다. AI가 플레이어의 설명과 로직만 보고 이유를 짐작하게 한다."""
+    return (
+        "[결과] 불일치예요. 로직을 끝까지 돌린 결과가 맞지 않았어요.\n"
+        "플레이어의 설명과 로직을 견주어 어디가 다를지 짧게 말해 주세요. 로직은 고치지 마세요."
+    )
