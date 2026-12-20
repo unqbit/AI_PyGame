@@ -8,10 +8,10 @@
     replayed       메시지를 다 쓴 뒤 실행을 처음부터 다시 보여 줬는가
 
 명령 하나는 commands.json의 "line"처럼 쓰고, "주소" 자리에 진짜 주소를, "수" 자리에
-10진수를 넣는다: "커서 00", "읽기", "비교 4". 명령 하나는 그 명령의 스텝 수만큼 든다.
+10진수를 넣는다: "커서 00", "읽기", "비교 4". 명령 하나가 1스텝이다.
 
 로직을 돌리면 프레임 목록이 나온다. 프레임 0은 첫 스텝 전의 메모리이고,
-프레임 n은 스텝 n 뒤의 메모리다. 규칙에 어긋난 명령은 플레이어에게 보일
+프레임 n은 스텝 n(n번째로 실행한 명령) 뒤의 메모리다. 규칙에 어긋난 명령은 플레이어에게 보일
 글과 함께 ValueError를 낸다.
 """
 
@@ -75,7 +75,7 @@ def is_ready(memory: dict) -> bool:
 
 
 def parse_command(memory: dict, text: str) -> dict:
-    """명령 하나를 읽는다: {"text", "name", "address", "count", "steps"}."""
+    """명령 하나를 읽는다: {"text", "name", "address", "count", "cycles"}."""
     words = text.split()
     if not words:
         raise ValueError("빈 줄이에요.")
@@ -99,7 +99,7 @@ def parse_command(memory: dict, text: str) -> dict:
         "name": command["name"],
         "address": address,
         "count": count,
-        "steps": command["steps"],
+        "cycles": command["cycles"],
     }
 
 
@@ -112,11 +112,6 @@ def parse_logic(memory: dict, lines: list[str]) -> list[dict]:
         except ValueError as err:
             raise ValueError(f"{number}줄: {err}") from None
     return logic
-
-
-def total_steps(logic: list[dict]) -> int:
-    """로직 전체의 스텝 수."""
-    return sum(line["steps"] for line in logic)
 
 
 # ---- 실행 ----
@@ -179,14 +174,46 @@ def do_command(memory: dict, cpu: dict, line: dict) -> int:
     return 0
 
 
-def frame(cpu: dict, line, stop: str = "") -> dict:
-    """실행의 한 순간. stop은 거절된 명령이 실행을 중단했을 때의 이유다."""
+def aim_of(cpu: dict, line: dict):
+    """명령이 건드리는 칸의 주소. 읽기와 쓰기는 커서 칸, 더하기는 그 주소 칸이다.
+    칸을 건드리지 않는 명령은 None이다."""
+    if line["name"] in ("읽기", "쓰기"):
+        return cpu["cursor"]
+    if line["name"] == "더하기":
+        return line["address"]
+    return None
+
+
+def move_of(line: dict):
+    """값이 옮겨 가는 쪽. 칸에서 레지스터로는 "read", 레지스터에서 칸으로는 "write"다."""
+    if line["name"] in ("읽기", "더하기"):
+        return "read"
+    if line["name"] == "쓰기":
+        return "write"
+    return None
+
+
+def frame(cpu: dict, index, line=None, stop: str = "") -> dict:
+    """실행의 한 순간. index는 방금 한 명령의 줄 번호, line은 그 명령이다.
+    stop은 거절된 명령이 실행을 중단했을 때의 이유다. 중단한 명령은 한 사이클이다."""
+    cycles = 0
+    aim = None
+    move = None
+    if line is not None and stop == "":
+        cycles = line["cycles"]
+        aim = aim_of(cpu, line)
+        move = move_of(line)
+    elif line is not None:
+        cycles = 1
     return {
         "cells": list(cpu["cells"]),
         "cursor": cpu["cursor"],
         "register": cpu["register"],
         "carry": cpu["carry"],
-        "line": line,
+        "line": index,
+        "cycles": cycles,
+        "aim": aim,
+        "move": move,
         "stop": stop,
         "error": stop != "",
     }
@@ -195,7 +222,7 @@ def frame(cpu: dict, line, stop: str = "") -> dict:
 def run(memory: dict, logic: list[dict], cells: list[int]) -> list[dict]:
     """칸의 복사본에 로직을 돌려 모든 프레임을 돌려준다.
 
-    n스텝짜리 명령은 프레임을 n개 더한다. 비교가 건너뛴 줄은 프레임이 없다.
+    실행한 명령마다 프레임을 하나 더한다. 비교가 건너뛴 줄은 프레임이 없다.
     거절된 명령은 이유를 담은 프레임 하나를 더하고 실행을 중단한다.
     """
     cpu = {"cells": list(cells), "cursor": None, "register": None, "carry": False}
@@ -206,10 +233,9 @@ def run(memory: dict, logic: list[dict], cells: list[int]) -> list[dict]:
         try:
             skipped = do_command(memory, cpu, line)
         except ValueError as err:
-            frames.append(frame(cpu, index, str(err)))
+            frames.append(frame(cpu, index, line, str(err)))
             break
-        for _ in range(line["steps"]):
-            frames.append(frame(cpu, index))
+        frames.append(frame(cpu, index, line))
         index += 1 + skipped
     return frames
 

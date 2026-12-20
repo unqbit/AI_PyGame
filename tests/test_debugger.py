@@ -1,6 +1,8 @@
+import random
+
 from aipygame.cpu import parse_logic
 from aipygame.memories import load_memories
-from debugger import FRAMES_PER_STEP, Debugger
+from debugger import FRAMES_PER_CYCLE, OTHERS, Debugger
 
 SOLUTION = ["커서 00", "읽기", "이동 01", "쓰기"]
 WRONG = ["커서 00", "읽기", "이동 02", "쓰기"]
@@ -29,12 +31,12 @@ def debugger_after(logic, *actions):
 
 
 def play_to_the_end(debugger):
-    for _ in range(FRAMES_PER_STEP * 20):
+    for _ in range(FRAMES_PER_CYCLE * 60):
         debugger.step()
 
 
 def played_to(logic, position):
-    """로직을 재생해 그 스텝까지 진행한 뒤 멈춘 디버거. 진행은 재생으로만 늘어난다."""
+    """로직을 재생해 그 사이클까지 진행한 뒤 멈춘 디버거. 진행은 재생으로만 늘어난다."""
     debugger, page = debugger_after(logic, {"do": "run"})
     while page.shown["position"] < position and page.shown["playing"]:
         debugger.step()
@@ -64,76 +66,135 @@ def test_empty_logic_plays_nothing_and_is_not_judged():
     assert debugger.take_mismatch() is False
 
 
-def test_each_line_shows_the_steps_it_took():
+def test_each_line_shows_the_cycles_it_took():
+    # 커서 2, 읽기 3, 이동 2, 쓰기 3사이클
     _, page = debugger_after(SOLUTION)
     lines = page.shown["logic"]
-    assert [(line["from"], line["to"]) for line in lines] == [(1, 1), (2, 2), (3, 3), (4, 4)]
-    assert page.shown["total"] == 4 and page.shown["position"] == 0
+    assert [(line["from"], line["to"]) for line in lines] == [(1, 2), (3, 5), (6, 7), (8, 10)]
+    assert page.shown["marks"] == [0, 2, 5, 7, 10]
+    assert page.shown["total"] == 10 and page.shown["position"] == 0
+    assert page.shown["steps"] == 4 and page.shown["step"] == 0
 
 
-def test_run_plays_one_step_at_a_time_then_judges():
+def test_a_command_shows_its_cycles_one_by_one():
+    debugger, page = debugger_after(SOLUTION, {"do": "run"})
+    seen = []
+    while page.shown["playing"] or not seen:
+        state = page.shown
+        seen.append(
+            (
+                state["position"],
+                state["step"],
+                state["line"],
+                state["cursor"],
+                state["register"],
+                state["aim"],
+                state["move"],
+            )
+        )
+        for _ in range(FRAMES_PER_CYCLE + 1):
+            debugger.step()
+            if page.shown["position"] != state["position"]:
+                break
+    assert seen[:6] == [
+        (0, 0, None, None, None, None, None),
+        (1, 1, 0, None, None, None, None),  # 커서 00 가져오기: 줄만 굵어진다
+        (2, 1, 0, 0, None, None, None),  # 커서가 00에 간다
+        (3, 2, 1, 0, None, None, None),  # 읽기 가져오기
+        (4, 2, 1, 0, None, 0, None),  # 주소: 건드릴 칸 00이 드러난다
+        (5, 2, 1, 0, 3, 0, "read"),  # 메모리: 값이 칸에서 레지스터로
+    ]
+    assert page.shown["position"] == 10 and page.shown["step"] == 4
+
+
+def test_add_takes_one_step_and_its_value_comes_from_the_added_cell():
+    add = load_memories()[4]
+    page = FakePage()
+    debugger = Debugger(page, add)
+    debugger.state["logic"] = parse_logic(add, ["커서 00", "읽기", "더하기 01"])
+    debugger.check_logic()
+    debugger.show()
+    assert page.shown["steps"] == 3 and page.shown["marks"] == [0, 2, 5, 8]
+    debugger.handle({"do": "run"})
+    play_to_the_end(debugger)
+    debugger.handle({"do": "seek", "to": 7})
+    assert page.shown["aim"] == 1 and page.shown["move"] is None and page.shown["register"] == 3
+    debugger.handle({"do": "seek", "to": 8})
+    assert page.shown["move"] == "read" and page.shown["register"] == 7
+
+
+def test_a_stopped_command_takes_one_cycle():
+    _, page = debugger_after(["읽기"])
+    assert page.shown["marks"] == [0, 1] and page.shown["total"] == 1
+
+
+def test_run_plays_to_the_end_then_judges():
     debugger, page = debugger_after(SOLUTION, {"do": "run"})
     debugger.step()
     assert page.shown["position"] == 1 and page.shown["verdict"] is None
-    for _ in range(FRAMES_PER_STEP + 1):
+    for _ in range(FRAMES_PER_CYCLE + 1):
         debugger.step()
     assert page.shown["position"] == 2
     play_to_the_end(debugger)
     state = page.shown
-    assert state["position"] == 4 and not state["playing"]
+    assert state["position"] == 10 and not state["playing"]
     assert state["verdict"] == "match" and state["cells"][:2] == [3, 3]
-    assert state["cleared"] and state["limit"] == 4
+    assert state["cleared"] and state["limit"] == 10 and state["steps"] == 4
     assert debugger.take_mismatch() is False
 
 
-def test_before_a_clear_seeking_stays_inside_the_progress():
-    debugger, page = played_to(SOLUTION, 2)
-    assert page.shown["position"] == 2 and page.shown["limit"] == 2
+def test_before_a_clear_seeking_stays_inside_the_finished_commands():
+    # 읽기의 주소 사이클(4)에서 멈추면 끝난 명령은 커서 00(사이클 2)까지다.
+    debugger, page = played_to(SOLUTION, 4)
+    assert page.shown["position"] == 4 and page.shown["limit"] == 2
     assert not page.shown["cleared"]
     debugger.handle({"do": "seek", "to": 99})
-    assert page.shown["position"] == 2
+    assert page.shown["position"] == 4
     debugger.handle({"do": "seek", "to": 0})
-    assert page.shown["position"] == 0 and page.shown["limit"] == 2
+    assert page.shown["position"] == 0
+    debugger.handle({"do": "seek", "to": 99})
+    assert page.shown["position"] == 2
     # 진행한 줄은 눌러 가고, 아직 가지 않은 줄은 누르면 그대로다.
     debugger.handle({"do": "line", "index": 1})
-    assert page.shown["position"] == 1
+    assert page.shown["position"] == 2
     debugger.handle({"do": "line", "index": 3})
-    assert page.shown["position"] == 1 and page.shown["notice"] == ""
+    assert page.shown["position"] == 2 and page.shown["notice"] == ""
     # 재생만 진행을 늘린다.
     debugger.handle({"do": "run"})
     play_to_the_end(debugger)
-    assert page.shown["position"] == 4 and page.shown["verdict"] == "match"
+    assert page.shown["position"] == 10 and page.shown["verdict"] == "match"
 
 
 def test_after_a_clear_the_whole_run_can_be_seen_again():
-    debugger, page = played_to(SOLUTION, 4)
-    assert page.shown["cleared"] and page.shown["limit"] == 4
+    debugger, page = played_to(SOLUTION, 10)
+    assert page.shown["cleared"] and page.shown["limit"] == 10
     debugger.handle({"do": "seek", "to": 0})
-    debugger.handle({"do": "seek", "to": 3})
-    assert page.shown["position"] == 3 and page.shown["verdict"] is None
+    debugger.handle({"do": "seek", "to": 6})
+    assert page.shown["position"] == 6 and page.shown["verdict"] is None
     debugger.handle({"do": "line", "index": 3})
-    assert page.shown["position"] == 3
+    assert page.shown["position"] == 7
     debugger.handle({"do": "seek", "to": 99})
-    assert page.shown["position"] == 4 and page.shown["verdict"] == "match"
+    assert page.shown["position"] == 10 and page.shown["verdict"] == "match"
 
 
-def test_speed_changes_how_long_a_step_stays():
+def test_speed_changes_how_long_a_cycle_stays():
     debugger, page = debugger_after(SOLUTION, {"do": "speed", "value": 4}, {"do": "run"})
-    for _ in range(round(FRAMES_PER_STEP / 4) + 2):
+    for _ in range(round(FRAMES_PER_CYCLE / 4) + 2):
         debugger.step()
     assert page.shown["position"] == 2 and page.shown["speed"] == 4
 
 
 def test_a_failed_run_is_judged_and_reported_once():
-    debugger, page = played_to(WRONG, 4)
+    debugger, page = played_to(WRONG, 10)
     assert page.shown["verdict"] == "mismatch" and page.shown["cells"][:3] == [3, 0, 3]
-    assert not page.shown["cleared"] and page.shown["limit"] == 4
+    assert not page.shown["other"]
+    assert not page.shown["cleared"] and page.shown["limit"] == 10
     assert debugger.take_mismatch() is True
     assert debugger.take_mismatch() is False
 
 
-def test_every_test_must_match_not_only_the_one_on_screen():
-    # 화면에 보이는 첫 테스트는 맞고 둘째 테스트만 틀리는 메모리다.
+def test_every_start_must_match_not_only_the_one_on_screen():
+    # 화면에 보이는 첫 테스트는 맞고 다른 테스트만 틀리는 메모리다.
     other = {"start": {0: 120}, "expected": {1: 7}}
     memory = {**COPY, "tests": [COPY["tests"][0], other]}
     page = FakePage()
@@ -143,23 +204,40 @@ def test_every_test_must_match_not_only_the_one_on_screen():
     debugger.handle({"do": "run"})
     play_to_the_end(debugger)
     assert page.shown["cells"][1] == 3
-    assert page.shown["verdict"] == "mismatch" and not page.shown["cleared"]
+    assert page.shown["verdict"] == "mismatch" and page.shown["other"]
+    assert not page.shown["cleared"] and debugger.other_starts()
     assert debugger.take_mismatch() is True
 
 
-def test_retry_brings_back_the_first_memory_and_empty_logic():
-    debugger, page = played_to(SOLUTION, 4)
+def test_the_screen_start_and_seven_others_are_checked():
+    memory = {
+        **COPY,
+        "tests": [
+            COPY["tests"][0],
+            *[{"start": {0: n}, "expected": {1: n}} for n in range(10, 40)],
+        ],
+    }
+    debugger = Debugger(FakePage(), memory, random.Random(1))  # noqa: S311
+    assert debugger.start is memory["tests"][0]
+    assert len(debugger.others) == OTHERS == 7 and debugger.start not in debugger.others
+
+
+def test_retry_brings_a_new_start_and_empty_logic():
+    debugger, page = played_to(SOLUTION, 10)
     debugger.state["messages_used"] = 3
     old = debugger.state
     debugger.handle({"do": "retry"})
     assert debugger.state is not old
     assert page.shown["logic"] == [] and page.shown["left"] == 3
-    assert page.shown["cells"][:2] == [3, 0] and page.shown["verdict"] is None
+    # 이 메모리의 테스트는 둘이라, 다시 하면 다른 하나(00=120)가 화면에 온다.
+    assert page.shown["cells"][:2] == [120, 0] and page.shown["verdict"] is None
     assert page.shown["limit"] == 0 and not page.shown["cleared"]
+    debugger.handle({"do": "retry"})
+    assert page.shown["cells"][:2] == [3, 0]
 
 
 def test_replay_plays_the_run_from_the_first_step():
-    debugger, page = played_to(SOLUTION, 3)
+    debugger, page = played_to(SOLUTION, 6)
     debugger.replay()
     assert page.shown["position"] == 0 and page.shown["playing"]
 
@@ -186,12 +264,12 @@ def test_the_example_fills_only_an_empty_logic():
     assert [line["text"] for line in kept.shown["logic"]] == WRONG
 
 
-def test_footprints_stay_up_to_the_furthest_step_reached():
-    # 00, 01, 02로 가는 로직: 커서 00 → 읽기 → 이동 02 → 이동 01 → 쓰기
+def test_footprints_stay_up_to_the_furthest_cycle_reached():
+    # 00, 01, 02로 가는 로직: 커서 00 → 읽기 → 이동 02 → 이동 01 → 쓰기. 이동 02는 사이클 7에 끝난다
     footsteps = ["커서 00", "읽기", "이동 02", "이동 01", "쓰기"]
     _, fresh = debugger_after(footsteps)
     assert fresh.shown["footprints"] == []
-    debugger, page = played_to(footsteps, 3)
+    debugger, page = played_to(footsteps, 7)
     assert page.shown["footprints"] == [0, 2]
     # 뒤로 가도 진행한 곳까지의 발자국은 남는다.
     debugger.handle({"do": "seek", "to": 1})
@@ -202,7 +280,7 @@ def test_footprints_stay_up_to_the_furthest_step_reached():
 
 
 def test_retry_and_new_logic_clear_the_footprints():
-    debugger, page = played_to(SOLUTION, 4)
+    debugger, page = played_to(SOLUTION, 10)
     assert page.shown["footprints"] == [0, 1]
     debugger.handle({"do": "retry"})
     assert page.shown["footprints"] == []

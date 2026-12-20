@@ -65,6 +65,10 @@ body[data-page="board"] #app {
 .board .outline.won { stroke: var(--accent); stroke-width: 3; }
 .board .won .value { fill: var(--accent-dark); font-weight: 700; }
 .board .arriving .value { opacity: 0; }
+/* 명령의 주소 사이클: 건드릴 칸의 테두리가 잠깐 굵어진다. */
+.board .aimed .box { stroke: var(--accent); stroke-width: 3; animation: aim 0.25s ease-out; }
+@keyframes aim { from { stroke-width: 7; } }
+@media (prefers-reduced-motion: reduce) { .board .aimed .box { animation: none; } }
 .board #cursor { fill: none; stroke: var(--accent); stroke-width: 5; stroke-linecap: square; }
 #lyrics, #screen-handle { display: none; }
 

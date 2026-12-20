@@ -33,10 +33,10 @@ def manual(memory: dict) -> str:
     lines = [
         memory["title"],
         "",
-        "쓸 수 있는 명령 (로직 한 줄에 하나)",
+        "쓸 수 있는 명령 (로직 한 줄에 하나, 한 줄이 1스텝)",
     ]
     for command in commands_for(memory):
-        lines.append(f"- {command['line']} ({command['steps']}스텝)")
+        lines.append(f"- {command['line']}")
     tips = new_commands(memory)
     if tips:
         lines.append("")
@@ -59,7 +59,7 @@ def commands_for_ai(memory: dict) -> str:
     """시스템 프롬프트에 넣을 명령 목록."""
     lines = []
     for command in commands_for(memory):
-        lines.append(f'- "{command["line"]}" ({command["steps"]} step): {command["tip"]}')
+        lines.append(f'- "{command["line"]}": {command["tip"]}')
     return "\n".join(lines)
 
 
@@ -128,13 +128,23 @@ def use_tool(state: dict, name: str, arguments: dict) -> str:
         raise ValueError("lines는 글줄의 목록이어야 해요.")
     logic = cpu.parse_logic(state["memory"], lines)
     state["logic"] = logic
-    return f"로직을 {len(logic)}줄로 바꿨어요. 모두 {cpu.total_steps(logic)}스텝이에요."
+    return f"로직을 {len(logic)}줄로 바꿨어요."
 
 
-def result_notice() -> str:
-    """화면의 실행이 불일치로 끝났을 때 AI에게 보내는 알림. 틀린 칸, 기대값,
-    멈춘 까닭은 넣지 않는다. AI가 플레이어의 설명과 로직만 보고 이유를 짐작하게 한다."""
+def result_notice(other_starts: bool = False) -> str:
+    """판정이 불일치일 때 AI에게 보내는 알림. 틀린 칸, 기대값, 시작값,
+    멈춘 까닭은 넣지 않는다. AI가 플레이어의 설명과 로직만 보고 이유를 짐작하게 한다.
+
+    other_starts는 화면의 시작값에서는 맞았고 다른 시작값에서만 틀렸는가다.
+    """
+    if other_starts:
+        first = (
+            "[결과] 다른 시작값에서 불일치예요. "
+            "화면의 값에서는 맞았지만 다른 값으로 돌리면 맞지 않았어요.\n"
+        )
+    else:
+        first = "[결과] 불일치예요. 로직을 끝까지 돌린 결과가 맞지 않았어요.\n"
     return (
-        "[결과] 불일치예요. 로직을 끝까지 돌린 결과가 맞지 않았어요.\n"
-        "플레이어의 설명과 로직을 견주어 어디가 다를지 짧게 말해 주세요. 로직은 고치지 마세요."
+        first
+        + "플레이어의 설명과 로직을 견주어 어디가 다를지 짧게 말해 주세요. 로직은 고치지 마세요."
     )

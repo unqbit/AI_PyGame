@@ -132,8 +132,8 @@ function showTab(name) {
   $("tab-chat").setAttribute("aria-selected", String(!logic));
 }
 
-// 판정. 재생이 마지막 스텝에 닿으면 레지스터 줄 오른쪽에 생긴다. 불일치는 `불일치`뿐이고
-// 어디서 엇나갔는지, 걸린 규칙은 보이지 않는다. 클리어하면 큰 체크, `일치`, 쓴 스텝 수와 메시지 수다.
+// 판정. 재생이 끝에 닿으면 레지스터 줄 오른쪽에 생긴다. 불일치는 `불일치` 한 줄뿐이고(화면의 값은
+// 맞았는데 다른 시작값에서 틀렸으면 `다른 시작값에서 불일치`), 어디서 엇나갔는지, 걸린 규칙은 보이지 않는다. 클리어하면 큰 체크, `일치`, 쓴 스텝 수와 메시지 수다.
 function drawVerdict(state) {
   const verdict = $("verdict");
   verdict.className = state.verdict ?? "";
@@ -141,14 +141,14 @@ function drawVerdict(state) {
   if (!state.verdict) return;
   const word = document.createElement("b");
   if (state.verdict === "mismatch") {
-    word.textContent = "불일치";
+    word.textContent = state.other ? "다른 시작값에서 불일치" : "불일치";
     verdict.append(word);
     return;
   }
   word.textContent = "일치";
   const counts = document.createElement("span");
   counts.className = "counts";
-  counts.textContent = `스텝 ${state.total} · 메시지 ${state.used}`;
+  counts.textContent = `스텝 ${state.steps} · 메시지 ${state.used}`;
   verdict.append(drawCheck(), word, counts);
 }
 
@@ -182,7 +182,7 @@ function drawMemory(state) {
     : "제한 없음";
   $("retry").disabled = false;
   drawVerdict(state);
-  drawScreen({ ...state, count: `스텝 ${state.position} / ${state.total}`, canRun: true });
+  drawScreen({ ...state, count: `스텝 ${state.step} / ${state.steps}`, canRun: true });
   const wasPlaying = before?.playing ?? false;
   if (state.playing && !wasPlaying) showTab("logic");
   if (wasPlaying && !state.playing && state.verdict === "mismatch") showTab("chat");

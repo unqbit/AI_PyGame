@@ -6,6 +6,7 @@
   "size": 8,
   "readonly": ["00"],
   "limits": {"messages": 3, "tokens": 60},
+  "ranges": {"00": [0, 127]},
   "tests": [
     {"start": {"00": 6}, "expected": {"01": 12}},
     {"start": {"00": 40}, "expected": {"01": 80}}

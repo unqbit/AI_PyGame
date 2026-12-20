@@ -24,7 +24,8 @@ sys.path.insert(0, str(ROOT / "game"))
 
 from aipygame import anthropic_chat  # noqa: E402 - 위의 경로를 더한 뒤에 읽는다
 from aipygame.cpu import is_ready  # noqa: E402
-from aipygame.memories import load_memories, page_memories  # noqa: E402
+from aipygame.memories import load_memories, memory_files, page_memories, read_json  # noqa: E402
+from aipygame.starts import page_tests  # noqa: E402
 
 WEB = ROOT / "web"
 DIST = ROOT / "dist"
@@ -127,14 +128,16 @@ def bundle() -> None:
 
 
 def write_memories() -> None:
-    """메모리 목록(board.json)과, 플레이할 수 있는 메모리의 파일(memories/NN.json)을 쓴다."""
+    """메모리 목록(board.json)과, 플레이할 수 있는 메모리의 파일(memories/NN.json)을 쓴다.
+    메모리 파일의 테스트는 검증에 쓸 시작값 여러 벌로 늘린다."""
     (DIST / "memories").mkdir()
     memories = []
-    for memory, raw in zip(load_memories(), page_memories(), strict=True):
+    for memory, raw, path in zip(load_memories(), page_memories(), memory_files(), strict=True):
         number = f"{memory['number']:02X}"
         ready = is_ready(memory)
         memories.append({"number": number, "title": memory["title"], "open": ready})
         if ready:
+            raw["tests"] = page_tests(memory, read_json(path))
             text = json.dumps(raw, ensure_ascii=False, indent=1)
             (DIST / "memories" / f"{number}.json").write_text(text + "\n")
     (DIST / "board.json").write_text(json.dumps(memories, ensure_ascii=False, indent=1) + "\n")

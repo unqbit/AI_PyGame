@@ -33,7 +33,8 @@ def test_the_first_memory_is_read_from_its_file():
 
 def test_every_command_has_its_keys_and_can_be_run():
     for command in COMMANDS:
-        assert set(command) == {"name", "line", "steps", "tip"}
+        assert set(command) == {"name", "line", "cycles", "tip"}
+        assert command["cycles"] in (2, 3)
         assert command["name"] in cpu.COMMANDS
         assert command["line"].split()[0] == command["name"]
 
@@ -52,10 +53,10 @@ def test_a_memory_with_a_bad_address_or_value_is_refused(tmp_path):
 
 def test_a_line_is_read_by_its_command():
     line = parse_command(COPY, "커서 07")
-    assert line == {"text": "커서 07", "name": "커서", "address": 7, "count": None, "steps": 1}
+    assert line == {"text": "커서 07", "name": "커서", "address": 7, "count": None, "cycles": 2}
     assert parse_command(COPY, "읽기")["address"] is None
     assert parse_command(COUNT, "비교 12")["count"] == 12
-    assert parse_command(COUNT, "더하기 06")["steps"] == 2
+    assert parse_command(COUNT, "더하기 06")["cycles"] == 3
 
 
 @pytest.mark.parametrize(
@@ -126,12 +127,18 @@ def test_every_line_of_one_step_is_one_frame():
     assert [frame["stop"] for frame in frames] == [""] * 5
 
 
-def test_a_line_of_several_steps_counts_every_step():
-    line = parse_command(COPY, "커서 00")
-    line["steps"] = 3
-    frames = run(COPY, [line], [0] * 8)
-    assert len(frames) == 4
-    assert [frame["line"] for frame in frames[1:]] == [0, 0, 0]
+def test_every_command_is_one_step_and_names_the_cell_it_touches():
+    logic = parse_logic(COUNT, ["커서 00", "읽기", "더하기 06", "이동 07", "쓰기", "비교 1"])
+    frames = run(COUNT, logic, [2, 0, 0, 0, 0, 0, 1, 0])
+    assert len(frames) == 7
+    assert [frame["cycles"] for frame in frames] == [0, 2, 3, 3, 2, 3, 2]
+    assert [frame["aim"] for frame in frames] == [None, None, 0, 6, None, 7, None]
+    assert [frame["move"] for frame in frames] == [None, None, "read", "read", None, "write", None]
+
+
+def test_a_stopped_command_takes_one_cycle_and_touches_nothing():
+    frames = run(COPY, parse_logic(COPY, ["읽기"]), [0] * 8)
+    assert frames[-1]["error"] and frames[-1]["cycles"] == 1 and frames[-1]["aim"] is None
 
 
 @pytest.mark.parametrize(

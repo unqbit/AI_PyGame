@@ -39,7 +39,7 @@ def test_the_manual_lists_commands_tips_and_limits():
     text = manual(COPY)
     assert text.startswith("복사하기\n\n쓸 수 있는 명령")
     assert "00에 있는 값을" not in text
-    assert "- 커서 주소 (1스텝)" in text and "- 쓰기 (1스텝)" in text
+    assert "한 줄이 1스텝" in text and "- 커서 주소\n" in text and "- 쓰기\n" in text
     assert "새 명령 팁\n- 커서: 커서를 그 주소 칸에 불러요. 예: 커서 00" in text
     assert "제한: 메시지 3번, 메시지당 40토큰" in text
     assert "/help" in text
@@ -58,7 +58,7 @@ def test_a_memory_without_limits_says_so():
 def test_the_prompt_carries_only_the_commands_and_one_register():
     prompt = system_prompt(COPY)
     assert "00 to 07" in prompt and "one register" in prompt
-    assert '- "이동 주소" (1 step): 커서를 그 주소 칸으로 옮겨요. 예: 이동 01' in prompt
+    assert '- "이동 주소": 커서를 그 주소 칸으로 옮겨요. 예: 이동 01' in prompt
     # 메모리 이름, 할 일, 읽기 전용 칸, 목적지, 값은 AI에게 가지 않는다.
     assert COPY["title"] not in prompt and "Read-only" not in prompt
     assert "expected" not in prompt and "start values" not in prompt
@@ -67,9 +67,9 @@ def test_the_prompt_carries_only_the_commands_and_one_register():
 def test_set_logic_replaces_the_logic():
     state = new_state(MEMORIES[0])
     result = use(state, "set_logic", lines=["커서 00", "읽기", "이동 01", "쓰기"])
-    assert result == (False, "로직을 4줄로 바꿨어요. 모두 4스텝이에요.")
+    assert result == (False, "로직을 4줄로 바꿨어요.")
     assert [line["text"] for line in state["logic"]] == ["커서 00", "읽기", "이동 01", "쓰기"]
-    assert use(state, "set_logic", lines=[]) == (False, "로직을 0줄로 바꿨어요. 모두 0스텝이에요.")
+    assert use(state, "set_logic", lines=[]) == (False, "로직을 0줄로 바꿨어요.")
     assert state["logic"] == []
 
 
@@ -98,6 +98,9 @@ def test_the_result_notice_names_no_cell_value_or_reason():
     notice = result_notice()
     assert notice.startswith("[결과] 불일치예요.")
     assert "칸이" not in notice and "중단" not in notice and "기대값" not in notice
+    other = result_notice(other_starts=True)
+    assert other.startswith("[결과] 다른 시작값에서 불일치예요.")
+    assert "칸이" not in other and "중단" not in other and "기대값" not in other
 
 
 def test_session_runs_tools_and_shows_only_the_final_reply():

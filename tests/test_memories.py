@@ -9,7 +9,7 @@ import re
 
 import pytest
 
-from aipygame.cpu import is_ready, judge_all, parse_logic, total_steps
+from aipygame.cpu import is_ready, judge_all, parse_logic
 from aipygame.memories import (
     BIGGEST_VALUE,
     COMMANDS,
@@ -19,6 +19,7 @@ from aipygame.memories import (
     memory_from_page,
     page_memories,
 )
+from aipygame.starts import POOL, page_tests, start_addresses
 
 FILES = memory_files()
 MEMORIES = load_memories()
@@ -27,7 +28,7 @@ RAWS = [json.loads(path.read_text(encoding="utf-8")) for path in FILES]
 READY = [name for name, memory in zip(NAMES, MEMORIES, strict=True) if is_ready(memory)]
 
 ALWAYS = {"title", "memo", "intro", "size", "readonly", "limits", "tests"}
-SOMETIMES = {"new", "needs", "example", "solution"}
+SOMETIMES = {"new", "needs", "example", "solution", "ranges"}
 
 # 답 로직의 스텝 수는 앞 메모리들 가운데 가장 긴 답의 이 배수를 넘지 않는다.
 BIGGEST_JUMP = 2
@@ -114,6 +115,29 @@ def test_every_address_and_value_is_in_the_memory(name):
         assert not set(test["expected"]) & set(raw["readonly"]), "an answer cell is read-only"
 
 
+@every_memory
+def test_ranges_are_inside_a_byte_and_only_for_start_cells(name):
+    raw = raw_of(name)
+    starts = {format(address, "02X") for address in start_addresses(memory_of(name))}
+    for address, (low, high) in raw.get("ranges", {}).items():
+        assert address in starts, f"{address} has no start value"
+        assert is_count(low, 0, BIGGEST_VALUE) and is_count(high, low, BIGGEST_VALUE)
+
+
+@every_ready_memory
+def test_the_page_tests_start_with_the_file_tests_and_stay_inside_the_ranges(name):
+    raw = raw_of(name)
+    tests = page_tests(memory_of(name), raw)
+    assert tests[: len(raw["tests"])] == raw["tests"]
+    assert len(tests) == POOL
+    assert len({json.dumps(test["start"], sort_keys=True) for test in tests}) == POOL
+    assert tests == page_tests(memory_of(name), raw), "not the same every build"
+    for test in tests[len(raw["tests"]) :]:
+        for address, value in test["start"].items():
+            low, high = raw.get("ranges", {}).get(address, [0, BIGGEST_VALUE])
+            assert low <= value <= high
+
+
 # ---- 답 로직 ----
 
 
@@ -180,7 +204,7 @@ def test_only_the_first_memory_introduces_more_than_one_command():
 def test_no_solution_is_suddenly_much_longer():
     longest = None
     for name in READY:
-        steps = total_steps(parse_logic(memory_of(name), raw_of(name)["solution"]))
+        steps = len(parse_logic(memory_of(name), raw_of(name)["solution"]))
         if longest is not None:
             assert steps <= longest * BIGGEST_JUMP, f"{name}: {longest} -> {steps} steps"
         longest = max(steps, longest or 0)

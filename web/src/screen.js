@@ -1,8 +1,8 @@
 // 메모리 화면이다. 보드 페이지와 메모리 페이지가 같은 코드로 그린다.
 //
 // 그리는 것: SVG 메모리, 커서, 목적지 칸의 색, 발자국, 레지스터 줄(접고 펴기, 판정), 목록(줄 번호와
-// 명령), 두 줄 재생 막대(챕터 바, 버튼과 스텝 글), 전체 화면과 그 아래 세 줄 로직. 읽기와 쓰기 때는
-// 값이 칸과 레지스터 사이를 옮겨 가는 모습을 보인다. 다루는 것: 휠과 두 손가락으로
+// 명령), 두 줄 재생 막대(챕터 바, 버튼과 스텝 글), 전체 화면과 그 아래 세 줄 로직. 읽기, 쓰기,
+// 더하기 때는 건드릴 칸이 잠깐 드러나고, 값이 칸과 레지스터 사이를 옮겨 가는 모습을 보인다. 다루는 것: 휠과 두 손가락으로
 // 크기 바꾸기, 마우스와 한 손가락으로 메모리 옮기기, 커서 따라가기, 휴대폰의 메모리 높이 손잡이,
 // 넓은 화면의 경계선 끌기. 전체 화면도 같은 재생 막대를 쓴다.
 //
@@ -98,6 +98,8 @@ function drawMemory(state) {
     const kinds = [];
     if (state.readonly.includes(address)) kinds.push("readonly");
     if (address === state.cursor) kinds.push("pointed");
+    // 명령의 주소 사이클: 그 명령이 건드릴 칸이 잠깐 드러난다.
+    if (address === state.aim && !state.move) kinds.push("aimed");
     const { x, y } = corner(address);
     if (state.expected_addresses.includes(address)) {
       const kind = state.verdict === "match" ? "won" : "goal";
@@ -195,24 +197,22 @@ function foldRegisters(folded) {
 }
 
 // ---- 값이 옮겨 가는 모습 ----
-// 한 스텝 앞으로 갔고 그 스텝이 읽기나 쓰기의 시작이면, 값 하나가 칸에서 레지스터로(읽기)
-// 또는 레지스터에서 칸으로(쓰기) 날아간다. 도착한 쪽의 값은 날아가는 동안 숨는다.
+// 한 사이클 앞으로 갔고 그 사이클이 명령의 메모리 사이클이면, 값 하나가 칸에서 레지스터로(읽기,
+// 더하기) 또는 레지스터에서 칸으로(쓰기) 날아간다. 도착한 쪽의 값은 날아가는 동안 숨는다.
 // 레지스터 줄이 접혀 있거나 움직임을 줄이라고 한 기기에서는 하지 않는다.
 
 const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-// 지금 스텝이 무엇을 옮기는가: "read", "write" 또는 null.
+// 지금 사이클이 무엇을 옮기는가: "read", "write" 또는 null.
+// 한 사이클 앞으로 갔거나 ▶로 다음 명령의 끝에 닿았을 때만 날아간다. 멀리 건너뛰면 날지 않는다.
 function moveOf(before, state) {
-  if (!before || state.error || state.line === null || state.position !== before.position + 1) return null;
-  if (before.logic.length !== state.logic.length || before.line === state.line) return null;
-  const name = state.logic[state.line].text.split(" ")[0];
-  if (name === "읽기") return "read";
-  if (name === "쓰기") return "write";
-  return null;
+  if (!before || !state.move || state.position <= before.position) return null;
+  if (before.logic.length !== state.logic.length || state.step - before.step > 1) return null;
+  return state.move;
 }
 
 function fly(move, state) {
-  const cell = $("memory").querySelector(`g[data-address="${hex(state.cursor)}"]`);
+  const cell = $("memory").querySelector(`g[data-address="${hex(state.aim)}"]`);
   const register = $("registers").querySelector(".box");
   if (!cell || !register) return;
   const [from, to] = move === "read" ? [cell, register] : [register, cell];
@@ -220,7 +220,8 @@ function fly(move, state) {
   const end = (move === "read" ? to : to.querySelector(".box")).getBoundingClientRect();
   const chip = document.createElement("div");
   chip.className = "flying";
-  chip.textContent = String(move === "read" ? state.register : state.cells[state.cursor]);
+  // 날아가는 것은 늘 그 칸의 값이다(더하기는 그 값이 레지스터에 더해진다).
+  chip.textContent = String(state.cells[state.aim]);
   chip.style.left = `${start.left}px`;
   chip.style.top = `${start.top}px`;
   chip.style.width = `${start.width}px`;
@@ -232,7 +233,7 @@ function fly(move, state) {
   const scale = end.width / start.width;
   const motion = chip.animate(
     [{ transform: "none" }, { transform: `translate(${dx}px, ${dy}px) scale(${scale})` }],
-    { duration: 350 / (state.speed ?? 1), easing: "ease-in-out" },
+    { duration: 280 / (state.speed ?? 1), easing: "ease-in-out" },
   );
   motion.onfinish = () => {
     chip.remove();
@@ -636,12 +637,12 @@ $("screen").addEventListener("touchend", (event) => {
 
 // ---- 챕터 바 ----
 // 재생 막대의 윗줄. 화면 폭을 다 쓰는 얇은 바를 구간으로 나눈다. 메모리 페이지는 로직 한 줄이,
-// 보드는 메모리 하나가 한 구간이다. 구간의 너비는 그 구간의 스텝 수에 비례하고, 구간 사이에
+// 보드는 메모리 하나가 한 구간이다. 구간의 너비는 그 구간의 사이클 수(보드는 1)에 비례하고, 구간 사이에
 // 작은 틈이 있으며, 지나간 만큼 초록으로 찬다(클리어 전 메모리 페이지는 회색). 지금 위치에 작은 점이 있다. 누르거나 끌면 그 자리로
 // 가고(맨 앞은 처음, 맨 끝은 끝), 마우스를 올리거나 누르면 그 구간의 이름이 바 위에 뜬다.
 // 실행되지 않은 줄(건너뛴 줄)은 구간이 없다.
 
-const EDGE = 6; // 바 맨 앞에서 이만큼 안을 누르면 처음(스텝 0)으로 간다
+const EDGE = 6; // 바 맨 앞에서 이만큼 안을 누르면 처음(0)으로 간다
 
 // 구간 목록 [{name, from, to}]. 페이지가 주지 않으면 스텝이 있는 로직 줄로 만든다.
 function chapters(state) {
@@ -678,7 +679,7 @@ function drawSeek(state) {
   seek.setAttribute("aria-valuetext", state.count);
 }
 
-// 바 위의 x 자리가 가리키는 스텝. 구간 안 어디를 눌러도 그 구간의 스텝으로 간다.
+// 바 위의 x 자리가 가리키는 자리(메모리 페이지는 사이클, 보드는 메모리). 끌면 한 사이클씩 간다.
 function stepAt(x) {
   const rect = $("seek").getBoundingClientRect();
   if (!board || x - rect.left <= EDGE) return 0;
@@ -702,14 +703,43 @@ function showChapter(x) {
   tip.style.left = `${clamp(x - rect.left, half, rect.width - half)}px`;
 }
 
-// 갈 수 있는 첫 스텝과 마지막 스텝. 클리어 전 메모리 페이지는 진행한 곳(limit)까지다.
+// 갈 수 있는 첫 자리와 마지막 자리. 클리어 전 메모리 페이지는 진행한 곳(limit)까지다.
 const firstStep = () => board?.first ?? 0;
 const lastStep = () => board?.limit ?? board?.total ?? 0;
 
+// 명령 중간에서 멈춘 자리는 진행한 명령 밖이어도 그대로 둔다(그 자리보다 멀리는 가지 않는다).
 function seekTo(step) {
   if (!board) return;
-  const to = clamp(step, firstStep(), lastStep());
+  const to = clamp(step, firstStep(), Math.max(lastStep(), board.position));
   if (to !== board.position) actions.seek(to);
+}
+
+// 명령의 경계. 메모리 페이지는 Python이 준 marks(스텝마다 끝나는 사이클)이고, 보드는 한 칸씩이다.
+function marks() {
+  if (board?.marks) return board.marks;
+  const all = [];
+  for (let at = 0; at <= (board?.total ?? 0); at++) all.push(at);
+  return all;
+}
+
+// 한 명령 앞뒤의 자리. 명령 중간이면 ◀는 그 명령의 시작으로 간다. 갈 곳이 없으면 null이다.
+function previousMark() {
+  const before = marks().filter((mark) => mark < board.position && mark >= firstStep());
+  return before.length > 0 ? before[before.length - 1] : null;
+}
+
+function nextMark() {
+  return marks().find((mark) => mark > board.position && mark <= lastStep()) ?? null;
+}
+
+function stepBack() {
+  const to = board ? previousMark() : null;
+  if (to !== null) actions.seek(to);
+}
+
+function stepForward() {
+  const to = board ? nextMark() : null;
+  if (to !== null) actions.seek(to);
 }
 
 function setupSeek() {
@@ -742,11 +772,11 @@ function setupSeek() {
   seek.addEventListener("pointerleave", (event) => {
     if (event.pointerType === "mouse" && !seek.classList.contains("held")) tip.hidden = true;
   });
-  // 키보드: 화살표는 한 스텝씩, Home과 End는 처음과 끝으로.
+  // 키보드: 화살표는 한 명령씩, Home과 End는 처음과 끝으로.
   seek.addEventListener("keydown", (event) => {
     if (!board) return;
-    const moves = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 };
-    if (event.key in moves) seekTo(board.position + moves[event.key]);
+    if (event.key === "ArrowLeft" || event.key === "ArrowDown") stepBack();
+    else if (event.key === "ArrowRight" || event.key === "ArrowUp") stepForward();
     else if (event.key === "Home") seekTo(0);
     else if (event.key === "End") seekTo(lastStep());
     else return;
@@ -888,8 +918,8 @@ export function setupScreen(given) {
   actions = given;
   $("run").setAttribute("aria-label", actions.runLabel);
   $("run").onclick = () => (board && board.playing ? actions.stop() : actions.run());
-  $("back").onclick = () => seekTo((board?.position ?? 0) - 1);
-  $("forward").onclick = () => seekTo((board?.position ?? 0) + 1);
+  $("back").onclick = stepBack;
+  $("forward").onclick = stepForward;
   $("speed").onclick = () => actions.speed();
   $("full").onclick = () => (inFull() ? leaveFull() : enterFull());
   $("run").addEventListener("animationend", () => $("run").classList.remove("blink"));
@@ -902,6 +932,8 @@ export function setupScreen(given) {
 // 화면 상태 하나를 그린다. 상태에 있는 것:
 //   cells, readonly, expected_addresses, cursor, register, carry, footprints, logic, line, position, total,
 //   error, playing, verdict, notice, speed  — 메모리와 레지스터와 목록과 재생
+//   aim, move  — 지금 사이클에 명령이 건드리는 칸, 값이 옮겨 가는 쪽("read", "write")
+//   marks  — 명령의 경계(스텝마다 끝나는 자리). 없으면 한 칸씩이다(보드)
 //   count  — 재생 막대에 보일 진행 글("스텝 1 / 8", "1 / 8")
 //   status  — 레지스터 줄 오른쪽에 보일 글(보드의 고른 메모리)
 //   chapters  — 챕터 바의 구간 [{name, from, to}]. 없으면 로직 줄로 만든다
@@ -924,9 +956,9 @@ export function drawScreen(state) {
   if (state.playing) $("run").classList.remove("blink");
   $("run").setAttribute("aria-label", state.playing ? "일시정지" : actions.runLabel);
   $("run").disabled = !state.canRun;
-  // 더 갈 수 없는 쪽의 한 스텝 버튼은 꺼진다.
-  $("back").disabled = state.position <= firstStep();
-  $("forward").disabled = state.position >= lastStep();
+  // 더 갈 수 없는 쪽의 한 명령 버튼은 꺼진다.
+  $("back").disabled = previousMark() === null;
+  $("forward").disabled = nextMark() === null;
   drawLyrics(state);
   followCursor(state.playing);
   showCurrentLine();

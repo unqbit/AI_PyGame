@@ -67,7 +67,7 @@ class Chat:
         if mismatch:
             # 불일치한 결과를 AI에게 알려 이유를 묻는다. 플레이어의 메시지로 세지 않는다.
             self.page.say("system", "불일치를 AI에게 알려 이유를 물어요.")
-            self.start_turn(result_notice(), counted=False)
+            self.start_turn(result_notice(self.debugger.other_starts()), counted=False)
             return
 
         text = self.page.take_player_message()

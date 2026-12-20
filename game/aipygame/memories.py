@@ -24,7 +24,9 @@
     tests        [{"start": {주소: 시작값}, "expected": {주소: 기대값}}, ...]
                  "start"에 없는 칸은 0이다. "expected"의 칸만 맞춰 본다
     example      키 없이 볼 때 미리 넣어 두는 로직. 일치하지 않아도 된다. 없으면 뺀다
-    solution     메모리를 푸는 로직. tests/test_memories.py만 쓴다. 메모리가 잠겨 있는 동안은 뺀다
+    solution     메모리를 푸는 로직. 메모리 테스트와, 빌드가 검증용 시작값의 기대값을 셈하는 데
+                 쓴다(starts.py). 메모리가 잠겨 있는 동안은 뺀다
+    ranges       {주소: [가장 작은 값, 가장 큰 값]}. 검증용 시작값을 고르는 범위. 없으면 뺀다
 
 주소는 파일에서는 16진수 두 자리 글("0F"), 코드에서는 정수다.
 값은 0~255의 정수(1바이트)다.
@@ -112,12 +114,14 @@ def load_memories() -> list[dict]:
 
 
 def page_memories() -> list[dict]:
-    """페이지가 받을 메모리 파일들. 메모와 답은 빼고, 메모리 번호와 그때까지 나온 명령을 더한다."""
+    """페이지가 받을 메모리 파일들. 메모, 답, 범위는 빼고,
+    메모리 번호와 그때까지 나온 명령을 더한다."""
     pages = []
     for memory, path in zip(load_memories(), memory_files(), strict=True):
         raw = read_json(path)
         raw.pop("memo", None)
         raw.pop("solution", None)
+        raw.pop("ranges", None)
         raw["number"] = memory["number"]
         raw["commands"] = memory["commands"]
         pages.append(raw)

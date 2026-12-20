@@ -774,26 +774,59 @@ async def check_examples(browser, base: str, failures: list[str]) -> None:
         failures.append("an example sent a request to the AI")
     await page.close()
 
-    # 04의 예시는 더하기를 쓴다. 더하기는 2스텝이라 그 구간이 두 배 넓다.
+    # 00의 예시는 맞는 로직이다. 페이지가 받는 메모리 파일에서 첫 테스트 말고는 기대값을
+    # 틀리게 바꾸면, 화면의 값은 맞아도 다른 시작값에서 틀려 그 한 줄만 보인다.
+    page = await browser.new_page(viewport={"width": 1280, "height": 800})
+    page.on("pageerror", lambda e: failures.append(f"page error (other starts): {e}"))
+
+    async def wrong_others(route):
+        answer = await route.fetch()
+        memory = await answer.json()
+        for test in memory["tests"][1:]:
+            test["expected"] = {"01": (test["start"]["00"] + 1) % 256}
+        await route.fulfill(response=answer, body=json.dumps(memory))
+
+    await page.route("**/memories/00.json", wrong_others)
+    await page.goto(base + "memory.html?memory=00")
+    await page.wait_for_selector("#login[open]")
+    await page.click("#no-key")
+    await page.wait_for_selector("#logic li", state="attached", timeout=60_000)
+    await set_speed(page, "4×")
+    await page.click("#run")
+    await page.wait_for_selector("#verdict.mismatch", timeout=15_000)
+    shown = await page.inner_text("#verdict")
+    if shown != "다른 시작값에서 불일치" or await page.locator("#verdict .check").count():
+        failures.append(f"a run right only on the screen values was not told apart: {shown!r}")
+    if await page.locator("#seek.pending").count() == 0:
+        failures.append("a run wrong on other starts counted as a clear")
+    await page.close()
+
+    # 04의 예시는 더하기를 쓴다. 구간은 사이클 수에 비례한다
+    # (커서 2, 읽기 3, 더하기 3, 이동 2, 쓰기 3).
     page = await keyless_memory(browser, base, "04", failures)
     await check_bar(page, failures, 5, "example 04")
     widths = await page.eval_on_selector_all(
         "#seek .chapters span", "ss => ss.map(s => s.getBoundingClientRect().width)"
     )
-    if len(widths) != 5 or abs(widths[2] - 2 * widths[0]) > 2:
-        failures.append(f"the play bar is not cut into the commands: {widths}")
+    if (
+        len(widths) != 5
+        or abs(widths[2] - 1.5 * widths[0]) > 2
+        or abs(widths[1] - widths[2]) > 1
+        or abs(widths[3] - widths[0]) > 1
+    ):
+        failures.append(f"the play bar is not cut into the commands by cycles: {widths}")
     # 클리어 전: 진행한 스텝이 없어 ◀와 ▶가 꺼져 있고, 챕터 바 끝을 눌러도 처음에 머문다.
     # 지나간 만큼은 초록이 아니라 회색으로 찬다.
     if await page.is_enabled("#back") or await page.is_enabled("#forward"):
         failures.append("before any run the step buttons are not both off")
     await click_seek(page, 1)
-    await wait_where(page, "스텝 0 / 6")
+    await wait_where(page, "스텝 0 / 5")
     if not await page.locator("#seek.pending").count():
         failures.append("the play bar is not gray before a clear")
-    # 재생은 진행을 늘린다. 둘째 스텝(읽기)에서 멈추면 그 안에서만 앞뒤로 간다.
-    await set_speed(page, "0.5×")  # 느리게 해서 스텝 2에서 멈출 틈을 둔다
+    # 재생은 진행을 늘린다. 셋째 명령(더하기)에서 멈추면 끝난 명령 안에서만 앞뒤로 간다.
+    await set_speed(page, "0.5×")  # 느리게 해서 스텝 3에서 멈출 틈을 둔다
     await page.click("#run")
-    await wait_where(page, "스텝 2 / 6")
+    await wait_where(page, "스텝 3 / 5")
     await page.click("#run")
     await page.wait_for_selector("#run:not(.playing)")
     stopped_at = await page.inner_text("#count")
@@ -803,18 +836,19 @@ async def check_examples(browser, base: str, failures: list[str]) -> None:
     if await page.inner_text("#count") != stopped_at:
         failures.append(f"the play bar went past the progress: {await page.inner_text('#count')}")
     await click_seek(page, 0)
-    await wait_where(page, "스텝 0 / 6")
+    await wait_where(page, "스텝 0 / 5")
     if await page.is_enabled("#back") or not await page.is_enabled("#forward"):
         failures.append("at step 0 inside the progress ◀ should be off and ▶ on")
-    # 읽기 스텝에서는 값이 칸에서 레지스터로 날아간다.
+    # ▶는 한 명령씩 간다. 읽기에서는 값이 칸에서 레지스터로 날아간다.
     await page.click("#forward")
-    await wait_where(page, "스텝 1 / 6")
+    await wait_where(page, "스텝 1 / 5")
     await page.click("#forward")
     try:
         await page.wait_for_selector(".flying", state="attached", timeout=3000)
     except PlaywrightTimeout:
         failures.append("the value did not move from the cell to the register on 읽기")
     await page.wait_for_selector(".flying", state="detached", timeout=3000)
+    await wait_where(page, "스텝 2 / 5")
     # 끝까지 재생해 클리어한다. 그 뒤에는 바가 초록이고 어디로든 간다.
     await set_speed(page, "4×")
     await page.click("#run")
@@ -825,18 +859,26 @@ async def check_examples(browser, base: str, failures: list[str]) -> None:
         failures.append("after the clear the bar is not green or ▶ is on at the end")
     # 클리어: 큰 체크, 일치, 쓴 스텝 수와 메시지 수. 발자국은 거쳐 간 차례대로 남는다.
     verdict = " ".join((await page.inner_text("#verdict")).split())
-    if verdict != "일치 스텝 6 · 메시지 0" or not await page.is_visible("#verdict .check"):
+    if verdict != "일치 스텝 5 · 메시지 0" or not await page.is_visible("#verdict .check"):
         failures.append(f"example 04 clear display wrong: {verdict!r}")
     check = await page.locator("#verdict .check").bounding_box()
     if check["height"] < 28:
         failures.append(f"the clear check is not big: {check}")
     if await footprints(page) != {"00": "1", "02": "2"}:
         failures.append(f"example 04 footprints wrong: {await footprints(page)}")
+    # 챕터 바는 사이클 단위로 간다. 읽기와 더하기의 주소 사이클에는 건드릴 칸이 드러난다.
+    for ratio, address in [(3.5 / 13, "00"), (6.5 / 13, "01")]:
+        await click_seek(page, ratio)
+        aimed = await page.eval_on_selector_all(
+            "#memory .aimed", "gs => gs.map(g => g.dataset.address)"
+        )
+        if aimed != [address]:
+            failures.append(f"the address cycle did not show cell {address}: {aimed}")
     await click_seek(page, 0)
-    await wait_where(page, "스텝 0 / 6")
-    for _ in range(4):
+    await wait_where(page, "스텝 0 / 5")
+    for _ in range(3):
         await page.click("#forward")
-    await wait_where(page, "스텝 4 / 6")
+    await wait_where(page, "스텝 3 / 5")
     if await registers(page) != ["0:7"]:
         failures.append(f"adding did not change the register: {await registers(page)}")
     # 로직 목록: 모든 줄이 같은 모양이고 지금 줄만 굵다. 바탕, ▶, 흐린 줄은 없다.
@@ -861,7 +903,7 @@ async def check_examples(browser, base: str, failures: list[str]) -> None:
         failures.append("the command stayed over the play bar after the mouse left")
     # 클리어 뒤에는 바 맨 끝을 누르면 끝으로 간다.
     await click_seek(page, 1)
-    await wait_where(page, "스텝 6 / 6")
+    await wait_where(page, "스텝 5 / 5")
     await page.close()
 
     # 07은 비교를 쓰는 메모리다. 예시는 없지만 열려서 플레이할 수 있다.
@@ -872,7 +914,7 @@ async def check_examples(browser, base: str, failures: list[str]) -> None:
     await page.click("#no-key")
     await page.wait_for_selector(".msg.ai >> nth=1", timeout=60_000)
     manual = await page.inner_text(".msg.ai >> nth=1")
-    if "- 비교 수 (1스텝)" not in manual or "- 더하기 주소 (2스텝)" not in manual:
+    if "- 비교 수" not in manual or "- 더하기 주소" not in manual:
         failures.append(f"memory 07 does not offer 더하기 and 비교: {manual!r}")
     await page.close()
 
@@ -2244,7 +2286,7 @@ async def main(base: str, shot: str | None) -> int:
             if not first[-1].startswith("하는 법:"):
                 failures.append(f"the memory notice lacks how to play: {said[:1]!r}")
             manual = said[1] if len(said) > 1 else ""
-            if not manual.startswith("복사하기") or "- 커서 주소 (1스텝)" not in manual:
+            if not manual.startswith("복사하기") or "- 커서 주소\n" not in manual:
                 failures.append(f"manual not shown after the notice: {manual!r}")
             if await cell_values(page) != ["3"] + ["0"] * 7:
                 failures.append(f"memory not drawn from the first test: {await cell_values(page)}")
@@ -2337,20 +2379,24 @@ async def main(base: str, shot: str | None) -> int:
             if await where(page) != "스텝 0 / 4 · ":
                 failures.append(f"playback not at the start: {await where(page)}")
 
-            # 재생을 누르면 로직 탭이 열리고, 실행은 한 스텝씩 돈다. 지금 줄은 굵다.
+            # 재생을 누르면 로직 탭이 열리고, 실행은 명령마다 돈다. 지금 줄은 굵다.
             # 끝에서 01이 기대값과 달라 `불일치`만 보이고, 대화 탭으로 돌아간다.
             await page.click("#run")
-            await wait_where(page, "스텝 1 / 4")
+            await wait_where(page, "스텝 2 / 4")
             await check_tab(page, failures, "logic", "while running")
-            if await page.locator("#memory #cursor").count() != 1:
-                failures.append("cursor not drawn while running")
-            if await page.get_attribute("#logic li:nth-child(1)", "class") != "current":
-                failures.append("running line not highlighted")
-            weight = await page.eval_on_selector(
-                "#logic li.current .line", "b => getComputedStyle(b).fontWeight"
+            # 화면은 사이클마다 다시 그려지므로 한 번에 읽는다.
+            running = await page.evaluate(
+                """() => {
+                    const line = document.querySelector('#logic li.current');
+                    return [document.querySelectorAll('#memory #cursor').length,
+                        line ? [...line.parentElement.children].indexOf(line) : -1,
+                        line ? getComputedStyle(line.querySelector('.line')).fontWeight : ''];
+                }"""
             )
-            if weight != "700":
-                failures.append(f"running line not bold: {weight}")
+            if running[0] != 1:
+                failures.append("cursor not drawn while running")
+            if running[1] != 1 or running[2] != "700":
+                failures.append(f"running line not bold and current: {running}")
             await page.wait_for_selector("#verdict.mismatch", timeout=15_000)
             if await page.inner_text("#verdict") != "불일치":
                 failures.append(f"wrong logic not failed: {await page.inner_text('#verdict')!r}")
@@ -2441,7 +2487,7 @@ async def main(base: str, shot: str | None) -> int:
                 ".msg.system:has-text('메시지를 다 썼어요')", timeout=10_000
             )
 
-            # 다시 하기: 처음 메모리, 빈 로직, 다시 나온 설명서, 되돌려 받은 메시지 수.
+            # 다시 하기: 새 시작값, 빈 로직, 다시 나온 설명서, 되돌려 받은 메시지 수.
             log = await page.inner_text("#log")
             await pick_tab(page, "chat")
             await page.click("#chat-head #retry")
@@ -2453,8 +2499,10 @@ async def main(base: str, shot: str | None) -> int:
                 failures.append(f"retry did not show the notice and the manual: {said}")
             if await page.locator("#logic li").count():
                 failures.append("retry did not clear the logic")
-            if await cell_values(page) != ["3"] + ["0"] * 7:
-                failures.append("retry did not bring back the first memory")
+            # 시작값은 00 한 칸뿐이고, 다시 할 때마다 다른 값이 된다.
+            values = await cell_values(page)
+            if values[1:] != ["0"] * 7 or values[0] == "3":
+                failures.append(f"retry did not bring a new start value: {values}")
             if await page.inner_text("#limits") != "남은 메시지 3 / 3 · 메시지당 40토큰":
                 failures.append("retry did not give the messages back")
             head = "AI 대화\n연습용 · claude-opus-5-5\n남은 메시지 3 / 3 · 메시지당 40토큰"
@@ -2524,7 +2572,7 @@ async def main(base: str, shot: str | None) -> int:
         if "one register" not in first["system"] or "읽기" not in first["system"]:
             failures.append("the system prompt does not carry the commands and the register")
         result = second["messages"][-1]["content"][0]
-        if result["is_error"] or result["content"] != "로직을 4줄로 바꿨어요. 모두 4스텝이에요.":
+        if result["is_error"] or result["content"] != "로직을 4줄로 바꿨어요.":
             failures.append(f"unexpected tool result: {result}")
         if second["messages"][1]["content"][0].get("signature") != "sig":
             failures.append("thinking block was not sent back unchanged")
