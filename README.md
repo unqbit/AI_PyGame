@@ -10,7 +10,7 @@
 | :--- | :--- |
 | 게임 해 보기 | **[게임하기](docs/PLAY.md)** — 접속 주소 https://explain.unqbit.com/, 내 API 키 넣기, 조작법 |
 | 코드를 받아 고치고 돌리기 | [COMMANDS](docs/COMMANDS.md) — 설치, 테스트, 웹 빌드, [내 컴퓨터에 띄우기](docs/COMMANDS.md#내-컴퓨터에-띄우기), 배포 |
-| 게임이 어디로 가는지 | [게임 설계](docs/GAME_DESIGN.md) — 확정(메모리 방식, 파일, 스텝, 실행, 성공, 읽기 전용 칸, 제한, 설명서, 칸, 포인터, 용어, 판정, 보안)과 아이디어 |
+| 게임이 어디로 가는지 | [게임 설계](docs/GAME_DESIGN.md) — 확정(메모리 방식, 파일, 스텝, 실행, 성공, 메모리 지도, 읽기 전용 칸, 제한, 설명서, 칸, 포인터, 용어, 판정, 보안)과 아이디어 |
 | 메모리 게임의 지금 코드 | [메모리 게임 구조](docs/PRACTICE.md) — 메모리 파일, 명령, 로직, 실행, 판정, 제한, AI 함수, 확정 설계와 다른 곳 |
 | 구조와 결정의 까닭 | [ARCHITECTURE](docs/ARCHITECTURE.md), 웹 쪽은 [WEB](docs/WEB.md) |
 | 아직 정하지 않은 것 | [QUESTIONS](QUESTIONS.md) |
