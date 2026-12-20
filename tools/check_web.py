@@ -156,7 +156,7 @@ async def footprints(page) -> dict[str, str]:
 
 
 async def registers(page) -> list[str]:
-    """레지스터 줄의 칸을 "0:5" 꼴(순번:값)로 돌려준다."""
+    """레지스터 줄의 칸을 "r0:5" 꼴(이름:값)로 돌려준다."""
     return await page.eval_on_selector_all(
         "#registers .reg",
         """rs => rs.map(r => r.querySelector('.idx').textContent + ':'
@@ -527,7 +527,7 @@ async def check_memories(page, failures: list[str], where: str) -> None:
     if await page.locator("#regline.folded").count() != 1 or await page.is_visible("#registers"):
         failures.append(f"the register line is not folded on the board ({where})")
     await page.click("#reg-toggle")
-    if not await page.is_visible("#registers") or await registers(page) != ["0:"]:
+    if not await page.is_visible("#registers") or await registers(page) != ["r0:"]:
         failures.append(f"the board register line did not open ({where}): {await registers(page)}")
     if await page.get_attribute("#reg-toggle", "aria-expanded") != "true":
         failures.append(f"the register toggle does not say it is open ({where})")
@@ -755,7 +755,7 @@ async def check_examples(browser, base: str, failures: list[str]) -> None:
     page.on("request", lambda r: asked_ai.append(r.url) if r.url.startswith(API) else None)
     if sorted(await judged(page)) != ["01 cell goal zero", "02 cell goal zero"]:
         failures.append(f"example 01 goals not painted before the run: {await judged(page)}")
-    if await registers(page) != ["0:"] or not await page.is_visible("#registers"):
+    if await registers(page) != ["r0:"] or not await page.is_visible("#registers"):
         failures.append(f"example 01 register line not open and empty: {await registers(page)}")
     await page.click("#run")
     await page.wait_for_selector("#verdict.mismatch", timeout=15_000)
@@ -765,7 +765,7 @@ async def check_examples(browser, base: str, failures: list[str]) -> None:
         failures.append(f"example 01 verdict wrong: {await page.inner_text('#verdict')!r}")
     if sorted(await judged(page)) != ["01 cell pointed goal", "02 cell goal zero"]:
         failures.append(f"example 01 cells wrong: {await judged(page)}")
-    if await registers(page) != ["0:5"] or await page.is_visible("#carry"):
+    if await registers(page) != ["r0:5"] or await page.is_visible("#carry"):
         failures.append(f"example 01 register wrong: {await registers(page)}")
     if await footprints(page) != {"00": "1", "01": "2"}:
         failures.append(f"example 01 footprints wrong: {await footprints(page)}")
@@ -881,7 +881,7 @@ async def check_examples(browser, base: str, failures: list[str]) -> None:
     for _ in range(3):
         await page.click("#forward")
     await wait_where(page, "스텝 3 / 5")
-    if await registers(page) != ["0:7"]:
+    if await registers(page) != ["r0:7"]:
         failures.append(f"adding did not change the register: {await registers(page)}")
     # 로직 목록: 모든 줄이 같은 모양이고 지금 줄만 굵다. 바탕, ▶, 흐린 줄은 없다.
     await pick_tab(page, "logic")
@@ -2571,7 +2571,7 @@ async def main(base: str, shot: str | None) -> int:
             failures.append("tools or reply cap wrong")
         if "00에 있는 값을 01에도" in first["system"] or "복사하기" in first["system"]:
             failures.append("the system prompt still carries the memory's task or name")
-        if "one register" not in first["system"] or "읽기" not in first["system"]:
+        if "one register, r0" not in first["system"] or "읽기" not in first["system"]:
             failures.append("the system prompt does not carry the commands and the register")
         result = second["messages"][-1]["content"][0]
         if result["is_error"] or result["content"] != "로직을 4줄로 바꿨어요.":

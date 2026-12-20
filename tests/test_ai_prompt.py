@@ -57,7 +57,8 @@ def test_a_memory_without_limits_says_so():
 
 def test_the_prompt_carries_only_the_commands_and_one_register():
     prompt = system_prompt(COPY)
-    assert "00 to 07" in prompt and "one register" in prompt
+    assert "00 to 07" in prompt and "one register, r0" in prompt
+    assert "빼기" not in prompt
     assert '- "이동 주소": 커서를 그 주소 칸으로 옮겨요. 예: 이동 01' in prompt
     # 메모리 이름, 할 일, 읽기 전용 칸, 목적지, 값은 AI에게 가지 않는다.
     assert COPY["title"] not in prompt and "Read-only" not in prompt

@@ -215,10 +215,11 @@ def test_a_new_command_is_used_on_the_memory_that_introduces_it(name):
     assert set(memory_of(name)["new"]) <= commands_used(name)
 
 
-def test_every_command_is_introduced_once():
+def test_every_command_is_introduced_at_most_once():
+    # 준비만 한 명령(빼기)은 아직 어느 메모리도 들이지 않는다.
     introduced = MEMORIES[-1]["commands"]
     assert len(set(introduced)) == len(introduced)
-    assert {command["name"] for command in COMMANDS} <= set(introduced)
+    assert set(introduced) <= {command["name"] for command in COMMANDS}
 
 
 def test_only_the_first_memory_introduces_more_than_one_command():

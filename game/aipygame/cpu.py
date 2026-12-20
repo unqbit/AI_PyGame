@@ -18,7 +18,7 @@
 from aipygame import memories
 
 # 이 파일이 실행할 줄 아는 명령. commands.json에는 이것만 올 수 있다.
-COMMANDS = ("커서", "읽기", "이동", "쓰기", "더하기", "비교")
+COMMANDS = ("커서", "읽기", "이동", "쓰기", "더하기", "빼기", "비교")
 BYTE = 256  # 한 칸과 레지스터에 담기는 값의 수. 더해서 이것을 넘으면 0부터 다시 센다
 MOST_SKIPPED = 99  # 비교가 한 번에 건너뛸 수 있는 가장 많은 줄
 
@@ -166,6 +166,11 @@ def do_command(memory: dict, cpu: dict, line: dict) -> int:
         total = need_register(cpu) + cpu["cells"][line["address"]]
         cpu["register"] = total % BYTE
         cpu["carry"] = total >= BYTE
+    elif name == "빼기":
+        # 0보다 작아지면 255 쪽으로 돌아가고(0 - 1 = 255), 빌렸다는 것을 올림으로 남긴다.
+        total = need_register(cpu) - cpu["cells"][line["address"]]
+        cpu["register"] = total % BYTE
+        cpu["carry"] = total < 0
     elif name == "비교":
         if need_register(cpu) == 0:
             return line["count"]
@@ -175,18 +180,18 @@ def do_command(memory: dict, cpu: dict, line: dict) -> int:
 
 
 def aim_of(cpu: dict, line: dict):
-    """명령이 건드리는 칸의 주소. 읽기와 쓰기는 커서 칸, 더하기는 그 주소 칸이다.
+    """명령이 건드리는 칸의 주소. 읽기와 쓰기는 커서 칸, 더하기와 빼기는 그 주소 칸이다.
     칸을 건드리지 않는 명령은 None이다."""
     if line["name"] in ("읽기", "쓰기"):
         return cpu["cursor"]
-    if line["name"] == "더하기":
+    if line["name"] in ("더하기", "빼기"):
         return line["address"]
     return None
 
 
 def move_of(line: dict):
     """값이 옮겨 가는 쪽. 칸에서 레지스터로는 "read", 레지스터에서 칸으로는 "write"다."""
-    if line["name"] in ("읽기", "더하기"):
+    if line["name"] in ("읽기", "더하기", "빼기"):
         return "read"
     if line["name"] == "쓰기":
         return "write"

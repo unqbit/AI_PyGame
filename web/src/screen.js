@@ -166,7 +166,7 @@ function showCurrentLine() {
 }
 
 // ---- 레지스터 줄 ----
-// 재생 막대 바로 위. 레지스터마다 칸 하나이고 칸 위에 한 자리 순번이 있다. 넘치면 옆으로 민다.
+// 재생 막대 바로 위. 레지스터마다 칸 하나이고 칸 위에 이름(r0, r1, …)이 있다. 넘치면 옆으로 민다.
 // 올림은 생긴 때만 보인다. 왼쪽 버튼으로 접고 편다. 오른쪽에는 보드의 고른 메모리나
 // 메모리 페이지의 판정이 온다.
 
@@ -178,7 +178,7 @@ function drawRegisters(state) {
     register.setAttribute("role", "listitem");
     const number = document.createElement("span");
     number.className = "idx";
-    number.textContent = String(index);
+    number.textContent = `r${index}`;
     const box = document.createElement("span");
     box.className = "box";
     box.textContent = value ?? "";

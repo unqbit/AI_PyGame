@@ -72,15 +72,15 @@ def system_prompt(memory: dict) -> str:
     last = hex_address(memory["size"] - 1)
     return f"""\
 You turn the player's words into logic for a tiny memory machine in a learning game,
-only by calling set_logic. The machine has a cursor and one register.
+only by calling set_logic. The machine has a cursor and one register, r0.
 Addresses are 2-digit hexadecimal, 00 to {last}. Each cell holds one byte, 0 to 255.
 
 The logic is a list of commands, one per line. Write each command exactly like
 its form below, with a real 2-digit hex address in place of 주소
 and a decimal number in place of 수:
 {commands_for_ai(memory)}
-Every command uses the one register: 읽기 sets it and 쓰기 writes it at the cursor.
-Values wrap like a real byte: above 255 they start again from 0.
+Every command uses r0: 읽기 sets it and 쓰기 writes it at the cursor.
+Values wrap like a real byte: above 255 they start again from 0, below 0 from 255.
 
 You do not know the cell values or what the player has to make. The player tells you.
 The player presses 재생 to run the logic.

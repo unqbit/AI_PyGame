@@ -92,6 +92,30 @@ def test_adding_past_255_starts_again_from_0_and_sets_the_carry():
     assert frames[-1]["cells"][7] == 5 and not frames[-1]["carry"]
 
 
+def test_subtracting_below_0_goes_back_from_255_and_sets_the_carry():
+    ready = {**COUNT, "commands": [*COUNT["commands"], "빼기"]}
+    logic = parse_logic(ready, ["커서 00", "읽기", "빼기 01", "이동 07", "쓰기"])
+    frames = run(ready, logic, [0, 1] + [0] * 6)
+    assert frames[-1]["cells"][7] == 255 and frames[-1]["carry"]
+    frames = run(ready, logic, [9, 4] + [0] * 6)
+    assert frames[-1]["cells"][7] == 5 and not frames[-1]["carry"]
+    # 더하기와 같이 3사이클이고, 값이 그 칸에서 레지스터로 간다.
+    assert frames[3]["cycles"] == 3 and frames[3]["aim"] == 1 and frames[3]["move"] == "read"
+
+
+def test_subtracting_without_a_value_stops_the_run():
+    ready = {**COUNT, "commands": [*COUNT["commands"], "빼기"]}
+    frames = run(ready, parse_logic(ready, ["빼기 00"]), [0] * 8)
+    assert frames[-1]["error"]
+
+
+def test_subtracting_is_ready_but_no_memory_uses_it_yet():
+    for memory in MEMORIES:
+        assert "빼기" not in memory["commands"]
+    with pytest.raises(ValueError, match="빼기"):
+        parse_logic(COUNT, ["빼기 00"])
+
+
 def test_compare_skips_lines_only_when_the_register_is_0():
     logic = parse_logic(COUNT, ["커서 00", "읽기", "비교 2", "이동 07", "쓰기", "커서 01"])
     skipped = run(COUNT, logic, [0] * 8)
