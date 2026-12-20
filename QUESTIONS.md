@@ -1,6 +1,6 @@
 # 질문
 
-아직 정하지 않은 것들. 대화 중 언제든 `Q58: A`처럼 번호와 함께 답하면 된다. 답이 정해지면 [ARCHITECTURE 결정 기록](docs/ARCHITECTURE.md)으로 옮기고 여기서 지운다.
+아직 정하지 않은 것들. 대화 중 언제든 `Q60: A`처럼 번호와 함께 답하면 된다. 답이 정해지면 [ARCHITECTURE 결정 기록](docs/ARCHITECTURE.md)으로 옮기고 여기서 지운다.
 
 새 질문은 지금 문서에 있는 가장 큰 번호 다음을 받는다(Q64). 답한 질문의 번호는 다시 쓰지 않는다.
 
@@ -239,21 +239,6 @@ OpenAI 호환 형식은 이미 브라우저 기본 `fetch`로 보내고, Anthrop
 
 - **영향**: [README](README.md), [COMMANDS](docs/COMMANDS.md), [TOOLS](docs/TOOLS.md), 저장소 맨 위.
 
-## Q58. 발자국을 클리어 뒤에만 보이는가
-
-실행이 끝나면 거쳐 간 칸에 차례 번호를 단다([D121](docs/ARCHITECTURE.md)). 클리어 전에도 보이면 불일치일 때 로직이 어디를 지났는지 보여, 어디서 엇나갔는지 보이지 않는다는 [D120](docs/ARCHITECTURE.md)과 겹칠 수 있다. 클리어 전에는 지금까지 진행한 발자국만큼만 재생할 수 있고, 목적지 칸 말고 다른 표시가 없다([D67](docs/ARCHITECTURE.md), [D121](docs/ARCHITECTURE.md)). 그 "다른 표시"에 발자국 번호도 드는지가 남았다.
-
-- **고를 것**: 늘 보인다 / 클리어 뒤에만 보인다.
-- **영향**: `web/src/screen.js`, `game/debugger.py`, [게임 설계](docs/GAME_DESIGN.md#발자국).
-
-## Q59. 레지스터 순번을 어떤 모양으로 적는가
-
-레지스터는 이름 없이 칸 위에 순번이 있다([D119](docs/ARCHITECTURE.md)).
-
-- **제안**: `0`, `1`처럼 0부터 센 수. 메모리 주소와 칸 번호가 0부터인 것과 맞는다.
-- **다른 길**: 1부터 센 수, 주소처럼 두 자리(`00`, `01`).
-- **영향**: `web/src/screen.js`, 명령의 꼴([Q61](#q61-명령이-레지스터를-어떻게-고르는가)), [게임 설계](docs/GAME_DESIGN.md#레지스터).
-
 ## Q60. 보드에 CPU 사양 한 줄을 두는가
 
 CPU와 계산 장치는 화면에 보이지 않는다([D122](docs/ARCHITECTURE.md)). 보드의 레지스터 줄은 접혀 있다([D119](docs/ARCHITECTURE.md)).
@@ -266,7 +251,7 @@ CPU와 계산 장치는 화면에 보이지 않는다([D122](docs/ARCHITECTURE.m
 
 레지스터가 여럿이면 어느 것을 쓸지는 AI가 정한다([D122](docs/ARCHITECTURE.md)). 지금 명령(`읽기`, `더하기 주소`, `쓰기` 등)에는 레지스터를 고르는 자리가 없고, 레지스터는 하나다. 명령 이름은 그대로 둔다([D123](docs/ARCHITECTURE.md)).
 
-- **정할 것**: 명령에 레지스터를 적는 꼴(예: 순번을 덧붙이기, [Q59](#q59-레지스터-순번을-어떤-모양으로-적는가)와 함께), 레지스터를 적지 않았을 때의 뜻, 메모리 파일에 레지스터 수를 적는 키, 스텝 수가 바뀌는지([D46](docs/ARCHITECTURE.md)).
+- **정할 것**: 명령에 레지스터를 적는 꼴(예: 한 자리 순번을 덧붙이기, [D119](docs/ARCHITECTURE.md)), 레지스터를 적지 않았을 때의 뜻, 메모리 파일에 레지스터 수를 적는 키, 스텝 수가 바뀌는지([D46](docs/ARCHITECTURE.md)).
 - **영향**: `game/aipygame/commands.json`, `game/aipygame/cpu.py`, 메모리 파일, `game/aipygame/ai_prompt.py`, [메모리 게임 구조](docs/PRACTICE.md).
 
 ## Q62. 요구사항 글을 AI에게 계속 주는가
