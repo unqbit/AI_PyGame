@@ -278,8 +278,8 @@ CPU와 계산 장치는 화면에 보이지 않는다([D122](docs/ARCHITECTURE.m
 
 ## Q63. 보드 설명 탭의 메모와 하는 법을 어디에 두는가
 
-보드의 `설명` 탭에는 고른 메모리의 메모와 짧은 하는 법이 있다([D118](docs/ARCHITECTURE.md)). 지금 메모리 파일에는 메모 키가 없고, 보드는 메모리 목록 파일(`board.json`)만 받는다([D107](docs/ARCHITECTURE.md)).
+보드의 `설명` 탭에는 고른 메모리의 메모와 짧은 하는 법이 있다([D118](docs/ARCHITECTURE.md)). 지금 코드는 메모리 파일에 원래 있던 `memo`(만드는 사람이 쓰던 -다체 메모)를 빌드가 `board.json`에 넣어 보이고([D107](docs/ARCHITECTURE.md)), 하는 법은 `web/pages/board.html`에 적은 한 글을 모든 메모리에 같게 보인다. AI는 메모를 보지 않는다.
 
-- **정할 것**: 메모리 파일에 메모 키를 더하는가(이름과 글의 길이), 하는 법 글은 모든 메모리에 같은 글인가, 빌드가 `board.json`에 메모를 넣는가.
+- **정할 것**: 이대로 둘지, 플레이어용 메모 키를 따로 두고 해요체로 쓸지, 하는 법 글을 메모리마다 다르게 할지.
 - **영향**: 메모리 파일, `tools/build_web.py`, `web/src/board.js`, `web/pages/board.html`.
 

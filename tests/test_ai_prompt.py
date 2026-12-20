@@ -8,6 +8,7 @@ from aipygame.ai_prompt import (
     OUTPUT_TOKENS,
     TOOLS,
     manual,
+    memory_notice,
     result_notice,
     system_prompt,
     use_tool,
@@ -35,12 +36,16 @@ def test_the_ai_has_one_tool_that_writes_the_logic():
 
 def test_the_manual_lists_commands_tips_and_limits():
     text = manual(COPY)
-    assert text.startswith("메모리 00 · 복사하기\n\n쓸 수 있는 명령")
+    assert text.startswith("복사하기\n\n쓸 수 있는 명령")
     assert "00에 있는 값을" not in text
     assert "- 커서 주소 (1스텝)" in text and "- 쓰기 (1스텝)" in text
     assert "새 명령 팁\n- 커서: 커서를 그 주소 칸에 불러요. 예: 커서 00" in text
     assert "제한: 메시지 3번, 메시지당 40토큰" in text
     assert "/help" in text
+
+
+def test_the_memory_notice_carries_only_the_number():
+    assert memory_notice(COPY) == "메모리 00"
 
 
 def test_a_memory_without_limits_says_so():

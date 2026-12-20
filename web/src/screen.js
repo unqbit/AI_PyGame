@@ -1,6 +1,6 @@
 // 메모리 화면이다. 보드 페이지와 메모리 페이지가 같은 코드로 그린다.
 //
-// 그리는 것: SVG 메모리, 커서, 판정한 칸의 기대값, 칸 아래 한 줄 상태, 목록, 두 줄 재생 막대
+// 그리는 것: SVG 메모리, 커서, 판정한 칸의 기대값, 칸 아래 한 줄 상태, 목록(줄 번호와 명령), 두 줄 재생 막대
 // (챕터 바, 버튼과 스텝 글), 전체 화면과 그 아래 세 줄 로직. 다루는 것: 휠과 두 손가락으로
 // 크기 바꾸기, 마우스와 한 손가락으로 메모리 옮기기, 커서 따라가기, 휴대폰의 메모리 높이 손잡이,
 // 넓은 화면의 경계선 끌기. 전체 화면도 같은 재생 막대를 쓴다.
@@ -128,7 +128,8 @@ function drawLock() {
   return lock;
 }
 
-// 로직 한 줄. 번호, 글, 그 줄이 걸린 스텝을 보여 준다. 누르면 그 줄 바로 앞으로 간다.
+// 목록 한 줄. 번호와 글을 보여 준다. 보드의 잠긴 메모리는 자물쇠와 `잠김`이 붙는다.
+// 누르면 그 줄 바로 앞으로 간다.
 function drawLine(line, index, state) {
   const item = document.createElement("li");
   const button = document.createElement("button");
@@ -137,16 +138,13 @@ function drawLine(line, index, state) {
   const number = document.createElement("span");
   number.className = "num";
   number.textContent = line.number ?? index + 1;
-  const range = document.createElement("span");
-  range.className = "range";
-  if (line.note !== undefined) range.textContent = line.note;
-  else if (line.from === null) range.textContent = "실행 안 됨";
-  else if (line.from === line.to) range.textContent = `스텝 ${line.from}`;
-  else range.textContent = `스텝 ${line.from}~${line.to}`;
-  button.append(number, line.text, range);
+  button.append(number, line.text);
   if (line.note === "잠김") {
+    const range = document.createElement("span");
+    range.className = "range";
+    range.append(drawLock(), line.note);
+    button.append(range);
     button.classList.add("locked");
-    range.prepend(drawLock());
   }
   button.onclick = () => actions.line(index);
   // 지금 줄은 바탕과 ▶로, 다 지나간 줄은 흐리게 보인다.
@@ -237,7 +235,7 @@ const MIN_LIST = 140; // 휴대폰에서 메모리 아래 목록(로직, 대화)
 // 휴대폰에서 메모리 말고 늘 보이는 것들의 높이. 아래 목록은 넣지 않는다.
 function besideMemory() {
   let total = $("screen").offsetHeight - $("view").offsetHeight;
-  for (const id of ["top", "tabs", "hint"]) total += $(id)?.offsetHeight ?? 0;
+  for (const id of ["top", "tabs"]) total += $(id)?.offsetHeight ?? 0;
   return total;
 }
 
@@ -794,6 +792,15 @@ function dragSplit(split, setSize) {
 dragSplit($("split-x"), setLeft);
 dragSplit($("split-y"), setUpper);
 
+// 재생 버튼을 한 번 반짝여 다음에 누를 곳을 알린다. 재생 중에는 반짝이지 않는다.
+export function blinkRun() {
+  const run = $("run");
+  if (board?.playing || run.disabled) return;
+  run.classList.remove("blink");
+  void run.offsetWidth; // 반짝임을 처음부터 다시 하게 한다
+  run.classList.add("blink");
+}
+
 // 버튼이 할 일을 단다. 페이지마다 한 번 부른다.
 export function setupScreen(given) {
   actions = given;
@@ -803,6 +810,7 @@ export function setupScreen(given) {
   $("forward").onclick = () => seekTo((board?.position ?? 0) + 1);
   $("speed").onclick = () => actions.speed();
   $("full").onclick = () => (inFull() ? leaveFull() : enterFull());
+  $("run").addEventListener("animationend", () => $("run").classList.remove("blink"));
   $("to-cursor").onclick = followAgain;
   setupSeek();
 }
@@ -828,6 +836,7 @@ export function drawScreen(state) {
   $("speed").textContent = `${state.speed}×`;
   $("notice").textContent = state.notice;
   $("run").classList.toggle("playing", state.playing);
+  if (state.playing) $("run").classList.remove("blink");
   $("run").setAttribute("aria-label", state.playing ? "일시정지" : actions.runLabel);
   $("run").disabled = !state.canRun;
   markVerdict(state);

@@ -1,3 +1,4 @@
+from aipygame.ai_prompt import manual
 from aipygame.memories import load_memories
 from chat import Chat
 from debugger import Debugger
@@ -174,11 +175,11 @@ def test_an_openai_style_provider_gets_a_chat_completions_request():
     assert body["tools"][0]["type"] == "function"
 
 
-def test_without_a_key_only_the_manual_is_said():
+def test_without_a_key_only_the_notice_and_the_manual_are_said():
     page = FakePage()
     debugger = Debugger(page, COPY)
     chat = Chat(page, debugger)
     debugger.handle({"do": "example"})
     chat.update()
-    assert [speaker for speaker, _ in page.said] == ["ai"]
+    assert page.said == [("ai", "메모리 00"), ("ai", manual(COPY))]
     assert page.sent == []

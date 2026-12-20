@@ -1,7 +1,7 @@
 """한 메모리 안의 AI 대화: 플레이어의 메시지, AI 요청과 응답, 결과 알림.
 
-대화는 메모리(debugger.py)마다 하나다. 새 플레이(다시 하기)가 되면 설명서만 있는
-깨끗한 대화창으로 새로 시작한다. 키와 모델은 페이지가 처음 고른 것을 쓰고,
+대화는 메모리(debugger.py)마다 하나다. 새 플레이(다시 하기)가 되면 메모리 번호 알림과
+설명서만 있는 깨끗한 대화창으로 새로 시작한다. 키와 모델은 페이지가 처음 고른 것을 쓰고,
 플레이어가 "AI 바꾸기"를 했을 때만(change_ai) 바꾼다. 바꾸면 메모리를 처음부터 한다.
 메모리를 나가면(end) 대화를 버리고 더는 AI에게 보내지 않는다.
 
@@ -11,7 +11,7 @@ AI에게 보내다 실패하면 그 메시지는 메시지 수에서 빼고, 페
 """
 
 from aipygame import cpu
-from aipygame.ai_prompt import HELP, manual, result_notice
+from aipygame.ai_prompt import HELP, manual, memory_notice, result_notice
 from aipygame.anthropic_chat import AnthropicChat
 from aipygame.openai_chat import OpenAIChat
 
@@ -43,11 +43,12 @@ class Chat:
             self.wait_for_ai()
             return
 
-        # 새 플레이는 설명서만 있는 깨끗한 대화창으로 시작한다.
+        # 새 플레이는 메모리 번호 알림과 설명서만 있는 깨끗한 대화창으로 시작한다.
         fresh = self.state is not self.debugger.state
         if fresh:
             self.state = self.debugger.state
             self.page.clear()
+            self.page.say("ai", memory_notice(self.state["memory"]))
             self.page.say("ai", manual(self.state["memory"]))
             self.show_trouble(None)
 

@@ -12,13 +12,13 @@
 import { apiFormatOf, askAI, describeError, errorKind } from "./ai.js";
 import { clearLog, giveBack, lockChat, openChat, playerMessages, setBusy, show, showTrouble } from "./chat.js";
 import { defaultPick, openKeyDialog, setupKeyDialog } from "./keydialog.js";
-import { drawScreen, leaveFull, setupScreen, startFollowing } from "./screen.js";
+import { blinkRun, drawScreen, leaveFull, setupScreen, startFollowing } from "./screen.js";
 import { $ } from "./util.js";
 
 const asked = new URLSearchParams(location.search).get("memory") ?? "";
 const memoryNumber = /^[0-9A-F]{2}$/.test(asked) ? asked : null;
-// 맨 윗줄에는 게임 이름과 메모리 번호만 적는다. 요구사항은 AI에게만 가는 글이라 화면에 없다.
-if (memoryNumber !== null) $("memory-name").textContent = `Explain It to Me · ${memoryNumber}`;
+// 맨 윗줄에는 게임 이름만 있다. 메모리 번호는 대화 맨 위의 알림이 보인다.
+// 요구사항은 AI에게만 가는 글이라 화면에 없다.
 
 let picked = null; // 고른 키, 제공사, 모델, 이름표, (내 컴퓨터면) 포트. 고르기 전에는 null
 let nextPicked = null; // AI 바꾸기로 고른 것. Python이 메모리를 처음부터 할 때 picked가 된다
@@ -146,8 +146,11 @@ function drawVerdict(state) {
   verdict.append(word, ` · ${text}`);
 }
 
+// 로직 줄의 글을 이어 붙인다. 로직이 바뀌었는지 알아볼 때 쓴다.
+const logicText = (state) => (state?.logic ?? []).map((line) => line.text).join("\n");
+
 // Python이 보낸 화면 상태를 그린다. 재생을 시작하면 로직 탭을 열고,
-// 재생이 끝나 불일치면 AI 대화 탭으로 돌아간다.
+// 재생이 끝나 불일치면 AI 대화 탭으로 돌아간다. 로직이 새로 바뀌면 ▶가 한 번 반짝인다.
 function drawMemory(state) {
   const before = latest;
   latest = state;
@@ -160,6 +163,7 @@ function drawMemory(state) {
   const wasPlaying = before?.playing ?? false;
   if (state.playing && !wasPlaying) showTab("logic");
   if (wasPlaying && !state.playing && state.verdict === "mismatch") showTab("chat");
+  if (state.logic.length > 0 && logicText(state) !== logicText(before)) blinkRun();
 }
 
 setupScreen({
@@ -213,7 +217,6 @@ window.aipg = {
   // 메모리를 열 수 없다. 까닭을 보이고 실행을 막는다.
   showError(json) {
     const text = JSON.parse(json);
-    $("memory-name").textContent = "메모리를 열 수 없어요";
     $("notice").textContent = text;
     show("system", text);
   },

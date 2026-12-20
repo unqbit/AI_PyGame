@@ -27,9 +27,9 @@ def limits_text(memory: dict) -> str:
 
 
 def manual(memory: dict) -> str:
-    """설명서: 메모리 이름, 쓸 수 있는 명령, 새 명령의 팁, 제한."""
+    """설명서: 메모리 이름, 쓸 수 있는 명령, 새 명령의 팁, 제한. 번호는 memory_notice에 있다."""
     lines = [
-        f"메모리 {hex_address(memory['number'])} · {memory['title']}",
+        memory["title"],
         "",
         "쓸 수 있는 명령 (로직 한 줄에 하나)",
     ]
@@ -45,6 +45,11 @@ def manual(memory: dict) -> str:
     lines.append(limits_text(memory))
     lines.append(f"{HELP}를 보내면 이 설명서를 다시 보여 줘요.")
     return "\n".join(lines)
+
+
+def memory_notice(memory: dict) -> str:
+    """대화 맨 위에 게임이 넣는 알림. AI가 쓴 글이 아니다."""
+    return f"메모리 {hex_address(memory['number'])}"
 
 
 def commands_for_ai(memory: dict) -> str:

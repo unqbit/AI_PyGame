@@ -14,10 +14,10 @@
 </head>
 <!-- 보드 페이지. 메모리 목록 파일(board.json)만 읽어 메모리처럼 보여 준다. 엔진은 없다.
      ▶를 누르면 고른 메모리의 메모리 페이지로 간다. 틀은 메모리 페이지와 같다. 좁은 화면은 한 열이고
-     탭 자리에 메모리 목록 탭 하나가 있다. 넓은 화면은 두 열이고 오른쪽에 메모리 목록이 있다. -->
+     탭 자리에 메모리 목록과 설명 탭이 있다. 넓은 화면은 두 열이고 오른쪽 위에 메모리 목록, 아래에 설명이 있다. -->
 <body data-page="board">
     <header id="top">
-        <a id="brand" href="index.html">Explain It to Me · 보드</a>
+        <a id="brand" href="index.html">Explain It to Me</a>
         <div id="top-buttons">
             <a id="to-settings" class="button plain" href="settings.html">설정</a>
         </div>
@@ -26,16 +26,21 @@
     <main id="app">
         <!--SCREEN-->
 
-        <p id="hint" class="bubble">재생을 누르면 시작해요</p>
-
-        <div id="tabs" role="tablist" aria-label="메모리 목록">
+        <div id="tabs" role="tablist" aria-label="메모리 목록과 설명">
             <button type="button" id="tab-memories" role="tab" aria-controls="logic-card" aria-selected="true">메모리</button>
+            <button type="button" id="tab-explain" role="tab" aria-controls="explain" aria-selected="false">설명</button>
         </div>
 
         <section id="logic-card" role="tabpanel" aria-labelledby="tab-memories">
             <h2 class="panel-title">메모리</h2>
             <ol id="logic"></ol>
             <p id="notice" aria-live="polite"></p>
+        </section>
+
+        <section id="explain" role="tabpanel" aria-labelledby="tab-explain" hidden>
+            <h2 class="panel-title">설명</h2>
+            <p id="memo"></p>
+            <p id="how-to">칸이나 목록에서 메모리를 고르고 ▶를 누르면 들어가요. 들어가면 AI에게 어떻게 풀지 말해 주세요. AI가 로직을 적고, ▶로 한 스텝씩 실행해요.</p>
         </section>
     </main>
     <script type="module" src="board.js"></script>
