@@ -1,8 +1,8 @@
 # 질문
 
-아직 정하지 않은 것들. 대화 중 언제든 `Q60: A`처럼 번호와 함께 답하면 된다. 답이 정해지면 [ARCHITECTURE 결정 기록](docs/ARCHITECTURE.md)으로 옮기고 여기서 지운다.
+아직 정하지 않은 것들. 대화 중 언제든 `Q64: A`처럼 번호와 함께 답하면 된다. 답이 정해지면 [ARCHITECTURE 결정 기록](docs/ARCHITECTURE.md)으로 옮기고 여기서 지운다.
 
-새 질문은 지금 문서에 있는 가장 큰 번호 다음을 받는다(Q64). 답한 질문의 번호는 다시 쓰지 않는다.
+새 질문은 지금 문서에 있는 가장 큰 번호 다음을 받는다(Q65). 답한 질문의 번호는 다시 쓰지 않는다.
 
 ---
 
@@ -239,24 +239,9 @@ OpenAI 호환 형식은 이미 브라우저 기본 `fetch`로 보내고, Anthrop
 
 - **영향**: [README](README.md), [COMMANDS](docs/COMMANDS.md), [TOOLS](docs/TOOLS.md), 저장소 맨 위.
 
-## Q60. 보드에 CPU 사양 한 줄을 두는가
+## Q64. AI가 컴파일러로서 게임 규칙을 지키는 법
 
-CPU와 계산 장치는 화면에 보이지 않는다([D122](docs/ARCHITECTURE.md)). 보드의 레지스터 줄은 접혀 있다([D119](docs/ARCHITECTURE.md)).
+AI는 플레이어의 말을 명령으로 옮기는 일을 뒤에서 한다([D125](docs/ARCHITECTURE.md)). AI가 아는 것은 명령과 레지스터 하나뿐이다([D122](docs/ARCHITECTURE.md)). 지금은 시스템 프롬프트의 규칙 몇 줄과 도구(`set_logic`)의 검사가 전부다.
 
-- **제안**: 보드에 CPU 사양 한 줄(레지스터 수, 쓸 수 있는 명령 같은 것)을 둔다. 무엇을 적고 어디에 둘지(접힌 레지스터 줄, 메모리 목록)도 함께 정한다.
-- **다른 길**: 두지 않는다.
-- **영향**: `web/pages/board.html`, `web/src/board.js`, `tools/build_web.py`, [D122](docs/ARCHITECTURE.md).
-
-## Q61. 명령이 레지스터를 어떻게 고르는가
-
-레지스터가 여럿이면 어느 것을 쓸지는 AI가 정한다([D122](docs/ARCHITECTURE.md)). 지금 명령(`읽기`, `더하기 주소`, `쓰기` 등)에는 레지스터를 고르는 자리가 없고, 레지스터는 하나다. 명령 이름은 그대로 둔다([D123](docs/ARCHITECTURE.md)).
-
-- **정할 것**: 명령에 레지스터를 적는 꼴(예: 한 자리 순번을 덧붙이기, [D119](docs/ARCHITECTURE.md)), 레지스터를 적지 않았을 때의 뜻, 메모리 파일에 레지스터 수를 적는 키, 스텝 수가 바뀌는지([D46](docs/ARCHITECTURE.md)).
-- **영향**: `game/aipygame/commands.json`, `game/aipygame/cpu.py`, 메모리 파일, `game/aipygame/ai_prompt.py`, [메모리 게임 구조](docs/PRACTICE.md).
-
-## Q62. 요구사항 글을 AI에게 계속 주는가
-
-지금은 메모리의 요구사항 글이 AI의 시스템 프롬프트에 들어간다([D72](docs/ARCHITECTURE.md)). AI가 아는 것으로 정한 목록([D122](docs/ARCHITECTURE.md))은 명령, 레지스터 수, 주소, 읽기 전용 칸, 목적지 칸, 메모리 이름이고 요구사항 글은 없다.
-
-- **고를 것**: 요구사항 글을 계속 준다 / 빼고 메모리 이름과 목적지 칸만 준다(메모리 이름만으로 할 일이 분명해야 한다, [D120](docs/ARCHITECTURE.md)).
-- **영향**: 메모리 파일의 `requirement`, `game/aipygame/ai_prompt.py`, [게임 설계](docs/GAME_DESIGN.md).
+- **정할 것**: AI가 게임 규칙을 벗어나지 않게 하는 법을 정리한 문서를 언제, 어디에(`docs/` 아래 새 문서) 두는지. 예: 플레이어가 말하지 않은 일을 하지 않기, 칸 값이나 목적지를 짐작해 맞추지 않기, 명령 목록 밖의 일을 하지 않기, 답의 길이.
+- **영향**: `game/aipygame/ai_prompt.py`, [WEB](docs/WEB.md#ai-연결에서-바꿀-곳), CLAUDE.md의 문서 표.
