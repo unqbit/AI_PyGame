@@ -1,7 +1,8 @@
 // 메모리 화면이다. 보드 페이지와 메모리 페이지가 같은 코드로 그린다.
 //
-// 그리는 것: SVG 메모리, 커서, 판정한 칸의 기대값, 칸 아래 한 줄 상태, 목록(줄 번호와 명령), 두 줄 재생 막대
-// (챕터 바, 버튼과 스텝 글), 전체 화면과 그 아래 세 줄 로직. 다루는 것: 휠과 두 손가락으로
+// 그리는 것: SVG 메모리, 커서, 목적지 칸의 색, 발자국, 레지스터 줄(접고 펴기, 판정), 목록(줄 번호와
+// 명령), 두 줄 재생 막대(챕터 바, 버튼과 스텝 글), 전체 화면과 그 아래 세 줄 로직. 읽기와 쓰기 때는
+// 값이 칸과 레지스터 사이를 옮겨 가는 모습을 보인다. 다루는 것: 휠과 두 손가락으로
 // 크기 바꾸기, 마우스와 한 손가락으로 메모리 옮기기, 커서 따라가기, 휴대폰의 메모리 높이 손잡이,
 // 넓은 화면의 경계선 끌기. 전체 화면도 같은 재생 막대를 쓴다.
 //
@@ -11,7 +12,8 @@
 import { $, clamp, hex, phone } from "./util.js";
 
 let board = null; // 지금 그린 화면 상태
-// 페이지가 준 버튼의 할 일: run, stop, seek(to), line(index), speed(), cell(index), runLabel
+// 페이지가 준 버튼의 할 일: run, stop, seek(to), line(index), speed(), cell(index), runLabel,
+// folded(레지스터 줄을 접은 채 시작하는가)
 let actions = null;
 // 메모리 높이 손잡이를 잡고 있는가. 잡고 있는 동안은 페이지가 움직이지 않는다.
 const grip = { held: false };
@@ -45,18 +47,16 @@ function corner(address) {
   return { x: LABEL + (address % perRow()) * CELL, y: HEAD + Math.floor(address / perRow()) * CELL };
 }
 
-// 가운데에 값이 있는 칸을 그린다. `wish`가 있으면 칸 아래쪽에 작게 기대값을 적는다.
-// 그러면 칸 하나에 결과값(가운데)과 기대값(아래)이 함께 보인다.
-function drawBox(x, y, value, kinds, wish) {
+// 가운데에 값이 있는 칸을 그린다. `foot`이 있으면 왼쪽 위 모서리에 작게 발자국 번호를 적는다.
+function drawBox(x, y, value, kinds, foot) {
   const group = svg("g", { class: ["cell", ...kinds].join(" ") });
   if (value === 0) group.classList.add("zero");
   group.append(svg("rect", { class: "box", x, y, width: CELL, height: CELL }));
-  const middle = wish === undefined ? y + CELL / 2 : y + CELL / 2 - 6;
   group.append(
-    svg("text", { class: "value", x: x + CELL / 2, y: middle, "text-anchor": "middle", "dominant-baseline": "central" }, String(value)),
+    svg("text", { class: "value", x: x + CELL / 2, y: y + CELL / 2, "text-anchor": "middle", "dominant-baseline": "central" }, String(value)),
   );
-  if (wish !== undefined) {
-    group.append(svg("text", { class: "wish", x: x + CELL / 2, y: y + CELL - 9, "text-anchor": "middle", "dominant-baseline": "central" }, wish));
+  if (foot !== undefined) {
+    group.append(svg("text", { class: "foot", x: x + 7, y: y + 13, "dominant-baseline": "central" }, String(foot)));
   }
   return group;
 }
@@ -65,7 +65,7 @@ function label(x, y, text, kind) {
   return svg("text", { class: kind, x, y, "text-anchor": "end", "dominant-baseline": "central" }, text);
 }
 
-// 커서를 그린다. 칸의 네 모서리에 꺾쇠만 그려서, 일치한 칸의 테두리와
+// 커서를 그린다. 칸의 네 모서리에 꺾쇠만 그려서, 클리어한 칸의 테두리와
 // 헷갈리지 않게 한다.
 function drawCursor(x, y) {
   const right = x + CELL;
@@ -90,27 +90,26 @@ function drawMemory(state) {
   for (let row = 0; row < place.rows; row++) {
     parts.push(label(LABEL - 10, HEAD + row * CELL + CELL / 2, hex(row * perRow()), "head"));
   }
-  // 쓰기가 거절되면 그 칸에서 중단하고, 그 칸이 빨개진다.
-  const stopped = state.error && state.cursor !== null ? state.cursor : null;
+  // 목적지 칸은 늘 색으로 칠하고, 클리어하면 초록이 된다. 기대값과 틀린 칸은 보이지 않는다.
+  // 목적지 칸의 굵은 테두리는 이웃 칸이 덮지 않게 모든 칸 뒤에 따로 그린다.
+  const footprints = state.footprints ?? [];
+  const outlines = [];
   for (let address = 0; address < state.cells.length; address++) {
-    const value = state.cells[address];
     const kinds = [];
-    let wish;
     if (state.readonly.includes(address)) kinds.push("readonly");
-    if (address === stopped) kinds.push("stopped");
     if (address === state.cursor) kinds.push("pointed");
-    // 판정이 나면 기대값이 있는 칸이 일치는 초록, 불일치는 빨강 테두리가 되고,
-    // 칸 아래쪽에 기대값을 작게 단다.
-    const index = state.expected_addresses.indexOf(address);
-    if (state.verdict && index >= 0) {
-      kinds.push(value === state.expected[index] ? "match" : "mismatch");
-      wish = `기대 ${state.expected[index]}`;
-    }
     const { x, y } = corner(address);
-    const cell = drawBox(x, y, value, kinds, wish);
+    if (state.expected_addresses.includes(address)) {
+      const kind = state.verdict === "match" ? "won" : "goal";
+      kinds.push(kind);
+      outlines.push(svg("rect", { class: `outline ${kind}`, x, y, width: CELL, height: CELL }));
+    }
+    const step = footprints.indexOf(address);
+    const cell = drawBox(x, y, state.cells[address], kinds, step >= 0 ? step + 1 : undefined);
     cell.dataset.address = hex(address);
     parts.push(cell);
   }
+  parts.push(...outlines);
   if (state.cursor !== null) {
     const { x, y } = corner(state.cursor);
     parts.push(drawCursor(x, y));
@@ -147,16 +146,15 @@ function drawLine(line, index, state) {
     button.classList.add("locked");
   }
   button.onclick = () => actions.line(index);
-  // 지금 줄은 바탕과 ▶로, 다 지나간 줄은 흐리게 보인다.
-  if (index === state.line) item.classList.add(state.error ? "stopped" : "current");
-  else if (line.to !== undefined && line.to !== null && line.to < state.position) item.classList.add("done");
+  // 지금 줄만 굵게 보인다. 지나간 줄과 남은 줄, 실행되지 않은 줄은 따로 표시하지 않는다.
+  if (index === state.line) item.classList.add("current");
   item.append(button);
   return item;
 }
 
 // 로직 목록 안에서 실행 중인 줄이 보이게 스크롤한다.
 function showCurrentLine() {
-  const item = $("logic").querySelector("li.current, li.stopped");
+  const item = $("logic").querySelector("li.current");
   if (!item) return;
   const list = $("logic-card");
   const top = item.offsetTop - list.offsetTop;
@@ -165,11 +163,87 @@ function showCurrentLine() {
   }
 }
 
-// 판정을 페이지 전체의 class로 단다. 불일치면 재생 막대가 빨개진다.
-function markVerdict(state) {
-  $("app").classList.toggle("match", state.verdict === "match");
-  $("app").classList.toggle("mismatch", state.verdict === "mismatch");
-  $("app").classList.toggle("stopped", state.error);
+// ---- 레지스터 줄 ----
+// 재생 막대 바로 위. 레지스터마다 칸 하나이고 칸 위에 한 자리 순번이 있다. 넘치면 옆으로 민다.
+// 올림은 생긴 때만 보인다. 왼쪽 버튼으로 접고 편다. 오른쪽에는 보드의 고른 메모리나
+// 메모리 페이지의 판정이 온다.
+
+function drawRegisters(state) {
+  const values = [state.register];
+  const cells = values.map((value, index) => {
+    const register = document.createElement("div");
+    register.className = "reg";
+    register.setAttribute("role", "listitem");
+    const number = document.createElement("span");
+    number.className = "idx";
+    number.textContent = String(index);
+    const box = document.createElement("span");
+    box.className = "box";
+    box.textContent = value ?? "";
+    register.append(number, box);
+    return register;
+  });
+  $("registers").replaceChildren(...cells);
+  $("carry").hidden = !state.carry;
+  $("status").textContent = state.status ?? "";
+}
+
+function foldRegisters(folded) {
+  $("regline").classList.toggle("folded", folded);
+  $("reg-toggle").setAttribute("aria-expanded", String(!folded));
+  sizeBoard();
+}
+
+// ---- 값이 옮겨 가는 모습 ----
+// 한 스텝 앞으로 갔고 그 스텝이 읽기나 쓰기의 시작이면, 값 하나가 칸에서 레지스터로(읽기)
+// 또는 레지스터에서 칸으로(쓰기) 날아간다. 도착한 쪽의 값은 날아가는 동안 숨는다.
+// 레지스터 줄이 접혀 있거나 움직임을 줄이라고 한 기기에서는 하지 않는다.
+
+const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+// 지금 스텝이 무엇을 옮기는가: "read", "write" 또는 null.
+function moveOf(before, state) {
+  if (!before || state.error || state.line === null || state.position !== before.position + 1) return null;
+  if (before.logic.length !== state.logic.length || before.line === state.line) return null;
+  const name = state.logic[state.line].text.split(" ")[0];
+  if (name === "읽기") return "read";
+  if (name === "쓰기") return "write";
+  return null;
+}
+
+function fly(move, state) {
+  const cell = $("memory").querySelector(`g[data-address="${hex(state.cursor)}"]`);
+  const register = $("registers").querySelector(".box");
+  if (!cell || !register) return;
+  const [from, to] = move === "read" ? [cell, register] : [register, cell];
+  const start = from.getBoundingClientRect();
+  const end = (move === "read" ? to : to.querySelector(".box")).getBoundingClientRect();
+  const chip = document.createElement("div");
+  chip.className = "flying";
+  chip.textContent = String(move === "read" ? state.register : state.cells[state.cursor]);
+  chip.style.left = `${start.left}px`;
+  chip.style.top = `${start.top}px`;
+  chip.style.width = `${start.width}px`;
+  chip.style.height = `${start.height}px`;
+  document.body.append(chip);
+  to.classList.add("arriving");
+  const dx = end.left + end.width / 2 - (start.left + start.width / 2);
+  const dy = end.top + end.height / 2 - (start.top + start.height / 2);
+  const scale = end.width / start.width;
+  const motion = chip.animate(
+    [{ transform: "none" }, { transform: `translate(${dx}px, ${dy}px) scale(${scale})` }],
+    { duration: 350 / (state.speed ?? 1), easing: "ease-in-out" },
+  );
+  motion.onfinish = () => {
+    chip.remove();
+    to.classList.remove("arriving");
+  };
+}
+
+function showMove(before, state) {
+  if (calm.matches || $("regline").classList.contains("folded")) return;
+  const move = moveOf(before, state);
+  if (move) fly(move, state);
 }
 
 // 로직 한 줄을 적힌 그대로 돌려준다("4 쓰기" 꼴). 페이지는 줄이 무엇을
@@ -185,7 +259,7 @@ function drawLyrics(state) {
   const lines = state.logic.map((line, index) => {
     const row = document.createElement("p");
     row.textContent = lineName(state, index);
-    if (index === state.line) row.className = state.error ? "stopped" : "now";
+    if (index === state.line) row.className = "now";
     return row;
   });
   $("lyrics-lines").replaceChildren(...lines);
@@ -812,26 +886,27 @@ export function setupScreen(given) {
   $("full").onclick = () => (inFull() ? leaveFull() : enterFull());
   $("run").addEventListener("animationend", () => $("run").classList.remove("blink"));
   $("to-cursor").onclick = followAgain;
+  $("reg-toggle").onclick = () => foldRegisters(!$("regline").classList.contains("folded"));
+  foldRegisters(actions.folded ?? false);
   setupSeek();
 }
 
 // 화면 상태 하나를 그린다. 상태에 있는 것:
-//   cells, readonly, expected_addresses, expected, cursor, register, carry, logic, line, position, total,
-//   stop, error, playing, verdict, notice  — 메모리와 목록과 재생
+//   cells, readonly, expected_addresses, cursor, register, carry, footprints, logic, line, position, total,
+//   error, playing, verdict, notice, speed  — 메모리와 레지스터와 목록과 재생
 //   count  — 재생 막대에 보일 진행 글("스텝 1 / 8", "1 / 8")
-//   status  — 칸 아래 한 줄 상태에 레지스터 대신 보일 글(보드의 고른 메모리). 없으면 레지스터
+//   status  — 레지스터 줄 오른쪽에 보일 글(보드의 고른 메모리)
 //   chapters  — 챕터 바의 구간 [{name, from, to}]. 없으면 로직 줄로 만든다
 //   speed  — 재생 속도. 없으면 속도 버튼을 숨긴다
 //   canRun  — 재생(보드에서는 들어가기) 버튼을 누를 수 있는가
 export function drawScreen(state) {
+  const before = board;
   board = state;
   drawMemory(state);
+  drawRegisters(state);
   $("logic").replaceChildren(...state.logic.map((line, index) => drawLine(line, index, state)));
   drawSeek(state);
   $("count").textContent = state.count;
-  // 더하기가 255를 넘으면 레지스터 옆에 올림이 붙는다.
-  $("register").textContent =
-    state.status ?? `레지스터 ${state.register ?? "없음"}${state.carry ? " · 올림" : ""}`;
   $("speed").hidden = state.speed === undefined;
   $("speed").textContent = `${state.speed}×`;
   $("notice").textContent = state.notice;
@@ -839,8 +914,8 @@ export function drawScreen(state) {
   if (state.playing) $("run").classList.remove("blink");
   $("run").setAttribute("aria-label", state.playing ? "일시정지" : actions.runLabel);
   $("run").disabled = !state.canRun;
-  markVerdict(state);
   drawLyrics(state);
   followCursor(state.playing);
   showCurrentLine();
+  showMove(before, state);
 }

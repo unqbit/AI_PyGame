@@ -1,13 +1,19 @@
 <!-- 메모리 화면. 보드 페이지와 메모리 페이지가 빌드 때 이 자리를 똑같이 받는다.
-     위에서부터 칸, 한 줄 상태, 두 줄 재생 막대다. 전체 화면에서는 세 줄 로직이 상태와 막대 사이에 온다.
+     위에서부터 칸, 레지스터 줄, (폰만) 메모리 높이 손잡이, 두 줄 재생 막대다. 전체 화면에서는 세 줄 로직이 칸과 레지스터 줄 사이에 온다.
      넓은 화면에서는 이것이 왼쪽 열이고, 그 오른쪽의 세로 경계선을 끌어 너비를 바꾼다. -->
         <section id="play" aria-label="메모리">
             <div id="screen">
                 <div id="frame">
                     <div id="view"><svg id="memory" class="board" role="img" aria-label="메모리. 휠이나 두 손가락으로 크기를 바꿔요"></svg></div>
                 </div>
-                <p id="readout"><span id="register"></span><span id="verdict" aria-live="polite"></span></p>
                 <div id="lyrics" aria-hidden="true"><div id="lyrics-lines"></div></div>
+                <div id="regline">
+                    <button type="button" id="reg-toggle" class="plain" aria-expanded="true" aria-controls="registers">레지스터<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+                    <div id="registers" role="list" aria-label="레지스터"></div>
+                    <span id="carry" hidden>올림</span>
+                    <span id="status"></span>
+                    <div id="verdict" aria-live="polite"></div>
+                </div>
                 <div id="screen-handle" aria-hidden="true"></div>
                 <div id="player">
                     <div id="seek" class="seek" role="slider" tabindex="0" aria-label="진행바" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0">

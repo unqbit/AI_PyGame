@@ -3,7 +3,8 @@
 로직은 AI만 대화로 적는다(chat.py). 키 없이 볼 때만 메모리 파일의 예시 로직을
 미리 넣는다. 로직이 바뀔 때마다 메모리의 첫 테스트로 돌려 본다(cpu.judge).
 페이지는 그 실행을 한 스텝씩 보여 준다: 재생, 일시정지, 스텝으로 건너뛰기, 명령 누르기.
-마지막 스텝에 닿으면 기대값 칸이 기대값과 일치하는지 보여 준다. 빈 로직은 아무것도
+마지막 스텝에 닿으면 목적지 칸이 기대값과 일치하는지 보여 준다. 진행한 스텝까지
+커서가 거쳐 간 칸에 발자국(처음 거친 차례)이 남는다. 빈 로직은 아무것도
 돌리지 않고 판정하지도 않는다. 요구사항은 AI에게만 가고 화면에는 보내지 않는다.
 
 깬 기록은 남기지 않는다. 판정은 이 메모리 안에서만 보인다.
@@ -37,6 +38,7 @@ class Debugger:
         self.logic = self.state["logic"]  # 이 결과를 만든 로직
         self.result = cpu.judge(self.memory, self.logic, self.memory["tests"][0])
         self.position = 0  # 화면에 보이는 프레임 번호
+        self.reached = 0  # 지금까지 진행한 가장 먼 프레임 번호. 발자국이 여기까지 남는다
         self.playing = False  # 재생 중인가
         self.wait = 0  # 다음 스텝까지 남은 프레임 수
         self.ended = False  # 실행이 마지막 스텝에 한 번 닿았는가
@@ -119,7 +121,8 @@ class Debugger:
         self.reach()
 
     def reach(self) -> None:
-        """마지막 스텝에 닿으면 결과를 판정한다. 로직 하나에 한 번이다."""
+        """진행한 곳을 늘리고, 마지막 스텝에 닿으면 판정한다. 판정은 로직 하나에 한 번이다."""
+        self.reached = max(self.reached, self.position)
         if self.position == self.last() and self.logic and not self.ended:
             self.ended = True
             self.mismatch_unreported = not self.result["matched"]
@@ -165,6 +168,15 @@ class Debugger:
             )
         return shown
 
+    def footprints(self) -> list[int]:
+        """진행한 스텝까지 커서가 거쳐 간 칸의 주소. 처음 거친 차례대로다."""
+        visited = []
+        for frame in self.frames()[1 : self.reached + 1]:
+            cursor = frame["cursor"]
+            if cursor is not None and cursor not in visited:
+                visited.append(cursor)
+        return visited
+
     def show(self) -> None:
         """화면의 지금 상태를 모두 페이지에 보낸다. 페이지는 이것만 보고 그린다."""
         frame = self.frames()[self.position]
@@ -188,6 +200,8 @@ class Debugger:
                 "cursor": frame["cursor"],
                 "register": frame["register"],
                 "carry": frame["carry"],
+                "footprints": self.footprints(),
+                "used": self.state["messages_used"],
                 "line": frame["line"],
                 "stop": frame["stop"],
                 "error": frame["error"],

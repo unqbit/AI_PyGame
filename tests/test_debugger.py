@@ -141,3 +141,38 @@ def test_the_example_fills_only_an_empty_logic():
     assert [line["text"] for line in page.shown["logic"]] == COPY_EXAMPLE
     _, kept = debugger_after(WRONG, {"do": "example"})
     assert [line["text"] for line in kept.shown["logic"]] == WRONG
+
+
+def test_footprints_stay_up_to_the_furthest_step_reached():
+    # 00, 01, 02로 가는 로직: 커서 00 → 읽기 → 이동 02 → 이동 01 → 쓰기
+    debugger, page = debugger_after(["커서 00", "읽기", "이동 02", "이동 01", "쓰기"])
+    assert page.shown["footprints"] == []
+    debugger.handle({"do": "seek", "to": 3})
+    assert page.shown["footprints"] == [0, 2]
+    # 뒤로 가도 진행한 곳까지의 발자국은 남는다.
+    debugger.handle({"do": "seek", "to": 1})
+    assert page.shown["footprints"] == [0, 2]
+    debugger.handle({"do": "seek", "to": 5})
+    assert page.shown["footprints"] == [0, 2, 1]
+
+
+def test_retry_and_new_logic_clear_the_footprints():
+    debugger, page = debugger_after(SOLUTION, {"do": "seek", "to": 4})
+    assert page.shown["footprints"] == [0, 1]
+    debugger.handle({"do": "retry"})
+    assert page.shown["footprints"] == []
+    debugger.state["logic"] = parse_logic(COPY, WRONG)
+    debugger.check_logic()
+    debugger.handle({"do": "seek", "to": 4})
+    assert page.shown["footprints"] == [0, 2]
+    debugger.state["logic"] = parse_logic(COPY, SOLUTION)
+    debugger.handle({"do": "stop"})
+    assert page.shown["footprints"] == []
+
+
+def test_the_screen_shows_how_many_messages_were_used():
+    debugger, page = debugger_after(SOLUTION)
+    assert page.shown["used"] == 0
+    debugger.state["messages_used"] = 2
+    debugger.show()
+    assert page.shown["used"] == 2

@@ -132,18 +132,41 @@ function showTab(name) {
   $("tab-chat").setAttribute("aria-selected", String(!logic));
 }
 
-// 판정. 재생이 마지막 스텝에 닿으면 칸 아래 한 줄 상태에서 레지스터 옆에 생긴다.
+// 판정. 재생이 마지막 스텝에 닿으면 레지스터 줄 오른쪽에 생긴다. 불일치는 `불일치`뿐이고
+// 어디서 엇나갔는지, 걸린 규칙은 보이지 않는다. 클리어하면 큰 체크, `일치`, 쓴 스텝 수와 메시지 수다.
 function drawVerdict(state) {
   const verdict = $("verdict");
   verdict.className = state.verdict ?? "";
   verdict.replaceChildren();
   if (!state.verdict) return;
   const word = document.createElement("b");
-  word.textContent = state.verdict === "match" ? "일치" : "불일치";
-  let text = "기대값과 같아요";
-  if (state.error) text = state.stop;
-  else if (state.verdict === "mismatch") text = "빨간 칸에 기대값을 적었어요";
-  verdict.append(word, ` · ${text}`);
+  if (state.verdict === "mismatch") {
+    word.textContent = "불일치";
+    verdict.append(word);
+    return;
+  }
+  word.textContent = "일치";
+  const counts = document.createElement("span");
+  counts.className = "counts";
+  counts.textContent = `스텝 ${state.total} · 메시지 ${state.used}`;
+  verdict.append(drawCheck(), word, counts);
+}
+
+// 클리어의 큰 체크. 초록 동그라미 안의 흰 체크다.
+function drawCheck() {
+  const SVG = "http://www.w3.org/2000/svg";
+  const check = document.createElementNS(SVG, "svg");
+  check.setAttribute("class", "check");
+  check.setAttribute("viewBox", "0 0 24 24");
+  check.setAttribute("aria-hidden", "true");
+  const circle = document.createElementNS(SVG, "circle");
+  circle.setAttribute("cx", "12");
+  circle.setAttribute("cy", "12");
+  circle.setAttribute("r", "12");
+  const mark = document.createElementNS(SVG, "path");
+  mark.setAttribute("d", "M6.5 12.5l3.5 3.5 7.5-8");
+  check.append(circle, mark);
+  return check;
 }
 
 // 로직 줄의 글을 이어 붙인다. 로직이 바뀌었는지 알아볼 때 쓴다.
