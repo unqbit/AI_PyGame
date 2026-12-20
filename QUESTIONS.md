@@ -241,7 +241,7 @@ OpenAI 호환 형식은 이미 브라우저 기본 `fetch`로 보내고, Anthrop
 
 ## Q58. 발자국을 클리어 뒤에만 보이는가
 
-실행이 끝나면 거쳐 간 칸에 차례 번호를 단다([D121](docs/ARCHITECTURE.md)). 클리어 전에도 보이면 불일치일 때 로직이 어디를 지났는지 보여, 어디서 엇나갔는지 보이지 않는다는 [D120](docs/ARCHITECTURE.md)과 겹칠 수 있다.
+실행이 끝나면 거쳐 간 칸에 차례 번호를 단다([D121](docs/ARCHITECTURE.md)). 클리어 전에도 보이면 불일치일 때 로직이 어디를 지났는지 보여, 어디서 엇나갔는지 보이지 않는다는 [D120](docs/ARCHITECTURE.md)과 겹칠 수 있다. 클리어 전에는 지금까지 진행한 발자국만큼만 재생할 수 있고, 목적지 칸 말고 다른 표시가 없다([D67](docs/ARCHITECTURE.md), [D121](docs/ARCHITECTURE.md)). 그 "다른 표시"에 발자국 번호도 드는지가 남았다.
 
 - **고를 것**: 늘 보인다 / 클리어 뒤에만 보인다.
 - **영향**: `web/src/screen.js`, `game/debugger.py`, [게임 설계](docs/GAME_DESIGN.md#발자국).
