@@ -19,7 +19,8 @@
     needs        이것 없이는 풀 수 없는 명령. 기본 명령으로 되면 뺀다.
                  commands.json에 모두 있어야 메모리가 열린다
     size         메모리 칸 수 (한 줄에 16칸)
-    readonly     읽기 전용 칸의 주소
+    readonly     읽기 전용 칸의 주소 범위 {"from": "06", "to": "07"}. 주소 끝쪽의 한 덩어리라
+                 to는 마지막 칸이어야 한다. 정말 필요한 메모리만 쓰고, 없으면 뺀다
     limits       {"messages": 메시지 수, "tokens": 메시지당 토큰}. 제한이 없으면 null
     tests        [{"start": {주소: 시작값}, "expected": {주소: 기대값}}, ...]
                  "start"에 없는 칸은 0이다. "expected"의 칸만 맞춰 본다
@@ -63,6 +64,18 @@ def cells_in(values: dict, size: int, where: str) -> dict:
     return cells
 
 
+def readonly_cells(area, size: int, where: str) -> list[int]:
+    """읽기 전용 범위({"from": "06", "to": "07"})를 칸 주소 목록으로 펼친다. 없으면 빈 목록이다.
+    실제 ROM처럼 주소 끝쪽의 한 덩어리여야 한다."""
+    if area is None:
+        return []
+    first = address_in(area["from"], size, where)
+    last = address_in(area["to"], size, where)
+    if first > last or last != size - 1:
+        raise ValueError(f"{where}: read-only cells must run from {area['from']} to the last cell")
+    return list(range(first, last + 1))
+
+
 def read_memory(path: Path) -> dict:
     """메모리 파일 하나를 읽는다. 메모(memo)와 답(solution)은 남겨 두어 AI가 보지 못하게 한다."""
     return memory_from_raw(read_json(path), path.name)
@@ -79,9 +92,10 @@ def memory_from_raw(raw: dict, where: str) -> dict:
                 "expected": cells_in(test["expected"], size, where),
             }
         )
-    readonly = []
-    for text in raw["readonly"]:
-        readonly.append(address_in(text, size, where))
+    readonly = readonly_cells(raw.get("readonly"), size, where)
+    for test in tests:
+        if set(test["expected"]) & set(readonly):
+            raise ValueError(f"{where}: an expected cell is read-only")
     return {
         "title": raw["title"],
         "intro": raw["intro"],

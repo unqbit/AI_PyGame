@@ -759,6 +759,8 @@ async def check_examples(browser, base: str, failures: list[str]) -> None:
         failures.append(f"example 01 register line not open and empty: {await registers(page)}")
     await page.click("#run")
     await page.wait_for_selector("#verdict.mismatch", timeout=15_000)
+    # 판정 글이 마지막 칸 그림보다 먼저 올 수 있어, 커서가 01에 닿을 때까지 잠깐 기다린다.
+    await page.wait_for_selector("#memory g.pointed[data-address='01']", timeout=5_000)
     if await page.inner_text("#verdict") != "불일치":
         failures.append(f"example 01 verdict wrong: {await page.inner_text('#verdict')!r}")
     if sorted(await judged(page)) != ["01 cell pointed goal", "02 cell goal zero"]:
@@ -2293,13 +2295,13 @@ async def main(base: str, shot: str | None) -> int:
             if await heads(page) != [*"01234567", "00"]:
                 failures.append(f"header or row label wrong: {await heads(page)}")
             kinds = await cell_kinds(page)
-            if kinds[0] != "cell readonly" or kinds[1] != "cell goal zero":
+            if kinds[0] != "cell" or kinds[1] != "cell goal zero":
                 failures.append(f"cell kinds wrong: {kinds}")
-            # 목적지 칸은 칸과 커서와 다른 색이다. 기대값 숫자는 어디에도 없다.
+            # 목적지 칸은 열린 칸들과 다른 색이다. 기대값 숫자는 어디에도 없다.
             fills = await page.eval_on_selector_all(
                 "#memory g .box", "bs => bs.slice(0, 3).map(b => getComputedStyle(b).fill)"
             )
-            if len(set(fills)) != 3:
+            if fills[1] in (fills[0], fills[2]):
                 failures.append(f"the goal cell is not painted apart: {fills}")
             if await page.locator("#memory .wish, #verdict.match, #verdict.mismatch").count():
                 failures.append("cells judged before any run")

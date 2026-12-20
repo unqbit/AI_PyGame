@@ -17,6 +17,7 @@ from aipygame.memories import (
     load_memories,
     memory_files,
     memory_from_page,
+    memory_from_raw,
     page_memories,
 )
 from aipygame.starts import POOL, page_tests, start_addresses
@@ -27,8 +28,8 @@ NAMES = [f"{path.parent.name}/{path.stem}" for path in FILES]
 RAWS = [json.loads(path.read_text(encoding="utf-8")) for path in FILES]
 READY = [name for name, memory in zip(NAMES, MEMORIES, strict=True) if is_ready(memory)]
 
-ALWAYS = {"title", "memo", "intro", "size", "readonly", "limits", "tests"}
-SOMETIMES = {"new", "needs", "example", "solution", "ranges"}
+ALWAYS = {"title", "memo", "intro", "size", "limits", "tests"}
+SOMETIMES = {"new", "needs", "example", "solution", "ranges", "readonly"}
 
 # 답 로직의 스텝 수는 앞 메모리들 가운데 가장 긴 답의 이 배수를 넘지 않는다.
 BIGGEST_JUMP = 2
@@ -104,7 +105,6 @@ def test_numbers_are_in_range(name):
 def test_every_address_and_value_is_in_the_memory(name):
     raw = raw_of(name)
     addresses = [format(address, "02X") for address in range(raw["size"])]
-    assert set(raw["readonly"]) <= set(addresses)
     assert raw["tests"], "no test"
     for test in raw["tests"]:
         assert set(test) == {"start", "expected"}
@@ -112,7 +112,32 @@ def test_every_address_and_value_is_in_the_memory(name):
         for cells in test.values():
             assert set(cells) <= set(addresses)
             assert all(is_count(value, 0, BIGGEST_VALUE) for value in cells.values())
-        assert not set(test["expected"]) & set(raw["readonly"]), "an answer cell is read-only"
+        assert not set(test["expected"]) & set(memory_of(name)["readonly"]), (
+            "an answer is read-only"
+        )
+
+
+@pytest.mark.parametrize(
+    ("area", "cells"),
+    [(None, []), ({"from": "06", "to": "07"}, [6, 7]), ({"from": "07", "to": "07"}, [7])],
+)
+def test_read_only_cells_are_one_block_at_the_end(area, cells):
+    raw = {**RAWS[0], "readonly": area} if area else dict(RAWS[0])
+    assert memory_from_raw(raw, "test")["readonly"] == cells
+
+
+@pytest.mark.parametrize(
+    "area",
+    [{"from": "05", "to": "06"}, {"from": "07", "to": "06"}, {"from": "00", "to": "08"}],
+)
+def test_read_only_cells_away_from_the_end_are_refused(area):
+    with pytest.raises(ValueError):
+        memory_from_raw({**RAWS[0], "readonly": area}, "test")
+
+
+def test_an_expected_cell_cannot_be_read_only():
+    with pytest.raises(ValueError, match="read-only"):
+        memory_from_raw({**RAWS[0], "readonly": {"from": "01", "to": "07"}}, "test")
 
 
 @every_memory

@@ -51,7 +51,7 @@ def test_the_screen_starts_with_the_first_test_and_no_logic():
     assert state["title"] == "00 복사하기"
     assert "requirement" not in state and not state["carry"]
     assert state["cells"] == [3, 0, 0, 0, 0, 0, 0, 0]
-    assert state["readonly"] == [0]
+    assert state["readonly"] == []
     assert state["expected_addresses"] == [1] and state["expected"] == [3]
     assert state["logic"] == [] and state["total"] == 0 and state["verdict"] is None
     assert state["left"] == 3 and state["speed"] == 1

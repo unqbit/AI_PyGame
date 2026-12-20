@@ -23,7 +23,7 @@ SOLUTION = ["커서 00", "읽기", "이동 01", "쓰기"]
 
 def test_the_first_memory_is_read_from_its_file():
     assert COPY["number"] == 0 and COPY["title"] == "복사하기"
-    assert COPY["size"] == 8 and COPY["readonly"] == [0x00]
+    assert COPY["size"] == 8 and COPY["readonly"] == []
     assert COPY["limits"] == {"messages": 3, "tokens": 40}
     assert COPY["tests"] == [
         {"start": {0x00: 3}, "expected": {0x01: 3}},
@@ -147,13 +147,19 @@ def test_a_stopped_command_takes_one_cycle_and_touches_nothing():
         (["읽기"], "커서가 없어요."),
         (["이동 01"], "커서가 없어요."),
         (["커서 01", "쓰기"], "레지스터에 값이 없어요."),
-        (["커서 00", "읽기", "쓰기"], "읽기 전용 칸이에요."),
     ],
 )
 def test_a_refused_line_stops_the_run(lines, error):
     frames = run(COPY, parse_logic(COPY, lines), [3] + [0] * 7)
     assert frames[-1]["error"] and frames[-1]["stop"] == error
     assert len(frames) == len(lines) + 1
+
+
+def test_writing_into_the_read_only_block_stops_the_run():
+    rom = {**COPY, "readonly": [6, 7]}
+    frames = run(rom, parse_logic(rom, ["커서 00", "읽기", "이동 07", "쓰기"]), [3] + [0] * 7)
+    assert frames[-1]["error"] and frames[-1]["stop"] == "읽기 전용 칸이에요."
+    assert frames[-1]["cells"][7] == 0
 
 
 def test_the_solution_passes_every_test():

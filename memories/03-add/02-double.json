@@ -4,7 +4,6 @@
   "intro": "같은 값을 두 번 더하면 두 배가 돼요.",
   "needs": ["더하기"],
   "size": 8,
-  "readonly": ["00"],
   "limits": {"messages": 3, "tokens": 60},
   "ranges": {"00": [0, 127]},
   "tests": [
