@@ -421,6 +421,43 @@ async def page_policy(page) -> dict[str, list[str]]:
     )
 
 
+async def check_start_layout(page, failures: list[str], width: int, height: int) -> None:
+    """시작 화면: 배경이 화면을 덮고, 칩이 가운데에서 아주 조금 위에 있고, 로고는 칩 한가운데,
+    제목과 버튼은 그 아래 화면 안에 있다. 버튼의 둥글기는 높이의 6/64다."""
+    where = f"start page {width}x{height}"
+    found = await page.evaluate("""() => {
+        const box = (s) => document.querySelector(s).getBoundingClientRect().toJSON();
+        const look = (s) => getComputedStyle(document.querySelector(s)), style = look("#stage");
+        return {
+            logo: box("#logo"), mark: box("#logo img"),
+            title: box("#title"), button: box("#start-game"),
+            art: parseFloat(style.backgroundSize),
+            picture: style.backgroundImage.includes("/images/start.svg"),
+            under: look("#title").backgroundColor,
+            page: look("body").backgroundColor,
+            radius: parseFloat(look("#start-game").borderRadius),
+        };
+    }""")
+    logo, title, button = found["logo"], found["title"], found["button"]
+    middle = logo["y"] + logo["height"] / 2
+    raised = height / 2 - middle
+    if not found["picture"] or found["art"] < max(width, height) + 2 * raised:
+        failures.append(f"the background does not cover the screen ({where}): {found['art']}")
+    if abs(logo["x"] + logo["width"] / 2 - width / 2) > 1 or not 0 < raised < height * 0.03:
+        failures.append(f"the chip is not in the middle, a little up ({where}): {logo}")
+    if abs(found["mark"]["y"] + found["mark"]["height"] / 2 - middle) > 1:
+        failures.append(f"the logo has uneven space above and below ({where})")
+    chip_end = middle + found["art"] * 3 / 32
+    if not chip_end < title["top"] < title["bottom"] < button["top"] < button["bottom"] < height:
+        failures.append(f"title and button are not below the chip on screen ({where}): {found}")
+    if title["left"] < 0 or title["right"] > width:
+        failures.append(f"the title is wider than the screen ({where}): {title}")
+    if found["under"] != found["page"]:
+        failures.append(f"the title has no page color behind it ({where}): {found['under']}")
+    if abs(found["radius"] - button["height"] * 6 / 64) > 0.1 or button["height"] < 44:
+        failures.append(f"the button is not rounded by its height ({where}): {found['radius']}")
+
+
 async def check_pages(browser, base: str, failures: list[str]) -> None:
     """엔진이 없는 세 페이지: 정책, 링크, 받는 파일."""
     page = await browser.new_page(viewport={"width": 1280, "height": 800})
@@ -439,6 +476,8 @@ async def check_pages(browser, base: str, failures: list[str]) -> None:
         rules = await page_policy(page)
         if rules["script-src"] != [scripts] or rules["connect-src"] != connect:
             failures.append(f"{name or 'first page'} policy wrong: {rules}")
+        if rules["font-src"] != ["'self'"]:
+            failures.append(f"{name or 'first page'} font policy wrong: {rules['font-src']}")
         if rules["style-src"] != ["'self'"]:
             failures.append(f"{name or 'first page'} allows inline styles: {rules['style-src']}")
         engine = [
@@ -446,14 +485,25 @@ async def check_pages(browser, base: str, failures: list[str]) -> None:
         ]
         if engine or "memory.js" in fetched:
             failures.append(f"{name or 'first page'} loaded the engine or memories: {engine}")
-        if await page.text_content("#brand") != NAME:
+        if await page.text_content("#brand" if name else "#title") != NAME:
             failures.append(f"{name or 'first page'} does not show {NAME!r}")
-    # 시작 페이지: 소개, 시작하기는 보드로, 설정은 설정 페이지로.
+        fonts = await page.evaluate("[...document.fonts].map(f => f.status)")
+        if "loaded" not in fonts or "error" in fonts:
+            failures.append(f"{name or 'first page'} did not load our font: {fonts}")
+    # 시작 페이지: 시작은 보드로 간다. 설정은 보드에 있다.
     await page.goto(base)
     if await page.locator("script").count():
         failures.append("the first page has a script")
     if await page.get_attribute("#start-game", "href") != "board.html":
-        failures.append("시작하기 does not go to the board")
+        failures.append("시작 does not go to the board")
+    if await page.inner_text("#start-game") != "시작" or await page.locator("a").count() != 1:
+        failures.append("the first page has more than the 시작 button")
+    for width, height in [(390, 844), (320, 568), (844, 390), (1280, 800), (2560, 1080)]:
+        await page.set_viewport_size({"width": width, "height": height})
+        await check_start_layout(page, failures, width, height)
+    await page.set_viewport_size({"width": 1280, "height": 800})
+    await page.click("#start-game")
+    await page.wait_for_url(lambda u: "/board.html" in u)
     if await page.get_attribute("#to-settings", "href") != "settings.html":
         failures.append("설정 does not go to the settings page")
     # 설정 페이지: 키가 없으면 그렇다고 하고, 열어 보는 것만으로 저장소를 만들지 않는다.
@@ -2235,7 +2285,7 @@ async def main(base: str, shot: str | None) -> int:
 
             await page.route(API + "**", fake_api)
 
-            # 시작 페이지에서 시작하기를 눌러 보드로 간다.
+            # 시작 페이지에서 시작을 눌러 보드로 간다.
             await page.goto(base)
             await page.click("#start-game")
             await page.wait_for_url(lambda u: "/board.html" in u)

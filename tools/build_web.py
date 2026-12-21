@@ -82,6 +82,7 @@ def plain_policy(scripts: str, connect: str) -> str:
             "connect-src " + connect,
             "style-src 'self'",
             "img-src 'self' data:",
+            "font-src 'self'",
             "manifest-src 'self'",
             "base-uri 'none'",
             "form-action 'none'",
@@ -194,7 +195,8 @@ def main() -> int:
     write_memories()
     for name in ENTRIES:
         shutil.copy2(WEB / "dist" / name, DIST / name)
-    shutil.copytree(WEB / "css", DIST / "css")
+    for name in ("css", "fonts", "images"):
+        shutil.copytree(WEB / name, DIST / name)
     # 휴대폰이 게임을 홈 화면에 더할 때 필요한 파일이다.
     shutil.copy2(WEB / "manifest.json", DIST / "manifest.json")
     shutil.copytree(WEB / "icons", DIST / "icons")

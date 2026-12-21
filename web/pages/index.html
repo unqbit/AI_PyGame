@@ -10,31 +10,20 @@
     <!-- 휴대폰 홈 화면에 게임을 추가할 때 쓴다. 홈 화면에서 열면 이 페이지가 뜬다. -->
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <link rel="stylesheet" href="css/design.css">
     <link rel="stylesheet" href="css/base.css">
-    <link rel="stylesheet" href="css/pages.css">
+    <link rel="stylesheet" href="css/start.css">
 </head>
-<!-- 첫 페이지. 게임을 소개하고 보드로 보낸다. 엔진도 스크립트도 없다. -->
+<!-- 시작 화면. 배경의 칩 위에 로고, 그 아래 제목과 시작 버튼이 있다. 엔진도 스크립트도 없다. -->
 <body data-page="start">
-    <header id="top">
-        <b id="brand">Explain It to Me</b>
-        <div id="top-buttons">
-            <a id="to-settings" class="button plain" href="settings.html">설정</a>
-        </div>
-    </header>
-    <main class="page">
-        <section class="card">
-            <h1>Explain It to Me</h1>
-            <p>AI에게 말로 설명하면 AI가 메모리를 다루는 로직을 적어요. 그 로직을 한 스텝씩 실행해 결과 줄이 기대값 줄과 같아지면 성공이에요.</p>
-            <p>메모리마다 보낼 수 있는 메시지 수와 길이가 정해져 있어요. 짧고 분명하게 설명해 보세요.</p>
-            <div class="actions">
-                <a id="start-game" class="button" href="board.html">시작하기</a>
+    <main id="start">
+        <div id="stage">
+            <div id="logo"><img src="icons/icon.svg" alt=""></div>
+            <div id="words">
+                <h1 id="title">Explain It to Me</h1>
+                <a id="start-game" class="button" href="board.html">시작</a>
             </div>
-        </section>
-        <section class="card">
-            <h2>필요한 것</h2>
-            <p>AI API 키가 필요해요. 게임에 들어갈 때 키를 넣으면 이 브라우저에 잠가 두고, 쓸 때만 풀어서 AI 제공사로 바로 보내요. 키는 우리 서버로 가지 않아요.</p>
-            <p>이 게임 전용 키(워크스페이스)를 만들고 월 사용 한도를 걸어 두세요. 기억한 키는 설정에서 지울 수 있어요.</p>
-        </section>
+        </div>
     </main>
 </body>
 </html>

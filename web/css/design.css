@@ -1,0 +1,38 @@
+/* 디자인 규칙: 색, 글꼴, 둥글기. 모든 페이지가 맨 먼저 불러온다.
+   색 값은 여기에만 적는다. CSS는 이름으로 쓰고, 이름을 못 쓰는 파일(icons/icon.svg, images/start.svg,
+   manifest.json)은 여기 있는 값만 쓴다. 어긋나면 tests/test_design.py가 막는다. */
+:root {
+    --bg: #f6f6f4;          /* 페이지 바탕 */
+    --white: #ffffff;       /* 패널, 칸, 진한 바탕 위의 글자 */
+    --text: #222428;        /* 글자, 로고, 칩 선, 말풍선 바탕 */
+    --muted: #6e7076;       /* 흐린 글자, 읽기 전용 칸 */
+    --strong: #8a8d93;      /* 칸 테두리, 0인 값 */
+    --line: #d6d6d1;        /* 구분선, 읽기 전용 칸의 테두리, 배선 */
+    --accent: #1f8f5a;      /* 초록: 커서, 버튼, 일치 */
+    --accent-soft: #e3f2ea;
+    --accent-dark: #15643e;
+    --goal: #4a7fd6;        /* 파랑: 목적지 칸 */
+    --goal-soft: #e4edfb;
+    --wrong: #c0392b;       /* 빨강: 문제 글, 나가기 확인 */
+    --shade: #00000059;     /* 창 뒤의 어둠 */
+
+    --sans: "IBM Plex Sans KR", system-ui, sans-serif;
+    --mono: ui-monospace, "Noto Sans Mono CJK KR", monospace;
+
+    /* 둥글기는 한 변(버튼은 높이)에 이 값을 곱한다. 로고의 64칸 가운데 6칸과 같다. */
+    --round: calc(6 / 64);
+}
+
+/* 글꼴 파일은 우리 서버가 내준다. 두 굵기만 두고, 그 사이 굵기는 가까운 쪽을 쓴다. */
+@font-face {
+    font-family: "IBM Plex Sans KR";
+    font-weight: 400 500;
+    font-display: swap;
+    src: url("../fonts/IBMPlexSansKR-Regular.woff2") format("woff2");
+}
+@font-face {
+    font-family: "IBM Plex Sans KR";
+    font-weight: 600 700;
+    font-display: swap;
+    src: url("../fonts/IBMPlexSansKR-Bold.woff2") format("woff2");
+}

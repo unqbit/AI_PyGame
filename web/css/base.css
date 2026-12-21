@@ -1,31 +1,10 @@
-/* 모든 페이지가 함께 쓰는 바탕: 색, 글꼴, 버튼, 카드, 위쪽 막대, 창. */
-:root {
-    --bg: #f6f6f4;
-    --panel: #ffffff;
-    --cell: #ffffff;
-    --readonly: #6e7076;
-    --readonly-line: #c4c6cb;
-    --line: #d6d6d1;
-    --strong: #8a8d93;
-    --text: #222428;
-    --muted: #74777e;
-    --dark: #1c1e22;
-    --accent: #1f8f5a;
-    --accent-soft: #e3f2ea;
-    --accent-dark: #15643e;
-    --goal: #4a7fd6;
-    --goal-soft: #e4edfb;
-    --wrong: #c0392b;
-    --wrong-soft: #fbe3e1;
-    --radius: 12px;
-    --mono: ui-monospace, "Noto Sans Mono CJK KR", monospace;
-}
+/* 모든 페이지가 함께 쓰는 바탕: 버튼, 카드, 위쪽 막대, 창. 색과 글꼴은 design.css에 있다. */
 * { box-sizing: border-box; }
 html, body { margin: 0; }
 body {
     background: var(--bg);
     color: var(--text);
-    font: 15px/1.5 system-ui, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Noto Sans CJK KR", sans-serif;
+    font: 15px/1.5 var(--sans);
     height: 100vh; display: flex; flex-direction: column;
 }
 /* 게임은 이 페이지에 아무것도 그리지 않으므로 canvas를 숨긴다. */
@@ -37,12 +16,12 @@ canvas.emscripten { display: none; }
 input, select, button, textarea {
     font: inherit;
     color: var(--text);
-    background: var(--cell);
+    background: var(--white);
     border: 1px solid var(--line);
     border-radius: 8px;
     padding: 8px 10px;
 }
-button { background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; border: 0; }
+button { background: var(--accent); color: var(--white); font-weight: 600; cursor: pointer; border: 0; }
 button:disabled { opacity: 0.45; cursor: default; }
 /* 글자 버튼. 테두리와 바탕 없이 글자만 있다. 맨 윗줄, 재생 막대, 창의 덜 중요한 버튼이 쓴다. */
 button.plain { background: transparent; color: var(--text); border: 0; font-weight: 500; padding: 6px 8px; }
@@ -51,12 +30,12 @@ button.icon { background: transparent; border: 0; width: 40px; height: 40px; pad
 button.icon svg { width: 18px; height: 18px; fill: var(--text); }
 h2 { font-size: 14px; font-weight: 700; margin: 0; }
 /* minmax(0, 1fr)로 카드가 화면에 맞게 줄어든다. 없으면 휴대폰에서 메모리가 페이지를 넓힌다. */
-.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; display: grid; gap: 10px; align-content: start; grid-template-columns: minmax(0, 1fr); }
+.card { background: var(--white); border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: grid; gap: 10px; align-content: start; grid-template-columns: minmax(0, 1fr); }
 .note { margin: 0; color: var(--muted); font-size: 12px; }
 .pill { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 2px 10px; font-size: 14px; white-space: nowrap; }
 
 /* 위쪽 막대. 왼쪽에 이름 하나, 오른쪽 끝에 버튼이나 링크가 온다. 따로 색을 두지 않고 아래 선 하나로 나눈다. */
-#top { display: flex; align-items: center; gap: 14px; padding: 10px 24px; min-height: 61px; background: var(--panel); border-bottom: 1px solid var(--line); }
+#top { display: flex; align-items: center; gap: 14px; padding: 10px 24px; min-height: 61px; background: var(--white); border-bottom: 1px solid var(--line); }
 #brand, #memory-name { font-size: 17px; }
 #top-buttons > * { flex: none; }
 #top-buttons { margin-left: auto; flex: none; display: flex; gap: 4px; }
@@ -65,7 +44,7 @@ h2 { font-size: 14px; font-weight: 700; margin: 0; }
 
 /* 메모리에서 나가거나 AI를 바꾸기 전에 묻는 창. */
 #leave, #change-ask { width: min(320px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 12px; padding: 20px; color: var(--text); }
-#leave::backdrop, #change-ask::backdrop { background: rgb(0 0 0 / 0.35); }
+#leave::backdrop, #change-ask::backdrop { background: var(--shade); }
 #leave h2, #change-ask h2 { font-size: 16px; text-align: center; margin-bottom: 16px; }
 #leave .row, #change-ask .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 #leave button, #change-ask button { min-height: 44px; }
@@ -74,7 +53,7 @@ h2 { font-size: 14px; font-weight: 700; margin: 0; }
 label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 
 /* 다른 페이지로 가는 링크. 버튼과 같은 모양이다. */
-a.button { display: inline-block; text-decoration: none; border-radius: 8px; padding: 8px 14px; font-weight: 600; background: var(--accent); color: #fff; }
+a.button { display: inline-block; text-decoration: none; border-radius: 8px; padding: 8px 14px; font-weight: 600; background: var(--accent); color: var(--white); }
 a.button.plain { background: transparent; color: var(--text); border: 0; font-weight: 500; padding: 6px 8px; }
 #brand { color: var(--text); text-decoration: none; font-weight: 700; }
 

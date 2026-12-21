@@ -1,0 +1,33 @@
+/* 시작 화면. 배경 그림(images/start.svg) 위에 로고, 제목, 버튼을 따로 얹는다.
+   그림은 정사각형이고 화면의 긴 변보다 조금 커서, 어느 비율이든 화면을 덮고 남는 곳은 잘린다.
+   로고와 글자의 자리는 그림 속 칩의 크기(--chip)에서 나온다. */
+#start { flex: 1; min-height: 0; overflow: hidden auto; }
+#stage {
+    --art: 108vmax;
+    --chip: calc(var(--art) * 3 / 16);
+    --middle: calc(50% - 1.5vh);    /* 한가운데보다 아주 조금 위여야 가운데로 보인다 */
+    position: relative; height: 100%; min-height: calc(var(--chip) + 208px);
+    background: url("../images/start.svg") 50% var(--middle) / var(--art) var(--art) no-repeat;
+}
+/* 로고 그림에는 사방 여백이 있다. 칩 안에 꽉 차 보이게 키우고, 넘친 여백은 자른다. */
+#logo {
+    position: absolute; left: 50%; top: var(--middle); transform: translate(-50%, -50%);
+    width: calc(var(--chip) * 0.94); height: calc(var(--chip) * 0.94); overflow: hidden;
+    border-radius: calc(var(--chip) * var(--round)); display: grid; place-content: center;
+}
+#logo img { display: block; width: calc(var(--chip) * 1.28); height: calc(var(--chip) * 1.28); transform: translateX(0.8%); }
+#words {
+    --gap: clamp(10px, 2.4vh, 28px);
+    position: absolute; left: 0; right: 0; top: calc(var(--middle) + var(--chip) / 2);
+    display: grid; justify-items: center; gap: var(--gap); padding-top: var(--gap);
+}
+/* 글자 뒤에만 바탕색을 깔아, 지나가는 배선이 글자에서 끊겼다가 다시 이어진다. */
+#title { margin: 0; padding: 0 12px; background: var(--bg); font-size: clamp(24px, 2.7vmax, 44px); line-height: 1.25; white-space: nowrap; }
+#start-game {
+    --height: 44px;
+    height: var(--height); min-width: 132px; padding: 0 28px; display: grid; place-items: center;
+    border-radius: calc(var(--height) * var(--round)); font-size: 17px;
+}
+@media (min-width: 901px) {
+    #start-game { --height: 52px; min-width: 160px; font-size: 19px; }
+}

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- 시작 화면의 배경. 한가운데에 칩, 네 변에서 같은 모양의 배선이 끝까지 간다.
+       칩은 192칸(전체의 3/16)이고 둥글기는 그 6/64인 18이다. css/start.css가 이 비율에 기댄다. -->
+  <defs>
+    <!-- 위쪽 한 변. 가운데 핀은 곧게, 양옆 핀은 조금 나가서 45도로 꺾인 뒤 곧게 간다. -->
+    <path id="side" d="M512 416V0
+      M480 416V384L440 344V0 M448 416V384L368 304V0
+      M544 416V384L584 344V0 M576 416V384L656 304V0"/>
+  </defs>
+  <g fill="none" stroke="#d6d6d1" stroke-width="3" stroke-linejoin="round">
+    <use href="#side"/>
+    <use href="#side" transform="rotate(90 512 512)"/>
+    <use href="#side" transform="rotate(180 512 512)"/>
+    <use href="#side" transform="rotate(270 512 512)"/>
+  </g>
+  <rect x="418" y="418" width="188" height="188" rx="16" fill="#ffffff" stroke="#222428" stroke-width="4"/>
+</svg>

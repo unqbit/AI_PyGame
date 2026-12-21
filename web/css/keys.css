@@ -1,6 +1,6 @@
 /* 키 고르기 창(메모리 페이지)과 기억한 키 목록(설정 페이지). */
 #login { width: min(420px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); border: 1px solid var(--line); border-radius: 12px; padding: 0; color: var(--text); }
-#login::backdrop { background: rgb(0 0 0 / 0.35); }
+#login::backdrop { background: var(--shade); }
 #login h2 { font-size: 18px; margin: 0; color: var(--text); }
 #setup { padding: 20px; display: grid; gap: 12px; }
 #setup p { margin: 0; color: var(--muted); font-size: 13px; }
