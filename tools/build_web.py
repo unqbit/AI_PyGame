@@ -6,8 +6,13 @@
 수 있게 한다.
 
     python tools/build_web.py
+    python tools/build_web.py --login
 
-페이지는 넷이다. 엔진(Python)을 싣는 것은 메모리 페이지(memory.html) 하나다.
+--login은 로그인 화면까지 넣은 판을 dist-login/에 만든다. 서버가 없어 공개하지 않는 판이다.
+dist/에는 로그인 페이지도, 그 스크립트도, 그리로 가는 링크도 들어가지 않는다.
+
+페이지는 넷이고, 로그인 판에는 넷이 더 있다. 엔진(Python)을 싣는 것은
+메모리 페이지(memory.html) 하나다.
 """
 
 import base64
@@ -28,12 +33,16 @@ from aipygame.memories import load_memories, memory_files, page_memories, read_j
 from aipygame.starts import page_tests  # noqa: E402
 
 WEB = ROOT / "web"
-DIST = ROOT / "dist"
+LOGIN = "--login" in sys.argv
+DIST = ROOT / ("dist-login" if LOGIN else "dist")
 CDN_DIR = "cdn/"
 PYGBAG_CDN = CDN_DIR + "0.9.3/"
 
 # 페이지마다 묶을 시작 파일. 첫 페이지는 스크립트가 없다.
 ENTRIES = ["memory.js", "board.js", "settings.js"]
+LOGIN_PAGES = ["login.html", "welcome.html", "terms.html", "privacy.html"]
+if LOGIN:
+    ENTRIES += ["login.js", "welcome.js", "terms.js", "account-settings.js"]
 
 # AI 제공사의 명단. 메모리 페이지는 여기 적힌 곳(connect)에만 연결할 수 있다. 페이지도 같은
 # 파일로 보내므로, 새 제공사는 web/providers.json에만 더한다.
@@ -105,6 +114,17 @@ def with_screen(html: str) -> str:
     return html.replace("<!--SCREEN-->", (WEB / "parts" / "screen.html").read_text())
 
 
+def with_login(html: str) -> str:
+    """<!--LOGIN-->과 <!--/LOGIN--> 사이는 로그인 판에만 남긴다. 시작 버튼도 로그인 판에서만
+    로그인 페이지로 간다."""
+    if not LOGIN:
+        return re.sub(r"\s*<!--LOGIN-->.*?<!--/LOGIN-->", "", html, flags=re.S)
+    return html.replace(
+        'id="start-game" class="button" href="board.html"',
+        'id="start-game" class="button" href="login.html"',
+    )
+
+
 def run(*cmd: str, cwd: Path = ROOT) -> None:
     print("+", " ".join(cmd))
     subprocess.run(cmd, cwd=cwd, check=True)  # noqa: S603 - 정해진 인자 목록
@@ -154,8 +174,10 @@ def write_pages(build: Path) -> None:
         "settings.html": plain_policy("'self'", "'none'"),
         "board.html": plain_policy("'self'", "'self'"),
     }
+    if LOGIN:
+        policies |= {name: plain_policy("'self'", "'none'") for name in LOGIN_PAGES}
     for name, policy in policies.items():
-        html = (WEB / "pages" / name).read_text()
+        html = with_login((WEB / "pages" / name).read_text())
         if "<!--SCREEN-->" in html:
             html = with_screen(html)
         (DIST / name).write_text(with_policy(html, policy))
@@ -195,15 +217,17 @@ def main() -> int:
     write_memories()
     for name in ENTRIES:
         shutil.copy2(WEB / "dist" / name, DIST / name)
+    # 이름이 login으로 시작하는 CSS와 그림은 로그인 판에만 넣는다.
+    skip = None if LOGIN else shutil.ignore_patterns("login*")
     for name in ("css", "fonts", "images"):
-        shutil.copytree(WEB / name, DIST / name)
+        shutil.copytree(WEB / name, DIST / name, ignore=skip)
     # 휴대폰이 게임을 홈 화면에 더할 때 필요한 파일이다.
     shutil.copy2(WEB / "manifest.json", DIST / "manifest.json")
     shutil.copytree(WEB / "icons", DIST / "icons")
     shutil.copytree(ROOT / ".cache" / "runtime", DIST / CDN_DIR)
 
     size = sum(f.stat().st_size for f in DIST.rglob("*") if f.is_file())
-    print(f"dist/ ready: {size / 1_000_000:.1f} MB")
+    print(f"{DIST.name}/ ready: {size / 1_000_000:.1f} MB")
     return 0
 
 

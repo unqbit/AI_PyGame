@@ -102,6 +102,12 @@ npm ci --prefix web
 
 먼저 모든 메모리 파일을 검사하고([D92](ARCHITECTURE.md)), 틀린 파일이 있으면 빌드하지 않고 멈춘다. `dist/`에 페이지 넷과 시작 페이지를 뺀 세 페이지의 묶은 스크립트, CSS, 글꼴, 그림, 메모리 목록(`board.json`), 플레이할 수 있는 메모리(`memories/NN.json`), 엔진 묶음이 생긴다(약 24MB, 대부분 pygbag 런타임). esbuild는 `web/node_modules/.bin/esbuild`를 바로 부른다. 런타임은 처음에 `pygame-web.github.io`에서 받아 `.cache/runtime/`에 두고, `web/runtime.lock`의 해시와 다르면 `MISMATCH`를 찍고 멈춘다. pygbag을 올린 뒤에는 `tools/fetch_runtime.py --relock`으로 해시를 새로 적고, 바뀐 파일이 무엇인지 확인한다.
 
+로그인 화면까지 넣은 판은 `dist-login/`에 따로 만든다. 공개하지 않는 판이라 준비 폴더에 복사하지 않는다([D135](ARCHITECTURE.md)).
+
+```bash
+.venv/bin/python tools/build_web.py --login
+```
+
 로고(`web/icons/icon.svg`)를 바꿨을 때만 PNG 아이콘 다섯 개를 다시 그린다([D89](ARCHITECTURE.md)). [브라우저 검사](#브라우저-검사)의 Playwright가 있어야 한다.
 
 ```bash
@@ -222,6 +228,16 @@ for p in / /memory.html /memory.js /board.json /memories/00.json /game.tar.gz /m
 
 ```bash
 .venv/bin/python tools/check_web.py http://127.0.0.1:8090/ check_web.png
+```
+
+로그인 화면을 바꿨으면 [로그인 판](#웹-빌드)도 띄워 검사한다. 두 번째 인자를 주면 화면마다 PNG를 그 폴더에 남긴다.
+
+```bash
+.venv/bin/python -m http.server 8091 --bind 127.0.0.1 --directory dist-login
+```
+
+```bash
+.venv/bin/python tools/check_login.py http://127.0.0.1:8091/ .cache/login-shots
 ```
 
 배포한 뒤에는 공개 주소 `https://explain.unqbit.com/`을 같은 방법으로 검사한다. 작업 계정에서 두 방법 모두 통과한다 (2026-12-19). 모두 통과하면 `ok`, 아니면 `FAIL`과 까닭을 찍고 종료 코드 1로 끝난다. 두 번째 인자를 주면 마지막 화면을 PNG로 남긴다.

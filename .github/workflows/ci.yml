@@ -41,6 +41,12 @@ jobs:
           python -m http.server 8090 --bind 127.0.0.1 --directory dist &
           sleep 1
           python tools/check_web.py http://127.0.0.1:8090/ check_web.png
+      - name: Check the login screens, which are not published
+        run: |
+          python tools/build_web.py --login
+          python -m http.server 8091 --bind 127.0.0.1 --directory dist-login &
+          sleep 1
+          python tools/check_login.py http://127.0.0.1:8091/
       - if: always()
         uses: actions/upload-artifact@v7
         with:

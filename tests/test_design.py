@@ -16,7 +16,9 @@ def test_no_color_is_written_twice():
     assert len(set(COLORS)) == len(COLORS)
 
 
-@pytest.mark.parametrize("name", ["icons/icon.svg", "images/start.svg", "manifest.json"])
+@pytest.mark.parametrize(
+    "name", ["icons/icon.svg", "images/start.svg", "images/login/github.svg", "manifest.json"]
+)
 def test_files_outside_css_use_only_the_design_colors(name):
     used = COLOR.findall((WEB / name).read_text(encoding="utf-8"))
     used = [color for color in used if color != "#side"]

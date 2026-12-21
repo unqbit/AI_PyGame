@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="css/base.css">
     <link rel="stylesheet" href="css/keys.css">
     <link rel="stylesheet" href="css/pages.css">
+    <!--LOGIN-->
+    <link rel="stylesheet" href="css/login.css">
+    <!--/LOGIN-->
 </head>
 <!-- 설정 페이지. 이 기기에 기억한 키를 보고 지우며, 하나를 기본으로 정한다. 엔진은 없다. -->
 <body data-page="settings">
@@ -23,6 +26,16 @@
         </div>
     </header>
     <main class="page">
+        <!--LOGIN-->
+        <section class="group" aria-labelledby="account-title">
+            <h2 id="account-title">계정</h2>
+            <div class="list">
+                <a class="row guest" href="login.html">로그인<span class="arrow" aria-hidden="true"></span></a>
+                <button type="button" id="change-nickname" class="row member" hidden>닉네임<span id="nickname" class="value"></span><span class="arrow" aria-hidden="true"></span></button>
+                <button type="button" id="logout" class="row member" hidden>로그아웃</button>
+            </div>
+        </section>
+        <!--/LOGIN-->
         <section id="saved" class="card" aria-labelledby="saved-title">
             <h2 id="saved-title">이 기기에 기억한 키</h2>
             <p class="note">화면에는 이름표와 제공사만 보여요. 키는 끝자리도 보이지 않아요. 내 컴퓨터의 AI는 키 없이 포트만 기억해요.</p>
@@ -40,7 +53,43 @@
             </div>
             <p class="note">키를 모두 지우면 키를 잠그던 암호화 키도 함께 지워요. 사파리는 오래 들어오지 않으면 기억한 키를 지울 수 있고, 시크릿 창은 닫으면 사라져요.</p>
         </section>
+        <!--LOGIN-->
+        <section class="group" aria-labelledby="terms-title">
+            <h2 id="terms-title">약관</h2>
+            <div class="list">
+                <a id="to-terms" class="row" href="terms.html">이용약관<span class="arrow" aria-hidden="true"></span></a>
+                <a id="to-privacy" class="row" href="privacy.html">개인정보 처리방침<span class="arrow" aria-hidden="true"></span></a>
+            </div>
+        </section>
+        <section class="group member" aria-label="탈퇴" hidden>
+            <div class="list">
+                <button type="button" id="quit" class="row danger">탈퇴하기</button>
+            </div>
+        </section>
+        <!--/LOGIN-->
     </main>
+    <!--LOGIN-->
+    <dialog id="rename" class="ask" aria-labelledby="rename-title">
+        <form id="rename-form" autocomplete="off">
+            <h2 id="rename-title">닉네임 바꾸기</h2>
+            <input id="new-nickname" type="text" maxlength="12" autocapitalize="off" spellcheck="false" aria-label="새 닉네임" aria-describedby="rename-note">
+            <p id="rename-note" class="note">2~12자로 적어요.</p>
+            <div class="pair">
+                <button type="button" id="rename-no" class="plain">취소</button>
+                <button id="rename-yes">바꾸기</button>
+            </div>
+        </form>
+    </dialog>
+    <dialog id="quit-ask" class="ask" aria-labelledby="quit-title">
+        <h2 id="quit-title">탈퇴할까요?</h2>
+        <p>계정이 지워져요. 이 기기에 기억한 키는 그대로 남아요.</p>
+        <div class="pair">
+            <button type="button" id="quit-no" class="plain">취소</button>
+            <button type="button" id="quit-yes" class="danger">탈퇴하기</button>
+        </div>
+    </dialog>
+    <script type="module" src="account-settings.js"></script>
+    <!--/LOGIN-->
     <script type="module" src="settings.js"></script>
 </body>
 </html>

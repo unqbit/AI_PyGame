@@ -16,11 +16,17 @@
     --wrong: #c0392b;       /* 빨강: 문제 글, 나가기 확인 */
     --shade: #00000059;     /* 창 뒤의 어둠 */
 
+    --google-line: #dadce0; /* 로그인 버튼. 회사마다 정해진 색이다 */
+    --github: #24292f;
+    --discord: #5865f2;
+
     --sans: "IBM Plex Sans KR", system-ui, sans-serif;
     --mono: ui-monospace, "Noto Sans Mono CJK KR", monospace;
 
     /* 둥글기는 한 변(버튼은 높이)에 이 값을 곱한다. 로고의 64칸 가운데 6칸과 같다. */
     --round: calc(6 / 64);
+    /* 48px 높이의 버튼과, 그 버튼을 담는 목록과 창의 모서리. */
+    --corner: calc(48px * var(--round));
 }
 
 /* 글꼴 파일은 우리 서버가 내준다. 두 굵기만 두고, 그 사이 굵기는 가까운 쪽을 쓴다. */

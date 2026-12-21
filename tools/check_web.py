@@ -7,6 +7,7 @@ AI 제공사(Anthropic, OpenAI, 내 컴퓨터)로 가는 요청은 이 스크립
 - 페이지 넷: 시작, 설정, 보드, 메모리. 엔진(Python)은 메모리 페이지만 싣고,
   보드는 메모리 목록만, 메모리 페이지는 고른 메모리 하나만 받는다. 페이지마다 CSP가 다르고,
   메모리 페이지는 명단(providers.json)의 주소에만 연결한다.
+- 로그인 화면은 공개 사이트에 없다. 로그인 판은 tools/check_login.py가 검사한다.
 - 페이지는 자기 사이트에서만 불러오고 UTF-8을 맨 앞에 밝힌다. 한국어와 이모지는
   Python을 오가도 그대로다.
 - 보드: 메모리 페이지와 같은 한 열 틀, 메모리 탭의 목록, 모두 열린 메모리, 시작 말풍선,
@@ -506,12 +507,18 @@ async def check_pages(browser, base: str, failures: list[str]) -> None:
     await page.wait_for_url(lambda u: "/board.html" in u)
     if await page.get_attribute("#to-settings", "href") != "settings.html":
         failures.append("설정 does not go to the settings page")
+    # 로그인은 서버가 생길 때까지 공개하지 않는다. 페이지도, 그리로 가는 링크도 없다.
+    for name in ("login.html", "welcome.html", "terms.html", "privacy.html", "login.js"):
+        if (await page.request.get(base + name)).status != 404:
+            failures.append(f"{name} is on the public site")
     # 설정 페이지: 키가 없으면 그렇다고 하고, 열어 보는 것만으로 저장소를 만들지 않는다.
     await page.click("#to-settings")
     await page.wait_for_url(lambda u: "/settings.html" in u)
     await page.wait_for_selector("#no-saved:not([hidden])")
     if await page.is_visible("#forget-all"):
         failures.append("전부 지우기 shown with no saved key")
+    if await page.locator(".group, dialog").count() or await page.locator("a").count() != 2:
+        failures.append("the settings page shows the account parts")
     if await key_store_exists(page):
         failures.append("the settings page made a key store")
     await page.close()

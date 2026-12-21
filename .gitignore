@@ -29,6 +29,7 @@ game/build/
 # 웹 빌드 중간물과 내려받은 런타임
 .cache/
 dist/
+dist-login/
 web/node_modules/
 web/dist/
 check_web.png
