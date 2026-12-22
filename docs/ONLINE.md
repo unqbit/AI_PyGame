@@ -18,15 +18,114 @@
 
 ## 표
 
-| 표 | 칸 | 메모 |
-| :--- | :--- | :--- |
-| 회원 | 회원 번호, 닉네임, 가입한 때, 동의한 이용약관의 시행일, 동의한 개인정보 처리방침의 시행일, 동의한 때, 탈퇴를 요청한 때 | 닉네임은 겹치지 않는다. 유니코드 NFC로 맞추고 영문 대소문자를 가리지 않고 견준다 |
-| 연결 | 회사(`google`, `github`, `discord`), 회사의 사용자 번호, 회원 번호 | 회사와 사용자 번호 짝은 하나뿐이다. 화면에 보이지 않는다 |
-| 세션 | 세션 값의 해시, 회원 번호, 끝나는 때 | 쿠키의 값 그대로는 저장하지 않는다 |
-| 메모리 | 메모리 번호, 버전, 해시 | 공식 메모리만 있다. 한 번호에 버전이 여러 줄 쌓인다. 배포할 때 저장소의 메모리 JSON에서 새 버전만 더하고, 옛 버전 줄은 지우지 않는다. 메모리의 내용은 DB에 넣지 않는다([D145](ARCHITECTURE.md#결정-기록)) |
-| 기록 | 회원 번호, 메모리 번호, 메모리 버전, 로직, 스텝, 처음 깬 때, 최고 기록을 낸 때, 가장 적은 질문 수와 그때 | 회원과 메모리 버전마다 한 줄이다. 옛 버전의 기록도 지우지 않는다. 질문 수는 페이지가 센 숫자다 |
+표는 다섯 개다. 대화를 담는 표, 통계를 담는 표, 틀린 제출을 담는 표는 없다([D141](ARCHITECTURE.md#결정-기록)). 칸 이름과 형은 PostgreSQL 16 기준이고, 시각은 모두 `timestamptz`다.
 
-틀린 제출은 어디에도 저장하지 않는다. 너무 잦은 제출을 막으려 세는 수는 API 프로세스의 메모리에만 잠깐 둔다.
+```mermaid
+erDiagram
+    members ||--o{ links : "로그인하는 회사"
+    members ||--o{ sessions : "로그인 상태"
+    members ||--o{ records : "내 기록"
+    memories ||--o{ records : "그 메모리 버전의 기록"
+    members {
+        bigint id PK
+        text nickname "겹치지 않음"
+        timestamptz joined_at
+        date terms_date
+        date privacy_date
+        timestamptz agreed_at
+        timestamptz leave_at "null이면 탈퇴 요청 없음"
+    }
+    links {
+        text company PK
+        text company_user_id PK
+        bigint member_id FK
+    }
+    sessions {
+        bytea token_hash PK
+        bigint member_id FK
+        timestamptz expires_at
+    }
+    memories {
+        int id PK
+        int version PK
+        text hash
+    }
+    records {
+        bigint member_id PK, FK
+        int memory_id PK, FK
+        int memory_version PK, FK
+        jsonb logic
+        int steps
+        timestamptz first_cleared_at
+        timestamptz best_at
+        int fewest_questions
+        timestamptz fewest_questions_at
+    }
+```
+
+### 회원 `members`
+
+| 칸 | 형 | 뜻 |
+| :--- | :--- | :--- |
+| `id` | `bigint` | 회원 번호. DB가 매기고 화면에 보이지 않는다 |
+| `nickname` | `text` | 닉네임. 2~12자이고 바꿀 수 있다([D143](ARCHITECTURE.md#결정-기록)) |
+| `joined_at` | `timestamptz` | 가입한 때 |
+| `terms_date` | `date` | 동의한 이용약관의 시행일 |
+| `privacy_date` | `date` | 동의한 개인정보 처리방침의 시행일 |
+| `agreed_at` | `timestamptz` | 마지막으로 동의한 때 |
+| `leave_at` | `timestamptz`, 빈 값 허용 | 탈퇴를 요청한 때. 비어 있으면 요청하지 않은 것이다 |
+
+닉네임은 유니코드 NFC로 맞추고 영문 대소문자를 가리지 않은 값(`lower(normalize(nickname, NFC))`)에 유일 색인을 두어 겹치지 않게 한다. 약관의 지금 시행일은 서버 설정에 두고, `terms_date`와 `privacy_date`를 그것과 견주어 다시 동의를 받을지 정한다(`terms_ok`). 약관 본문과 동의 이력은 DB에 두지 않는다.
+
+### 연결 `links`
+
+| 칸 | 형 | 뜻 |
+| :--- | :--- | :--- |
+| `company` | `text` | `google`, `github`, `discord` 가운데 하나 |
+| `company_user_id` | `text` | 그 회사의 사용자 번호. 화면에 보이지 않는다 |
+| `member_id` | `bigint` | 회원 번호 |
+
+기본 키는 (`company`, `company_user_id`)이라 한 회사 계정은 한 회원에만 붙는다.
+
+### 세션 `sessions`
+
+| 칸 | 형 | 뜻 |
+| :--- | :--- | :--- |
+| `token_hash` | `bytea` | 쿠키 `session` 값의 SHA-256. 쿠키 값 그대로는 저장하지 않는다 |
+| `member_id` | `bigint` | 회원 번호 |
+| `expires_at` | `timestamptz` | 끝나는 때. 만든 때부터 15일 |
+
+### 메모리 `memories`
+
+| 칸 | 형 | 뜻 |
+| :--- | :--- | :--- |
+| `id` | `int` | 메모리 번호. 메모리 JSON의 `id`이고, 보드의 `메모리 00`과 다를 수 있다([D145](ARCHITECTURE.md#결정-기록)) |
+| `version` | `int` | 메모리 JSON의 `version`. 1부터 센다([D149](ARCHITECTURE.md#결정-기록)) |
+| `hash` | `text` | 그 버전 메모리 파일의 SHA-256(`sha256:…`) |
+
+기본 키는 (`id`, `version`)이다. 공식 메모리만 있고, 한 번호에 버전이 여러 줄 쌓인다. 번호마다 가장 큰 `version`이 지금 버전이다. 배포할 때 저장소의 메모리 JSON에서 새 버전만 더하고, 옛 버전 줄은 지우지 않는다. 메모리의 내용은 DB에 넣지 않는다.
+
+### 기록 `records`
+
+| 칸 | 형 | 뜻 |
+| :--- | :--- | :--- |
+| `member_id` | `bigint` | 회원 번호 |
+| `memory_id` | `int` | 메모리 번호 |
+| `memory_version` | `int` | 메모리 버전 |
+| `logic` | `jsonb` | 최고 스텝을 낸 로직(명령 줄 목록). 나만 본다 |
+| `steps` | `int` | 최고 스텝. 서버가 기준 시작값으로 다시 센 수다 |
+| `first_cleared_at` | `timestamptz` | 그 버전을 처음 깬 때 |
+| `best_at` | `timestamptz` | 최고 스텝을 낸 때 |
+| `fewest_questions` | `int` | 가장 적은 질문 수. 페이지가 센 숫자이고 나만 본다([D148](ARCHITECTURE.md#결정-기록)) |
+| `fewest_questions_at` | `timestamptz` | 가장 적은 질문 수를 낸 때 |
+
+기본 키는 (`member_id`, `memory_id`, `memory_version`)이라 회원과 메모리 버전마다 한 줄이다. 순위를 위해 (`memory_id`, `memory_version`, `steps`, `best_at`)에 색인을 둔다. 순위는 `steps`만 쓰고 질문 수는 쓰지 않는다([D142](ARCHITECTURE.md#결정-기록)). 옛 버전의 기록도 지우지 않는다.
+
+### 표 사이의 묶음
+
+`links`, `sessions`, `records`의 `member_id`는 `members`를 가리키고 회원을 지우면 함께 지워진다(`ON DELETE CASCADE`). 그래서 탈퇴 요청 15일 뒤 회원 줄 하나를 지우면 연결, 세션, 기록이 모두 사라진다. `records`의 (`memory_id`, `memory_version`)은 `memories`를 가리키고, 메모리 줄은 지우지 않는다.
+
+틀린 제출은 어디에도 저장하지 않는다. 너무 잦은 제출을 막으려 세는 수는 API 프로세스의 메모리에만 잠깐 둔다. 끝난 세션과 15일이 지난 탈퇴 요청은 서버가 하루 한 번 지운다.
 
 ## 기록을 확인하는 방법
 
@@ -239,7 +338,7 @@
 | 소셜 로그인 | Authlib | OAuth2 인가 코드 + PKCE |
 | 웹 서버 | nginx | `/api/`만 API로 넘긴다 |
 | 돌리기 | systemd | |
-| 백업 | `pg_dump` | 매일 밤 암호화한 파일로 떠 서버에 7일치를 둔다. 뜰 때마다 ntfy로 받아 갈 명령을 알리고, 사람이 자기 PC에서 그 명령으로 가져간다([D146](ARCHITECTURE.md#결정-기록)) |
+| 백업 | `pg_dump` | 매일 밤 암호화한 파일로 떠 서버에 7일치를 둔다. 뜰 때마다 ntfy로 받아 갈 명령을 알리고, 사람이 자기 PC에서 그 명령으로 가져간다. PC의 파일은 30일 두고, 지울 때가 되면 ntfy로 짧게 알린다([D146](ARCHITECTURE.md#결정-기록)) |
 
 비밀값(회사마다의 OAuth 클라이언트 비밀, 첫 로그인 쿠키의 서명 값)은 서버에만 둔다. 저장소와 페이지에는 들어가지 않는다. nginx 설정, DB 역할과 데이터는 사람이 다룬다.
 
