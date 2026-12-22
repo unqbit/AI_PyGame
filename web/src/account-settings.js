@@ -34,7 +34,15 @@ $("logout").onclick = () => {
   draw();
 };
 
-$("quit").onclick = () => $("quit-ask").showModal();
+// 탈퇴하기는 안내를 확인했다고 체크해야 켜진다.
+$("quit").onclick = () => {
+  $("quit-sure").checked = false;
+  $("quit-yes").disabled = true;
+  $("quit-ask").showModal();
+};
+$("quit-sure").onchange = () => {
+  $("quit-yes").disabled = !$("quit-sure").checked;
+};
 $("quit-no").onclick = () => $("quit-ask").close();
 $("quit-yes").onclick = () => {
   leave();

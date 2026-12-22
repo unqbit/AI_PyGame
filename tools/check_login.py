@@ -157,6 +157,8 @@ async def check_quit(page, base: str, size: str, shots: Path | None) -> None:
     await page.click("#quit-no")
     await expect(page.locator("#nickname")).to_have_text("새 포인터")
     await page.click("#quit")
+    await expect(page.locator("#quit-yes")).to_be_disabled()
+    await page.check("#quit-sure")
     await page.click("#quit-yes")
     await page.wait_for_url("**/index.html")
     # 탈퇴한 사람은 다시 처음 온 사람이다.
