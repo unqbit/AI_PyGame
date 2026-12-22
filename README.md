@@ -87,4 +87,4 @@
 | — | 웹 화면, SDK, 브라우저 검사, 테스트만 쓰는 코드를 어디까지 줄일지 정한다 | [Q52](QUESTIONS.md), [Q53](QUESTIONS.md), [Q55](QUESTIONS.md), [Q56](QUESTIONS.md) |
 | — | 따라 만드는 사람을 위해 더 갖출 것을 정한다 | [Q57](QUESTIONS.md) |
 | — | 웹 묶음에서 egg-info를 뺄지 정한다 | [Q49](QUESTIONS.md) |
-| — | 로그인과 기록의 서버 쪽(`online/`)을 만든다. 메모리 JSON마다 바뀌지 않는 번호(`id`)와 스텝 제한(`limits.steps`)을 적는다. 약관 내용과 닉네임 글자를 정하고, 서버가 준비되면 회사 셋에 사이트를 등록한다 | [Q50](QUESTIONS.md), [Q66](QUESTIONS.md)~[Q68](QUESTIONS.md), [Q71](QUESTIONS.md), [로그인과 기록](docs/ONLINE.md) |
+| — | 로그인과 기록의 서버 쪽(`online/`)을 만든다. 메모리 JSON마다 바뀌지 않는 번호(`id`), 스텝 제한(`limits.steps`), 로직 길이 상한(`limits.lines`)을 적는다. 메시지 권장 횟수에 닿았을 때의 `끝까지 진행해 보기`를 만든다. 약관 내용과 닉네임 글자를 정하고, 서버가 준비되면 회사 셋에 사이트를 등록한다 | [Q50](QUESTIONS.md), [Q66](QUESTIONS.md), [Q67](QUESTIONS.md), [Q71](QUESTIONS.md), [로그인과 기록](docs/ONLINE.md) |
