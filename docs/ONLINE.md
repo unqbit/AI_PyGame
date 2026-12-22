@@ -18,22 +18,30 @@
 
 ## 표
 
-게임의 표는 다섯 개다. 이 밖에 어느 마이그레이션 파일까지 적용했는지 적는 관리용 표 `schema_versions`(번호, 파일 이름, 파일 해시, 적용한 때)가 하나 있다. 대화를 담는 표, 통계를 담는 표, 틀린 제출을 담는 표는 없다([D141](ARCHITECTURE.md#결정-기록)). 칸 이름과 형은 PostgreSQL 16 기준이고, 시각은 모두 `timestamptz`다.
+게임의 표는 아홉 개다. 이 밖에 어느 마이그레이션 파일까지 적용했는지 적는 관리용 표 `schema_versions`(번호, 파일 이름, 파일 해시, 적용한 때)가 하나 있다. 대화를 담는 표, 통계를 담는 표, 틀린 제출을 담는 표는 없다([D141](ARCHITECTURE.md#결정-기록)). 칸 이름과 형은 PostgreSQL 16 기준이고, 시각은 모두 `timestamptz`다.
 
 ```mermaid
 erDiagram
     members ||--o{ links : "로그인하는 회사"
     members ||--o{ sessions : "로그인 상태"
-    members ||--o{ records : "내 기록"
+    members ||--o{ agreements : "약관 동의 이력"
+    terms ||--o{ agreements : "동의한 판"
+    members ||--o{ nickname_holds : "바꾸기 전 이름 보류"
+    members |o--o{ records : "내 기록, 탈퇴 뒤에는 익명"
     memories ||--o{ records : "그 메모리 버전의 기록"
     members {
         bigint id PK
         text nickname "겹치지 않음"
         timestamptz joined_at
-        date terms_date
-        date privacy_date
-        timestamptz agreed_at
+        timestamptz nickname_set_at
+        int nickname_tries
+        date nickname_tries_on
         timestamptz leave_at "null이면 탈퇴 요청 없음"
+    }
+    nickname_holds {
+        text name_key PK
+        bigint member_id FK
+        timestamptz until
     }
     links {
         text company PK
@@ -45,15 +53,33 @@ erDiagram
         bigint member_id FK
         timestamptz expires_at
     }
+    terms {
+        bigint id PK
+        text kind "terms 또는 privacy"
+        int version
+        date effective_on
+        jsonb content
+    }
+    agreements {
+        bigint id PK
+        bigint member_id FK
+        bigint terms_id FK
+        timestamptz agreed_at
+    }
+    reserved_names {
+        text name_key PK
+        timestamptz added_at
+    }
     memories {
         int id PK
         int version PK
         text hash
     }
     records {
-        bigint member_id PK, FK
-        int memory_id PK, FK
-        int memory_version PK, FK
+        bigint id PK
+        bigint member_id FK "null이면 익명"
+        int memory_id FK
+        int memory_version FK
         jsonb logic
         int steps
         timestamptz first_cleared_at
@@ -70,12 +96,24 @@ erDiagram
 | `id` | `bigint` | 회원 번호. DB가 매기고 화면에 보이지 않는다 |
 | `nickname` | `text` | 닉네임. 2~12자이고 바꿀 수 있다([D143](ARCHITECTURE.md#결정-기록)) |
 | `joined_at` | `timestamptz` | 가입한 때 |
-| `terms_date` | `date` | 동의한 이용약관의 시행일 |
-| `privacy_date` | `date` | 동의한 개인정보 처리방침의 시행일 |
-| `agreed_at` | `timestamptz` | 마지막으로 동의한 때 |
+| `nickname_set_at` | `timestamptz` | 닉네임을 마지막으로 정한 때(가입하거나 바꾼 때). 이때부터 하루 동안은 바꿀 수 없다 |
+| `nickname_tries` | `int` | 그날 닉네임 바꾸기를 시도한 수. 실패도 센다 |
+| `nickname_tries_on` | `date` | `nickname_tries`를 센 날(한국 시간). 날이 바뀌면 0부터 다시 센다 |
 | `leave_at` | `timestamptz`, 빈 값 허용 | 탈퇴를 요청한 때. 비어 있으면 요청하지 않은 것이다 |
 
-닉네임은 유니코드 NFC로 맞추고 영문 대소문자를 가리지 않은 값(`lower(normalize(nickname, NFC))`)에 유일 색인을 두어 겹치지 않게 한다. 약관의 지금 시행일은 서버 설정에 두고, `terms_date`와 `privacy_date`를 그것과 견주어 다시 동의를 받을지 정한다(`terms_ok`). 약관 본문과 동의 이력은 DB에 두지 않는다.
+닉네임 규칙은 [D152](ARCHITECTURE.md#결정-기록)다. 서버는 받은 닉네임을 유니코드 NFC로 맞춘 뒤 검사하고, 맞춘 그대로 저장한다. 겹침을 보는 값(이름 키)은 NFC로 맞추고 영문 대소문자를 가리지 않은 값(`lower(normalize(nickname, NFC))`)이고, 여기에 유일 색인을 두어 겹치지 않게 한다.
+
+### 닉네임 보류 `nickname_holds`
+
+닉네임을 바꾸면 옛 이름을 7일 동안 다른 회원이 가져가지 못하게 잡아 둔다.
+
+| 칸 | 형 | 뜻 |
+| :--- | :--- | :--- |
+| `name_key` | `text` | 옛 이름의 이름 키. 기본 키 |
+| `member_id` | `bigint` | 그 이름을 쓰던 회원. 이 회원은 보류 중에도 그 이름으로 되돌릴 수 있다 |
+| `until` | `timestamptz` | 보류가 끝나는 때. 바꾼 때부터 7일 |
+
+같은 이름 키가 다시 보류되면 그 줄을 새로 덮어쓴다. 보류가 끝난 줄은 서버가 하루 한 번 지운다.
 
 ### 연결 `links`
 
@@ -95,6 +133,47 @@ erDiagram
 | `member_id` | `bigint` | 회원 번호 |
 | `expires_at` | `timestamptz` | 끝나는 때. 만든 때부터 15일 |
 
+### 약관 `terms`
+
+이용약관과 개인정보 처리방침의 판마다 한 줄이다. 운영자가 DB에서 새 판을 더하고, 서버는 이 표에서 지금 판을 읽는다([D153](ARCHITECTURE.md#결정-기록)).
+
+| 칸 | 형 | 뜻 |
+| :--- | :--- | :--- |
+| `id` | `bigint` | 약관 판 번호. DB가 매긴다 |
+| `kind` | `text` | `terms`(이용약관) 또는 `privacy`(개인정보 처리방침) |
+| `version` | `int` | 종류마다 1부터 세는 판 |
+| `effective_on` | `date` | 시행일(한국 시간) |
+| `content` | `jsonb` | 본문. 조항 목록 `[{"title": "모으는 정보", "paragraphs": ["…", "…"]}]` |
+
+- (`kind`, `version`)은 한 줄뿐이다. 판이 높을수록 시행일도 늦거나 같아야 한다.
+- **지금 판**은 종류마다 시행일이 오늘이거나 지난 판 가운데 `version`이 가장 큰 것이다. 시행일을 앞으로 잡은 새 판은 그날부터 지금 판이 된다.
+- 누군가 동의한 판은 고치거나 지우지 않는다(`agreements`가 `ON DELETE RESTRICT`로 막는다). 고칠 것이 있으면 새 판을 더한다.
+- 본문은 글만 담는다. 페이지는 조항 제목과 문단을 글로만 넣고(`textContent`) HTML로 읽지 않는다. 주소는 글 그대로 보인다.
+
+### 약관 동의 `agreements`
+
+동의할 때마다 종류마다 한 줄씩 더하고, 고치거나 지우지 않는다([D151](ARCHITECTURE.md#결정-기록)). 회원이 지워질 때만 함께 지워진다.
+
+| 칸 | 형 | 뜻 |
+| :--- | :--- | :--- |
+| `id` | `bigint` | 동의 번호. DB가 매긴다 |
+| `member_id` | `bigint` | 회원 번호 |
+| `terms_id` | `bigint` | 동의한 약관 판(`terms.id`) |
+| `agreed_at` | `timestamptz` | 동의한 때 |
+
+(`member_id`, `terms_id`)는 한 줄뿐이다. 회원이 종류마다 지금 판에 동의한 줄이 있으면 최신 약관에 동의한 것이다(`terms_ok`). 만 14세 이상인지는 가입할 때 확인만 하고 따로 저장하지 않는다.
+
+### 예약어 `reserved_names`
+
+`운영자`, `admin`처럼 닉네임으로 못 쓰는 이름의 목록이다. 운영자가 DB에서 더하고 뺀다([D153](ARCHITECTURE.md#결정-기록)).
+
+| 칸 | 형 | 뜻 |
+| :--- | :--- | :--- |
+| `name_key` | `text` | 막을 이름의 이름 키(NFC로 맞추고 소문자로 바꾼 값). 기본 키 |
+| `added_at` | `timestamptz` | 더한 때 |
+
+닉네임의 이름 키가 이 표에 있으면 `400 nickname_reserved`다. 이미 그 이름을 쓰는 회원은 그대로 둔다.
+
 ### 메모리 `memories`
 
 | 칸 | 형 | 뜻 |
@@ -109,7 +188,8 @@ erDiagram
 
 | 칸 | 형 | 뜻 |
 | :--- | :--- | :--- |
-| `member_id` | `bigint` | 회원 번호 |
+| `id` | `bigint` | 기록 번호. DB가 매긴다 |
+| `member_id` | `bigint`, 빈 값 허용 | 회원 번호. 탈퇴한 회원의 기록은 비어 있다(익명) |
 | `memory_id` | `int` | 메모리 번호 |
 | `memory_version` | `int` | 메모리 버전 |
 | `logic` | `jsonb` | 최고 스텝을 낸 로직(명령 줄 목록). 나만 본다 |
@@ -119,13 +199,13 @@ erDiagram
 | `fewest_questions` | `int` | 가장 적은 질문 수. 페이지가 센 숫자이고 나만 본다([D148](ARCHITECTURE.md#결정-기록)) |
 | `fewest_questions_at` | `timestamptz` | 가장 적은 질문 수를 낸 때 |
 
-기본 키는 (`member_id`, `memory_id`, `memory_version`)이라 회원과 메모리 버전마다 한 줄이다. 순위를 위해 (`memory_id`, `memory_version`, `steps`, `best_at`)에 색인을 둔다. 순위는 `steps`만 쓰고 질문 수는 쓰지 않는다([D142](ARCHITECTURE.md#결정-기록)). 옛 버전의 기록도 지우지 않는다.
+(`member_id`, `memory_id`, `memory_version`)에 유일 키를 두어 회원과 메모리 버전마다 한 줄이다. 익명 기록은 `member_id`가 비어 있어 이 키에 걸리지 않는다. 순위를 위해 (`memory_id`, `memory_version`, `steps`, `best_at`)에 색인을 둔다. 순위는 `steps`만 쓰고 질문 수는 쓰지 않는다([D142](ARCHITECTURE.md#결정-기록)). 익명 기록은 순위에 나오지 않고 이름이 보이는 곳도 없으며, 전체 합계와 통계에만 든다. 옛 버전의 기록도 지우지 않는다.
 
 ### 표 사이의 묶음
 
-`links`, `sessions`, `records`의 `member_id`는 `members`를 가리키고 회원을 지우면 함께 지워진다(`ON DELETE CASCADE`). 그래서 탈퇴 요청 15일 뒤 회원 줄 하나를 지우면 연결, 세션, 기록이 모두 사라진다. `records`의 (`memory_id`, `memory_version`)은 `memories`를 가리키고, 메모리 줄은 지우지 않는다.
+`links`, `sessions`, `agreements`, `nickname_holds`의 `member_id`는 `members`를 가리키고 회원을 지우면 함께 지워진다(`ON DELETE CASCADE`). `records`의 `member_id`는 회원을 지우면 비워진다(`ON DELETE SET NULL`). 그래서 탈퇴 요청 15일 뒤 회원 줄 하나를 지우면 연결, 세션, 동의 이력, 닉네임이 사라지고 기록은 익명으로 남는다. `agreements`의 `terms_id`는 `terms`를 가리키고, 동의한 판은 지울 수 없다(`ON DELETE RESTRICT`). `records`의 (`memory_id`, `memory_version`)은 `memories`를 가리키고, 메모리 줄은 지우지 않는다.
 
-틀린 제출은 어디에도 저장하지 않는다. 너무 잦은 제출을 막으려 세는 수는 API 프로세스의 메모리에만 잠깐 둔다. 끝난 세션과 15일이 지난 탈퇴 요청은 서버가 하루 한 번 지운다.
+틀린 제출은 어디에도 저장하지 않는다. 너무 잦은 제출을 막으려 세는 수는 API 프로세스의 메모리에만 잠깐 둔다. 끝난 세션, 끝난 닉네임 보류, 15일이 지난 탈퇴 요청은 서버가 하루 한 번 정리한다.
 
 ## 기록을 확인하는 방법
 
@@ -165,6 +245,7 @@ erDiagram
 - `POST`, `PATCH`, `DELETE`는 `Origin` 머리글이 `https://explain.unqbit.com`일 때만 받는다. 아니면 `403 bad_origin`이다.
 - 로그인이 필요한 곳에 세션이 없으면 `401 login`이다.
 - 탈퇴를 요청한 회원은 내 정보 보기, 탈퇴 취소, 로그아웃만 된다. 나머지는 `409 leaving`이다.
+- 서버는 로그인할 때와, 페이지가 서버와 주고받는 모든 요청에서 최신 약관에 동의했는지 본다. 동의하지 않았으면 내 정보 보기, 동의 이력 보기, 바뀐 약관에 동의, 로그아웃, 탈퇴 요청만 되고 나머지는 `409 terms_old`다. 페이지는 이것을 받으면 약관 창을 띄운다([D151](ARCHITECTURE.md#결정-기록)).
 - 요청 크기와 횟수는 [제한](#제한)을 따른다.
 
 ### 목록
@@ -178,6 +259,8 @@ erDiagram
 | 로그아웃 | `POST /api/logout` | 예 |
 | 내 정보 | `GET /api/me` | 예 |
 | 닉네임 바꾸기 | `PATCH /api/me` | 예 |
+| 내 약관 동의 이력 | `GET /api/me/agreements` | 예 |
+| 지금 약관 읽기 | `GET /api/terms/{종류}` | 아니요 |
 | 기록 제출과 서버 재검사 | `POST /api/records` | 예 |
 | 내 기록 | `GET /api/records/me` | 예 |
 | 순위(지금 버전, 옛 버전) | `GET /api/rankings/{메모리 번호}` | 아니요 |
@@ -215,20 +298,21 @@ erDiagram
 - 보내는 것:
 
 ```json
-{"nickname": "메모리왕", "agree": {"age": true, "terms": "2027-01-01", "privacy": "2027-01-01"}}
+{"nickname": "메모리왕", "agree": {"age": true, "terms": 1, "privacy": 1}}
 ```
 
-  `terms`와 `privacy`는 플레이어가 본 약관의 시행일이다.
-- 받는 것: `201`과 [내 정보](#내-정보). 회원과 연결을 만들고 `session`을 주며 `signup`을 지운다.
-- 오류: `401 signup`(첫 로그인 쿠키가 없거나 지남), `400 nickname`, `409 nickname_taken`(이미 있는 닉네임), `400 agree`(셋 가운데 빠진 것이 있음), `409 terms_old`(그 사이 약관이 바뀜).
+  `terms`와 `privacy`는 플레이어가 본 약관의 판(`version`)이다.
+- 닉네임은 [닉네임 바꾸기](#닉네임-바꾸기)와 같은 규칙으로 본다. 처음 정하는 것은 하루 3번 시도에 세지 않고, nginx의 IP마다 횟수 제한으로만 막는다. 가입하면 `nickname_set_at`이 그때라 하루 동안은 바꿀 수 없다.
+- 받는 것: `201`과 [내 정보](#내-정보). 회원과 연결을 만들고, 약관 동의를 종류마다 한 줄씩 `agreements`에 더하고, `session`을 주며 `signup`을 지운다.
+- 오류: `401 signup`(첫 로그인 쿠키가 없거나 지남), `400 nickname`, `409 nickname_taken`(이미 있는 닉네임), `400 nickname_reserved`(예약어), `400 agree`(셋 가운데 빠진 것이 있음), `409 terms_old`(그 사이 약관이 바뀜).
 
 ### 바뀐 약관에 동의
 
 `POST /api/me/agree` — 약관 창의 `동의하고 계속`. 동의하지 않으면 페이지가 로그아웃을 부른다.
 
-- 보내는 것: `{"terms": "2027-03-01", "privacy": "2027-01-01"}`
-- 받는 것: `200`과 내 정보.
-- 오류: `409 terms_old`.
+- 보내는 것: `{"terms": 2, "privacy": 1}`. 플레이어가 본 지금 판이다.
+- 받는 것: `200`과 내 정보. 아직 동의하지 않은 판만 `agreements`에 한 줄씩 더한다.
+- 오류: `409 terms_old`(보낸 판이 지금 것이 아님). 옛 판에 동의하는 길은 없다.
 
 ### 로그아웃
 
@@ -248,13 +332,14 @@ erDiagram
   "nickname": "메모리왕",
   "company": "github",
   "joined": "2027-01-05",
-  "agreed": {"terms": "2027-01-01", "privacy": "2027-01-01", "at": "2027-01-05T10:12:00+09:00"},
+  "nickname_change": {"after": "2027-01-06T10:12:00+09:00", "tries_left": 3},
+  "agreed": {"terms": {"version": 1, "effective": "2027-01-01", "at": "2027-01-05T10:12:00+09:00"}, "privacy": {"version": 1, "effective": "2027-01-01", "at": "2027-01-05T10:12:00+09:00"}},
   "terms_ok": true,
   "leaving": null
 }
 ```
 
-  `terms_ok`는 동의한 약관이 지금 것인지다. `leaving`은 탈퇴를 요청했으면 지울 때, 아니면 `null`이다. 회사의 사용자 번호는 보내지 않는다.
+  `nickname_change`는 닉네임을 다시 바꿀 수 있는 때와 오늘 남은 시도 수다. `agreed`는 종류마다 가장 높은 판에 동의한 것과 그때다. `terms_ok`는 두 종류 모두 지금 판에 동의했는지다. `leaving`은 탈퇴를 요청했으면 지울 때, 아니면 `null`이다. 회사의 사용자 번호는 보내지 않는다.
 - 오류: `401 login`.
 
 ### 닉네임 바꾸기
@@ -262,8 +347,28 @@ erDiagram
 `PATCH /api/me`
 
 - 보내는 것: `{"nickname": "새 이름"}`
-- 받는 것: `200`과 내 정보. 순위에도 바로 새 이름이 보인다.
-- 오류: `400 nickname`, `409 nickname_taken`, `429 slow`.
+- 받는 것: `200`과 내 정보. 순위에도 바로 새 이름이 보인다. 옛 이름은 7일 동안 보류한다.
+- 서버가 보는 차례: 마지막으로 정한 때(`nickname_set_at`)부터 하루가 지났는지 → 오늘 시도가 3번을 넘지 않았는지 → 시도 수를 하나 올리고 → 글자, 길이, 예약어, 겹침(다른 회원의 이름과 보류 중인 이름)을 본다. 실패해도 시도 수는 올라간 채다.
+- 오류: `409 nickname_locked`(정한 지 하루가 안 됨, 시도로 세지 않는다), `429 nickname_tries`(오늘 3번을 다 씀), `400 nickname`(글자나 길이), `400 nickname_reserved`(예약어), `409 nickname_taken`(이미 있거나 보류 중인 이름).
+
+### 내 약관 동의 이력
+
+`GET /api/me/agreements` — 설정에서 내가 동의한 판을 본다.
+
+- 받는 것:
+
+```json
+{"current": {"terms": 2, "privacy": 1}, "agreements": [{"kind": "terms", "version": 2, "effective": "2027-03-01", "at": "2027-03-02T09:00:00+09:00"}, {"kind": "terms", "version": 1, "effective": "2027-01-01", "at": "2027-01-05T10:12:00+09:00"}, {"kind": "privacy", "version": 1, "effective": "2027-01-01", "at": "2027-01-05T10:12:00+09:00"}]}
+```
+
+  `current`는 종류마다 지금 판이고, `agreements`는 내 동의를 늦은 것부터 모두 준다. 옛 동의도 보이지만, 진행은 지금 판에 동의해야만 이어진다.
+
+### 지금 약관 읽기
+
+`GET /api/terms/{종류}` — `terms.html`, `privacy.html`과 약관 창이 본문을 받는다. `{종류}`는 `terms` 또는 `privacy`다.
+
+- 받는 것: `{"kind": "privacy", "version": 1, "effective": "2027-01-01", "content": [{"title": "모으는 정보", "paragraphs": ["…"]}]}`. 지금 판 하나만 준다.
+- 오류: `404 terms`(없는 종류).
 
 ### 기록 제출과 서버 재검사
 
@@ -316,7 +421,7 @@ erDiagram
 `POST /api/me/leave` — 설정의 `탈퇴하기`.
 
 - 받는 것: `200`과 `{"leaving": "2027-01-22"}`. 그 회원의 세션을 모두 지운다(로그아웃).
-- 15일 뒤 회원, 연결, 세션, 기록을 모두 지운다. 남는 것은 없다.
+- 15일 뒤 회원 줄을 지운다. 연결, 세션, 동의 이력, 닉네임이 함께 사라지고, 기록은 회원 번호가 비워진 익명 기록으로 남아 전체 합계와 통계에만 든다([D143](ARCHITECTURE.md#결정-기록)).
 - 그 전에 다시 로그인하면 취소할 수 있다.
 
 ### 탈퇴 취소
@@ -344,4 +449,4 @@ erDiagram
 
 ## 서버가 붙을 때 바뀌는 곳
 
-`web/src/account.js`(흉내에서 API로), 로그인 판 페이지의 CSP(`connect-src`에 `'self'`), [WEB의 로그인 판](WEB.md#로그인-판), 메모리 페이지(클리어 뒤 기록 내기), [COMMANDS의 nginx 설정](COMMANDS.md#nginx-설정), 서버 운영 문서.
+`web/src/account.js`(흉내에서 API로), `terms.html`과 `privacy.html`(본문을 `/api/terms/`에서 받기, 지금 페이지의 본문은 첫 판으로 `terms` 표에 넣는다), 로그인 판 페이지의 CSP(`connect-src`에 `'self'`), [WEB의 로그인 판](WEB.md#로그인-판), 메모리 페이지(클리어 뒤 기록 내기), [COMMANDS의 nginx 설정](COMMANDS.md#nginx-설정), 서버 운영 문서.
