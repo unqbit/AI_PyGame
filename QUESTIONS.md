@@ -148,20 +148,19 @@ AI 연결 설계([D16](docs/ARCHITECTURE.md), [D97](docs/ARCHITECTURE.md), [D99]
 
 ---
 
-## Q50. 로그인과 기록을 켜는가
+## Q50. 로그인과 기록을 언제 어떻게 여는가
 
-소셜 로그인, 손님 기록, 서버 검증, 랭킹을 `online/` 폴더와 설정 파일 하나로 켜는 초안이 [로그인과 기록 계획](docs/ONLINE_PLAN.md)에 있다. 계획일 뿐이고, 지금은 [D33](docs/ARCHITECTURE.md)(정적 파일만, 서버 DB와 계정 없음) 그대로다. 로그인은 화면만 만들어 두었다([D135](docs/ARCHITECTURE.md)).
+로그인과 기록을 더하는 것과 그 범위는 정했다([D33](docs/ARCHITECTURE.md), D140~D144). 할 일과 API 목록은 [로그인과 기록](docs/ONLINE.md)에 있다. 서버 쪽은 아직 없고 로그인은 화면만 있다([D135](docs/ARCHITECTURE.md)).
 
 | | 정할 것 | 무엇이 걸리나 |
 | :--- | :--- | :--- |
-| 1 | 로그인과 기록을 켜는가. 켜면 D33을 어떻게 바꾸는가 | 서버에 DB와 API가 생긴다. 서버 운영과 백업, 개인정보 처리를 사람이 맡는다 |
-| 2 | 정한 제공사 셋(Google, GitHub, Discord, [D136](docs/ARCHITECTURE.md))에 언제 앱을 등록하는가 | 제공사마다 앱 등록과 도메인이 필요하다. 게임 주소는 `explain.unqbit.com`이다([D115](docs/ARCHITECTURE.md)) |
-| 3 | 손님 기록을 두는가, 90일이 맞는가 | 손님 번호를 쿠키에 둔다. 쿠키 안내가 필요한지 확인해야 한다 |
-| 4 | 기록 표에 무엇을 남기는가(풀이, 시도 횟수, 플레이 시간) | 로직 글은 플레이어가 쓴 것이 아니라 AI가 쓴 것이다. 남길 칸이 늘면 지울 것도 는다 |
-| 5 | 랭킹을 무엇으로 매기는가 | 스텝 수, 메시지 수, 시각 가운데 무엇을 앞에 둘지. 꼼수는 검증 도구가 막는다([D120](docs/ARCHITECTURE.md)) |
-| 6 | 서버 도구 후보(PostgreSQL, FastAPI, psycopg 3, Authlib, nginx `/api/`, systemd, `pg_dump`)를 그대로 쓰는가 | 새 의존성이 서버에 는다. 게임 저장소의 `requirements*.txt`와 따로 둘지도 정한다 |
+| 1 | 회사 셋(Google, GitHub, Discord, [D136](docs/ARCHITECTURE.md))에 언제 앱을 등록하는가 | 회사마다 앱 등록, 돌아오는 주소(`/api/login/{회사}/callback`), 앱 확인이 필요하다. 게임 주소는 `explain.unqbit.com`이다([D115](docs/ARCHITECTURE.md)) |
+| 2 | 서버 쪽 의존성을 게임의 `requirements*.txt`와 따로 두는가 | `online/`만 FastAPI, psycopg, Authlib를 쓴다. 웹 빌드와 테스트에는 필요 없다 |
+| 3 | 백업을 얼마나 두는가 | 탈퇴한 회원의 기록이 백업에는 그 기간만큼 남는다. 처리방침에 적어야 한다 |
+| 4 | 메모리 번호를 어떻게 고정하는가 | 번호는 메모리 파일의 차례다. 사이에 메모리를 끼워 넣으면 번호가 밀려 기록이 다른 메모리를 가리킨다 |
+| 5 | 탈퇴를 기다리는 사람이 로그인했을 때, 그리고 메모리 페이지에서 기록을 낸 뒤 무엇을 보이는가 | API는 있고 화면은 아직 없다 |
 
-- **영향**: [D33](docs/ARCHITECTURE.md), [WEB](docs/WEB.md), CSP, `deploy/`, [COMMANDS의 nginx 설정](docs/COMMANDS.md#nginx-설정), [로그인과 기록 계획](docs/ONLINE_PLAN.md).
+- **영향**: `online/`, `web/src/account.js`, [WEB](docs/WEB.md), CSP, `deploy/`, [COMMANDS의 nginx 설정](docs/COMMANDS.md#nginx-설정), 서버 운영 문서.
 
 ## Q51. 내 컴퓨터에서 Python만으로 하는 판을 두는가
 
@@ -260,8 +259,14 @@ AI는 플레이어의 말을 명령으로 옮기는 일을 뒤에서 한다([D12
 | | 정할 것 | 지금 |
 | :--- | :--- | :--- |
 | 1 | 이용약관과 개인정보 처리방침의 조항 제목, 내용, 시행일 | 조항 제목은 임시, 내용은 `내용이 들어갈 자리예요.`, 시행일은 `0000년 0월 0일`이다. 법에 맞는지는 사람이 확인해야 한다 |
-| 2 | 닉네임 규칙(길이, 쓸 수 있는 글자, 겹치는 이름, 바꾸는 횟수) | 임시로 2~12자만 본다 |
-| 3 | 탈퇴하면 순위와 기록을 어떻게 하는가 | 창에는 `계정이 지워져요`만 적었다 |
-| 4 | Google 버튼을 Google 안내에 맞추는가 | 안내의 밝은 버튼은 테두리 `#747775`, 글꼴 Google Sans Medium이다. 우리 버튼은 사용자가 정한 `#dadce0`과 우리 글꼴이다. 앱 확인에서 고치라고 할 수 있다 |
+| 2 | 닉네임의 길이와 쓸 수 있는 글자 | 임시로 2~12자만 본다. 겹쳐도 되고 언제든 바꾸는 것은 정했다([D143](docs/ARCHITECTURE.md)) |
+| 3 | Google 버튼을 Google 안내에 맞추는가 | 안내의 밝은 버튼은 테두리 `#747775`, 글꼴 Google Sans Medium이다. 우리 버튼은 사용자가 정한 `#dadce0`과 우리 글꼴이다. 앱 확인에서 고치라고 할 수 있다 |
 
-- **영향**: `web/pages/`, `web/src/account.js`, [로그인과 기록 계획](docs/ONLINE_PLAN.md).
+- **영향**: `web/pages/`, `web/src/account.js`, [로그인과 기록](docs/ONLINE.md).
+
+## Q67. 통계를 두는가
+
+기록에는 서버가 확인할 수 있는 것만 남긴다([D141](docs/ARCHITECTURE.md)). 질문 수, 플레이 시간, 시도 횟수 같은 통계는 서버가 확인할 수 없어 받지 않는다. 사용자는 로그인과 기록이 다 갖춰진 뒤 통계를 더할 수 있는지 다시 보기로 했다(2026-12-22).
+
+- **정할 것**: 통계를 두는가, 둔다면 무엇을 누구에게 보이는가(순위가 아니라 참고 숫자로), 확인할 수 없다는 것을 화면에 어떻게 알리는가.
+- **영향**: [로그인과 기록](docs/ONLINE.md), `online/`, 메모리 페이지.

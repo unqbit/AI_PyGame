@@ -26,7 +26,7 @@
   | 게임 접속, 플레이어의 API 키 넣기, 조작법, 대화창 안내 문구 | docs/PLAY.md |
   | 게임 설계 — 확정(메모리 방식, 파일, 스텝, 실행, 성공, 메모리 지도, 읽기 전용 칸, 제한, 설명서, 칸, 포인터, 용어, 판정, 보안)과 아이디어를 나눠 적는다 | docs/GAME_DESIGN.md |
   | 메모리 게임의 지금 코드 구조(메모리 파일, 명령 목록, 로직, 실행, 판정, 제한, AI 함수)와 확정 설계와 다른 곳 | docs/PRACTICE.md |
-  | 로그인과 기록 계획(확정 아님, 결정 기록에 적지 않는다) | docs/ONLINE_PLAN.md |
+  | 로그인과 기록: 받는 것, 서버의 표, 기록 확인, 순위, API 목록(주소와 주고받는 값) | docs/ONLINE.md |
   | 흐름 그림 | docs/diagrams/ |
 
   게임의 영역(규칙, AI 연결, 웹 등)이 생기면 `docs/<영역>.md`를 하나씩 늘리고 이 표에 한 줄을 더한다.
@@ -48,7 +48,7 @@
 - 개발 서버에서는 sudo가 없는 작업 계정 `claude`로 일한다([D23](docs/ARCHITECTURE.md)). 의존성은 저장소 안(`.venv`, `web/node_modules`)에만 설치한다. 자기 홈 밖에는 쓰지 않는다. 웹 루트 `/var/www/aipygame/`([D25](docs/ARCHITECTURE.md)), nginx 설정, 인증서, `/var/www/acme`, 방화벽, 시스템 패키지, 다른 계정의 파일은 사람이 관리한다. sudo나 권한 변경이 필요하면 하지 말고, 명령과 이유를 정리해 사람에게 요청한다.
 - **main에 합치고 배포를 준비하는 것까지 AI가 맡고, 배포는 `ubuntu`가 한다**([D26](docs/ARCHITECTURE.md), [D100](docs/ARCHITECTURE.md)). 작업은 브랜치에서 하고, 린트·테스트·웹 빌드·브라우저 검사가 통과하면 AI가 main에 합쳐 push한다. PR은 열지 않고, 합치는 데 허락을 묻지 않는다. 합친 main이 다시 같은 검사를 통과하면 AI가 `dist/`를 `~/aipygame-ready/`에 복사하고 판 번호와 바뀌는 파일을 알린다. 사용자가 `aipygame-publish`로 배포했다고 알리면 AI가 공개 주소에서 브라우저 검사를 한 번 더 돌린다([COMMANDS](docs/COMMANDS.md#개발-서버에-배포)). 검사가 하나라도 실패하면 합치지도 준비하지도 않는다. 문서만 바꿨으면 린트와 테스트만 돌려 main에 합쳐 push하고, 웹 빌드와 브라우저 검사, 배포 준비는 하지 않는다.
 - 자동 검사는 가짜 AI로만 한다. 실제 API 키로 하는 시험은 사용자가 직접 한다([D22](docs/ARCHITECTURE.md)).
-- 서버 DB, 계정, API를 만들지 않는다. 사이트는 정적 파일만 내준다([D33](docs/ARCHITECTURE.md)). 로그인은 화면만 있고, 로그인 판(`dist-login/`)은 배포 준비 폴더에 넣지 않는다([D135](docs/ARCHITECTURE.md)).
+- 게임은 정적 파일로 돈다. 서버에 더하는 것은 로그인과 기록을 맡는 `/api/` 하나뿐이고, 서버가 받는 것은 [ONLINE](docs/ONLINE.md)에 적은 것만이다([D33](docs/ARCHITECTURE.md)). 서버 쪽은 아직 없고, 그때까지 로그인 판(`dist-login/`)은 배포 준비 폴더에 넣지 않는다([D135](docs/ARCHITECTURE.md)).
 - GitHub에는 이 저장소 전용 deploy key와 별칭 호스트 `github-ai-pygame`으로 접근한다([D24](docs/ARCHITECTURE.md)). 키 파일의 내용은 어디에도 옮겨 적지 않는다.
 - 원칙은 현대성, 표준적, 초경량 순이고 보안과 안전을 늘 함께 본다([README](README.md#설계개발-3원칙)). 공식 방식에서 억지로 벗어나는 우회를 쓰지 않는다.
 - `game/aipygame/`에서 pygame을 import하지 않는다([D5](docs/ARCHITECTURE.md)).

@@ -55,7 +55,7 @@
 | `settings.html` | 계정, 약관, 탈퇴하기가 더 있다([D139](ARCHITECTURE.md)). 페이지 파일의 `<!--LOGIN-->`과 `<!--/LOGIN-->` 사이를 공개 판에서는 뺀다 |
 | `css/login.css`, `images/login/` | 이름이 `login`으로 시작하는 CSS와 그림은 공개 판에 옮기지 않는다 |
 
-화면은 `web/src/account.js`의 함수만 부른다. 이 파일은 서버 대신 그 탭의 `sessionStorage`에 닉네임, 동의한 때, 로그인했는지만 적는다. 네 페이지의 CSP는 설정 페이지와 같아(`connect-src 'none'`) 아무 데도 연결하지 못한다.
+화면은 `web/src/account.js`의 함수만 부른다. 이 파일은 서버 대신 그 탭의 `sessionStorage`에 닉네임, 동의한 때, 로그인했는지만 적는다. 네 페이지의 CSP는 설정 페이지와 같아(`connect-src 'none'`) 아무 데도 연결하지 못한다. 서버 쪽이 생기면 이 파일이 [로그인과 기록의 API](ONLINE.md#api)를 부르고, 그 페이지들의 `connect-src`는 `'self'`가 된다.
 
 ## CSP
 
@@ -111,7 +111,7 @@ Python은 `platform.window.aipg`로 `memory.js`의 함수를 부른다. 오가�
 - 키를 지우는 곳은 설정 페이지뿐이다. 설정 페이지는 엔진도 AI 연결도 없다(`connect-src 'none'`).
 - 키 없이 들어가면(`키 없이 보기`) 키를 받지 않고 AI 요청도 하지 않는다.
 - 키는 `Authorization: Bearer` 헤더에 넣어 명단에 있는 그 제공사의 주소로만 보낸다. Anthropic은 SDK 1.x가, OpenAI 호환 형식은 `ai.js`가 넣는다. 내 컴퓨터의 AI에는 키가 없어 이 헤더도 없다. 플레이어가 주소를 넣는 곳은 없다([D111](ARCHITECTURE.md)).
-- [CSP](#csp)가 스크립트를 우리 서버 것으로 묶고, 메모리 페이지의 네트워크 연결을 우리 서버와 AI 제공사로 묶는다. 우리 서버는 정적 파일만 내주고 요청 기록을 남기지 않는다.
+- [CSP](#csp)가 스크립트를 우리 서버 것으로 묶고, 메모리 페이지의 네트워크 연결을 우리 서버와 AI 제공사로 묶는다. 우리 서버는 정적 파일만 내주고 요청 기록을 남기지 않는다. 로그인과 기록의 `/api/`가 생겨도 키와 AI 요청은 그리로 가지 않는다([로그인과 기록](ONLINE.md#받는-것과-받지-않는-것)).
 - 페이지는 HTTPS로만 내준다. 80 포트로 오면 HTTPS로 넘긴다. nginx는 요청 로그를 남기지 않는다(`access_log off`).
 
 우리 서버가 AI 요청을 거치지 않는 까닭과 그래서 무엇이 느는지는 [D33](ARCHITECTURE.md)에 있다.
