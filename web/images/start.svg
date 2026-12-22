@@ -1,17 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <!-- 시작 화면의 배경. 한가운데에 칩, 네 변에서 같은 모양의 배선이 끝까지 간다.
+  <!-- 시작 화면의 배경. 한가운데에 칩 하나, 네 변에 다리가 16개씩 촘촘히 붙어 있다. 배선은 없다.
        칩은 192칸(전체의 3/16)이고 둥글기는 그 6/64인 18이다. css/start.css가 이 비율에 기댄다. -->
   <defs>
-    <!-- 위쪽 한 변. 가운데 핀은 곧게, 양옆 핀은 조금 나가서 45도로 꺾인 뒤 곧게 간다. -->
-    <path id="side" d="M512 416V0
-      M480 416V384L440 344V0 M448 416V384L368 304V0
-      M544 416V384L584 344V0 M576 416V384L656 304V0"/>
+    <!-- 위쪽 한 변의 다리. 나머지 세 변은 이것을 돌려 쓴다. -->
+    <path id="legs" d="M437 416V405 M447 416V405 M457 416V405 M467 416V405 M477 416V405 M487 416V405 M497 416V405 M507 416V405 M517 416V405 M527 416V405 M537 416V405 M547 416V405 M557 416V405 M567 416V405 M577 416V405 M587 416V405"/>
   </defs>
-  <g fill="none" stroke="#d6d6d1" stroke-width="3" stroke-linejoin="round">
-    <use href="#side"/>
-    <use href="#side" transform="rotate(90 512 512)"/>
-    <use href="#side" transform="rotate(180 512 512)"/>
-    <use href="#side" transform="rotate(270 512 512)"/>
+  <g fill="none" stroke="#8a8d93" stroke-width="5">
+    <use href="#legs"/>
+    <use href="#legs" transform="rotate(90 512 512)"/>
+    <use href="#legs" transform="rotate(180 512 512)"/>
+    <use href="#legs" transform="rotate(270 512 512)"/>
   </g>
   <rect x="418" y="418" width="188" height="188" rx="16" fill="#ffffff" stroke="#222428" stroke-width="4"/>
 </svg>

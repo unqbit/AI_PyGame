@@ -21,7 +21,6 @@ def test_no_color_is_written_twice():
 )
 def test_files_outside_css_use_only_the_design_colors(name):
     used = COLOR.findall((WEB / name).read_text(encoding="utf-8"))
-    used = [color for color in used if color != "#side"]
     assert used and set(used) <= set(COLORS)
 
 

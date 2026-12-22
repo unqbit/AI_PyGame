@@ -12,10 +12,12 @@
 """
 
 import asyncio
+import contextlib
 import re
 import sys
 from pathlib import Path
 
+from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import async_playwright, expect
 
 SIZES = {"pc": (1280, 800), "phone": (390, 844), "small": (320, 568)}
@@ -80,8 +82,10 @@ async def check_first_login(page, base: str, size: str, shots: Path | None) -> N
         await page.click("text=보기 >> nth=0")
     terms = await opened.value
     await expect(terms.locator("h1")).to_have_text("이용약관")
+    # 탭이 닫히면서 누르기가 끝나기 전에 페이지가 사라질 수 있다. 닫히기만 하면 된다.
     async with terms.expect_event("close"):
-        await terms.click("#back")
+        with contextlib.suppress(PlaywrightError):
+            await terms.click("#back")
     await expect(join).to_be_enabled()
     await join.click()
     await page.wait_for_url("**/board.html*")

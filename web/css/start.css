@@ -21,7 +21,7 @@
     position: absolute; left: 0; right: 0; top: calc(var(--middle) + var(--chip) / 2);
     display: grid; justify-items: center; gap: var(--gap); padding-top: var(--gap);
 }
-/* 글자 뒤에만 바탕색을 깔아, 지나가는 배선이 글자에서 끊겼다가 다시 이어진다. */
+/* 글자 뒤에 바탕색을 깔아, 배경 그림이 글자 밑으로 지나가도 글자가 또렷하다. */
 #title { margin: 0; padding: 0 12px; background: var(--bg); font-size: clamp(24px, 2.7vmax, 44px); line-height: 1.25; white-space: nowrap; }
 #start-game {
     --height: 44px;
