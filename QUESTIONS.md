@@ -274,10 +274,3 @@ AI는 플레이어의 말을 명령으로 옮기는 일을 뒤에서 한다([D12
 
 - **정할 것**: 토큰 제한도 넘으면 알리고 보내게 할지, 지금처럼 막을지.
 - **영향**: `game/aipygame/cpu.py`, 메모리 페이지, [게임 설계](docs/GAME_DESIGN.md), [PRACTICE](docs/PRACTICE.md).
-
-## Q73. 약관 동의 이력을 화면에 어떻게 보이는가
-
-동의 이력은 DB에 쌓고 플레이어도 조회한다([D151](docs/ARCHITECTURE.md)). API(`GET /api/me/agreements`)는 정했고 화면은 아직 없다. 지금 설정의 약관 줄은 이용약관, 개인정보 처리방침 두 줄뿐이다.
-
-- **정할 것**: 이력을 설정의 약관 줄 아래에 펼쳐 보일지 따로 창으로 보일지, 옛 판에 동의한 줄에서 그 판의 본문도 보일지(지금 두 페이지는 지금 판만 보인다, [D138](docs/ARCHITECTURE.md)).
-- **영향**: `web/pages/settings.html`, `web/src/account-settings.js`, `web/src/account.js`, `tools/check_login.py`(옛 판을 가리키는 말을 막는 검사), [로그인과 기록](docs/ONLINE.md).

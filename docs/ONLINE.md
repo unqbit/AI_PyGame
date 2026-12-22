@@ -18,18 +18,20 @@
 
 ## 표
 
-게임의 표는 열두 개다. 이 밖에 어느 마이그레이션 파일까지 적용했는지 적는 관리용 표 `schema_versions`(번호, 파일 이름, 파일 해시, 적용한 때)가 하나 있다. 대화를 담는 표, 통계를 담는 표, 틀린 제출을 담는 표는 없다([D141](ARCHITECTURE.md#결정-기록)). 칸 이름과 형은 PostgreSQL 16 기준이고, 시각은 모두 `timestamptz`다.
+게임의 표는 열세 개다. 이 밖에 어느 마이그레이션 파일까지 적용했는지 적는 관리용 표 `schema_versions`(번호, 파일 이름, 파일 해시, 적용한 때)가 하나 있다. 대화를 담는 표, 통계를 담는 표, 틀린 제출을 담는 표는 없다([D141](ARCHITECTURE.md#결정-기록)). 칸 이름과 형은 PostgreSQL 16 기준이고, 시각은 모두 `timestamptz`다.
 
 ```mermaid
 erDiagram
     members ||--o{ links : "로그인하는 회사"
     members ||--o{ sessions : "로그인 상태"
-    members ||--o{ agreements : "약관 동의 이력"
+    members |o--o{ agreements : "약관 동의"
+    anons |o--o{ agreements : "탈퇴 뒤 옮긴 약관 동의"
     terms_kinds ||--o{ terms : "약관 종류"
     terms ||--o{ agreements : "동의한 판"
     members ||--o{ nickname_holds : "바꾸기 전 이름 보류"
     members ||--o{ nickname_tries : "닉네임 바꾸기 시도"
-    members |o--o{ records : "내 기록, 탈퇴 뒤에는 익명"
+    members |o--o{ records : "내 기록"
+    anons |o--o{ records : "탈퇴 뒤 옮긴 기록"
     memories ||--o{ records : "그 메모리 버전의 기록"
     members {
         bigint id PK
@@ -37,6 +39,9 @@ erDiagram
         timestamptz joined_at
         timestamptz nickname_set_at
         timestamptz leave_at "null이면 탈퇴 요청 없음"
+    }
+    anons {
+        bigint id PK "탈퇴할 때 새로 만든 익명 아이디"
     }
     nickname_holds {
         text name_key PK
@@ -72,7 +77,8 @@ erDiagram
     }
     agreements {
         bigint id PK
-        bigint member_id FK
+        bigint member_id FK "회원의 것"
+        bigint anon_id FK "탈퇴한 사람의 것"
         bigint terms_id FK
         timestamptz agreed_at
     }
@@ -95,7 +101,8 @@ erDiagram
     }
     records {
         bigint id PK
-        bigint member_id FK "null이면 익명"
+        bigint member_id FK "회원의 것"
+        bigint anon_id FK "탈퇴한 사람의 것"
         int memory_id FK
         int memory_version FK
         jsonb logic
@@ -195,16 +202,17 @@ erDiagram
 
 ### 약관 동의 `agreements`
 
-동의할 때마다 종류마다 한 줄씩 더하고, 고치거나 지우지 않는다([D151](ARCHITECTURE.md#결정-기록)). 회원이 지워질 때만 함께 지워진다.
+동의할 때마다 종류마다 한 줄씩 더하고, 고치거나 지우지 않는다([D151](ARCHITECTURE.md#결정-기록)). 탈퇴하면 지우지 않고 그 사람의 익명 아이디로 옮겨 남긴다([익명 아이디](#익명-아이디-anons)).
 
 | 칸 | 형 | 뜻 |
 | :--- | :--- | :--- |
 | `id` | `bigint` | 동의 번호. DB가 매긴다 |
-| `member_id` | `bigint` | 회원 번호 |
+| `member_id` | `bigint`, 빈 값 허용 | 회원의 것이면 회원 번호 |
+| `anon_id` | `bigint`, 빈 값 허용 | 탈퇴한 사람의 것이면 익명 아이디(`anons.id`) |
 | `terms_id` | `bigint` | 동의한 약관 판(`terms.id`) |
 | `agreed_at` | `timestamptz` | 동의한 때 |
 
-(`member_id`, `terms_id`)는 한 줄뿐이다. 회원이 지금 판이 있는 종류마다 그 판에 동의한 줄이 있으면 최신 약관에 동의한 것이다(`terms_ok`). 만 14세 이상인지는 가입할 때 확인만 하고 따로 저장하지 않는다.
+줄마다 주인은 회원 아니면 익명 아이디 하나다: `member_id`와 `anon_id` 가운데 꼭 하나만 찬다(`CHECK`). (`member_id`, `terms_id`)는 한 줄뿐이다. 플레이어 화면에는 종류마다 마지막으로 동의한 판과 그날만 보이고, 그보다 앞의 동의는 DB에만 남아 운영자가 본다. 회원이 지금 판이 있는 종류마다 그 판에 동의한 줄이 있으면 최신 약관에 동의한 것이다(`terms_ok`). 만 14세 이상인지는 가입할 때 확인만 하고 따로 저장하지 않는다.
 
 ### 예약어 `reserved_names`
 
@@ -249,7 +257,8 @@ erDiagram
 | 칸 | 형 | 뜻 |
 | :--- | :--- | :--- |
 | `id` | `bigint` | 기록 번호. DB가 매긴다 |
-| `member_id` | `bigint`, 빈 값 허용 | 회원 번호. 탈퇴한 회원의 기록은 비어 있다(익명) |
+| `member_id` | `bigint`, 빈 값 허용 | 회원의 기록이면 회원 번호 |
+| `anon_id` | `bigint`, 빈 값 허용 | 탈퇴한 사람의 기록이면 익명 아이디(`anons.id`) |
 | `memory_id` | `int` | 메모리 번호 |
 | `memory_version` | `int` | 메모리 버전 |
 | `logic` | `jsonb` | 최고 스텝을 낸 로직(명령 줄 목록). 나만 본다 |
@@ -261,13 +270,31 @@ erDiagram
 | `hidden_at` | `timestamptz`, 빈 값 허용 | 운영자가 숨긴 때. 비어 있으면 보이는 기록이다 |
 | `hidden_reason` | `text`, 빈 값 허용 | 숨긴 까닭. 기록의 주인에게 보인다 |
 
-(`member_id`, `memory_id`, `memory_version`)에 유일 키를 두어 회원과 메모리 버전마다 한 줄이다. 익명 기록은 `member_id`가 비어 있어 이 키에 걸리지 않는다. 순위를 위해 (`memory_id`, `memory_version`, `steps`, `best_at`)에 색인을 둔다. 순위는 `steps`만 쓰고 질문 수는 쓰지 않는다([D142](ARCHITECTURE.md#결정-기록)). 익명 기록은 순위에 나오지 않고 이름이 보이는 곳도 없으며, 전체 합계와 통계에만 든다. 옛 버전의 기록도 지우지 않는다.
+(`member_id`, `memory_id`, `memory_version`)에 유일 키를 두어 회원과 메모리 버전마다 한 줄이다. 기록의 주인은 회원 아니면 익명 아이디 하나다: `member_id`와 `anon_id` 가운데 꼭 하나만 찬다(`CHECK`). 익명 아이디의 기록은 이 키에 걸리지 않는다. 순위를 위해 (`memory_id`, `memory_version`, `steps`, `best_at`)에 색인을 둔다. 순위는 `steps`만 쓰고 질문 수는 쓰지 않는다([D142](ARCHITECTURE.md#결정-기록)). 익명 아이디의 기록은 순위에 나오지 않고, 익명 아이디도 어느 화면에도 보이지 않으며, 전체 합계와 통계에만 든다. 옛 버전의 기록도 지우지 않는다.
 
 조작이 확실한 기록은 운영자가 DB에서 `hidden_at`과 `hidden_reason`을 채워 숨긴다([D154](ARCHITECTURE.md#결정-기록)). 숨긴 기록은 순위와 전체 합계, 통계에서 빠지고, 주인은 내 기록에서 숨겨졌다는 것과 그 까닭을 본다. 숨긴 뒤에 더 나은 기록을 내도 숨김은 그대로이고, 되돌리는 것도 운영자가 한다. API는 이 두 칸을 바꾸지 못한다.
 
 ### 표 사이의 묶음
 
-`links`, `sessions`, `agreements`, `nickname_holds`, `nickname_tries`의 `member_id`는 `members`를 가리키고 회원을 지우면 함께 지워진다(`ON DELETE CASCADE`). `records`의 `member_id`는 회원을 지우면 비워진다(`ON DELETE SET NULL`). 그래서 탈퇴 요청 15일 뒤 회원 줄 하나를 지우면 연결, 세션, 동의 이력, 닉네임이 사라지고 기록은 익명으로 남는다. `agreements`의 `terms_id`는 `terms`를 가리키고, 동의한 판은 지울 수 없다(`ON DELETE RESTRICT`). `terms`의 `kind`는 `terms_kinds`를 가리키고, 판이 있는 종류는 지울 수 없다(`ON DELETE RESTRICT`). `records`의 (`memory_id`, `memory_version`)은 `memories`를 가리키고, 메모리 줄은 지우지 않는다.
+`links`, `sessions`, `nickname_holds`, `nickname_tries`의 `member_id`는 `members`를 가리키고 회원을 지우면 함께 지워진다(`ON DELETE CASCADE`). `records`와 `agreements`의 `member_id`도 `members`를 가리키지만 지울 때 따라 움직이지 않는다(`ON DELETE NO ACTION`). 그래서 이 두 표의 줄을 먼저 익명 아이디로 옮기지 않으면 회원을 지울 수 없고, 옮기기를 빠뜨린 채 지우는 일이 생기지 않는다. 두 표의 `anon_id`는 `anons`를 가리키고, 익명 아이디는 지우지 않는다. `agreements`의 `terms_id`는 `terms`를 가리키고, 동의한 판은 지울 수 없다(`ON DELETE RESTRICT`). `terms`의 `kind`는 `terms_kinds`를 가리키고, 판이 있는 종류는 지울 수 없다(`ON DELETE RESTRICT`). `records`의 (`memory_id`, `memory_version`)은 `memories`를 가리키고, 메모리 줄은 지우지 않는다.
+
+### 익명 아이디 `anons`
+
+탈퇴할 때 회원 정보만 없어지고, 그 사람의 기록(게임 기록, 약관 동의 이력)은 모두 새로 만든 익명 아이디 하나로 옮겨 남는다([D143](ARCHITECTURE.md#결정-기록)).
+
+| 칸 | 형 | 뜻 |
+| :--- | :--- | :--- |
+| `id` | `bigint` | 익명 아이디. DB가 매기고 회원 번호와 아무 관계가 없다 |
+
+다른 칸은 두지 않는다. 언제 만들었는지도 적지 않아, 익명 아이디에서 누구였는지 거슬러 갈 실마리를 남기지 않는다. 익명 아이디는 순위에도, 어느 화면에도 보이지 않고 전체 합계와 통계에만 든다.
+
+탈퇴 요청 15일 뒤 서버는 회원 한 명씩 한 트랜잭션으로 아래를 한다.
+
+1. `anons`에 줄을 하나 만들어 새 익명 아이디를 받는다.
+2. 그 회원의 `records`와 `agreements` 줄을 모두 그 익명 아이디로 옮긴다(`anon_id`를 채우고 `member_id`를 비운다).
+3. 회원 줄을 지운다. 회원 정보인 연결과 닉네임이 사라지고, 하루 안에 정리하는 임시 줄(닉네임 보류, 닉네임 바꾸기 시도)도 함께 지워진다. 세션은 탈퇴를 요청할 때 이미 지웠다.
+
+같은 소셜 계정으로 다시 가입해도 새 회원이고, 예전 익명 아이디와 이어지지 않는다.
 
 틀린 제출은 어디에도 저장하지 않는다. 너무 잦은 제출을 막으려 세는 수는 API 프로세스의 메모리에만 잠깐 둔다. 끝난 세션, 끝난 닉네임 보류, 24시간이 지난 닉네임 바꾸기 시도, 15일이 지난 탈퇴 요청은 서버가 하루 한 번 정리한다.
 
@@ -309,7 +336,7 @@ erDiagram
 - `POST`, `PATCH`, `DELETE`는 `Origin` 머리글이 `https://explain.unqbit.com`일 때만 받는다. 아니면 `403 bad_origin`이다.
 - 로그인이 필요한 곳에 세션이 없으면 `401 login`이다.
 - 탈퇴를 요청한 회원은 내 정보 보기, 탈퇴 취소, 로그아웃만 된다. 나머지는 `409 leaving`이다.
-- 서버는 로그인할 때와, 페이지가 서버와 주고받는 모든 요청에서 최신 약관에 동의했는지 본다. 동의하지 않았으면 내 정보 보기, 동의 이력 보기, 바뀐 약관에 동의, 로그아웃, 탈퇴 요청만 되고 나머지는 `409 terms_old`다. 페이지는 이것을 받으면 약관 창을 띄운다([D151](ARCHITECTURE.md#결정-기록)).
+- 서버는 로그인할 때와, 페이지가 서버와 주고받는 모든 요청에서 최신 약관에 동의했는지 본다. 동의하지 않았으면 내 정보 보기, 바뀐 약관에 동의, 로그아웃, 탈퇴 요청만 되고 나머지는 `409 terms_old`다. 페이지는 이것을 받으면 약관 창을 띄운다([D151](ARCHITECTURE.md#결정-기록)).
 - 요청 크기와 횟수는 [제한](#제한)을 따른다.
 
 ### 목록
@@ -323,7 +350,6 @@ erDiagram
 | 로그아웃 | `POST /api/logout` | 예 |
 | 내 정보 | `GET /api/me` | 예 |
 | 닉네임 바꾸기 | `PATCH /api/me` | 예 |
-| 내 약관 동의 이력 | `GET /api/me/agreements` | 예 |
 | 지금 약관 목록 | `GET /api/terms` | 아니요 |
 | 지금 약관 읽기 | `GET /api/terms/{종류}` | 아니요 |
 | 공지와 점검 안내 | `GET /api/notices` | 아니요 |
@@ -405,7 +431,7 @@ erDiagram
 }
 ```
 
-  `nickname_change`는 닉네임을 다시 바꿀 수 있는 때와 남은 시도 수다. 바꿀 수 있는 때는 마지막으로 정한 때에서 24시간 뒤와, 시도를 다 썼으면 최근 24시간의 가장 이른 시도에서 24시간 뒤 가운데 늦은 쪽이다. 남은 시도 수는 3에서 최근 24시간의 시도 수를 뺀 것이다. `agreed`는 종류마다 가장 높은 판에 동의한 것과 그때다. `terms_ok`는 지금 판이 있는 종류 모두에 동의했는지다. `leaving`은 탈퇴를 요청했으면 지울 때, 아니면 `null`이다. 회사의 사용자 번호는 보내지 않는다.
+  `nickname_change`는 닉네임을 다시 바꿀 수 있는 때와 남은 시도 수다. 바꿀 수 있는 때는 마지막으로 정한 때에서 24시간 뒤와, 시도를 다 썼으면 최근 24시간의 가장 이른 시도에서 24시간 뒤 가운데 늦은 쪽이다. 남은 시도 수는 3에서 최근 24시간의 시도 수를 뺀 것이다. `agreed`는 종류마다 마지막으로 동의한 판과 그 시행일, 동의한 때다. 설정의 약관 줄은 이것만 보인다. 그보다 앞의 동의와 서버의 지금 판은 여기에 넣지 않는다. `terms_ok`는 지금 판이 있는 종류 모두에 동의했는지다. `leaving`은 탈퇴를 요청했으면 지울 때, 아니면 `null`이다. 회사의 사용자 번호는 보내지 않는다.
 - 오류: `401 login`.
 
 ### 닉네임 바꾸기
@@ -416,18 +442,6 @@ erDiagram
 - 받는 것: `200`과 내 정보. 순위에도 바로 새 이름이 보인다. 옛 이름은 7일 동안 보류한다.
 - 서버가 보는 차례: 마지막으로 정한 때(`nickname_set_at`)부터 24시간이 지났는지 → 최근 24시간의 시도(`nickname_tries`)가 3번보다 적은지 → 시도를 한 줄 더하고 → 글자, 길이, 예약어, 겹침(다른 회원의 이름과 보류 중인 이름)을 본다. 실패해도 더한 시도는 남는다.
 - 오류: `409 nickname_locked`(정한 지 24시간이 안 됨, 시도로 세지 않는다), `429 nickname_tries`(최근 24시간에 3번을 다 씀), `400 nickname`(글자나 길이), `400 nickname_reserved`(예약어), `409 nickname_taken`(이미 있거나 보류 중인 이름).
-
-### 내 약관 동의 이력
-
-`GET /api/me/agreements` — 설정에서 내가 동의한 판을 본다.
-
-- 받는 것:
-
-```json
-{"current": {"terms": 2, "privacy": 1}, "agreements": [{"kind": "terms", "version": 2, "effective": "2027-03-01", "at": "2027-03-02T09:00:00+09:00"}, {"kind": "terms", "version": 1, "effective": "2027-01-01", "at": "2027-01-05T10:12:00+09:00"}, {"kind": "privacy", "version": 1, "effective": "2027-01-01", "at": "2027-01-05T10:12:00+09:00"}]}
-```
-
-  `current`는 종류마다 지금 판이고, `agreements`는 내 동의를 늦은 것부터 모두 준다. 옛 동의도 보이지만, 진행은 지금 판에 동의해야만 이어진다.
 
 ### 지금 약관 목록
 
@@ -500,7 +514,7 @@ erDiagram
 `POST /api/me/leave` — 설정의 `탈퇴하기`.
 
 - 받는 것: `200`과 `{"leaving": "2027-01-22"}`. 그 회원의 세션을 모두 지운다(로그아웃).
-- 15일 뒤 회원 줄을 지운다. 연결, 세션, 동의 이력, 닉네임이 함께 사라지고, 기록은 회원 번호가 비워진 익명 기록으로 남아 전체 합계와 통계에만 든다([D143](ARCHITECTURE.md#결정-기록)).
+- 15일 뒤 익명 아이디를 새로 만들어 기록과 약관 동의를 모두 그리로 옮기고 회원 줄을 지운다([익명 아이디](#익명-아이디-anons)). 회원 정보만 사라지고, 익명 아이디의 기록은 화면 어디에도 보이지 않으며 전체 합계와 통계에만 든다([D143](ARCHITECTURE.md#결정-기록)).
 - 그 전에 다시 로그인하면 취소할 수 있다.
 
 ### 탈퇴 취소
