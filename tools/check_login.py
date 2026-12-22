@@ -28,6 +28,10 @@ def need(right: bool, problem: str) -> None:
         raise AssertionError(problem)
 
 
+# 약관의 옛 판이나 이력을 가리키는 말. "국외 이전"이나 "메모리 버전"은 약관의 판이 아니다.
+OLD_EDITION = re.compile(r"(이전|지난|옛) ?(판|버전|약관|처리방침)|이력|버전 ?\d")
+
+
 async def look(page, name: str, shots: Path | None) -> None:
     """화면 하나를 본다: 옆으로 넘치지 않고, 48px 버튼의 둥글기가 규칙과 같다."""
     await page.evaluate("document.fonts.ready")
@@ -112,7 +116,7 @@ async def check_settings(page, base: str, size: str, shots: Path | None) -> None
         await expect(page.locator("h1")).to_have_text(title)
         await expect(page.locator("#mine")).to_contain_text("내가 동의한 내용이에요")
         await expect(page.locator(".note")).to_contain_text("시행일")
-        await expect(page.locator("main")).not_to_contain_text(re.compile("이전|버전|지난"))
+        await expect(page.locator("main")).not_to_contain_text(OLD_EDITION)
         await look(page, f"{size}-{link[4:]}", shots)
         await page.click("#back")
         await page.wait_for_url("**/settings.html")

@@ -51,7 +51,7 @@ a.row:focus-visible, button.row:focus-visible { outline-offset: -3px; }
 .paper ol { margin: 24px 0 0; padding: 0; list-style: none; counter-reset: clause; display: grid; gap: 20px; }
 .paper li { counter-increment: clause; }
 .paper li h2::before { content: "제" counter(clause) "조 "; }
-.paper li p { margin-top: 4px; color: var(--muted); }
+.paper li p { margin-top: 4px; color: var(--muted); word-break: keep-all; }
 
 /* 묻거나 알리는 창. */
 .ask { width: min(340px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 24px 20px 20px; border: 1px solid var(--line); border-radius: var(--corner); color: var(--text); }
