@@ -136,16 +136,6 @@ AI 연결 설계([D16](docs/ARCHITECTURE.md), [D97](docs/ARCHITECTURE.md), [D99]
 
 ---
 
-## Q50. 로그인과 기록을 언제 어떻게 여는가
-
-로그인과 기록을 더하는 것과 그 범위는 정했다([D33](docs/ARCHITECTURE.md), D140~D149). 할 일과 API 목록은 [로그인과 기록](docs/ONLINE.md)에 있다. 서버 쪽은 아직 없고 로그인은 화면만 있다([D135](docs/ARCHITECTURE.md)).
-
-| | 정할 것 | 무엇이 걸리나 |
-| :--- | :--- | :--- |
-| 3 | 메모리 페이지에서 기록을 낸 뒤 무엇을 보이는가 | API는 있고 화면은 아직 없다. 돌아오는 주소와 탈퇴를 기다리는 사람의 첫 화면은 정했다([D156](docs/ARCHITECTURE.md)) |
-
-- **영향**: `online/`, `web/src/account.js`, [WEB](docs/WEB.md), CSP, `deploy/`, [COMMANDS의 nginx 설정](docs/COMMANDS.md#nginx-설정), 서버 운영 문서.
-
 ## Q51. 내 컴퓨터에서 Python만으로 하는 판을 두는가
 
 지금은 자기 AI로 메모리 하나를 하려면 Python, pygbag, Node.js, JavaScript를 모두 지난다. 12-17 단순화 안은 같은 규칙 코드(`memories.py`, `cpu.py`, `ai_prompt.py`)를 불러 쓰는 `play.py`(터미널에서 AI와 플레이)와 `window.py`(pygame 창에 메모리 그리기)를 저장소 맨 위에 두자고 했다. 당시 저장소 밖에서 만든 시험판은 각각 66줄, 31줄이었고 가짜 AI로 거절, 불일치, 성공까지 됐다. 실제 AI로는 해 보지 않았다. 저장소에는 없다.

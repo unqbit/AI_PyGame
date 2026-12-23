@@ -17,15 +17,65 @@ HOW_TO = "하는 법: AI에게 어떻게 풀지 말해 주세요. AI가 로직�
 
 # AI가 한 차례에 도구를 끝없이 부르면 이만큼에서 멈춘다. 두 대화 파일이 함께 쓴다.
 MAX_TOOL_CALLS = 16
-# AI 답 한 번의 출력 토큰 상한. 모든 메모리에서 같다.
-OUTPUT_TOKENS = 1024
+# AI 회사는 답을 토큰으로만 자른다. 요청마다 보이는 말의 바이트 상한에 이만큼을 더해
+# 토큰 상한으로 보낸다. 도구 호출과 생각에 쓰는 몫이다. 토큰 하나는 1바이트 이상이라
+# 보이는 말이 바이트 상한보다 먼저 잘리지 않는다.
+TOOL_ROOM_TOKENS = 512
+# 제한이 없는 메모리의 토큰 상한
+NO_LIMIT_TOKENS = 1024
 
 
 def limits_text(memory: dict) -> str:
     limits = memory["limits"]
     if limits is None:
         return "제한: 없음"
-    return f"제한: 메시지 {limits['messages']}번, 메시지당 {limits['tokens']}토큰"
+    return (
+        f"제한: 메시지 {limits['messages']}번, 메시지 하나 {limits['message_bytes']}바이트, "
+        f"AI 답 하나 {limits['reply_bytes']}바이트"
+    )
+
+
+def output_tokens(memory: dict) -> int:
+    """AI 회사에 보낼 답 한 번의 토큰 상한."""
+    limits = memory["limits"]
+    if limits is None:
+        return NO_LIMIT_TOKENS
+    return limits["reply_bytes"] + TOOL_ROOM_TOKENS
+
+
+def cut_reply(memory: dict, text: str) -> tuple[str, bool]:
+    """AI의 말이 바이트 상한을 넘으면 글자가 깨지지 않는 자리까지만 남기고 …을 붙인다.
+    (남긴 글, 잘랐는가)를 돌려준다."""
+    limits = memory["limits"]
+    if limits is None or cpu.utf8_bytes(text) <= limits["reply_bytes"]:
+        return text, False
+    kept = text.encode("utf-8")[: limits["reply_bytes"]].decode("utf-8", errors="ignore")
+    return kept.rstrip() + "…", True
+
+
+def cut_notice(memory: dict) -> str:
+    """답을 잘랐을 때 플레이어에게 보이는 알림."""
+    return f"AI의 답이 {memory['limits']['reply_bytes']}바이트를 넘어 잘렸어요."
+
+
+def cut_note_for_ai(memory: dict) -> str:
+    """답을 잘랐을 때 다음 플레이어 메시지 앞에 붙여 AI에게 알리는 글."""
+    most = memory["limits"]["reply_bytes"]
+    return (
+        f"[알림] 앞 답이 {most}바이트를 넘어 잘렸어요. 답은 {most}바이트 안으로 짧게 해 주세요.\n\n"
+    )
+
+
+def reply_rule(memory: dict) -> str:
+    """시스템 프롬프트의 답 길이 규칙."""
+    limits = memory["limits"]
+    if limits is None:
+        return "When you are done, reply once, in one or two short sentences."
+    return (
+        "When you are done, reply once, in one or two short sentences, "
+        f"at most {limits['reply_bytes']} bytes of UTF-8 (a Korean letter is 3 bytes). "
+        "The game cuts anything longer."
+    )
 
 
 def manual(memory: dict) -> str:
@@ -90,7 +140,7 @@ Rules:
 - Write only what the player describes. Do not guess values or goals.
 - set_logic replaces the whole logic. Only say it worked if its result says so.
 - Do not write any text before or between tool calls. Call the tools first.
-- When you are done, reply once, in one or two short sentences.
+- {reply_rule(memory)}
 - Always reply in the same language as the player's latest message."""
 
 
@@ -126,6 +176,9 @@ def use_tool(state: dict, name: str, arguments: dict) -> str:
     lines = arguments.get("lines")
     if not isinstance(lines, list) or not all(isinstance(line, str) for line in lines):
         raise ValueError("lines는 글줄의 목록이어야 해요.")
+    limits = state["memory"]["limits"]
+    if limits is not None and len(lines) > limits["lines"]:
+        raise ValueError(f"로직은 {limits['lines']}줄까지 적을 수 있어요.")
     logic = cpu.parse_logic(state["memory"], lines)
     state["logic"] = logic
     return f"로직을 {len(logic)}줄로 바꿨어요."

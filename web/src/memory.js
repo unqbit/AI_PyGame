@@ -169,6 +169,18 @@ function drawCheck() {
   return check;
 }
 
+// 입력 칸 옆에 지금 쓴 메시지의 UTF-8 바이트 수와 상한을 보인다. 넘으면 붉게 보인다.
+// 보내기 전에 막는 것은 Python(check_message)이고, 이것은 보여 주기만 한다.
+function drawBytes() {
+  const limits = latest?.limits;
+  $("bytes").hidden = !limits;
+  if (!limits) return;
+  const used = new TextEncoder().encode($("message").value.trim()).length;
+  $("bytes").textContent = `${used} / ${limits.message_bytes}바이트`;
+  $("bytes").classList.toggle("over", used > limits.message_bytes);
+}
+$("message").addEventListener("input", drawBytes);
+
 // 로직 줄의 글을 이어 붙인다. 로직이 바뀌었는지 알아볼 때 쓴다.
 const logicText = (state) => (state?.logic ?? []).map((line) => line.text).join("\n");
 
@@ -178,8 +190,9 @@ function drawMemory(state) {
   const before = latest;
   latest = state;
   $("limits").textContent = state.limits
-    ? `남은 메시지 ${state.left} / ${state.limits.messages} · 메시지당 ${state.limits.tokens}토큰`
+    ? `남은 메시지 ${state.left} / ${state.limits.messages} · 한 번에 ${state.limits.message_bytes}바이트`
     : "제한 없음";
+  drawBytes();
   $("retry").disabled = false;
   drawVerdict(state);
   drawScreen({ ...state, count: `스텝 ${state.step} / ${state.steps}`, canRun: true });

@@ -16,7 +16,7 @@ AI 제공사(Anthropic, OpenAI, 내 컴퓨터)로 가는 요청은 이 스크립
   새 키 추가의 키 칸은 점으로 보이는 보통 글자 칸이고 붙여 넣기가 된다.
 - 대화창은 진짜 키 입력을 받고, 시작 안내는 말을 걸면 사라지고, AI가 도구 호출 옆에
   쓴 글은 대화에 나오지 않는다.
-- 메모리 00: 요구사항은 화면에 없음, 설명서, /help, 토큰 제한, 틀린 로직과 맞는 로직의
+- 메모리 00: 요구사항은 화면에 없음, 설명서, /help, 바이트 제한, 틀린 로직과 맞는 로직의
   실행과 판정 줄, 판정한 칸의 기대값, 로직과 AI 대화 탭의 저절로 바뀜, 재생 버튼,
   명령 한 줄이 한 구간인 챕터 바, 글자 버튼, 고정 안내 문장 없음, 메시지 수 제한,
   다시 하기, 나가기, 전체 화면의 세 줄 로직,
@@ -72,7 +72,7 @@ ADVICE = (
 PLAYER_TEXT = "00을 읽어서 01에 써 줘"
 FIX_TEXT = "02가 아니라 01로 옮겨 줘"
 LAST_TEXT = "고마워"
-LONG_TEXT = "가" * 41
+LONG_TEXT = "가" * 31  # 93바이트. 메모리 00의 메시지 상한 90바이트를 넘는다
 # 한글, BMP 밖의 이모지, Latin-1 글자, 인쇄용 문장 부호를 섞는다.
 REPLY_TEXT = "로직을 적었어요 🙂 café — “끝”"
 EXPLAIN_TEXT = "02로 옮겨서 01이 그대로 0이에요."
@@ -1520,7 +1520,7 @@ async def check_phone(browser, base: str, failures: list[str]) -> None:
     await page.evaluate("document.activeElement.blur()")
     if not await page.is_visible("#chat-head #retry"):
         failures.append("phone chat head wrong")
-    if await page.inner_text("#limits") != "남은 메시지 3 / 3 · 메시지당 40토큰":
+    if await page.inner_text("#limits") != "남은 메시지 3 / 3 · 한 번에 90바이트":
         failures.append(f"phone message count wrong: {await page.inner_text('#limits')!r}")
     if REQUIREMENT in await page.inner_text("body"):
         failures.append("the requirement is on the phone screen")
@@ -2109,7 +2109,7 @@ async def check_openai(browser, base: str, failures: list[str]) -> None:
         failures.append("the OpenAI key was not sent as Authorization")
     else:
         first, second = sent[1][2], sent[2][2]
-        if first["model"] != "gpt-a" or first.get("max_completion_tokens") != 1024:
+        if first["model"] != "gpt-a" or first.get("max_completion_tokens") != 662:
             failures.append(f"the OpenAI request is wrong: {first.get('model')}")
         if first["messages"][0]["role"] != "system" or first["tools"][0]["type"] != "function":
             failures.append("the OpenAI request has no system message or tools")
@@ -2362,7 +2362,7 @@ async def main(base: str, shot: str | None) -> int:
                 failures.append(f"the goal cell is not painted apart: {fills}")
             if await page.locator("#memory .wish, #verdict.match, #verdict.mismatch").count():
                 failures.append("cells judged before any run")
-            if await page.inner_text("#limits") != "남은 메시지 3 / 3 · 메시지당 40토큰":
+            if await page.inner_text("#limits") != "남은 메시지 3 / 3 · 한 번에 90바이트":
                 failures.append(f"limits wrong: {await page.inner_text('#limits')}")
             # 요구사항은 AI에게만 가고 화면에는 없다. 판정 줄은 아직 없다. 대화 탭이 열려 있다.
             if REQUIREMENT in await page.inner_text("body"):
@@ -2407,11 +2407,13 @@ async def main(base: str, shot: str | None) -> int:
             # /help는 설명서를 다시 보여 주고, AI에 가지 않으며 메시지를 쓰지 않는다.
             await say(page, "/help")
             await page.wait_for_selector(".msg.ai >> nth=2", timeout=10_000)
-            # 토큰 제한을 넘는 메시지는 보내기 전에 거절되고 입력 칸에 돌려준다.
+            # 바이트 상한을 넘는 메시지는 보내기 전에 거절되고 입력 칸에 돌려준다.
             await say(page, LONG_TEXT)
-            await page.wait_for_selector(".msg.system:has-text('41토큰')", timeout=10_000)
+            await page.wait_for_selector(".msg.system:has-text('93바이트')", timeout=10_000)
             if await page.input_value("#message") != LONG_TEXT:
                 failures.append("refused message was not given back")
+            if await page.inner_text("#bytes") != "93 / 90바이트":
+                failures.append(f"byte count wrong: {await page.inner_text('#bytes')!r}")
             if bodies:
                 failures.append("/help or a too long message reached the AI")
 
@@ -2433,7 +2435,7 @@ async def main(base: str, shot: str | None) -> int:
                 failures.append(f"logic lines wrong: {lines}")
             if await page.evaluate("window.blinks") != 1:
                 failures.append(f"▶ did not blink once: {await page.evaluate('window.blinks')}")
-            if await page.inner_text("#limits") != "남은 메시지 2 / 3 · 메시지당 40토큰":
+            if await page.inner_text("#limits") != "남은 메시지 2 / 3 · 한 번에 90바이트":
                 failures.append(f"limits not counted: {await page.inner_text('#limits')}")
             if await where(page) != "스텝 0 / 4 · ":
                 failures.append(f"playback not at the start: {await where(page)}")
@@ -2562,9 +2564,9 @@ async def main(base: str, shot: str | None) -> int:
             values = await cell_values(page)
             if values[1:] != ["0"] * 7 or values[0] == "3":
                 failures.append(f"retry did not bring a new start value: {values}")
-            if await page.inner_text("#limits") != "남은 메시지 3 / 3 · 메시지당 40토큰":
+            if await page.inner_text("#limits") != "남은 메시지 3 / 3 · 한 번에 90바이트":
                 failures.append("retry did not give the messages back")
-            head = "AI 대화\n연습용 · claude-opus-5-5\n남은 메시지 3 / 3 · 메시지당 40토큰"
+            head = "AI 대화\n연습용 · claude-opus-5-5\n남은 메시지 3 / 3 · 한 번에 90바이트"
             head += "\n다시 하기"
             if await page.inner_text("#chat-head") != head:
                 failures.append(f"chat head wrong: {await page.inner_text('#chat-head')!r}")
@@ -2624,7 +2626,7 @@ async def main(base: str, shot: str | None) -> int:
         first, second, third, _, _, sixth = bodies
         if first["messages"][0]["content"] != PLAYER_TEXT:
             failures.append(f"unexpected first message: {first['messages'][0]['content']!r}")
-        if [t["name"] for t in first["tools"]] != ["set_logic"] or first["max_tokens"] != 1024:
+        if [t["name"] for t in first["tools"]] != ["set_logic"] or first["max_tokens"] != 662:
             failures.append("tools or reply cap wrong")
         if "00에 있는 값을 01에도" in first["system"] or "복사하기" in first["system"]:
             failures.append("the system prompt still carries the memory's task or name")

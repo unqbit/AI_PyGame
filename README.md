@@ -87,4 +87,4 @@
 | — | 웹 화면, SDK, 브라우저 검사, 테스트만 쓰는 코드를 어디까지 줄일지 정한다 | [Q52](QUESTIONS.md), [Q53](QUESTIONS.md), [Q55](QUESTIONS.md), [Q56](QUESTIONS.md) |
 | — | 따라 만드는 사람을 위해 더 갖출 것을 정한다 | [Q57](QUESTIONS.md) |
 | — | 웹 묶음에서 egg-info를 뺄지 정한다 | [Q49](QUESTIONS.md) |
-| — | 로그인과 기록을 이 차례로 만든다: 메모리 JSON마다 바뀌지 않는 번호(`id`)와 버전(`version`), 스텝 제한(`limits.steps`), 로직 길이 상한(`limits.lines`)을 적는다 → [ONLINE의 표](docs/ONLINE.md#표)대로 DB와 서버 쪽(`online/`)을 만든다. 메시지 권장 횟수에 닿았을 때의 `끝까지 진행해 보기`도 만든다. 로그인 화면의 닉네임 검사를 [D152](docs/ARCHITECTURE.md)대로 바꾼다. 공개 전에 약관 내용, 개인정보 책임자와 문의 창구를 정하고, 서버가 준비되면 회사 셋에 사이트를 등록한다 | [Q50](QUESTIONS.md), [Q66](QUESTIONS.md), [Q67](QUESTIONS.md), [로그인과 기록](docs/ONLINE.md) |
+| — | 로그인과 기록을 이 차례로 만든다: [ONLINE의 표](docs/ONLINE.md#표)대로 DB를 만든다(사람이 `ubuntu`로, [COMMANDS](docs/COMMANDS.md#db-만들기)) → 실제 키로 메시지와 답의 byte 상한을 시험한다([D161](docs/ARCHITECTURE.md)) → 서버 쪽(`online/`)을 만든다. 메모리 페이지는 기록 전후가 로직만 다르고, 클리어하면 `실제 코드로 실행해 보기`를 보인다([D160](docs/ARCHITECTURE.md)). 메시지 권장 횟수에 닿았을 때의 `끝까지 진행해 보기`도 만든다. 로그인 화면의 닉네임 검사를 [D152](docs/ARCHITECTURE.md)대로 바꾼다. 공개 전에 약관 내용을 채우고 문의 창구를 메일로 바꾼다 | [Q66](QUESTIONS.md), [Q67](QUESTIONS.md), [로그인과 기록](docs/ONLINE.md) |

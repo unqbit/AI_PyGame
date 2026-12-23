@@ -5,13 +5,13 @@ import pytest
 from aipygame import cpu
 from aipygame.cpu import (
     check_message,
-    estimate_tokens,
     judge_all,
     messages_left,
     new_state,
     parse_command,
     parse_logic,
     run,
+    utf8_bytes,
 )
 from aipygame.memories import COMMANDS, load_memories, memory_files, read_memory
 
@@ -24,7 +24,14 @@ SOLUTION = ["커서 00", "읽기", "이동 01", "쓰기"]
 def test_the_first_memory_is_read_from_its_file():
     assert COPY["number"] == 0 and COPY["title"] == "복사하기"
     assert COPY["size"] == 8 and COPY["readonly"] == []
-    assert COPY["limits"] == {"messages": 3, "tokens": 40}
+    assert COPY["id"] == 1 and COPY["version"] == 1
+    assert COPY["limits"] == {
+        "messages": 3,
+        "steps": 16,
+        "lines": 8,
+        "message_bytes": 90,
+        "reply_bytes": 150,
+    }
     assert COPY["tests"] == [
         {"start": {0x00: 3}, "expected": {0x01: 3}},
         {"start": {0x00: 120}, "expected": {0x01: 120}},
@@ -204,23 +211,30 @@ def test_a_stopped_run_never_passes():
     assert [result["matched"] for result in results] == [False, False]
 
 
-def test_tokens_are_estimated_the_same_way_everywhere():
-    assert estimate_tokens("") == 0
-    assert estimate_tokens("읽기") == 2
-    assert estimate_tokens("00 01") == 2
-    assert estimate_tokens("hello, world") == 2 + 1 + 2
-    assert estimate_tokens("커서를 00에 두고 읽어서 01로 옮겨 써 줘") == 16
+def test_messages_are_counted_in_utf8_bytes():
+    assert utf8_bytes("") == 0
+    assert utf8_bytes("00 01") == 5
+    assert utf8_bytes("읽기") == 6
+    assert utf8_bytes("é") == 2
 
 
-def test_messages_are_limited_by_count_and_tokens():
+def test_messages_are_limited_by_count_and_bytes():
     state = new_state(MEMORIES[0])
     assert messages_left(state) == 3
-    check_message(state, "커서 00 읽기")
-    with pytest.raises(ValueError, match="41토큰이라 .* 40토큰을 넘어요. 1토큰 줄여"):
-        check_message(state, "가" * 41)
+    check_message(state, "가" * 30)
+    with pytest.raises(ValueError, match="93바이트라 .* 90바이트를 넘어요. 3바이트 줄여"):
+        check_message(state, "가" * 31)
+    check_message(state, "a" * 90)
     state["messages_used"] = 3
     with pytest.raises(ValueError, match="메시지를 다 썼어요"):
         check_message(state, "안녕")
+
+
+def test_a_run_stops_at_the_step_limit():
+    memory = {**COPY, "limits": {**COPY["limits"], "steps": 2}}
+    frames = run(memory, parse_logic(memory, SOLUTION), [3, 0, 0, 0, 0, 0, 0, 0])
+    assert len(frames) == 4  # 처음, 두 스텝, 멈춘 프레임
+    assert frames[-1]["error"] and "스텝 상한 2" in frames[-1]["stop"]
 
 
 def test_a_memory_without_limits_takes_any_message():

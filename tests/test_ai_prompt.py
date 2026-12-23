@@ -6,10 +6,13 @@ import pytest
 from aipygame.ai_prompt import (
     HOW_TO,
     MAX_TOOL_CALLS,
-    OUTPUT_TOKENS,
+    NO_LIMIT_TOKENS,
+    TOOL_ROOM_TOKENS,
     TOOLS,
+    cut_reply,
     manual,
     memory_notice,
+    output_tokens,
     result_notice,
     system_prompt,
     use_tool,
@@ -41,7 +44,7 @@ def test_the_manual_lists_commands_tips_and_limits():
     assert "00에 있는 값을" not in text
     assert "한 줄이 1스텝" in text and "- 커서 주소\n" in text and "- 쓰기\n" in text
     assert "새 명령 팁\n- 커서: 커서를 그 주소 칸에 불러요. 예: 커서 00" in text
-    assert "제한: 메시지 3번, 메시지당 40토큰" in text
+    assert "제한: 메시지 3번, 메시지 하나 90바이트, AI 답 하나 150바이트" in text
     assert "/help" in text
 
 
@@ -53,6 +56,45 @@ def test_the_memory_notice_carries_the_number_the_intro_and_how_to_play():
 
 def test_a_memory_without_limits_says_so():
     assert "제한: 없음" in manual({**COPY, "limits": None})
+    assert output_tokens({**COPY, "limits": None}) == NO_LIMIT_TOKENS
+    assert "bytes" not in system_prompt({**COPY, "limits": None})
+
+
+def test_the_prompt_tells_the_reply_byte_limit():
+    assert "at most 150 bytes of UTF-8" in system_prompt(COPY)
+
+
+def test_a_long_reply_is_cut_without_breaking_a_letter():
+    assert cut_reply(COPY, "가" * 50) == ("가" * 50, False)
+    shown, cut = cut_reply(COPY, "가" * 51)
+    assert cut and shown == "가" * 50 + "…"
+    shown, cut = cut_reply(COPY, "a" + "가" * 50)  # 151바이트: 150에서 자르면 글자가 깨진다
+    assert cut and shown == "a" + "가" * 49 + "…"
+
+
+def test_the_logic_cannot_be_longer_than_the_line_limit():
+    state = new_state(COPY)
+    with pytest.raises(ValueError, match="8줄까지"):
+        use_tool(state, "set_logic", {"lines": ["읽기"] * 9})
+    use_tool(state, "set_logic", {"lines": ["읽기"] * 8})
+
+
+def test_a_cut_reply_is_told_to_the_ai_with_the_next_message():
+    session = AnthropicChat(new_state(COPY))
+    session.player_says("안녕")
+    long = {"stop_reason": "end_turn", "content": [{"type": "text", "text": "가" * 60}]}
+    step = session.on_response(long)
+    assert step["say"] == [
+        ("ai", "가" * 50 + "…"),
+        ("system", "AI의 답이 150바이트를 넘어 잘렸어요."),
+    ]
+    # 받은 답은 고치지 않고 그대로 둔다.
+    assert session.messages[-1]["content"][0]["text"] == "가" * 60
+    body = session.player_says("다시")
+    assert body["messages"][-1]["content"].startswith("[알림] 앞 답이 150바이트를 넘어 잘렸어요.")
+    assert body["messages"][-1]["content"].endswith("\n\n다시")
+    body = session.player_says("또")
+    assert body["messages"][-1]["content"] == "또"
 
 
 def test_the_prompt_carries_only_the_commands_and_one_register():
@@ -109,7 +151,7 @@ def test_session_runs_tools_and_shows_only_the_final_reply():
     session = AnthropicChat(state)
     body = session.player_says("00을 01에 복사해 줘")
     assert [tool["name"] for tool in body["tools"]] == ["set_logic"]
-    assert body["max_tokens"] == OUTPUT_TOKENS
+    assert body["max_tokens"] == 150 + TOOL_ROOM_TOKENS == output_tokens(MEMORIES[0])
     content = [
         {"type": "text", "text": "Working note."},
         {"type": "tool_use", "id": "t1", "name": "set_logic", "input": {"lines": ["커서 00"]}},

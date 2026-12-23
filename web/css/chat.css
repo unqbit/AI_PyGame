@@ -18,6 +18,8 @@
 .msg.system, .msg.hint { color: var(--muted); font-size: 12px; max-width: none; padding: 0 4px; justify-self: center; }
 #chat .row { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); }
 #message { flex: 1; min-width: 0; }
+#bytes { align-self: center; color: var(--muted); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#bytes.over { color: var(--wrong); }
 #chat.busy .row::before { content: "…"; color: var(--muted); align-self: center; }
 
 @media (max-width: 900px) {

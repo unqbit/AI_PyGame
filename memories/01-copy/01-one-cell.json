@@ -1,10 +1,12 @@
 {
+  "id": 1,
+  "version": 1,
   "title": "복사하기",
   "memo": "기본 명령 넷을 처음 쓰는 메모리. 읽고, 옮기고, 쓰는 순서를 익힌다.",
   "intro": "기본 명령 넷(커서, 읽기, 이동, 쓰기)을 처음 써 봐요. 읽고, 옮기고, 쓰는 순서를 익혀요.",
   "new": ["커서", "읽기", "이동", "쓰기"],
   "size": 8,
-  "limits": {"messages": 3, "tokens": 40},
+  "limits": {"messages": 3, "steps": 16, "lines": 8, "message_bytes": 90, "reply_bytes": 150},
   "tests": [
     {"start": {"00": 3}, "expected": {"01": 3}},
     {"start": {"00": 120}, "expected": {"01": 120}}

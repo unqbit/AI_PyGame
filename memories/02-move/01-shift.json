@@ -1,9 +1,11 @@
 {
+  "id": 3,
+  "version": 1,
   "title": "한 칸씩 밀기",
   "memo": "앞 칸부터 옮기면 뒤 칸의 값이 지워지므로 뒤 칸부터 옮긴다.",
   "intro": "앞 칸부터 옮기면 뒤 칸의 값이 지워져요. 뒤 칸부터 옮겨 봐요.",
   "size": 8,
-  "limits": {"messages": 3, "tokens": 60},
+  "limits": {"messages": 3, "steps": 48, "lines": 24, "message_bytes": 150, "reply_bytes": 180},
   "tests": [
     {"start": {"00": 4, "01": 5, "02": 6}, "expected": {"01": 4, "02": 5, "03": 6}},
     {"start": {"00": 10, "01": 20, "02": 30}, "expected": {"01": 10, "02": 20, "03": 30}}

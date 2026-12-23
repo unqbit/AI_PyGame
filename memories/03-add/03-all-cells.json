@@ -1,10 +1,12 @@
 {
+  "id": 7,
+  "version": 1,
   "title": "모두 더하기",
   "memo": "여러 칸의 값을 차례로 모아 더한다.",
   "intro": "여러 칸의 값을 차례로 모아 더해 봐요.",
   "needs": ["더하기"],
   "size": 8,
-  "limits": {"messages": 3, "tokens": 60},
+  "limits": {"messages": 3, "steps": 32, "lines": 16, "message_bytes": 180, "reply_bytes": 180},
   "ranges": {"00": [0, 63], "01": [0, 63], "02": [0, 63], "03": [0, 63]},
   "tests": [
     {"start": {"00": 1, "01": 2, "02": 3, "03": 4}, "expected": {"04": 10}},

@@ -10,7 +10,16 @@ anthropic_chat.py의 AnthropicChat과 하는 일과 쓰는 법이 같다. 보낼
 
 import json
 
-from aipygame.ai_prompt import MAX_TOOL_CALLS, OUTPUT_TOKENS, TOOLS, system_prompt, use_tool
+from aipygame.ai_prompt import (
+    MAX_TOOL_CALLS,
+    TOOLS,
+    cut_note_for_ai,
+    cut_notice,
+    cut_reply,
+    output_tokens,
+    system_prompt,
+    use_tool,
+)
 
 # 답 길이 상한을 적는 칸의 이름. OpenAI는 새 이름만 받고, 다른 곳은 옛 이름을 받는다.
 TOKEN_FIELD = {"openai": "max_completion_tokens"}
@@ -41,12 +50,13 @@ class OpenAIChat:
         self.messages = []  # 지금까지 주고받은 메시지 전부. 시스템 프롬프트는 뺀다
         self.turn_start = 0  # 이번 차례가 시작된 메시지 번호
         self.tool_calls = 0  # 이번 차례에 도구를 부른 횟수
+        self.was_cut = False  # 앞 답을 바이트 상한에서 잘랐는가. 다음 메시지에 AI에게 알린다
 
     def request(self) -> dict:
         """페이지가 {주소}/chat/completions로 보낼 요청."""
         return {
             "model": self.model,
-            TOKEN_FIELD.get(self.provider, "max_tokens"): OUTPUT_TOKENS,
+            TOKEN_FIELD.get(self.provider, "max_tokens"): output_tokens(self.state["memory"]),
             "messages": [{"role": "system", "content": self.system}, *self.messages],
             "tools": FUNCTIONS,
         }
@@ -55,6 +65,10 @@ class OpenAIChat:
         """플레이어의 메시지로 새 차례를 연다. 첫 요청을 돌려준다."""
         self.tool_calls = 0
         self.turn_start = len(self.messages)
+        if self.was_cut:
+            # 지난 답을 고치지 않고, 다음 메시지 앞에 알림을 붙여 AI가 짧게 답하게 한다.
+            text = cut_note_for_ai(self.state["memory"]) + text
+            self.was_cut = False
         self.messages.append({"role": "user", "content": text})
         return self.request()
 
@@ -87,7 +101,10 @@ class OpenAIChat:
 
         say = []
         if text:
-            say.append(("ai", text))
+            shown, self.was_cut = cut_reply(self.state["memory"], text)
+            say.append(("ai", shown))
+            if self.was_cut:
+                say.append(("system", cut_notice(self.state["memory"])))
         if finish == "length":
             say.append(("system", "답이 길어 잘렸어요."))
         return {"say": say, "request": None}

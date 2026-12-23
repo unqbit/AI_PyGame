@@ -22,6 +22,7 @@ export const clearLog = () => $("log").replaceChildren();
 // 거절된 메시지는 입력칸으로 돌아간다.
 export function giveBack(text) {
   $("message").value = text;
+  $("message").dispatchEvent(new Event("input"));
 }
 
 export function setBusy(busy) {
@@ -81,6 +82,7 @@ function send(event) {
   const text = $("message").value.trim();
   if (!text || $("send").disabled) return;
   $("message").value = "";
+  $("message").dispatchEvent(new Event("input"));
   // 힌트는 플레이어가 말을 꺼내기 전까지만 필요하다.
   for (const hint of $("log").querySelectorAll(".msg.hint")) hint.remove();
   // 메시지가 제한을 통과하면 Python이 화면에 보여 준다.

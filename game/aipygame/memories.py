@@ -12,6 +12,9 @@
 
 메모리 파일의 키:
 
+    id           메모리 번호. 파일마다 적는 바뀌지 않는 수이고, 한 번 준 수는 다시 쓰지 않는다.
+                 기록과 순위가 이 번호에 붙는다. 화면의 메모리 00(학습 순서)과 다를 수 있다
+    version      메모리 버전. 1부터 세고, 무엇을 고치든 하나 올린다
     title        화면에 보이는 메모리 이름
     memo         메모리를 쓰는 사람을 위한 메모. 게임은 보여 주지 않는다
     intro        플레이어에게 하는 메모. 해요체로 쓴다. 대화 맨 위 알림에 보인다
@@ -21,7 +24,12 @@
     size         메모리 칸 수 (한 줄에 16칸)
     readonly     읽기 전용 칸의 주소 범위 {"from": "06", "to": "07"}. 주소 끝쪽의 한 덩어리라
                  to는 마지막 칸이어야 한다. 정말 필요한 메모리만 쓰고, 없으면 뺀다
-    limits       {"messages": 메시지 수, "tokens": 메시지당 토큰}. 제한이 없으면 null
+    limits       제한. 없으면 null이다
+                   messages       권장 메시지 수
+                   steps          한 번 돌릴 때 실행하는 스텝의 상한. 넘으면 멈춘다
+                   lines          로직 줄 수의 상한
+                   message_bytes  플레이어 메시지 하나의 UTF-8 바이트 상한. 넘으면 보내지 않는다
+                   reply_bytes    AI 답 하나(보이는 말)의 UTF-8 바이트 상한. 넘으면 잘라 보인다
     tests        [{"start": {주소: 시작값}, "expected": {주소: 기대값}}, ...]
                  "start"에 없는 칸은 0이다. "expected"의 칸만 맞춰 본다
     example      키 없이 볼 때 미리 넣어 두는 로직. 일치하지 않아도 된다. 없으면 뺀다
@@ -97,6 +105,8 @@ def memory_from_raw(raw: dict, where: str) -> dict:
         if set(test["expected"]) & set(readonly):
             raise ValueError(f"{where}: an expected cell is read-only")
     return {
+        "id": raw["id"],
+        "version": raw["version"],
         "title": raw["title"],
         "intro": raw["intro"],
         "new": raw.get("new", []),

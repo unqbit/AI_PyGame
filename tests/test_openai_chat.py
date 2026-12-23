@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from aipygame.ai_prompt import MAX_TOOL_CALLS, OUTPUT_TOKENS
+from aipygame.ai_prompt import MAX_TOOL_CALLS, output_tokens
 from aipygame.cpu import new_state
 from aipygame.memories import load_memories
 from aipygame.openai_chat import OpenAIChat
@@ -25,7 +25,7 @@ def reply(message, finish="stop"):
 
 def test_the_request_has_the_system_prompt_and_the_tool():
     body = OpenAIChat(new_state(COPY), "llama3.1", "local").player_says("안녕")
-    assert body["model"] == "llama3.1" and body["max_tokens"] == OUTPUT_TOKENS
+    assert body["model"] == "llama3.1" and body["max_tokens"] == output_tokens(COPY)
     assert body["messages"][0]["role"] == "system"
     assert body["messages"][1] == {"role": "user", "content": "안녕"}
     assert [tool["function"]["name"] for tool in body["tools"]] == ["set_logic"]
@@ -34,7 +34,7 @@ def test_the_request_has_the_system_prompt_and_the_tool():
 
 def test_openai_gets_the_new_token_field():
     body = OpenAIChat(new_state(COPY), "gpt-x", "openai").player_says("안녕")
-    assert body["max_completion_tokens"] == OUTPUT_TOKENS and "max_tokens" not in body
+    assert body["max_completion_tokens"] == output_tokens(COPY) and "max_tokens" not in body
 
 
 def test_tool_calls_change_the_logic_and_only_the_final_reply_shows():

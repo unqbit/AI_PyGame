@@ -8,7 +8,16 @@
 AI가 보낸 내용(생각 블록까지)은 고치지 않고 그대로 다시 보내야 한다.
 """
 
-from aipygame.ai_prompt import MAX_TOOL_CALLS, OUTPUT_TOKENS, TOOLS, system_prompt, use_tool
+from aipygame.ai_prompt import (
+    MAX_TOOL_CALLS,
+    TOOLS,
+    cut_note_for_ai,
+    cut_notice,
+    cut_reply,
+    output_tokens,
+    system_prompt,
+    use_tool,
+)
 
 PROVIDER = "anthropic"
 MODELS = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]
@@ -28,12 +37,13 @@ class AnthropicChat:
         self.messages = []  # 지금까지 주고받은 메시지 전부
         self.turn_start = 0  # 이번 차례가 시작된 메시지 번호
         self.tool_calls = 0  # 이번 차례에 도구를 부른 횟수
+        self.was_cut = False  # 앞 답을 바이트 상한에서 잘랐는가. 다음 메시지에 AI에게 알린다
 
     def request(self) -> dict:
         """페이지가 client.beta.messages.create()에 넘길 요청."""
         body = {
             "model": self.model,
-            "max_tokens": OUTPUT_TOKENS,
+            "max_tokens": output_tokens(self.state["memory"]),
             "system": self.system,
             "tools": TOOLS,
             "messages": self.messages,
@@ -48,6 +58,10 @@ class AnthropicChat:
         """플레이어의 메시지로 새 차례를 연다. 첫 요청을 돌려준다."""
         self.tool_calls = 0
         self.turn_start = len(self.messages)
+        if self.was_cut:
+            # 지난 답을 고치지 않고, 다음 메시지 앞에 알림을 붙여 AI가 짧게 답하게 한다.
+            text = cut_note_for_ai(self.state["memory"]) + text
+            self.was_cut = False
         self.messages.append({"role": "user", "content": text})
         return self.request()
 
@@ -76,7 +90,10 @@ class AnthropicChat:
 
         say = []
         if text:
-            say.append(("ai", text))
+            shown, self.was_cut = cut_reply(self.state["memory"], text)
+            say.append(("ai", shown))
+            if self.was_cut:
+                say.append(("system", cut_notice(self.state["memory"])))
         if stop == "refusal":
             # 거절된 차례는 다시 보내면 안 된다. 차례를 통째로 지워 플레이어가 이어 갈 수 있게 한다.
             del self.messages[self.turn_start :]

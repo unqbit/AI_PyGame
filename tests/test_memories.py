@@ -28,7 +28,7 @@ NAMES = [f"{path.parent.name}/{path.stem}" for path in FILES]
 RAWS = [json.loads(path.read_text(encoding="utf-8")) for path in FILES]
 READY = [name for name, memory in zip(NAMES, MEMORIES, strict=True) if is_ready(memory)]
 
-ALWAYS = {"title", "memo", "intro", "size", "limits", "tests"}
+ALWAYS = {"id", "version", "title", "memo", "intro", "size", "limits", "tests"}
 SOMETIMES = {"new", "needs", "example", "solution", "ranges", "readonly"}
 
 # 답 로직의 스텝 수는 앞 메모리들 가운데 가장 긴 답의 이 배수를 넘지 않는다.
@@ -70,6 +70,16 @@ def test_folders_and_files_are_numbered_from_01_without_gaps():
     assert numbers_in_front(path.name for path in folders) == [*range(1, len(folders) + 1)]
 
 
+def test_ids_are_different():
+    ids = [raw["id"] for raw in RAWS]
+    assert all(is_count(number, 1, 10**6) for number in ids)
+    assert len(set(ids)) == len(ids)
+
+
+def test_versions_count_from_1():
+    assert all(is_count(raw["version"], 1, 10**6) for raw in RAWS)
+
+
 def test_titles_are_different():
     titles = [raw["title"] for raw in RAWS]
     assert len(set(titles)) == len(titles)
@@ -97,8 +107,13 @@ def test_numbers_are_in_range(name):
     raw = raw_of(name)
     assert is_count(raw["size"], 1, 256)
     if raw["limits"] is not None:
-        assert set(raw["limits"]) == {"messages", "tokens"}
-        assert all(is_count(value, 1, 1000) for value in raw["limits"].values())
+        limits = raw["limits"]
+        assert set(limits) == {"messages", "steps", "lines", "message_bytes", "reply_bytes"}
+        assert all(is_count(value, 1, 1000) for value in limits.values())
+        # 비교는 앞으로만 건너뛰어 스텝이 줄 수를 넘지 않는다. 스텝 상한이 줄 수보다 작으면 못 푼다.
+        assert limits["steps"] >= limits["lines"]
+        if "solution" in raw:
+            assert len(raw["solution"]) <= limits["lines"]
 
 
 @every_memory

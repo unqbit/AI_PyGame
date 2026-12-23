@@ -1,10 +1,12 @@
 {
+  "id": 6,
+  "version": 1,
   "title": "두 배 만들기",
   "memo": "같은 값을 두 번 더하면 두 배가 된다.",
   "intro": "같은 값을 두 번 더하면 두 배가 돼요.",
   "needs": ["더하기"],
   "size": 8,
-  "limits": {"messages": 3, "tokens": 60},
+  "limits": {"messages": 3, "steps": 24, "lines": 12, "message_bytes": 150, "reply_bytes": 180},
   "ranges": {"00": [0, 127]},
   "tests": [
     {"start": {"00": 6}, "expected": {"01": 12}},

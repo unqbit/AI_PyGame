@@ -1,11 +1,13 @@
 {
+  "id": 5,
+  "version": 1,
   "title": "두 수 더하기",
   "memo": "더하기를 처음 쓰는 메모리.",
   "intro": "더하기를 처음 써 봐요.",
   "new": ["더하기"],
   "needs": ["더하기"],
   "size": 8,
-  "limits": {"messages": 3, "tokens": 60},
+  "limits": {"messages": 3, "steps": 24, "lines": 12, "message_bytes": 150, "reply_bytes": 180},
   "ranges": {"00": [0, 127], "01": [0, 127]},
   "tests": [
     {"start": {"00": 3, "01": 4}, "expected": {"02": 7}},

@@ -1,9 +1,11 @@
 {
+  "id": 4,
+  "version": 1,
   "title": "자리 바꾸기",
   "memo": "레지스터는 값을 하나만 기억하므로 빈 칸을 잠깐 빌린다.",
   "intro": "레지스터는 값을 하나만 기억해요. 빈 칸을 잠깐 빌려 써 봐요.",
   "size": 8,
-  "limits": {"messages": 3, "tokens": 60},
+  "limits": {"messages": 3, "steps": 48, "lines": 24, "message_bytes": 150, "reply_bytes": 180},
   "tests": [
     {"start": {"00": 2, "01": 7}, "expected": {"00": 7, "01": 2}},
     {"start": {"00": 90, "01": 1}, "expected": {"00": 1, "01": 90}}

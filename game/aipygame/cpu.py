@@ -229,12 +229,17 @@ def run(memory: dict, logic: list[dict], cells: list[int]) -> list[dict]:
 
     실행한 명령마다 프레임을 하나 더한다. 비교가 건너뛴 줄은 프레임이 없다.
     거절된 명령은 이유를 담은 프레임 하나를 더하고 실행을 중단한다.
+    메모리의 스텝 상한(limits.steps)만큼 실행하고도 끝나지 않으면 거기서 멈춘다.
     """
     cpu = {"cells": list(cells), "cursor": None, "register": None, "carry": False}
     frames = [frame(cpu, None)]
+    most = step_limit(memory)
     index = 0
     while index < len(logic):
         line = logic[index]
+        if most is not None and len(frames) > most:
+            frames.append(frame(cpu, index, line, f"스텝 상한 {most}에 닿아 멈췄어요"))
+            break
         try:
             skipped = do_command(memory, cpu, line)
         except ValueError as err:
@@ -243,6 +248,12 @@ def run(memory: dict, logic: list[dict], cells: list[int]) -> list[dict]:
         frames.append(frame(cpu, index, line))
         index += 1 + skipped
     return frames
+
+
+def step_limit(memory: dict):
+    """한 번 돌릴 때 실행할 수 있는 스텝 수. 제한이 없으면 None이다."""
+    limits = memory["limits"]
+    return None if limits is None else limits["steps"]
 
 
 # ---- 판정 ----
@@ -272,22 +283,9 @@ def judge_all(memory: dict, logic: list[dict]) -> list[dict]:
 # ---- 메시지 제한 ----
 
 
-def estimate_tokens(text: str) -> int:
-    """어느 컴퓨터에서나 같은 대강의 토큰 수.
-
-    이어진 영문자와 숫자는 4글자까지 1, 그 밖의 글자는 하나에 1, 빈칸은 0이다.
-    """
-    count = 0
-    word = 0
-    for char in text:
-        if char.isascii() and char.isalnum():
-            word += 1
-            continue
-        count += (word + 3) // 4
-        word = 0
-        if not char.isspace():
-            count += 1
-    return count + (word + 3) // 4
+def utf8_bytes(text: str) -> int:
+    """글을 UTF-8로 적었을 때의 바이트 수. 영문과 숫자는 1, 한글은 한 글자에 3이다."""
+    return len(text.encode("utf-8"))
 
 
 def messages_left(state: dict):
@@ -305,9 +303,10 @@ def check_message(state: dict, text: str) -> None:
         return
     if messages_left(state) <= 0:
         raise ValueError("메시지를 다 썼어요. 다시 하기를 누르면 처음부터 할 수 있어요.")
-    tokens = estimate_tokens(text)
-    if tokens > limits["tokens"]:
+    size = utf8_bytes(text)
+    most = limits["message_bytes"]
+    if size > most:
         raise ValueError(
-            f"이 메시지는 {tokens}토큰이라 한 번에 보낼 수 있는 {limits['tokens']}토큰을 넘어요. "
-            f"{tokens - limits['tokens']}토큰 줄여 주세요."
+            f"이 메시지는 {size}바이트라 한 번에 보낼 수 있는 {most}바이트를 넘어요. "
+            f"{size - most}바이트 줄여 주세요. 한글은 한 글자에 3바이트, 영문과 숫자는 1바이트예요."
         )
