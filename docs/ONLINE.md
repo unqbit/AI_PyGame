@@ -529,7 +529,7 @@ erDiagram
 | 소셜 로그인 | Authlib | OAuth2 인가 코드 + PKCE |
 | 웹 서버 | nginx | `/api/`만 API로 넘긴다 |
 | 돌리기 | systemd | |
-| 백업 | `pg_dump` | 매일 밤 암호화한 파일로 떠 서버에 7일치를 둔다. 뜰 때마다 ntfy로 받아 갈 명령을 알리고, 사람이 자기 PC에서 그 명령으로 가져간다. PC의 파일은 30일 두고, 지울 때가 되면 ntfy로 짧게 알린다([D146](ARCHITECTURE.md#결정-기록)) |
+| 백업 | `pg_dump` | 매일 4시(KST)에 age로 암호화한 파일로 떠 서버에 7일치를 둔다. PC가 매일 받아 가고, 실패하면 ntfy로 알린다. PC의 파일은 30일 둔다([D146](ARCHITECTURE.md#결정-기록), [D162](ARCHITECTURE.md#결정-기록), [D163](ARCHITECTURE.md#결정-기록)) |
 
 비밀값(회사마다의 OAuth 클라이언트 비밀, 첫 로그인 쿠키의 서명 값)은 서버에만 둔다. 저장소와 페이지에는 들어가지 않는다. nginx 설정, DB 역할과 데이터는 사람이 다룬다.
 

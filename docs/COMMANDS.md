@@ -174,7 +174,7 @@ sudo -u claude cat /home/claude/workspace/AI_PyGame/deploy/aipygame-publish | su
 
 ## DB 만들기
 
-로그인과 기록의 DB를 처음 만든다. 모두 `ubuntu`가 위에서부터 한 번씩 돌리고, 한 단계가 실패하면 다음으로 가지 않는다. 표와 권한은 [ONLINE의 표](ONLINE.md#표)와 `online/migrations/`에, 정한 까닭은 [D162](ARCHITECTURE.md)에 있다. 백업을 PC로 가져오는 법, 백업 알림, 복구 연습은 [Q75](../QUESTIONS.md)다.
+로그인과 기록의 DB를 처음 만든다. 모두 `ubuntu`가 위에서부터 한 번씩 돌리고, 한 단계가 실패하면 다음으로 가지 않는다. 표와 권한은 [ONLINE의 표](ONLINE.md#표)와 `online/migrations/`에, 정한 까닭은 [D162](ARCHITECTURE.md)에 있다. 백업을 PC로 가져오는 길과 실패 알림은 서버 운영 문서가 쥐고([D163](ARCHITECTURE.md)), 복구 연습은 [Q75](../QUESTIONS.md)다.
 
 **1. 시스템 계정.** 로그인할 수 없고 홈이 없는 `aipygame`을 만든다. API와 정리 타이머가 이 계정으로 돈다. 다른 계정의 홈에서 `sudo -u postgres`를 부르면 디렉터리 경고가 나오므로 `/`에서 돌린다.
 
@@ -209,11 +209,13 @@ sudo -u aipygame psql -X -d aipygame -c '\dt'
 
 나중에 마이그레이션 파일이 늘면 3과 4만 다시 한다. 적용한 파일이 바뀌었으면 `migrate.py`는 아무것도 적용하지 않고 멈춘다.
 
-**5. 백업 키.** 백업은 age 공개 키로 암호화하고, 푸는 개인 키는 PC에만 둔다. PC에 age를 깔고(Windows는 `winget install FiloSottile.age`, macOS는 `brew install age`) PC에서 키를 만든다.
+**5. 백업 키.** 백업은 age 공개 키로 암호화하고, 푸는 개인 키는 PC에만 둔다. PC에 age를 깐다. Windows는 관리자가 아닌 보통 PowerShell에서 `winget install FiloSottile.age`로 깔고, `age`가 PATH에 잡히도록 PowerShell 창을 새로 연다. macOS는 `brew install age`다. 그다음 PC에서 키를 만든다.
 
 ```bash
-age-keygen -o aipygame-backup.key
+age-keygen -pq=false -o aipygame-backup.key
 ```
+
+`-pq=false`를 꼭 붙인다. age 1.4.0의 `age-keygen`은 기본으로 양자 내성 키(`age1pq1…`)를 만드는데, 서버의 age 1.1.1은 이 키를 읽지 못해 백업이 `age-plugin-pq not found`로 실패한다. 이 옵션이면 서버가 읽는 일반 키(`age1…`)가 나온다 (2026-12-24).
 
 나오는 `Public key: age1…`의 `age1…`만 서버에 넣는다. 개인 키 파일은 PC 밖으로 내보내지 않는다. 잃으면 모든 백업을 풀 수 없으므로 PC 안의 다른 곳에도 사본을 둔다. 서버에서:
 
@@ -237,7 +239,7 @@ systemctl list-timers 'aipygame-*'
 
 로그에 `backup ready: /var/backups/aipygame/aipygame-YYYYMMDD.dump.age`가 있고, 그 파일이 `postgres` 소유 `600`이면 된다. 백업 파일은 7일치만 남는다.
 
-2와 4의 SQL, 정리 SQL, 백업 스크립트는 작업 계정이 임시 PostgreSQL 16(같은 판, `C.UTF-8`)에서 돌려 봤다. 계정 만들기, `/opt` 넣기, systemd 타이머는 아직 돌려 보지 않았다: 표 11개가 생기고 다시 돌리면 적용할 것이 없으며, 적용한 파일을 고치면 멈추고, 실패하는 파일은 기록을 남기지 않았다. `aipygame` 역할은 줄을 읽고 쓰기만 되고 표를 만들거나 바꾸거나 지우지 못하며, 번호를 직접 넣거나 시퀀스를 되돌리지 못했다. 정리 SQL은 끝난 세션, 보류가 끝난 이름, 15일이 지난 탈퇴 회원을 지우고 기록은 남겼다. 백업은 7일이 지난 파일을 지우고, 푼 덤프를 새 DB에 되살려 줄 수가 맞았다 (2026-12-23).
+2와 4의 SQL, 정리 SQL, 백업 스크립트는 작업 계정이 임시 PostgreSQL 16(같은 판, `C.UTF-8`)에서 먼저 돌려 봤다 (2026-12-23). 사용자가 서버에서 1~6을 차례대로 돌렸다. 계정 `aipygame`(uid 996)이 생기고, 표 11개가 `aipygame` 계정의 `\dt`로 보였다. 첫 백업은 양자 내성 키 때문에 실패했고, 일반 키로 바꾼 뒤 백업과 정리가 모두 성공했으며 두 타이머가 켜졌다 (2026-12-24).
 
 ## nginx 설정
 
