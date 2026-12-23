@@ -195,7 +195,7 @@ sudo -u postgres psql -X -d aipygame -c "REVOKE ALL ON DATABASE aipygame FROM PU
 
 ```bash
 sudo install -d -o root -g root -m 755 /opt/aipygame
-sudo -u claude git -C /home/claude/workspace/AI_PyGame archive main online deploy/aipygame-backup deploy/systemd | sudo tar -x -C /opt/aipygame --no-same-owner
+sudo -u claude git -C /home/claude/workspace/AI_PyGame -c tar.umask=022 archive main online deploy/aipygame-backup deploy/systemd | sudo tar -x -C /opt/aipygame --no-same-owner
 sudo ls -lR /opt/aipygame
 ```
 
