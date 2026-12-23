@@ -1,0 +1,12 @@
+[Unit]
+Description=Daily cleanup of ended sessions, nickname holds and left members
+After=postgresql.service
+
+[Service]
+Type=oneshot
+User=aipygame
+ExecStart=/usr/bin/psql -X -q -v ON_ERROR_STOP=1 --single-transaction -d aipygame -f /opt/aipygame/online/cleanup.sql
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes

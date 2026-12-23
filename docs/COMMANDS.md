@@ -172,6 +172,73 @@ sudo -u claude cat /home/claude/workspace/AI_PyGame/deploy/aipygame-publish
 sudo -u claude cat /home/claude/workspace/AI_PyGame/deploy/aipygame-publish | sudo install -o root -g root -m 755 /dev/stdin /usr/local/bin/aipygame-publish
 ```
 
+## DB 만들기
+
+로그인과 기록의 DB를 처음 만든다. 모두 `ubuntu`가 위에서부터 한 번씩 돌리고, 한 단계가 실패하면 다음으로 가지 않는다. 표와 권한은 [ONLINE의 표](ONLINE.md#표)와 `online/migrations/`에, 정한 까닭은 [D162](ARCHITECTURE.md)에 있다. 백업을 PC로 가져오는 법, 백업 알림, 복구 연습은 [Q75](../QUESTIONS.md)다.
+
+**1. 시스템 계정.** 로그인할 수 없고 홈이 없는 `aipygame`을 만든다. API와 정리 타이머가 이 계정으로 돈다. 다른 계정의 홈에서 `sudo -u postgres`를 부르면 디렉터리 경고가 나오므로 `/`에서 돌린다.
+
+```bash
+cd /
+sudo useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin aipygame
+```
+
+**2. DB 역할과 DB.** 역할 `aipygame`은 로그인만 되고 다른 권한이 없다. DB의 주인은 `postgres`다. 다른 역할은 이 DB에 접속하지 못하게 한다.
+
+```bash
+sudo -u postgres createuser aipygame
+sudo -u postgres createdb --owner=postgres --encoding=UTF8 --locale=C.UTF-8 --template=template0 aipygame
+sudo -u postgres psql -X -d aipygame -c "REVOKE ALL ON DATABASE aipygame FROM PUBLIC" -c "GRANT CONNECT ON DATABASE aipygame TO aipygame"
+```
+
+**3. 서버 파일 넣기.** main의 `online/`, 백업 스크립트, systemd 파일을 `/opt/aipygame/`에 넣는다. 관리 계정은 작업 계정의 홈을 바로 읽지 못하므로 작업 계정의 권한으로 꺼낸다. main에 커밋된 것만 나온다.
+
+```bash
+sudo install -d -o root -g root -m 755 /opt/aipygame
+sudo -u claude git -C /home/claude/workspace/AI_PyGame archive main online deploy/aipygame-backup deploy/systemd | sudo tar -x -C /opt/aipygame --no-same-owner
+sudo ls -lR /opt/aipygame
+```
+
+**4. 표 만들기.** `--check`로 무엇을 적용할지 먼저 본다. 적용한 뒤 `aipygame` 계정으로 표 11개(게임용 10개와 `schema_versions`)가 보이면 peer 인증과 권한이 맞다.
+
+```bash
+sudo -u postgres python3 /opt/aipygame/online/migrate.py --check
+sudo -u postgres python3 /opt/aipygame/online/migrate.py
+sudo -u aipygame psql -X -d aipygame -c '\dt'
+```
+
+나중에 마이그레이션 파일이 늘면 3과 4만 다시 한다. 적용한 파일이 바뀌었으면 `migrate.py`는 아무것도 적용하지 않고 멈춘다.
+
+**5. 백업 키.** 백업은 age 공개 키로 암호화하고, 푸는 개인 키는 PC에만 둔다. PC에 age를 깔고(Windows는 `winget install FiloSottile.age`, macOS는 `brew install age`) PC에서 키를 만든다.
+
+```bash
+age-keygen -o aipygame-backup.key
+```
+
+나오는 `Public key: age1…`의 `age1…`만 서버에 넣는다. 개인 키 파일은 PC 밖으로 내보내지 않는다. 잃으면 모든 백업을 풀 수 없으므로 PC 안의 다른 곳에도 사본을 둔다. 서버에서:
+
+```bash
+sudo install -d -o root -g root -m 755 /etc/aipygame
+echo 'age1…' | sudo tee /etc/aipygame/backup-recipients.txt
+sudo install -d -o postgres -g postgres -m 700 /var/backups/aipygame
+```
+
+**6. 백업과 정리 타이머.** 백업은 매일 4시(KST)에 `postgres`로, 정리는 4시 30분에 `aipygame`으로 돈다. 켜기 전에 한 번씩 돌려 본다.
+
+```bash
+sudo install -o root -g root -m 644 /opt/aipygame/deploy/systemd/aipygame-* /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl start aipygame-backup.service aipygame-cleanup.service
+sudo journalctl -u aipygame-backup -u aipygame-cleanup -n 20 --no-pager
+sudo ls -l /var/backups/aipygame
+sudo systemctl enable --now aipygame-backup.timer aipygame-cleanup.timer
+systemctl list-timers 'aipygame-*'
+```
+
+로그에 `backup ready: /var/backups/aipygame/aipygame-YYYYMMDD.dump.age`가 있고, 그 파일이 `postgres` 소유 `600`이면 된다. 백업 파일은 7일치만 남는다.
+
+2와 4의 SQL, 정리 SQL, 백업 스크립트는 작업 계정이 임시 PostgreSQL 16(같은 판, `C.UTF-8`)에서 돌려 봤다. 계정 만들기, `/opt` 넣기, systemd 타이머는 아직 돌려 보지 않았다: 표 11개가 생기고 다시 돌리면 적용할 것이 없으며, 적용한 파일을 고치면 멈추고, 실패하는 파일은 기록을 남기지 않았다. `aipygame` 역할은 줄을 읽고 쓰기만 되고 표를 만들거나 바꾸거나 지우지 못하며, 번호를 직접 넣거나 시퀀스를 되돌리지 못했다. 정리 SQL은 끝난 세션, 보류가 끝난 이름, 15일이 지난 탈퇴 회원을 지우고 기록은 남겼다. 백업은 7일이 지난 파일을 지우고, 푼 덤프를 새 DB에 되살려 줄 수가 맞았다 (2026-12-23).
+
 ## nginx 설정
 
 개발 서버의 관리 계정. 작업 계정은 하지 않고, 바꿀 일이 생기면 바뀐 `deploy/*.conf`와 아래 명령을 정리해 요청한다. 이 저장소의 nginx 사이트는 `deploy/nginx-aipygame-public.conf` 하나다. 443은 `explain.unqbit.com`만 받고, IP와 `unqbit.com`, `www.unqbit.com`은 서버 운영 쪽 nginx 파일이 새 주소로 넘긴다([D115](ARCHITECTURE.md)). 공개 사이트(80 → 443)로 `/var/www/aipygame/`을 내준다. `gzip_*` 줄은 wasm과 엔진 데이터까지 압축해, 처음 열 때 받는 양을 약 23MB에서 약 11MB로 줄인다. 공개 주소에 적용돼 있다 (2026-12-17). 캐시 규칙은 둘이다([D101](ARCHITECTURE.md)). `/cdn/` 아래의 런타임은 `public, max-age=31536000, immutable`이라 브라우저가 1년 동안 다시 묻지 않고 쓴다. 나머지(페이지, 페이지 스크립트, `board.json`과 `memories/`, `game.tar.gz`, `manifest.json`, 아이콘, 오류 응답)는 `no-cache`라 쓸 때마다 바뀌었는지 묻고, 안 바뀌었으면 304로 끝난다. `location /cdn/` 안에는 보안 헤더를 다시 적는다. nginx는 location에 `add_header`가 하나라도 있으면 server 단의 것을 물려받지 않는다. `/cdn/`의 `Cache-Control`에는 `always`를 붙이지 않아 404가 1년 동안 남지 않는다. 저장소 파일은 서버에 깔린 설정과 같고, 공개 주소에서 두 규칙과 보안 헤더가 나오는 것을 확인했다 (2026-12-18).

@@ -1,0 +1,16 @@
+#!/bin/bash
+# Dump the game DB, encrypted, and keep the last 7 days. Runs as postgres from aipygame-backup.timer.
+set -euo pipefail
+umask 077
+dir=/var/backups/aipygame
+# Public key only. The private key that decrypts the dumps stays on the operator's PC.
+recipients=/etc/aipygame/backup-recipients.txt
+out=$dir/aipygame-$(TZ=Asia/Seoul date +%Y%m%d).dump.age
+
+test -s "$recipients" || { echo "no age recipients in $recipients" >&2; exit 1; }
+# Session rows are useless after a restore, so only their table structure is kept.
+# The dump goes straight into age, so no plain copy ever touches the disk.
+pg_dump -Fc --exclude-table-data=sessions -d aipygame | age -R "$recipients" > "$out.part"
+mv "$out.part" "$out"
+find "$dir" -maxdepth 1 -name 'aipygame-*.dump.age' -mtime +6 -delete
+echo "backup ready: $out ($(stat -c %s "$out") bytes)"

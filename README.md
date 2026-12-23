@@ -72,7 +72,7 @@
 
 | | 무엇 | 어디 |
 | :--- | :--- | :--- |
-| 1 | AI 연결의 남은 설계 — Anthropic 모델 목록, 글 형식의 답, 메시지와 답의 길이를 byte로 세기([D158](docs/ARCHITECTURE.md), [D159](docs/ARCHITECTURE.md)) | [WEB](docs/WEB.md#ai-연결에서-바꿀-곳), [Q48](QUESTIONS.md) |
+| 1 | AI 연결의 남은 설계 — Anthropic 모델 목록, 글 형식의 답 | [WEB](docs/WEB.md#ai-연결에서-바꿀-곳), [Q48](QUESTIONS.md) |
 | 2 | 화면 아이콘을 Lucide로 바꾼다 | [D96](docs/ARCHITECTURE.md) |
 | 3 | 사용자가 메모리 00~03을 실제 키로 해 본 뒤, 코드로 옮기며 정한 세부를 정한다 | [Q35](QUESTIONS.md) |
 | 4 | 판정과 폰 화면의 남은 세부를 정하고, 남은 확정 설계를 코드에 넣는다 — 칸 정보 창, 16칸 줄, 문자, 커서 범위 | [Q36](QUESTIONS.md), [Q39](QUESTIONS.md), [확정 설계와 다른 곳](docs/PRACTICE.md#확정-설계와-다른-곳) |

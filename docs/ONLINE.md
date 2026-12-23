@@ -275,20 +275,7 @@ erDiagram
 | 약관 동의 이력 | 남는다 | 옛 회원 번호로 남는다. 운영자만 DB로 본다 |
 | 백업 | 남는다 | 백업 파일이 지워질 때(서버 7일, PC 30일)까지 암호화된 파일에 남는다 |
 
-정리 타이머는 하루 한 번(새벽 4시 30분 KST) API와 같은 DB 역할로 아래를 실행한다. 지우는 기준은 모두 지난 시간(보류 7일, 탈퇴 15일)이고, 하루 한 번 도니 실제로 지우는 때는 기준에서 하루 안쪽으로 늦을 수 있다.
-
-```sql
--- 끝난 세션 정리
-DELETE FROM sessions WHERE expires_at < now();
-
--- 보류가 끝난 바꾸기 전 닉네임 비우기
-UPDATE members SET old_nickname = NULL, old_nickname_until = NULL
-WHERE old_nickname_until < now();
-
--- 15일이 지난 탈퇴 요청: 회원 줄을 지운다
--- 연결과 세션은 함께 지워지고, 기록과 약관 동의는 옛 번호를 단 채 남는다
-DELETE FROM members WHERE leave_at < now() - interval '15 days';
-```
+정리 타이머는 하루 한 번(새벽 4시 30분 KST) API와 같은 DB 역할로 `online/cleanup.sql`을 한 트랜잭션에 돌린다([D162](ARCHITECTURE.md#결정-기록)). 끝난 세션을 지우고, 보류가 끝난 바꾸기 전 닉네임을 비우고, 탈퇴를 요청한 지 15일이 지난 회원 줄을 지운다. 지우는 기준은 모두 지난 시간(보류 7일, 탈퇴 15일)이고, 하루 한 번 도니 실제로 지우는 때는 기준에서 하루 안쪽으로 늦을 수 있다.
 
 틀린 제출은 어디에도 저장하지 않는다. 너무 잦은 제출을 막으려 세는 수는 API 프로세스의 메모리에만 잠깐 둔다.
 

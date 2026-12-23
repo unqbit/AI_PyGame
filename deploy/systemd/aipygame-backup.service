@@ -1,0 +1,13 @@
+[Unit]
+Description=Encrypted daily dump of the aipygame DB
+After=postgresql.service
+
+[Service]
+Type=oneshot
+User=postgres
+ExecStart=/opt/aipygame/deploy/aipygame-backup
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/backups/aipygame

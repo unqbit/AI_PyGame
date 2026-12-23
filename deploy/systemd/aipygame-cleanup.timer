@@ -1,0 +1,9 @@
+[Unit]
+Description=Daily aipygame cleanup at 04:30 KST
+
+[Timer]
+OnCalendar=*-*-* 04:30:00 Asia/Seoul
+Persistent=true
+
+[Install]
+WantedBy=timers.target
