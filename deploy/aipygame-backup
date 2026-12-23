@@ -1,5 +1,5 @@
 #!/bin/bash
-# Dump the game DB, encrypted, and keep the last 7 days. Runs as postgres from aipygame-backup.timer.
+# Dump the game DB, encrypted, and keep the last 15 days. Runs as postgres from aipygame-backup.timer.
 set -euo pipefail
 umask 077
 dir=/var/backups/aipygame
@@ -12,5 +12,5 @@ test -s "$recipients" || { echo "no age recipients in $recipients" >&2; exit 1; 
 # The dump goes straight into age, so no plain copy ever touches the disk.
 pg_dump -Fc --exclude-table-data=sessions -d aipygame | age -R "$recipients" > "$out.part"
 mv "$out.part" "$out"
-find "$dir" -maxdepth 1 -name 'aipygame-*.dump.age' -mtime +6 -delete
+find "$dir" -maxdepth 1 -name 'aipygame-*.dump.age' -mtime +14 -delete
 echo "backup ready: $out ($(stat -c %s "$out") bytes)"

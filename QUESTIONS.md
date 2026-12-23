@@ -249,12 +249,10 @@ AI는 플레이어의 말을 명령으로 옮기는 일을 뒤에서 한다([D12
 
 ---
 
-## Q75. 백업 복구 연습과 PC의 30일 정리는 어떻게 하는가
+## Q75. 백업 복구 연습을 어떻게 하는가
 
-백업을 PC로 가져오는 길과 실패 알림은 정해 설치했다([D163](docs/ARCHITECTURE.md)). 남은 것은 둘이다.
+백업을 PC로 가져오는 길과 알림([D163](docs/ARCHITECTURE.md)), 보관 기간과 PC의 정리([D164](docs/ARCHITECTURE.md))는 정했다. 남은 것은 되살릴 수 있는지 확인하는 연습이다.
 
-- **정할 것**
-  - **복구 연습**: 개인 키는 PC에만 있으므로 PC에서 풀어 터널로 서버의 임시 DB에 넣는 안(`age -d -i aipygame-backup.key 파일 | ssh ubuntu@10.66.0.1 "sudo -u postgres createdb aipygame_restore_test && sudo -u postgres pg_restore -d aipygame_restore_test"`, 표마다 줄 수를 본 뒤 지운다). 한 달에 한 번인가, 누가 언제 하는가.
-  - **PC의 30일 정리**: 처리방침은 PC의 백업을 30일 두고 지운다고 적었다([D146](docs/ARCHITECTURE.md), [D150](docs/ARCHITECTURE.md)). 지금 PC 스크립트는 받기만 하고, 30일이 지난 파일을 지우거나 지울 때라고 알리지 않는다. PC 스크립트가 30일이 지난 파일을 지우는가, D146대로 알리기만 하는가.
-- **추천**: 복구 연습은 위의 안으로 한 달에 한 번. PC 정리는 받은 뒤 같은 스크립트가 30일이 지난 파일을 지우게 해 처리방침과 어긋나지 않게 한다.
-- **영향**: [COMMANDS](docs/COMMANDS.md#db-만들기), 서버 운영 문서, 개인정보 처리방침의 백업 기간.
+- **정할 것**: 개인 키는 PC에만 있으므로 PC에서 풀어 터널로 서버의 임시 DB에 넣는 안(`age -d -i aipygame-backup.key 파일 | ssh ubuntu@10.66.0.1 "sudo -u postgres createdb aipygame_restore_test && sudo -u postgres pg_restore -d aipygame_restore_test"`, 표마다 줄 수를 본 뒤 지운다). 한 달에 한 번인가, 누가 언제 하는가.
+- **추천**: 위의 안으로 한 달에 한 번.
+- **영향**: [COMMANDS](docs/COMMANDS.md#db-만들기), 서버 운영 문서.

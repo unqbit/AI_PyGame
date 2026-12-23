@@ -237,7 +237,7 @@ sudo systemctl enable --now aipygame-backup.timer aipygame-cleanup.timer
 systemctl list-timers 'aipygame-*'
 ```
 
-로그에 `backup ready: /var/backups/aipygame/aipygame-YYYYMMDD.dump.age`가 있고, 그 파일이 `postgres` 소유 `600`이면 된다. 백업 파일은 7일치만 남는다.
+로그에 `backup ready: /var/backups/aipygame/aipygame-YYYYMMDD.dump.age`가 있고, 그 파일이 `postgres` 소유 `600`이면 된다. 백업 파일은 15일치만 남는다.
 
 2와 4의 SQL, 정리 SQL, 백업 스크립트는 작업 계정이 임시 PostgreSQL 16(같은 판, `C.UTF-8`)에서 먼저 돌려 봤다 (2026-12-23). 사용자가 서버에서 1~6을 차례대로 돌렸다. 계정 `aipygame`(uid 996)이 생기고, 표 11개가 `aipygame` 계정의 `\dt`로 보였다. 첫 백업은 양자 내성 키 때문에 실패했고, 일반 키로 바꾼 뒤 백업과 정리가 모두 성공했으며 두 타이머가 켜졌다 (2026-12-24).
 
