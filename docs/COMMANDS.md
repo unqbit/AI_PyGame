@@ -209,6 +209,8 @@ sudo -u aipygame psql -X -d aipygame -c '\dt'
 
 나중에 마이그레이션 파일이 늘면 3과 4만 다시 한다. 적용한 파일이 바뀌었으면 `migrate.py`는 아무것도 적용하지 않고 멈춘다.
 
+백업 스크립트나 정리 SQL을 고쳤을 때는 3만 다시 한다. systemd 파일을 고쳤으면 6의 `install`과 `daemon-reload`도 다시 한다. 백업 보관을 15일로 늘린 것은 3을 다시 해 넣었다 (2026-12-24).
+
 **5. 백업 키.** 백업은 age 공개 키로 암호화하고, 푸는 개인 키는 PC에만 둔다. PC에 age를 깐다. Windows는 관리자가 아닌 보통 PowerShell에서 `winget install FiloSottile.age`로 깔고, `age`가 PATH에 잡히도록 PowerShell 창을 새로 연다. macOS는 `brew install age`다. 그다음 PC에서 키를 만든다.
 
 ```bash
