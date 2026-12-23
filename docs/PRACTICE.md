@@ -116,7 +116,7 @@ AI에게 닿지 못하면 `Chat.failed`가 그 차례를 멈춘다. 페이지가
 
 ## 제한
 
-`check_message`가 보내기 전에 막는다. 메시지 횟수를 다 썼거나 메시지의 토큰이 `limits.tokens`를 넘으면 거절하고, 거절한 글은 입력 칸에 돌려준다. 토큰은 `estimate_tokens`의 어림 셈이다 — 띄어쓰기는 0, ASCII 글자·숫자는 4개까지 묶어 1, 다른 글자는 하나에 1. 실제 모델의 토큰 수와는 다르다([Q34](../QUESTIONS.md)). 남은 횟수는 대화창 머리에 `남은 메시지 2 / 3 · 메시지당 40토큰`처럼 보인다(PC와 폰이 같다). 출력 토큰 상한 `OUTPUT_TOKENS`(1024)는 모든 메모리에 같고, 요청의 `max_tokens`로 간다.
+`check_message`가 보내기 전에 막는다. 메시지 횟수를 다 썼거나 메시지의 토큰이 `limits.tokens`를 넘으면 거절하고, 거절한 글은 입력 칸에 돌려준다. 토큰은 `estimate_tokens`의 어림 셈이다 — 띄어쓰기는 0, ASCII 글자·숫자는 4개까지 묶어 1, 다른 글자는 하나에 1. 실제 모델의 토큰 수와는 다르다. 확정 설계는 byte로 센다([확정 설계와 다른 곳](#확정-설계와-다른-곳)). 남은 횟수는 대화창 머리에 `남은 메시지 2 / 3 · 메시지당 40토큰`처럼 보인다(PC와 폰이 같다). 출력 토큰 상한 `OUTPUT_TOKENS`(1024)는 모든 메모리에 같고, 요청의 `max_tokens`로 간다.
 
 ## 설명서와 /help
 
@@ -163,3 +163,4 @@ AI는 도구 하나로만 게임을 바꾼다.
 | 메시지 횟수 | 권장 횟수에 닿으면 알리고, 원하면 `끝까지 진행해 보기`로 계속 보낸다([D148](ARCHITECTURE.md#결정-기록)) | 횟수를 다 쓰면 `check_message`가 더 보내지 못하게 막는다 |
 | 메모리 번호와 버전 | 메모리 JSON에 바뀌지 않는 번호(`id`)와 버전(`version`)을 적는다([D145](ARCHITECTURE.md#결정-기록), [D149](ARCHITECTURE.md#결정-기록)) | 번호는 파일 차례로 매긴 `number`뿐이고 버전은 없다 |
 | 메모리마다의 제한 | 메모리 JSON의 `limits`에 스텝 제한(`steps`)과 로직 길이 상한(`lines`)이 있다([D147](ARCHITECTURE.md#결정-기록)) | `limits`에는 `messages`와 `tokens`만 있다 |
+| 메시지와 답의 길이 | 메시지 byte 상한과 AI 답 byte 상한을 메모리마다 `limits`에 두고 UTF-8 byte로 센다([D158](ARCHITECTURE.md#결정-기록)) | 메시지는 `estimate_tokens`의 어림 토큰으로 세고, 답 상한은 모든 메모리에 같은 `OUTPUT_TOKENS`(1024)다 |
