@@ -163,4 +163,4 @@ AI는 도구 하나로만 게임을 바꾼다.
 | 메시지 횟수 | 권장 횟수에 닿으면 알리고, 원하면 `끝까지 진행해 보기`로 계속 보낸다([D148](ARCHITECTURE.md#결정-기록)) | 횟수를 다 쓰면 `check_message`가 더 보내지 못하게 막는다 |
 | 메모리 번호와 버전 | 메모리 JSON에 바뀌지 않는 번호(`id`)와 버전(`version`)을 적는다([D145](ARCHITECTURE.md#결정-기록), [D149](ARCHITECTURE.md#결정-기록)) | 번호는 파일 차례로 매긴 `number`뿐이고 버전은 없다 |
 | 메모리마다의 제한 | 메모리 JSON의 `limits`에 스텝 제한(`steps`)과 로직 길이 상한(`lines`)이 있다([D147](ARCHITECTURE.md#결정-기록)) | `limits`에는 `messages`와 `tokens`만 있다 |
-| 메시지와 답의 길이 | 메시지 byte 상한과 AI 답 byte 상한을 메모리마다 `limits`에 두고 UTF-8 byte로 센다([D158](ARCHITECTURE.md#결정-기록)) | 메시지는 `estimate_tokens`의 어림 토큰으로 세고, 답 상한은 모든 메모리에 같은 `OUTPUT_TOKENS`(1024)다 |
+| 메시지와 답의 길이 | `limits.message_bytes`와 `limits.reply_bytes`를 메모리마다 두고 UTF-8 byte로 센다. 넘는 답은 잘라 보이고, 회사에는 `reply_bytes + 512` 토큰 상한을 보낸다([D158](ARCHITECTURE.md#결정-기록), [D159](ARCHITECTURE.md#결정-기록)) | 메시지는 `estimate_tokens`의 어림 토큰으로 세고, 답 상한은 모든 메모리에 같은 `OUTPUT_TOKENS`(1024)다 |

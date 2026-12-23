@@ -256,15 +256,3 @@ AI는 플레이어의 말을 명령으로 옮기는 일을 뒤에서 한다([D12
 
 - **정할 것**: 합계용 표(메모리 버전과 날짜마다 클리어 수 같은 숫자만, 회원 번호 없음)를 두는가. 둔다면 게임 시도 횟수와 사람별 클리어 횟수를 세는가. 시도 횟수는 게임이 클리어를 보낼 때 함께 보내야 하고 서버가 확인할 수 없는 숫자다. 무엇을 누구에게 보이는가(순위가 아니라 참고 숫자로), 확인할 수 없다는 것을 화면에 어떻게 알리는가.
 - **영향**: [로그인과 기록](docs/ONLINE.md), `online/`, 메모리 페이지.
-
-## Q74. 메시지와 답의 byte 상한을 메모리 JSON에 어떻게 적는가
-
-메시지 하나와 AI 답 하나의 길이를 UTF-8 byte로 세고, 상한을 메모리마다 메모리 JSON의 `limits`에 둔다([D158](docs/ARCHITECTURE.md)). 지금 `limits`에는 `messages`(횟수)와 `tokens`(메시지당 어림 토큰)만 있고, 답 상한은 모든 메모리에 같은 `OUTPUT_TOKENS`(1024토큰)다.
-
-- **정할 것**
-  - 칸 이름. 제안은 `limits.message_bytes`(메시지 하나)와 `limits.reply_bytes`(AI 답 하나)이고, `tokens`는 없앤다.
-  - 각 메모리의 값. 지금 `tokens`가 40인 메모리 둘과 60인 메모리 여섯을 byte로 옮길 기준.
-  - AI 회사에 보낼 토큰 상한(`max_tokens` 같은 칸)을 답 byte 상한에서 어떻게 정하는가. 토큰 하나는 1byte 이상이라 byte 상한과 같은 수를 보내면 답이 byte 상한보다 먼저 잘리지는 않지만, 그만큼 길게 올 수 있다.
-  - 받은 답이 byte 상한을 넘으면 어떻게 하는가: 잘라 보이는가, 넘었다고 알리고 그 답을 쓰지 않는가.
-  - 화면의 `메시지당 40토큰` 같은 글을 어떻게 바꾸는가.
-- **영향**: 메모리 JSON, `game/aipygame/cpu.py`, `game/aipygame/ai_prompt.py`, `anthropic_chat.py`, `openai_chat.py`, `web/src/memory.js`, `tests/`, [게임 설계](docs/GAME_DESIGN.md#제한), [PRACTICE](docs/PRACTICE.md).
