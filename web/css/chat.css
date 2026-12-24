@@ -20,7 +20,18 @@
 #message { flex: 1; min-width: 0; }
 #bytes { align-self: center; color: var(--muted); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 #bytes.over { color: var(--wrong); }
-#chat.busy .row::before { content: "…"; color: var(--muted); align-self: center; }
+/* AI의 답을 기다리는 동안 답이 올 자리에 뜨는 말풍선. 점 세 개가 차례로 떠오른다. */
+#typing { display: flex; gap: 5px; align-items: center; padding: 14px 16px; background: var(--bg); justify-self: start; }
+#typing span { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: typing-dot 1.2s infinite ease-in-out; }
+#typing span:nth-child(2) { animation-delay: 0.15s; }
+#typing span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes typing-dot {
+    0%, 60%, 100% { opacity: 0.35; transform: translateY(0); }
+    30% { opacity: 1; transform: translateY(-3px); }
+}
+@media (prefers-reduced-motion: reduce) {
+    #typing span { animation: none; opacity: 0.6; }
+}
 
 @media (max-width: 900px) {
     #chat-head { padding: 0 4px 0 14px; }

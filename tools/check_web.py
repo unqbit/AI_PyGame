@@ -748,6 +748,7 @@ async def check_without_key(browser, base: str, failures: list[str]) -> None:
     if await page.locator(".msg.system").count():
         failures.append(f"no-key mode still says a guide: {await page.inner_text('.msg.system')!r}")
     await check_notes(page, failures, "no key")
+    await check_waiting(page, failures, False, "no key")
     # 대화창은 남는다. 쓰려고 하면 키를 골라야 한다고 하고 키 고르기 창을 다시 연다.
     if not await page.is_visible("#message") or await page.is_enabled("#send"):
         failures.append("no-key chat box hidden, or 보내기 enabled")
@@ -1840,6 +1841,33 @@ async def read_left(page) -> str:
     return await page.text_content("#limits")
 
 
+READY_TEXT = "AI에게 어떻게 풀지 말해 주세요"
+WAITING_TEXT = "AI가 답하고 있어요"
+
+
+async def check_waiting(page, failures: list[str], waiting: bool, where: str) -> None:
+    """AI의 답을 기다리는 표시. 기다리는 동안만 대화의 마지막에 점 세 개 말풍선이 있고
+    입력칸 안내가 바뀐다. 입력칸 왼쪽의 작은 표시는 없다."""
+    state = await page.evaluate(
+        """() => ({
+            typing: !!document.querySelector('#typing'),
+            last: document.querySelector('#log').lastElementChild?.id || '',
+            dots: document.querySelectorAll('#typing span').length,
+            placeholder: document.querySelector('#message').placeholder,
+            mark: getComputedStyle(document.querySelector('#chat .row'), '::before').content,
+        })"""
+    )
+    if state["mark"] not in ("none", "normal"):
+        failures.append(f"{where}: the small mark beside the box is still there: {state['mark']}")
+    if waiting:
+        if state["last"] != "typing" or state["dots"] != 3:
+            failures.append(f"{where}: no three-dot bubble at the end of the chat: {state}")
+        if state["placeholder"] != WAITING_TEXT:
+            failures.append(f"{where}: the box does not say the AI is answering: {state}")
+    elif state["typing"]:
+        failures.append(f"{where}: the three-dot bubble is left behind")
+
+
 async def check_default_and_change(browser, base: str, failures: list[str]) -> None:
     """기본 키, AI 바꾸기, AI 오류.
 
@@ -1919,6 +1947,9 @@ async def check_default_and_change(browser, base: str, failures: list[str]) -> N
     if await page.inner_text("#ai-name") != "기본용 · claude-sonnet-5-5":
         failures.append(f"the AI in use is not shown: {await page.inner_text('#ai-name')!r}")
     await talk()
+    await check_waiting(page, failures, False, "after the answer")
+    if await page.get_attribute("#message", "placeholder") != READY_TEXT:
+        failures.append("the box did not go back to its usual hint after the answer")
     if used != [(FAKE_KEY, "claude-sonnet-5-5")]:
         failures.append(f"the default key and model did not reach the AI: {used}")
     left = await read_left(page)
@@ -1934,6 +1965,7 @@ async def check_default_and_change(browser, base: str, failures: list[str]) -> N
             failures.append(f"{trouble}: the failed message was counted: {await read_left(page)}")
         if await page.is_enabled("#send"):
             failures.append(f"{trouble}: a new message can be sent before resending")
+        await check_waiting(page, failures, False, f"{trouble} trouble")
         mode[0] = "ok"
         sent = len(used)
         await page.click("#resend")
@@ -2235,6 +2267,8 @@ async def check_leave(browser, base: str, failures: list[str]) -> None:
     slow.append(True)
     await say(page, PLAYER_TEXT)
     await page.wait_for_function("() => document.querySelector('#send').disabled")
+    await page.wait_for_selector("#typing", timeout=5_000)
+    await check_waiting(page, failures, True, "waiting for the AI")
     await page.click("#back-select")
     await page.click("#leave-yes")
     await page.wait_for_url(lambda u: "/board.html?memory=00" in u, timeout=10_000)

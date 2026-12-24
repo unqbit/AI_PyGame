@@ -8,12 +8,17 @@ import { $, phone } from "./util.js";
 export const playerMessages = []; // Python이 아직 가져가지 않은 플레이어 메시지
 let open = false; // 키를 골라 AI와 대화할 수 있는가
 let stuck = false; // AI에게 닿지 못해 다시 보내기나 AI 바꾸기를 기다리는가
+const READY = "AI에게 어떻게 풀지 말해 주세요"; // 입력칸의 평소 안내
+const WAITING = "AI가 답하고 있어요"; // AI의 답을 기다리는 동안의 안내
 
 export function show(speaker, text) {
   const line = document.createElement("div");
   line.className = `msg ${speaker}`;
   line.textContent = text;
-  $("log").append(line);
+  // 기다림 말풍선이 있으면 늘 마지막에 있도록 그 앞에 넣는다.
+  const typing = $("typing");
+  if (typing) typing.before(line);
+  else $("log").append(line);
   $("log").scrollTop = $("log").scrollHeight;
 }
 
@@ -25,10 +30,32 @@ export function giveBack(text) {
   $("message").dispatchEvent(new Event("input"));
 }
 
+// AI의 답이 올 자리에 점 세 개가 움직이는 말풍선을 띄우거나 없앤다.
+function showTyping(on) {
+  const typing = $("typing");
+  if (!on) {
+    typing?.remove();
+    return;
+  }
+  if (typing) return;
+  const bubble = document.createElement("div");
+  bubble.id = "typing";
+  bubble.className = "msg";
+  bubble.setAttribute("role", "status");
+  bubble.setAttribute("aria-label", WAITING);
+  for (let i = 0; i < 3; i++) bubble.append(document.createElement("span"));
+  $("log").append(bubble);
+  $("log").scrollTop = $("log").scrollHeight;
+}
+
 export function setBusy(busy) {
   $("chat").classList.toggle("busy", busy);
+  // 키가 없거나 다시 보내기를 기다리면 답이 오지 않으므로 말풍선을 두지 않는다.
+  const waiting = busy && open && !stuck;
+  showTyping(waiting);
   // 키가 없으면 대화창은 잠긴 채로 둔다.
   if (!open) return;
+  $("message").placeholder = waiting ? WAITING : READY;
   // disabled 대신 readOnly로 막는다. 그래야 AI가 답하는 동안 휴대폰 키보드가 닫히지 않는다.
   const locked = busy || stuck;
   $("message").disabled = false;
@@ -51,7 +78,6 @@ export function showTrouble(choices) {
 export function openChat() {
   open = true;
   document.body.classList.remove("no-key");
-  $("message").placeholder = "AI에게 어떻게 풀지 말해 주세요";
   setBusy(false);
 }
 
@@ -59,6 +85,7 @@ export function openChat() {
 // 입력하려 하면 키 고르기 창을 다시 연다(askForKey).
 export function lockChat(askForKey) {
   open = false;
+  showTyping(false);
   document.body.classList.add("no-key");
   $("message").disabled = false;
   $("message").readOnly = true;
