@@ -72,14 +72,13 @@ body[data-page="board"] #app {
 .board #cursor { fill: none; stroke: var(--accent); stroke-width: 5; stroke-linecap: square; }
 #lyrics, #screen-handle { display: none; }
 
-/* 레지스터 줄. 재생 막대 바로 위에 있다. 왼쪽부터 접고 펴는 버튼, 레지스터 칸(칸 위에 한 자리 순번,
+/* 레지스터 줄. 재생 막대 바로 위에 있다. 왼쪽부터 이름표, 레지스터 칸(칸 위에 한 자리 순번,
    넘치면 옆으로 민다), 올림, 오른쪽 끝에 보드의 고른 메모리나 판정이 온다. */
 #regline { display: flex; align-items: center; gap: 10px; padding: 4px 14px 6px 8px; min-height: 40px; border-top: 1px solid var(--line); white-space: nowrap; }
-#reg-toggle { flex: none; display: flex; align-items: center; gap: 2px; font-size: 13px; color: var(--muted); padding: 4px 6px; }
-#reg-toggle svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; transition: transform 0.15s; }
-#regline.folded #reg-toggle svg { transform: rotate(-90deg); }
+#reg-name { flex: none; font-size: 13px; color: var(--muted); padding: 4px 6px; }
 #registers { display: flex; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
-#regline.folded #registers, #regline.folded #carry { display: none; }
+/* 보드에는 레지스터가 없고 고른 메모리의 이름만 있다. */
+[data-page="board"] #reg-name, [data-page="board"] #registers, [data-page="board"] #carry { display: none; }
 .reg { flex: none; display: grid; justify-items: center; gap: 1px; }
 .reg .idx { font: 12px/14px var(--mono); color: var(--muted); }
 .reg .box {
@@ -199,7 +198,6 @@ body.in-full { overflow: hidden; }
     #frame { padding: 0; }
     #view { height: var(--screen-height, 200px); }
     #regline { padding: 2px 8px 4px 2px; }
-    #reg-toggle { min-height: 44px; }
     .reg .box { width: 40px; height: 40px; font-size: 18px; }
     #screen-handle { display: grid; place-items: center; height: 18px; touch-action: none; cursor: ns-resize; border-top: 1px solid var(--line); }
     #screen-handle::before { content: ""; width: 40px; height: 4px; border-radius: 2px; background: var(--line); }

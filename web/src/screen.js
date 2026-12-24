@@ -1,6 +1,6 @@
 // 메모리 화면이다. 보드 페이지와 메모리 페이지가 같은 코드로 그린다.
 //
-// 그리는 것: SVG 메모리, 커서, 목적지 칸의 색, 발자국, 레지스터 줄(접고 펴기, 판정), 목록(줄 번호와
+// 그리는 것: SVG 메모리, 커서, 목적지 칸의 색, 발자국, 레지스터 줄(판정), 목록(줄 번호와
 // 명령), 두 줄 재생 막대(챕터 바, 버튼과 스텝 글), 전체 화면과 그 아래 세 줄 로직. 읽기, 쓰기,
 // 더하기 때는 건드릴 칸이 잠깐 드러나고, 값이 칸과 레지스터 사이를 옮겨 가는 모습을 보인다. 다루는 것: 휠과 두 손가락으로
 // 크기 바꾸기, 마우스와 한 손가락으로 메모리 옮기기, 커서 따라가기, 휴대폰의 메모리 높이 손잡이,
@@ -12,8 +12,7 @@
 import { $, clamp, hex, phone } from "./util.js";
 
 let board = null; // 지금 그린 화면 상태
-// 페이지가 준 버튼의 할 일: run, stop, seek(to), line(index), speed(), cell(index), runLabel,
-// folded(레지스터 줄을 접은 채 시작하는가)
+// 페이지가 준 버튼의 할 일: run, stop, seek(to), line(index), speed(), cell(index), runLabel
 let actions = null;
 // 메모리 높이 손잡이를 잡고 있는가. 잡고 있는 동안은 페이지가 움직이지 않는다.
 const grip = { held: false };
@@ -190,16 +189,10 @@ function drawRegisters(state) {
   $("status").textContent = state.status ?? "";
 }
 
-function foldRegisters(folded) {
-  $("regline").classList.toggle("folded", folded);
-  $("reg-toggle").setAttribute("aria-expanded", String(!folded));
-  sizeBoard();
-}
-
 // ---- 값이 옮겨 가는 모습 ----
 // 한 사이클 앞으로 갔고 그 사이클이 명령의 메모리 사이클이면, 값 하나가 칸에서 레지스터로(읽기,
 // 더하기) 또는 레지스터에서 칸으로(쓰기) 날아간다. 도착한 쪽의 값은 날아가는 동안 숨는다.
-// 레지스터 줄이 접혀 있거나 움직임을 줄이라고 한 기기에서는 하지 않는다.
+// 움직임을 줄이라고 한 기기에서는 하지 않는다.
 
 const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -242,7 +235,7 @@ function fly(move, state) {
 }
 
 function showMove(before, state) {
-  if (calm.matches || $("regline").classList.contains("folded")) return;
+  if (calm.matches) return;
   const move = moveOf(before, state);
   if (move) fly(move, state);
 }
@@ -924,8 +917,6 @@ export function setupScreen(given) {
   $("full").onclick = () => (inFull() ? leaveFull() : enterFull());
   $("run").addEventListener("animationend", () => $("run").classList.remove("blink"));
   $("to-cursor").onclick = followAgain;
-  $("reg-toggle").onclick = () => foldRegisters(!$("regline").classList.contains("folded"));
-  foldRegisters(actions.folded ?? false);
   setupSeek();
 }
 

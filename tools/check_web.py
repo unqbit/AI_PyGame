@@ -580,15 +580,13 @@ async def check_memories(page, failures: list[str], where: str) -> None:
     for part in ["#memory", "#regline", "#player", "#run", "#full", "#logic-card"]:
         if not await page.is_visible(part):
             failures.append(f"{part} not on the board ({where})")
-    # 보드의 레지스터 줄은 접혀 있어 칸이 보이지 않는다. 눌러 펴면 빈 레지스터 0이 보인다.
-    if await page.locator("#regline.folded").count() != 1 or await page.is_visible("#registers"):
-        failures.append(f"the register line is not folded on the board ({where})")
-    await page.click("#reg-toggle")
-    if not await page.is_visible("#registers") or await registers(page) != ["r0:"]:
-        failures.append(f"the board register line did not open ({where}): {await registers(page)}")
-    if await page.get_attribute("#reg-toggle", "aria-expanded") != "true":
-        failures.append(f"the register toggle does not say it is open ({where})")
-    await page.click("#reg-toggle")
+    # 보드의 레지스터 줄에는 이름표도 레지스터 칸도 없고 고른 메모리의 이름만 있다.
+    # 접고 펴는 버튼은 없다.
+    for part in ["#reg-name", "#registers", "#carry"]:
+        if await page.is_visible(part):
+            failures.append(f"{part} is shown on the board ({where})")
+    if not await page.is_visible("#status") or await page.locator("#reg-toggle").count():
+        failures.append(f"the board register line is not just the chosen memory ({where})")
     if await page.locator("#to-custom").count():
         failures.append(f"the board still offers 주소 직접 입력 ({where})")
     if await page.locator("#chat, #login, canvas").count():
@@ -815,6 +813,13 @@ async def check_examples(browser, base: str, failures: list[str]) -> None:
         failures.append(f"example 01 goals not painted before the run: {await judged(page)}")
     if await registers(page) != ["r0:"] or not await page.is_visible("#registers"):
         failures.append(f"example 01 register line not open and empty: {await registers(page)}")
+    # 레지스터 줄은 늘 펴져 있다. "레지스터"는 누를 수 없는 이름표다.
+    name = await page.evaluate(
+        "() => { const n = document.querySelector('#reg-name');"
+        " return n ? [n.tagName, n.textContent] : null; }"
+    )
+    if name != ["SPAN", "레지스터"] or await page.locator("#reg-toggle, #regline button").count():
+        failures.append(f"the register name is not a plain label: {name}")
     await page.click("#run")
     await page.wait_for_selector("#verdict.mismatch", timeout=15_000)
     # 판정 글이 마지막 칸 그림보다 먼저 올 수 있어, 커서가 01에 닿을 때까지 잠깐 기다린다.
