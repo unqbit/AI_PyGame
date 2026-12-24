@@ -1,0 +1,393 @@
+"""API 시험. 가짜 로그인 회사와 임시 DB로 ONLINE.md의 API 목록을 차례로 확인한다."""
+
+import json
+from pathlib import Path
+
+from conftest import admin, log_in, sign_up
+
+ROOT = Path(__file__).resolve().parents[2]
+VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+
+
+def memory_file(name):
+    import hashlib
+
+    path = ROOT / "memories" / name
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    raw["hash"] = "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
+    return raw
+
+
+def record(source, logic, questions=2, **changes):
+    body = {
+        "memory": source["id"],
+        "memory_version": source["version"],
+        "memory_hash": source["hash"],
+        "game_version": VERSION,
+        "logic": logic,
+        "questions": questions,
+    }
+    body.update(changes)
+    return body
+
+
+# ---- 로그인과 가입 ----
+
+
+def test_login_start_sends_to_company_with_pkce(client):
+    response = client.get("/api/auth/discord", follow_redirects=False)
+    assert response.status_code == 302
+    where = response.headers["location"]
+    assert where.startswith("https://discord.com/oauth2/authorize?")
+    assert "code_challenge_method=S256" in where
+    assert (
+        "redirect_uri=https%3A%2F%2Fexplain.unqbit.com%2Fapi%2Fauth%2Fdiscord%2Fcallback" in where
+    )
+    cookie = response.headers["set-cookie"]
+    assert "login=" in cookie and "Path=/api/auth/" in cookie and "HttpOnly" in cookie
+    assert "Secure" in cookie and "samesite=lax" in cookie.lower()
+
+
+def test_unknown_company(client):
+    assert client.get("/api/auth/naver").json() == {"error": "company"}
+
+
+def test_callback_with_wrong_state_fails(client):
+    client.get("/api/auth/github", follow_redirects=False)
+    back = client.get(
+        "/api/auth/github/callback", params={"code": "x", "state": "nope"}, follow_redirects=False
+    )
+    assert back.headers["location"] == "/login.html?error=login"
+
+
+def test_callback_without_login_cookie_fails(client):
+    back = client.get(
+        "/api/auth/google/callback", params={"code": "x", "state": "y"}, follow_redirects=False
+    )
+    assert back.headers["location"] == "/login.html?error=login"
+
+
+def test_new_person_goes_to_welcome_then_signs_up(client):
+    for company in ("google", "github", "discord"):
+        client.cookies.clear()
+        me = sign_up(client, nickname=f"새{company}", company=company, user="77")
+        assert me["company"] == company
+        assert me["terms_ok"] is True
+        assert me["leaving"] is None
+        assert me["nickname_change"]["tries_left"] == 3
+        assert set(me["agreed"]) == {"terms", "privacy"}
+        assert "77" not in json.dumps(me)  # 회사의 사용자 번호는 보내지 않는다
+
+
+def test_member_logs_in_again_to_board(client):
+    sign_up(client)
+    client.cookies.clear()
+    assert log_in(client) == "/board.html"
+    assert client.get("/api/me").json()["nickname"] == "메모리왕"
+
+
+def test_signup_needs_signup_cookie(client):
+    body = {"nickname": "누구", "agree": {"age": True, "terms": 1, "privacy": 1}}
+    assert client.post("/api/signup", json=body).json() == {"error": "signup"}
+
+
+def test_signup_checks_agree_and_terms(client):
+    log_in(client)
+    no_age = {"nickname": "누구", "agree": {"age": False, "terms": 1, "privacy": 1}}
+    assert client.post("/api/signup", json=no_age).json() == {"error": "agree"}
+    missing = {"nickname": "누구", "agree": {"age": True, "terms": 1}}
+    assert client.post("/api/signup", json=missing).json() == {"error": "agree"}
+    old = {"nickname": "누구", "agree": {"age": True, "terms": 0, "privacy": 1}}
+    assert client.post("/api/signup", json=old).json() == {"error": "terms_old"}
+
+
+def test_signup_nickname_rules(client):
+    log_in(client)
+    agree = {"age": True, "terms": 1, "privacy": 1}
+    for bad in ["a", "열세글자가넘는아주긴닉네임이야", "공 백", "이모지😀", "기호!", "ㅤㅤx"]:
+        response = client.post("/api/signup", json={"nickname": bad, "agree": agree})
+        assert response.json() == {"error": "nickname"}, bad
+    response = client.post("/api/signup", json={"nickname": "ADMIN", "agree": agree})
+    assert response.json() == {"error": "nickname_reserved"}
+    response = client.post(
+        "/api/signup", json={"nickname": "열두글자까지되는닉네임_", "agree": agree}
+    )
+    assert response.status_code == 201
+
+
+def test_signup_nickname_taken_ignores_case(client):
+    sign_up(client, nickname="Player")
+    client.cookies.clear()
+    log_in(client, user="2002")
+    agree = {"age": True, "terms": 1, "privacy": 1}
+    response = client.post("/api/signup", json={"nickname": "player", "agree": agree})
+    assert response.json() == {"error": "nickname_taken"}
+
+
+def test_writes_need_our_origin(client):
+    sign_up(client)
+    response = client.post("/api/logout", headers={"Origin": "https://evil.example"})
+    assert response.status_code == 403
+    assert response.json() == {"error": "bad_origin"}
+
+
+def test_big_body_is_refused(client):
+    sign_up(client)
+    response = client.post("/api/records", content=b"x" * 20000)
+    assert response.status_code == 413
+
+
+def test_logout(client):
+    sign_up(client)
+    assert client.post("/api/logout").status_code == 204
+    assert client.get("/api/me").json() == {"error": "login"}
+
+
+# ---- 내 정보와 닉네임 ----
+
+
+def test_nickname_locked_after_signup(client):
+    sign_up(client)
+    response = client.patch("/api/me", json={"nickname": "새이름"})
+    assert response.json() == {"error": "nickname_locked"}
+
+
+def unlock(database, nickname="메모리왕"):
+    admin(
+        database,
+        "UPDATE members SET nickname_set_at = now() - interval '25 hours'"
+        f" WHERE nickname = '{nickname}';",
+    )
+
+
+def test_nickname_change_holds_old_name(client, database):
+    sign_up(client)
+    unlock(database)
+    me = client.patch("/api/me", json={"nickname": "새이름"}).json()
+    assert me["nickname"] == "새이름"
+    assert me["nickname_change"]["tries_left"] == 2
+    client.cookies.clear()
+    log_in(client, user="2002")
+    agree = {"age": True, "terms": 1, "privacy": 1}
+    response = client.post("/api/signup", json={"nickname": "메모리왕", "agree": agree})
+    assert response.json() == {"error": "nickname_taken"}
+
+
+def test_nickname_three_tries(client, database):
+    sign_up(client)
+    for _ in range(3):
+        unlock(database)
+        response = client.patch("/api/me", json={"nickname": "!"})
+        assert response.json() == {"error": "nickname"}
+    unlock(database)
+    assert client.patch("/api/me", json={"nickname": "새이름"}).json() == {
+        "error": "nickname_tries"
+    }
+    me = client.get("/api/me").json()
+    assert me["nickname_change"]["tries_left"] == 0
+
+
+# ---- 약관 ----
+
+
+def test_terms_list_and_text(client):
+    listed = client.get("/api/terms").json()["terms"]
+    assert {row["kind"] for row in listed} == {"terms", "privacy"}
+    text = client.get("/api/terms/privacy").json()
+    assert text["version"] == 1 and text["content"][0]["title"] == "모으는 정보"
+    assert client.get("/api/terms/nope").json() == {"error": "terms"}
+
+
+def test_new_terms_need_agree(client, database):
+    sign_up(client)
+    admin(
+        database,
+        "INSERT INTO terms (kind, version, effective_on, content)"
+        " VALUES ('terms', 2, '2000-01-02', '[]');",
+    )
+    try:
+        assert client.get("/api/me").json()["terms_ok"] is False
+        assert client.get("/api/records/me").json() == {"error": "terms_old"}
+        client.cookies.clear()
+        assert log_in(client) == "/login.html"
+        assert client.post("/api/me/agree", json={"terms": 1, "privacy": 1}).json() == {
+            "error": "terms_old"
+        }
+        me = client.post("/api/me/agree", json={"terms": 2, "privacy": 1}).json()
+        assert me["terms_ok"] is True
+        assert me["agreed"]["terms"]["version"] == 2
+    finally:
+        admin(database, "DELETE FROM agreements; DELETE FROM terms WHERE version = 2;")
+
+
+def test_notices(client, database):
+    admin(
+        database,
+        "INSERT INTO notices (kind, title, body, starts_at, ends_at) VALUES"
+        " ('notice', '보임', '본문', now() - interval '1 hour', NULL),"
+        " ('maintenance', '끝남', '본문', now() - interval '2 day', now() - interval '1 day'),"
+        " ('notice', '아직', '본문', now() + interval '1 day', NULL);",
+    )
+    try:
+        shown = client.get("/api/notices").json()["notices"]
+        assert [row["title"] for row in shown] == ["보임"]
+        assert shown[0]["starts"].endswith("+09:00")
+    finally:
+        admin(database, "DELETE FROM notices;")
+
+
+# ---- 탈퇴 ----
+
+
+def test_leave_and_cancel(client):
+    sign_up(client)
+    left = client.post("/api/me/leave")
+    assert left.status_code == 200 and "leaving" in left.json()
+    assert client.get("/api/me").json() == {"error": "login"}  # 모든 세션을 지웠다
+    assert log_in(client) == "/login.html"
+    me = client.get("/api/me").json()
+    assert me["leaving"] is not None
+    assert client.get("/api/records/me").json() == {"error": "leaving"}
+    assert client.patch("/api/me", json={"nickname": "새이름"}).json() == {"error": "leaving"}
+    assert client.delete("/api/me/leave").json()["leaving"] is None
+    assert client.delete("/api/me/leave").json() == {"error": "not_leaving"}
+
+
+def test_cleanup_deletes_member_after_15_days(client, database):
+    sign_up(client)
+    client.post("/api/me/leave")
+    admin(database, "UPDATE members SET leave_at = now() - interval '16 days';")
+    admin(database, (ROOT / "online" / "cleanup.sql").read_text(encoding="utf-8"))
+    # 같은 회사 계정이 다시 오면 새 사람이다
+    assert log_in(client) == "/welcome.html"
+
+
+# ---- 기록 ----
+
+
+def test_record_clear_and_best(client):
+    sign_up(client)
+    memory = memory_file("01-copy/01-one-cell.json")
+    slow = ["커서 00", "읽기", "이동 01", "이동 01", "쓰기"]
+    first = client.post("/api/records", json=record(memory, slow, questions=3)).json()
+    assert first == {
+        "cleared": True,
+        "steps": 5,
+        "best": 5,
+        "new_best": True,
+        "rank": 1,
+        "fewest_questions": 3,
+    }
+    fast = client.post("/api/records", json=record(memory, memory["solution"], questions=5))
+    assert fast.json()["best"] == 4 and fast.json()["new_best"] is True
+    assert fast.json()["fewest_questions"] == 3
+    again = client.post("/api/records", json=record(memory, slow, questions=1)).json()
+    assert again["best"] == 4 and again["new_best"] is False and again["fewest_questions"] == 1
+    mine = client.get("/api/records/me").json()["records"]
+    assert mine[0]["steps"] == 4 and mine[0]["logic"] == memory["solution"]
+    assert mine[0]["current"] is True and mine[0]["hidden"] is None
+
+
+def test_record_wrong_logic_is_not_clear(client):
+    sign_up(client)
+    memory = memory_file("01-copy/01-one-cell.json")
+    assert client.post("/api/records", json=record(memory, ["커서 00"])).json() == {
+        "cleared": False
+    }
+    assert client.post("/api/records", json=record(memory, ["날기 00"])).json() == {
+        "cleared": False
+    }
+    assert client.get("/api/records/me").json() == {"records": []}
+
+
+def test_record_checks(client, database):
+    sign_up(client)
+    memory = memory_file("01-copy/01-one-cell.json")
+    logic = memory["solution"]
+    cases = [
+        (record(memory, logic, memory=9999), 404, "memory"),
+        (record(memory, logic, memory_version=99), 404, "memory"),
+        (record(memory, "커서 00"), 400, "logic"),
+        (record(memory, logic * 50), 400, "logic"),
+        (record(memory, logic, questions=-1), 400, "questions"),
+        (record(memory, logic, questions="3"), 400, "questions"),
+        (record(memory, logic, game_version="0.0.1"), 409, "old_version"),
+        (record(memory, logic, memory_hash="sha256:00"), 409, "memory_changed"),
+    ]
+    for body, status, code in cases:
+        response = client.post("/api/records", json=body)
+        assert (response.status_code, response.json()) == (status, {"error": code}), code
+
+
+def test_record_old_and_retired_memory(client, database):
+    sign_up(client)
+    memory = memory_file("01-copy/01-one-cell.json")
+    admin(
+        database,
+        f"INSERT INTO memories (id, version, hash) VALUES ({memory['id']}, 99, 'sha256:new');",
+    )
+    try:
+        response = client.post("/api/records", json=record(memory, memory["solution"]))
+        assert response.json() == {"error": "old_memory"}
+        admin(database, f"UPDATE memories SET retired_at = now() WHERE id = {memory['id']};")
+        response = client.post("/api/records", json=record(memory, memory["solution"]))
+        assert response.json() == {"error": "retired_memory"}
+    finally:
+        admin(
+            database,
+            f"DELETE FROM memories WHERE version = 99;"
+            f" UPDATE memories SET retired_at = NULL WHERE id = {memory['id']};",
+        )
+
+
+def test_record_rate_limit(client):
+    sign_up(client)
+    memory = memory_file("01-copy/01-one-cell.json")
+    codes = [
+        client.post("/api/records", json=record(memory, ["커서 00"])).status_code for _ in range(11)
+    ]
+    assert codes[:10] == [200] * 10 and codes[10] == 429
+
+
+def test_record_needs_login(client):
+    memory = memory_file("01-copy/01-one-cell.json")
+    assert client.post("/api/records", json=record(memory, ["커서 00"])).json() == {
+        "error": "login"
+    }
+
+
+# ---- 순위 ----
+
+
+def test_rankings(client, database):
+    memory = memory_file("01-copy/01-one-cell.json")
+    slow = ["커서 00", "읽기", "이동 01", "이동 01", "쓰기"]
+    sign_up(client, nickname="느림", user="1")
+    client.post("/api/records", json=record(memory, slow))
+    client.cookies.clear()
+    sign_up(client, nickname="빠름", user="2")
+    client.post("/api/records", json=record(memory, memory["solution"]))
+    client.cookies.clear()
+    sign_up(client, nickname="숨김", user="3")
+    client.post("/api/records", json=record(memory, memory["solution"]))
+    admin(
+        database,
+        "UPDATE records SET hidden_at = now(), hidden_reason = '시험'"
+        " WHERE member_id = (SELECT id FROM members WHERE nickname = '숨김');",
+    )
+
+    board = client.get(f"/api/rankings/{memory['id']}").json()
+    assert [row["nickname"] for row in board["rows"]] == ["빠름", "느림"]
+    assert board["rows"][0]["rank"] == 1 and board["current"] is True
+    assert board["me"] is None  # 숨긴 기록의 주인
+    hidden = client.get("/api/records/me").json()["records"][0]["hidden"]
+    assert hidden["reason"] == "시험"
+
+    client.cookies.clear()
+    log_in(client, user="1")
+    assert client.get(f"/api/rankings/{memory['id']}").json()["me"] == {"rank": 2, "steps": 5}
+    client.post("/api/me/leave")
+    board = client.get(f"/api/rankings/{memory['id']}").json()
+    assert [row["nickname"] for row in board["rows"]] == ["빠름"]
+    assert client.get("/api/rankings/9999").json() == {"error": "memory"}
+    assert client.get(f"/api/rankings/{memory['id']}?version=99").json() == {"error": "memory"}

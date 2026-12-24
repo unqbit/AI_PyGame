@@ -88,6 +88,16 @@ python3 -m venv .venv
 
 포맷이 어긋났다고 나오면 `--check`를 빼고 돌려 고친다. `ruff check --fix .`는 고칠 수 있는 린트 오류를 고친다.
 
+API(`online/`)의 시험은 게임과 따로 `online/.venv/`에서 돌린다. 처음 한 번 가상환경을 만든다. 시험은 PostgreSQL 16의 `initdb`(`/usr/lib/postgresql/16/bin/`, 다른 곳이면 `AIPYGAME_PG_BIN`)로 임시 DB를 만들어 쓰고 끝나면 지운다. 운영 DB와 `/etc/aipygame/`은 쓰지 않는다. PostgreSQL이 없으면 건너뛴다.
+
+```bash
+python3 -m venv online/.venv && online/.venv/bin/pip install -r online/requirements-dev.txt
+```
+
+```bash
+online/.venv/bin/python -m pytest -q -p no:cacheprovider online/tests
+```
+
 ## 웹 빌드
 
 Node.js(npm)가 있는 기계. CI는 Node 24를 쓰고, 개발 서버에는 Ubuntu 패키지의 Node v18.19.1이 있다. 서버에서도 아래 빌드가 통과한다 (2026-12-12). 판을 맞출지는 [Q12](../QUESTIONS.md)에 있다. 처음 한 번은 SDK와 esbuild를 `web/node_modules/`에 설치한다.
@@ -242,6 +252,109 @@ systemctl list-timers 'aipygame-*'
 로그에 `backup ready: /var/backups/aipygame/aipygame-YYYYMMDD.dump.age`가 있고, 그 파일이 `postgres` 소유 `600`이면 된다. 백업 파일은 15일치만 남는다.
 
 2와 4의 SQL, 정리 SQL, 백업 스크립트는 작업 계정이 임시 PostgreSQL 16(같은 판, `C.UTF-8`)에서 먼저 돌려 봤다 (2026-12-23). 사용자가 서버에서 1~6을 차례대로 돌렸다. 계정 `aipygame`(uid 996)이 생기고, 표 11개가 `aipygame` 계정의 `\dt`로 보였다. 첫 백업은 양자 내성 키 때문에 실패했고, 일반 키로 바꾼 뒤 백업과 정리가 모두 성공했으며 두 타이머가 켜졌다 (2026-12-24).
+
+## API 서버 켜기
+
+로그인과 기록의 API를 서버에 처음 설치한다. 모두 `ubuntu`가 위에서부터 한 번씩 돌리고, 한 단계가 실패하면 다음으로 가지 않는다. [DB 만들기](#db-만들기)를 마친 뒤에 한다. 정한 까닭은 [D166](ARCHITECTURE.md)에 있다. 비밀값 넷(`google`, `github`, `discord`, `cookie-key`)은 사람이 `/etc/aipygame/secrets/`(root, 폴더 700, 파일 600, 끝에 줄바꿈 없음)에 넣어 두었다. 아래 명령은 그 값을 화면에 내지 않는다.
+
+**1. 서버 파일 넣기.** main의 API 코드, 게임 규칙 코드, 메모리 파일, 판 번호, systemd 파일을 `/opt/aipygame/`에 넣는다. 옛 코드가 남지 않게 코드 폴더 셋을 먼저 지운다. 가상환경(`venv/`)은 지우지 않는다.
+
+```bash
+cd /
+sudo rm -rf /opt/aipygame/online /opt/aipygame/game /opt/aipygame/memories
+sudo -u claude git -C /home/claude/workspace/AI_PyGame -c tar.umask=022 archive main online game/aipygame memories VERSION deploy/aipygame-backup deploy/systemd | sudo tar -x -C /opt/aipygame --no-same-owner
+sudo ls /opt/aipygame /opt/aipygame/online
+```
+
+**2. 패키지.** `/opt/aipygame/venv/`에 가상환경을 만들고 `online/requirements.txt`의 고정한 판만 깐다. 처음 한 번만 `venv`를 만든다. `requirements.txt`가 바뀌면 두 번째 줄만 다시 한다.
+
+```bash
+sudo python3 -m venv /opt/aipygame/venv
+sudo /opt/aipygame/venv/bin/pip install --no-cache-dir -r /opt/aipygame/online/requirements.txt
+sudo /opt/aipygame/venv/bin/pip check
+```
+
+**3. 클라이언트 ID.** 세 회사의 클라이언트 ID는 비밀이 아니고 `/etc/aipygame/api.env`에 둔다. `…` 자리에 각 회사 개발자 화면의 클라이언트 ID를 넣는다. 비밀값이 제자리에 있는지는 이름과 권한만 본다.
+
+```bash
+printf 'AIPYGAME_GOOGLE_CLIENT_ID=…\nAIPYGAME_GITHUB_CLIENT_ID=…\nAIPYGAME_DISCORD_CLIENT_ID=…\n' | sudo install -o root -g root -m 644 /dev/stdin /etc/aipygame/api.env
+sudo ls -l /etc/aipygame/secrets
+```
+
+`google`, `github`, `discord`, `cookie-key` 넷이 root `-rw-------`로 보이면 된다.
+
+**4. 첫 데이터.** 공식 메모리의 번호·버전·해시와 약관을 DB에 넣는다. 표의 주인인 `postgres`로 넣는다. 메모리는 배포할 때마다 다시 넣으면 새 버전만 더해진다.
+
+```bash
+sudo -u postgres /opt/aipygame/venv/bin/python /opt/aipygame/online/seed.py memories
+sudo -u postgres psql -X -d aipygame -c "INSERT INTO reserved_names (name_key) VALUES ('운영자'), ('관리자'), ('admin'), ('administrator'), ('unqbit') ON CONFLICT DO NOTHING"
+```
+
+약관은 공개 전의 시험이냐 공개냐에 따라 다르다. **시험**(로그인 시험을 하는 동안)에는 처리방침과 이용약관 초안을 오늘 날짜로 넣는다. 이용약관 초안은 `--draft`가 있어야 들어간다. 시험이 끝나면 8번으로 모두 지운다.
+
+```bash
+sudo -u postgres /opt/aipygame/venv/bin/python /opt/aipygame/online/seed.py terms /opt/aipygame/online/terms/privacy.json "$(TZ=Asia/Seoul date +%F)"
+sudo -u postgres /opt/aipygame/venv/bin/python /opt/aipygame/online/seed.py terms /opt/aipygame/online/terms/terms.json "$(TZ=Asia/Seoul date +%F)" --draft
+```
+
+**공개**할 때는 사람이 확인한 이용약관(`"draft": false`)과 처리방침을 정한 시행일로 넣는다. 누군가 동의한 판은 고치거나 지울 수 없다.
+
+**5. 서비스 켜기.** 소켓은 nginx(`www-data`)만 읽고 쓸 수 있다. 소켓을 켜면 첫 요청에 API가 뜬다.
+
+```bash
+sudo install -o root -g root -m 644 /opt/aipygame/deploy/systemd/aipygame-api.* /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now aipygame-api.socket
+sudo -u www-data curl -s --unix-socket /run/aipygame-api.sock http://localhost/api/terms; echo
+sudo systemctl status aipygame-api.service --no-pager
+sudo journalctl -u aipygame-api -n 20 --no-pager
+```
+
+`{"terms":[…]}`가 나오면 된다. `missing settings: …`가 로그에 있으면 그 이름의 비밀값이나 클라이언트 ID가 빠진 것이다(값은 찍히지 않는다). 코드나 `api.env`를 바꾼 뒤에는 `sudo systemctl restart aipygame-api.service`로 다시 켠다.
+
+**6. nginx `/api/`.** `deploy/nginx-aipygame-public.conf`에 IP마다 횟수 제한(`limit_req_zone` 두 줄, 파일 맨 위)과 `location /api/`, `location = /api/signup`을 더했다. 지금 설정을 `/root`에 남기고 넣는다. 넣기 전에 바뀐 곳을 본다.
+
+```bash
+sudo -u claude git -C /home/claude/workspace/AI_PyGame show main:deploy/nginx-aipygame-public.conf | diff /etc/nginx/sites-available/aipygame-public -
+sudo cp -a /etc/nginx/sites-available/aipygame-public /root/aipygame-public.before-api
+sudo -u claude git -C /home/claude/workspace/AI_PyGame show main:deploy/nginx-aipygame-public.conf | sudo install -o root -g root -m 644 /dev/stdin /etc/nginx/sites-available/aipygame-public
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+`nginx -t`가 실패하거나 사이트가 이상하면 되돌린다.
+
+```bash
+sudo cp -a /root/aipygame-public.before-api /etc/nginx/sites-available/aipygame-public
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+**7. 확인.** 밖에서 API가 보이고, 다른 곳에서 온 쓰기를 막고, 게임 페이지는 그대로인지 본다.
+
+```bash
+curl -s https://explain.unqbit.com/api/terms; echo
+curl -s https://explain.unqbit.com/api/notices; echo
+curl -s -X POST https://explain.unqbit.com/api/logout; echo
+curl -sI https://explain.unqbit.com/api/terms | grep -iE '^(HTTP|cache-control|x-frame)'
+curl -sI https://explain.unqbit.com/ | grep -iE '^(HTTP|cache-control)'
+```
+
+차례로 약관 목록, `{"notices":[]}`, `{"error":"bad_origin"}`, `200`과 `no-store`와 `DENY`, 게임 페이지의 `200`과 `no-cache`가 나오면 된다. 작업 계정에게 알리면 공개 주소의 브라우저 검사를 다시 돌린다.
+
+**8. 세 회사 로그인 시험.** 브라우저에서 아래 주소를 하나씩 열어 그 회사로 로그인한다. 로그인 판 페이지를 아직 올리지 않았으면 돌아온 페이지가 404여도 된다. 주소창이 `…/welcome.html`(처음 온 사람)이면 그 회사와의 로그인이 된 것이고, `…/login.html?error=login`이면 안 된 것이다.
+
+- `https://explain.unqbit.com/api/auth/google`
+- `https://explain.unqbit.com/api/auth/github`
+- `https://explain.unqbit.com/api/auth/discord`
+
+`error=login`이면 `sudo journalctl -u aipygame-api -n 50 --no-pager`와 그 회사 개발자 화면의 돌아오는 주소(`https://explain.unqbit.com/api/auth/<회사>/callback`), 클라이언트 ID를 본다. 가입부터 기록, 순위까지의 시험은 로그인 판 페이지를 올린 뒤에 한다.
+
+**9. 시험 데이터 지우기.** 공개 전에, 시험으로 만든 회원·기록·약관 동의·약관 판을 모두 지운다. **공개한 뒤에는 절대 돌리지 않는다.** 회원 번호는 되돌리지 않으므로 다음 회원은 이어지는 번호를 받는다.
+
+```bash
+sudo -u postgres psql -X -d aipygame -v ON_ERROR_STOP=1 --single-transaction -c "DELETE FROM records" -c "DELETE FROM agreements" -c "DELETE FROM members" -c "DELETE FROM terms"
+```
+
+API 코드는 작업 계정이 임시 PostgreSQL 16과 가짜 로그인 회사로 시험했고(`online/tests/`, 28개 통과), 실제 uvicorn을 소켓 활성화로 띄워 약관 목록, 로그인 시작의 302와 쿠키, `bad_origin`을 확인했다. nginx 설정은 임시 폴더에서 `nginx -t`로 문법만 확인했다 (2026-12-25).
 
 ## nginx 설정
 

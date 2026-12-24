@@ -1,0 +1,11 @@
+[Unit]
+Description=Socket for the AI_PyGame login and records API
+
+[Socket]
+ListenStream=/run/aipygame-api.sock
+SocketUser=aipygame
+SocketGroup=www-data
+SocketMode=0660
+
+[Install]
+WantedBy=sockets.target

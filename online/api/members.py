@@ -1,0 +1,84 @@
+"""로그인 상태(세션)와 회원 찾기.
+
+쿠키 `session`의 값은 무작위 글자이고, DB에는 그 SHA-256만 둔다.
+DB가 새어도 그 값으로 로그인할 수 없다.
+"""
+
+import hashlib
+import secrets
+
+from fastapi import HTTPException
+
+from api import db, settings, terms
+
+SESSION_COOKIE = "session"
+
+
+def token_hash(token):
+    return hashlib.sha256(token.encode("utf-8")).digest()
+
+
+def new_session(conn, member_id):
+    """세션을 하나 만들고 쿠키에 넣을 값을 돌려준다."""
+    token = secrets.token_urlsafe(32)
+    conn.execute(
+        "INSERT INTO sessions (token_hash, member_id, expires_at)"
+        " VALUES (%s, %s, now() + make_interval(days => %s))",
+        (token_hash(token), member_id, settings.SESSION_DAYS),
+    )
+    return token
+
+
+def set_session_cookie(response, token):
+    response.set_cookie(
+        SESSION_COOKIE,
+        token,
+        max_age=settings.SESSION_DAYS * 24 * 3600,
+        path="/api/",
+        secure=True,
+        httponly=True,
+        samesite="lax",
+    )
+
+
+def clear_session_cookie(response):
+    response.delete_cookie(SESSION_COOKIE, path="/api/", secure=True, httponly=True)
+
+
+def find_member(conn, request):
+    """쿠키의 세션으로 회원 줄을 찾는다. 세션이 없거나 지났으면 None이다."""
+    token = request.cookies.get(SESSION_COOKIE)
+    if not token:
+        return None
+    return db.one(
+        conn,
+        "SELECT m.* FROM sessions s JOIN members m ON m.id = s.member_id"
+        " WHERE s.token_hash = %s AND s.expires_at > now()",
+        (token_hash(token),),
+    )
+
+
+def need_member(conn, request, leaving_ok=False, old_terms_ok=False):
+    """로그인한 회원 줄. 없으면 401 login이다.
+
+    탈퇴를 요청한 회원은 leaving_ok인 곳에서만, 최신 약관에 동의하지 않은 회원은
+    old_terms_ok인 곳에서만 받는다. 탈퇴를 먼저 본다.
+    """
+    member = find_member(conn, request)
+    if member is None:
+        raise HTTPException(401, "login")
+    if member["leave_at"] is not None and not leaving_ok:
+        raise HTTPException(409, "leaving")
+    if not old_terms_ok and not terms.terms_ok(conn, member["id"]):
+        raise HTTPException(409, "terms_old")
+    return member
+
+
+def delete_session(conn, request):
+    token = request.cookies.get(SESSION_COOKIE)
+    if token:
+        conn.execute("DELETE FROM sessions WHERE token_hash = %s", (token_hash(token),))
+
+
+def delete_all_sessions(conn, member_id):
+    conn.execute("DELETE FROM sessions WHERE member_id = %s", (member_id,))

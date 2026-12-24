@@ -1,0 +1,25 @@
+# 서버의 API(online/)만 쓰는 의존성. 게임을 빌드하고 시험하는 데에는 필요 없다.
+# 앞의 다섯 줄이 직접 쓰는 것이고, 나머지는 그것들이 끌어오는 것을 같은 판으로 고정한 것이다.
+fastapi==0.168.4
+uvicorn==0.58.0
+psycopg==3.3.11
+Authlib==1.10.0
+httpx2==2.18.2
+annotated-doc==0.0.7
+annotated-types==0.8.0
+anyio==4.16.0
+cffi==2.1.1
+click==8.5.1
+cryptography==51.0.1
+h11==0.16.0
+httpcore2==2.18.2
+idna==3.22
+joserfc==1.8.0
+opentelemetry-api==1.46.2
+pycparser==3.12
+pydantic==2.14.4
+pydantic_core==2.50.5
+starlette==1.11.2
+truststore==0.10.5
+typing-inspection==0.4.5
+typing_extensions==4.16.0

@@ -1,0 +1,146 @@
+"""소셜 로그인, 첫 로그인(가입), 로그아웃."""
+
+import secrets
+
+from fastapi import APIRouter, Body, HTTPException, Request
+from fastapi.responses import JSONResponse, RedirectResponse, Response
+from psycopg import errors
+
+from api import companies, db, members, nickname, settings, signing, terms
+from api.me import me_body
+
+router = APIRouter()
+
+LOGIN_COOKIE = "login"
+SIGNUP_COOKIE = "signup"
+
+
+def go(path):
+    """페이지로 보내는 응답. 302다."""
+    return RedirectResponse(path, status_code=302)
+
+
+def need_company(company):
+    if company not in companies.COMPANIES:
+        raise HTTPException(404, "company")
+
+
+@router.get("/api/auth/{company}")
+def start_login(company: str):
+    need_company(company)
+    state = secrets.token_urlsafe(24)
+    verifier = secrets.token_urlsafe(48)
+    response = go(companies.login_url(company, state, verifier))
+    values = {"company": company, "state": state, "verifier": verifier}
+    response.set_cookie(
+        LOGIN_COOKIE,
+        signing.sign(LOGIN_COOKIE, values, settings.LOGIN_MINUTES),
+        max_age=settings.LOGIN_MINUTES * 60,
+        path="/api/auth/",
+        secure=True,
+        httponly=True,
+        samesite="lax",
+    )
+    return response
+
+
+def failed():
+    response = go("/login.html?error=login")
+    response.delete_cookie(LOGIN_COOKIE, path="/api/auth/", secure=True, httponly=True)
+    return response
+
+
+@router.get("/api/auth/{company}/callback")
+def finish_login(company: str, request: Request):
+    need_company(company)
+    saved = signing.unsign(LOGIN_COOKIE, request.cookies.get(LOGIN_COOKIE))
+    state = request.query_params.get("state", "")
+    code = request.query_params.get("code", "")
+    if not saved or saved["company"] != company or not code:
+        return failed()
+    if not secrets.compare_digest(saved["state"], state):
+        return failed()
+    try:
+        user = companies.user_id(company, code, saved["verifier"])
+    except Exception:  # noqa: BLE001 - 회사 쪽 어떤 오류든 로그인 실패로 알린다
+        return failed()
+
+    with db.connect() as conn:
+        member = db.one(
+            conn,
+            "SELECT m.* FROM links l JOIN members m ON m.id = l.member_id"
+            " WHERE l.company = %s AND l.company_user_id = %s",
+            (company, user),
+        )
+        if member is None:
+            response = go("/welcome.html")
+            values = {"company": company, "user": user}
+            response.set_cookie(
+                SIGNUP_COOKIE,
+                signing.sign(SIGNUP_COOKIE, values, settings.LOGIN_MINUTES),
+                max_age=settings.LOGIN_MINUTES * 60,
+                path="/api/",
+                secure=True,
+                httponly=True,
+                samesite="lax",
+            )
+        else:
+            token = members.new_session(conn, member["id"])
+            if member["leave_at"] is None and terms.terms_ok(conn, member["id"]):
+                response = go("/board.html")
+            else:
+                response = go("/login.html")  # 페이지가 내 정보를 보고 물을 것을 띄운다
+            members.set_session_cookie(response, token)
+    response.delete_cookie(LOGIN_COOKIE, path="/api/auth/", secure=True, httponly=True)
+    return response
+
+
+def read_agree(body):
+    """가입할 때 보낸 동의: 나이 확인과 {종류: 판}."""
+    agree = body.get("agree")
+    if not isinstance(agree, dict) or agree.get("age") is not True:
+        raise HTTPException(400, "agree")
+    return {kind: version for kind, version in agree.items() if kind != "age"}
+
+
+@router.post("/api/signup", status_code=201)
+def signup(request: Request, body: dict = Body(...)):  # noqa: B008
+    saved = signing.unsign(SIGNUP_COOKIE, request.cookies.get(SIGNUP_COOKIE))
+    if not saved:
+        raise HTTPException(401, "signup")
+    name = nickname.clean(body.get("nickname"))
+    sent = read_agree(body)
+    with db.connect() as conn:
+        result, now = terms.check_versions(conn, sent)
+        if result == "missing":
+            raise HTTPException(400, "agree")
+        if result == "old":
+            raise HTTPException(409, "terms_old")
+        nickname.lock_name(conn, name)
+        nickname.check_free(conn, name)
+        try:
+            member = db.one(conn, "INSERT INTO members (nickname) VALUES (%s) RETURNING *", (name,))
+            conn.execute(
+                "INSERT INTO links (company, company_user_id, member_id) VALUES (%s, %s, %s)",
+                (saved["company"], saved["user"], member["id"]),
+            )
+        except errors.UniqueViolation as err:
+            if "links" in str(err.diag.table_name):
+                raise HTTPException(409, "already_member") from None
+            raise HTTPException(409, "nickname_taken") from None
+        terms.agree(conn, member["id"], now)
+        token = members.new_session(conn, member["id"])
+        response = JSONResponse(me_body(conn, member), status_code=201)
+    members.set_session_cookie(response, token)
+    response.delete_cookie(SIGNUP_COOKIE, path="/api/", secure=True, httponly=True)
+    return response
+
+
+@router.post("/api/logout", status_code=204)
+def logout(request: Request):
+    with db.connect() as conn:
+        members.need_member(conn, request, leaving_ok=True, old_terms_ok=True)
+        members.delete_session(conn, request)
+    response = Response(status_code=204)
+    members.clear_session_cookie(response)
+    return response

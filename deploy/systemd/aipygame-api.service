@@ -1,0 +1,45 @@
+[Unit]
+Description=AI_PyGame login and records API
+Requires=aipygame-api.socket
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=aipygame
+Group=aipygame
+WorkingDirectory=/opt/aipygame
+# Non-secret settings: the OAuth client IDs
+EnvironmentFile=/etc/aipygame/api.env
+# Secrets are copied into a private, memory-only folder that only this service can read
+LoadCredential=google:/etc/aipygame/secrets/google
+LoadCredential=github:/etc/aipygame/secrets/github
+LoadCredential=discord:/etc/aipygame/secrets/discord
+LoadCredential=cookie-key:/etc/aipygame/secrets/cookie-key
+# The socket unit hands over the listening socket as fd 3
+ExecStart=/opt/aipygame/venv/bin/uvicorn --app-dir /opt/aipygame/online --fd 3 --no-access-log --no-server-header api.main:app
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallFilter=@system-service
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

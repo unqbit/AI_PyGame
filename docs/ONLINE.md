@@ -118,7 +118,7 @@ erDiagram
 | `nickname_tries_since` | `timestamptz`, 빈 값 허용 | 지금 세는 24시간이 시작된 때(그 안의 첫 시도) |
 | `leave_at` | `timestamptz`, 빈 값 허용 | 탈퇴를 요청한 때. 비어 있으면 요청하지 않은 것이다 |
 
-닉네임 규칙은 [D152](ARCHITECTURE.md#결정-기록)다. 서버는 받은 닉네임을 유니코드 NFC로 맞춘 뒤 검사하고, 맞춘 그대로 저장한다. 겹침을 보는 값(이름 키)은 NFC로 맞추고 영문 대소문자를 가리지 않은 값(`lower(normalize(nickname, NFC))`)이고, 여기에 유일 색인을 두어 겹치지 않게 한다.
+닉네임 규칙은 [D152](ARCHITECTURE.md#결정-기록)다. 코드 포인트는 24개까지이고, 문자로 분류되지만 보이지 않는 한글 채움 문자들과 자형 선택자도 막는다([D166](ARCHITECTURE.md#결정-기록)). 서버는 받은 닉네임을 유니코드 NFC로 맞춘 뒤 검사하고, 맞춘 그대로 저장한다. 겹침을 보는 값(이름 키)은 NFC로 맞추고 영문 대소문자를 가리지 않은 값(`lower(normalize(nickname, NFC))`)이고, 여기에 유일 색인을 두어 겹치지 않게 한다.
 
 닉네임 보류와 바꾸기 시도는 따로 표를 두지 않고 이 줄의 칸으로 센다([D155](ARCHITECTURE.md#결정-기록)).
 
@@ -246,7 +246,7 @@ erDiagram
 | `hidden_at` | `timestamptz`, 빈 값 허용 | 운영자가 숨긴 때. 비어 있으면 보이는 기록이다 |
 | `hidden_reason` | `text`, 빈 값 허용 | 숨긴 까닭. 기록의 주인에게 보인다 |
 
-(`member_id`, `memory_id`, `memory_version`)에 유일 키를 두어 회원과 메모리 버전마다 최고 기록 한 줄이다. 회원 번호를 다시 쓰지 않으니 탈퇴한 사람의 줄과 겹치지 않는다. 순위를 위해 (`memory_id`, `memory_version`, `steps`, `best_at`)에 색인을 둔다. 순위는 `steps`만 쓰고 질문 수는 쓰지 않는다([D142](ARCHITECTURE.md#결정-기록)). 탈퇴한 사람은 순위와 닉네임처럼 사람이 드러나는 표시에서만 빠진다: 그 기록은 `members`에 번호가 없어 순위의 JOIN에서 빠지고, 옛 번호도 어느 화면에도 보이지 않는다. 개인정보가 없는 전체 합계와 통계에는 함께 센다: `members` 없이 `records`를 모두 센다([D156](ARCHITECTURE.md#결정-기록)). 합계용 표를 둘지는 [Q67](../QUESTIONS.md#q67-통계를-두는가)이다. 옛 버전의 기록도 지우지 않는다. 새 기록은 쓰는 중인 메모리의 지금 버전만 받는다.
+(`member_id`, `memory_id`, `memory_version`)에 유일 키를 두어 회원과 메모리 버전마다 최고 기록 한 줄이다. 회원 번호를 다시 쓰지 않으니 탈퇴한 사람의 줄과 겹치지 않는다. 순위를 위해 (`memory_id`, `memory_version`, `steps`, `best_at`)에 색인을 둔다. 순위는 `steps`만 쓰고 질문 수는 쓰지 않는다([D142](ARCHITECTURE.md#결정-기록)). 탈퇴한 사람은 순위와 닉네임처럼 사람이 드러나는 표시에서만 빠진다: 그 기록은 `members`에 번호가 없어 순위의 JOIN에서 빠지고, 옛 번호도 어느 화면에도 보이지 않는다. 개인정보가 없는 전체 합계와 통계에는 함께 센다: `members` 없이 `records`를 모두 센다([D156](ARCHITECTURE.md#결정-기록)). 합계용 표는 지금 두지 않는다([D167](ARCHITECTURE.md#결정-기록)). 옛 버전의 기록도 지우지 않는다. 새 기록은 쓰는 중인 메모리의 지금 버전만 받는다.
 
 조작이 확실한 기록은 운영자가 DB에서 `hidden_at`과 `hidden_reason`을 채워 숨긴다([D154](ARCHITECTURE.md#결정-기록)). 숨긴 기록은 순위 표(누가 몇 등인지)에서만 빠지고, 화면에 보이지 않는 전체 합계와 통계에는 그대로 든다. 주인은 내 기록에서 숨겨졌다는 것과 그 까닭을 본다. 숨긴 뒤에 더 나은 기록을 내도 숨김은 그대로이고, 되돌리는 것도 운영자가 한다. API는 이 두 칸을 바꾸지 못한다.
 
@@ -302,17 +302,17 @@ erDiagram
 | :--- | :--- | :--- | :--- |
 | 한 번 돌릴 때 실행 스텝 | 메모리 JSON `limits.steps` | 메모리마다. 게임과 서버가 같은 값을 쓴다 | 실행을 멈추고 클리어가 아니다 |
 | 로직 길이 | 메모리 JSON `limits.lines` | 메모리마다. 게임과 서버가 같은 값을 쓴다 | `400 logic` |
-| 요청 본문 | 서버 설정(nginx와 `online/`) | 가장 긴 허용 로직이 들어갈 만큼 | `413` |
-| 보내는 횟수 | 서버 설정(IP마다는 nginx, 회원마다는 `online/`) | 낮게 둔다. 깼을 때 기록 한 번만 오므로 문제가 어려워도 늘지 않는다 | `429` |
+| 요청 본문 | 서버 설정(nginx와 `online/`) | 16KiB. 가장 긴 허용 로직이 넉넉히 들어간다 | `413` |
+| 보내는 횟수 | 서버 설정(IP마다는 nginx, 회원마다는 `online/`) | 기록 제출은 회원마다 1분에 10번. IP마다 `/api/` 1분에 60번(한꺼번에 30번까지), `/api/signup`은 1분에 6번(5번까지). 깼을 때 기록 한 번만 오므로 문제가 어려워도 늘지 않는다 | `429` |
 
-메모리 JSON마다 `steps`와 `lines`를 적었다([D161](ARCHITECTURE.md#결정-기록)). 서버 설정의 숫자는 서버를 만들 때 이 규칙대로 정한다.
+메모리 JSON마다 `steps`와 `lines`를 적었다([D161](ARCHITECTURE.md#결정-기록)). 서버 설정의 숫자는 처음 값이고 써 보며 고친다([Q77](../QUESTIONS.md)).
 
 ## API
 
 ### 공통
 
 - 주소는 게임과 같은 곳의 `/api/`다(`https://explain.unqbit.com/api/…`). nginx가 `/api/`만 API로 넘기고 나머지는 지금처럼 정적 파일이다.
-- 주고받는 본문은 JSON(UTF-8)이다. 오류는 HTTP 상태와 `{"error": "<코드>"}`로 알린다.
+- 주고받는 본문은 JSON(UTF-8)이다. 오류는 HTTP 상태와 `{"error": "<코드>"}`로 알린다. 본문이 JSON 객체가 아니면 `400 body`, 본문이 [제한](#제한)보다 크면 `413 too_big`이다. 응답은 모두 `Cache-Control: no-store`다.
 - 로그인 상태는 쿠키 `session` 하나다. 값은 무작위이고 `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/api/`, 15일이다. 15일이 지나면 다시 로그인한다.
 - `POST`, `PATCH`, `DELETE`는 `Origin` 머리글이 `https://explain.unqbit.com`일 때만 받는다. 아니면 `403 bad_origin`이다.
 - 로그인이 필요한 곳에 세션이 없으면 `401 login`이다.
@@ -378,7 +378,7 @@ erDiagram
   `age`는 만 14세 이상인지이고, 나머지 키는 [지금 약관 목록](#지금-약관-목록)의 종류마다 플레이어가 본 판(`version`)이다.
 - 닉네임은 [닉네임 바꾸기](#닉네임-바꾸기)와 같은 규칙으로 본다. 처음 정하는 것은 바꾸기 시도에 세지 않고, nginx의 IP마다 횟수 제한으로만 막는다. 가입하면 `nickname_set_at`이 그때라 24시간 동안은 바꿀 수 없다.
 - 받는 것: `201`과 [내 정보](#내-정보). 회원과 연결을 만들고, 약관 동의를 종류마다 한 줄씩 `agreements`에 더하고, `session`을 주며 `signup`을 지운다.
-- 오류: `401 signup`(첫 로그인 쿠키가 없거나 지남), `400 nickname`, `409 nickname_taken`(이미 있는 닉네임), `400 nickname_reserved`(예약어), `400 agree`(나이 확인이나 지금 판이 있는 종류 가운데 빠진 것이 있음), `409 terms_old`(그 사이 약관이 바뀜).
+- 오류: `401 signup`(첫 로그인 쿠키가 없거나 지남), `400 nickname`, `409 nickname_taken`(이미 있는 닉네임), `400 nickname_reserved`(예약어), `400 agree`(나이 확인이나 지금 판이 있는 종류 가운데 빠진 것이 있음), `409 terms_old`(그 사이 약관이 바뀜), `409 already_member`(같은 회사 계정으로 이미 가입함, 가입하기를 두 번 누른 때).
 
 ### 바뀐 약관에 동의
 
@@ -464,7 +464,8 @@ erDiagram
 
   `best`는 이 제출 뒤의 내 최고 스텝, `new_best`는 이번에 기록이 바뀌었는지, `rank`는 내 순위(100위 밖이어도 숫자를 준다), `fewest_questions`는 내 가장 적은 질문 수다.
 - 클리어가 아니면 `{"cleared": false}`만 준다. 읽지 못한 로직도 같다.
-- 오류: `404 memory`(없는 메모리), `409 retired_memory`(더는 쓰지 않는 메모리), `400 logic`(목록이 아니거나 로직 길이 상한을 넘음), `400 questions`, `409 old_version`(게임 판 번호가 다름, 새로 고치면 된다), `409 old_memory`(지금 버전이 아님), `409 memory_changed`(메모리 해시가 다름), `429 slow`, `409 leaving`.
+- 오류: `404 memory`(없는 메모리나 버전), `409 retired_memory`(더는 쓰지 않는 메모리), `400 logic`(목록이 아니거나 로직 길이 상한을 넘음), `400 questions`, `409 old_version`(게임 판 번호가 다름, 새로 고치면 된다), `409 old_memory`(지금 버전이 아님), `409 memory_changed`(메모리 해시가 다름), `429 slow`, `409 leaving`, `503 server_memory`(서버에 넣은 메모리 파일이 DB의 해시와 다름, 운영자가 고칠 일이다).
+- 메모리 해시는 저장소의 메모리 파일(`memories/…json`)을 바이트 그대로 SHA-256으로 셈해 `sha256:` 뒤에 16진수로 적은 것이다. `online/seed.py`가 같은 값을 `memories.hash`에 넣는다.
 
 ### 내 기록
 
@@ -524,14 +525,14 @@ erDiagram
 | 무엇 | 쓰는 것 | 메모 |
 | :--- | :--- | :--- |
 | DB | PostgreSQL 16 | 서버에 깔려 있다. 유닉스 소켓으로만 받고 peer 인증을 쓴다. 밖에 포트를 열지 않는다 |
-| API | FastAPI + uvicorn | uvicorn도 유닉스 소켓으로 듣는다 |
+| API | FastAPI + uvicorn | systemd 소켓 단위가 쥔 유닉스 소켓(`/run/aipygame-api.sock`)을 넘겨받는다. 접속 기록은 남기지 않는다 |
 | DB 연결 | psycopg 3 | |
-| 소셜 로그인 | Authlib | OAuth2 인가 코드 + PKCE |
+| 소셜 로그인 | Authlib, httpx2 | OAuth2 인가 코드 + PKCE |
 | 웹 서버 | nginx | `/api/`만 API로 넘긴다 |
 | 돌리기 | systemd | |
 | 백업 | `pg_dump` | 매일 4시(KST)에 age로 암호화한 파일로 떠 서버에 15일치를 둔다. PC가 매일 받아 가고, 실패하면 ntfy로 알린다. PC의 파일은 30일 두고 PC 스크립트가 지운다. 지우지 못하면 ntfy로 알린다([D146](ARCHITECTURE.md#결정-기록), [D162](ARCHITECTURE.md#결정-기록), [D163](ARCHITECTURE.md#결정-기록), [D164](ARCHITECTURE.md#결정-기록)) |
 
-비밀값(회사마다의 OAuth 클라이언트 비밀, 첫 로그인 쿠키의 서명 값)은 서버에만 둔다. 저장소와 페이지에는 들어가지 않는다. nginx 설정, DB 역할과 데이터는 사람이 다룬다.
+비밀값(회사마다의 OAuth 클라이언트 비밀, 쿠키의 서명 키)은 서버의 `/etc/aipygame/secrets/`에만 두고 systemd `LoadCredential`로 API에 넘긴다. 저장소와 페이지에는 들어가지 않는다. 클라이언트 ID는 비밀이 아니고 `/etc/aipygame/api.env`에 둔다. nginx 설정, DB 역할과 데이터는 사람이 다룬다. 구현의 세부는 [D166](ARCHITECTURE.md#결정-기록)이다.
 
 ## 서버가 붙을 때 바뀌는 곳
 
