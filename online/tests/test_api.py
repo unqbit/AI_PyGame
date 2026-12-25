@@ -198,6 +198,15 @@ def test_terms_list_and_text(client):
     assert client.get("/api/terms/nope").json() == {"error": "terms"}
 
 
+def test_switched_off_clauses_stay_out_of_the_server(client):
+    draft = json.loads((ROOT / "online" / "terms" / "terms.json").read_text(encoding="utf-8"))
+    served = client.get("/api/terms/terms").json()["content"]
+    assert served == draft["content"]
+    off = {clause["title"] for clause in draft["off"]["content"]}
+    assert off and not off & {clause["title"] for clause in served}
+    assert "캐쉬" not in json.dumps(served, ensure_ascii=False)
+
+
 def test_new_terms_need_agree(client, database):
     sign_up(client)
     admin(
