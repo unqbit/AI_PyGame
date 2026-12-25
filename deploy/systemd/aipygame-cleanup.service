@@ -1,5 +1,5 @@
 [Unit]
-Description=Daily cleanup of ended sessions, nickname holds and left members
+Description=Daily cleanup of ended sessions, nickname holds, left members and expired hidden records
 After=postgresql.service
 
 [Service]

@@ -50,6 +50,15 @@ def terms_content(kind: str) -> list:
     return json.loads((ROOT / "online" / "terms" / f"{kind}.json").read_text())["content"]
 
 
+# 정지되었거나 닉네임 바꾸기를 요구받아도 되는 API
+STOPPED_OK = {
+    ("GET", "/api/me"),
+    ("POST", "/api/me/agree"),
+    ("POST", "/api/me/leave"),
+    ("DELETE", "/api/me/leave"),
+}
+
+
 class FakeServer:
     """가짜 API. 회원 하나와 그 세션 하나만 기억한다."""
 
@@ -62,6 +71,10 @@ class FakeServer:
         self.session = False
         self.joining = False
         self.records = []  # 받은 기록
+        self.restrictions = []  # 본인에게 보이는 이용제한
+        self.stopped = False  # 이용이 정지되었는가
+        self.rename = None  # 운영자의 닉네임 바꾸기 요구
+        self.down = False  # 서버에 닿지 않는 흉내
         self.problems = []
 
     def me(self) -> dict:
@@ -81,6 +94,9 @@ class FakeServer:
             },
             "terms_ok": member["agreed"] == self.terms,
             "leaving": "2027-01-09" if member["leaving"] else None,
+            "stopped": self.stopped,
+            "restrictions": self.restrictions,
+            "rename": self.rename,
         }
 
     def terms_list(self) -> list:
@@ -97,6 +113,9 @@ class FakeServer:
         ]
 
     async def handle(self, route) -> None:
+        if self.down:
+            await route.abort()
+            return
         request = route.request
         path = urlsplit(request.url).path
         method = request.method
@@ -171,7 +190,12 @@ class FakeServer:
             return login
         return self.member_answer(method, path, body)
 
-    def member_answer(self, method: str, path: str, body: dict):  # noqa: PLR0911 - API 하나에 갈래 하나
+    def member_answer(self, method: str, path: str, body: dict):  # noqa: C901, PLR0911 - API 하나에 갈래 하나
+        allowed = (method, path) in STOPPED_OK
+        if self.stopped and not allowed:
+            return 403, {"error": "stopped"}, None
+        if self.rename and not allowed and (method, path) != ("PATCH", "/api/me"):
+            return 409, {"error": "rename"}, None
         if method == "GET" and path == "/api/me":
             return 200, self.me(), None
         if method == "POST" and path == "/api/me/agree":
@@ -184,6 +208,7 @@ class FakeServer:
                 self.member["change"]["tries_left"] -= 1
                 return 409, {"error": "nickname_taken"}, None
             self.member["nickname"] = body["nickname"]
+            self.rename = None
             self.member["change"] = {"after": "2099-01-01T00:00:00+09:00", "tries_left": 2}
             return 200, self.me(), None
         if method == "POST" and path == "/api/me/leave":
@@ -575,6 +600,93 @@ async def check_record(page, server: FakeServer, base: str, shots: Path | None) 
     need(await cleared_lines(page, base) == [4], "the board does not mark the server record")
 
 
+async def check_moderation(
+    page, server: FakeServer, base: str, size: str, shots: Path | None
+) -> None:
+    """운영자의 일이 본인에게 보이는 곳: 보드의 내 알림, 정지 중의 설정, 닉네임 바꾸기 요구."""
+    server.restrictions = [
+        {"kind": "warning", "reason": "같은 글을 되풀이했어요", "from": "2026-12-25T10:00:00+09:00",
+         "until": None, "appeal_by": "2027-01-09", "appeal": None},
+    ]  # fmt: skip
+    hidden = {"at": "2026-12-25", "reason": "남의 로직을 그대로 냈어요",
+              "appeal_by": "2027-01-09", "appeal": None}  # fmt: skip
+    server.records = [{"memory": 5, "memory_version": 1, "current": True, "steps": 5,
+                       "logic": ["커서 00"], "hidden": hidden}]  # fmt: skip
+    await page.goto(base + "board.html")
+    notices = page.locator("#notices")
+    await expect(notices).to_contain_text("경고를 받았어요")
+    await expect(notices).to_contain_text("이의는 2027년 1월 9일까지 받아요.")
+    await expect(notices).to_contain_text("메모리 04의 기록을 숨겼어요")
+    await expect(notices).to_contain_text("순위와 통계에서 빠졌어요")
+    link = notices.locator("a").first
+    need(
+        await link.get_attribute("href") == "https://github.com/unqbit/AI_PyGame/issues",
+        "the appeal link does not go to the issues",
+    )
+    await look(page, f"{size}-my-notices", shots)
+
+    # 정지 중에는 보드가 까닭을 보이고, 설정에 머물러 약관과 탈퇴를 쓸 수 있다.
+    server.stopped = True
+    server.restrictions = [
+        {"kind": "suspension", "reason": "부정한 기록을 냈어요",
+         "from": "2026-12-25T10:00:00+09:00", "until": "2099-01-01T10:00:00+09:00",
+         "appeal_by": "2027-01-09", "appeal": "pending"},
+    ]  # fmt: skip
+    await page.goto(base + "board.html")
+    await expect(notices).to_contain_text("이용이 정지되었어요")
+    await expect(notices).to_contain_text("2099년 1월 1일")
+    await expect(notices).to_contain_text("이의를 살피고 있어요.")
+    await expect(notices).to_contain_text("탈퇴는 할 수 있어요")
+    await look(page, f"{size}-stopped", shots)
+    await page.goto(base + "settings.html")
+    await expect(page.locator("#quit")).to_be_visible()
+    await page.wait_for_timeout(300)
+    need(page.url.endswith("settings.html"), "a stopped member is sent away from the settings")
+    server.stopped = False
+    server.restrictions = []
+    server.records = []
+
+    # 닉네임 바꾸기 요구는 새 닉네임을 정해야 보드로 간다.
+    server.rename = {"at": "2026-12-25", "reason": "다른 사람을 흉내 낸 이름이에요"}
+    await page.goto(base + "board.html")
+    await page.wait_for_url("**/login.html")
+    dialog = page.locator("#must-rename")
+    await expect(dialog).to_be_visible()
+    await expect(page.locator("#must-rename-why")).to_contain_text("다른 사람을 흉내 낸 이름이에요")
+    await page.keyboard.press("Escape")
+    await expect(dialog).to_be_visible()
+    await expect(page.locator("#must-rename-yes")).to_be_disabled()
+    await page.fill("#must-rename-name", "새이름")
+    await look(page, f"{size}-must-rename", shots)
+    await page.click("#must-rename-yes")
+    await page.wait_for_url("**/board.html*")
+    need(server.rename is None and server.member["nickname"] == "새이름", "the forced rename")
+
+
+async def check_member_offline(page, server: FakeServer, base: str, shots: Path | None) -> None:
+    """로그인한 사람이 서버에 닿지 않을 때: 베껴 둔 표시를 보이고, 그때 깬 것은 올리지 않으며,
+    다시 닿으면 서버 기록만 보이고 다시 깨야 한다고 알린다. 로그아웃하면 표시를 지운다."""
+    server.records = []
+    need(await cleared_lines(page, base) == [], "the board keeps a mark the server lost")
+    server.down = True
+    await clear_memory_04(page, base)
+    await expect(page.locator("#record-note")).to_have_text(
+        "서버에 닿지 않아 이번 클리어는 기록되지 않아요"
+    )
+    need(await cleared_lines(page, base) == [4], "the offline clear is not marked")
+    server.down = False
+    need(await cleared_lines(page, base) == [], "the board shows an offline clear after reconnect")
+    await expect(page.locator("#notices")).to_contain_text("메모리 04")
+    await expect(page.locator("#notices")).to_contain_text("다시 깨야 순위에 남아요")
+    need(not server.records, "an offline clear went to the server")
+    await look(page, "pc-lost", shots)
+    await page.goto(base + "settings.html")
+    await page.click("#logout")
+    await expect(page.locator(".guest")).to_be_visible()
+    kept = await page.evaluate("localStorage.getItem('member-cleared')")
+    need(kept is None, "the member marks stay after logout")
+
+
 def watch_console(message, problems: list[str]) -> None:
     """우리 페이지의 콘솔 오류를 모은다. 401 같은 답은 브라우저가 적지만 페이지가 다루는
     답이라 넘어가고, 메모리 페이지는 Python 런타임이 적는 글이 섞여 보지 않는다."""
@@ -616,6 +728,9 @@ async def main(base: str, shots: Path | None) -> int:
             await check_quit(page, server, base, size, shots)
             if size == "pc":
                 await check_record(page, server, base, shots)
+            await check_moderation(page, server, base, size, shots)
+            if size == "pc":
+                await check_member_offline(page, server, base, shots)
             problems.extend(server.problems)
             await context.close()
         await browser.close()

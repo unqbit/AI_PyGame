@@ -18,7 +18,7 @@
 
 ## 표
 
-게임의 표는 열 개다([D155](ARCHITECTURE.md#결정-기록)). 이 밖에 어느 마이그레이션 파일까지 적용했는지 적는 관리용 표 `schema_versions`(번호, 파일 이름, 파일 해시, 적용한 때)가 하나 있다. 대화를 담는 표, 통계를 담는 표, 틀린 제출을 담는 표는 없다([D141](ARCHITECTURE.md#결정-기록)). 칸 이름과 형은 PostgreSQL 16 기준이고, 시각은 모두 `timestamptz`다.
+게임의 표는 열한 개다([D155](ARCHITECTURE.md#결정-기록), [D179](ARCHITECTURE.md#결정-기록)). 이 밖에 어느 마이그레이션 파일까지 적용했는지 적는 관리용 표 `schema_versions`(번호, 파일 이름, 파일 해시, 적용한 때)가 하나 있다. 대화를 담는 표, 통계를 담는 표, 틀린 제출을 담는 표는 없다([D141](ARCHITECTURE.md#결정-기록)). 칸 이름과 형은 PostgreSQL 16 기준이고, 시각은 모두 `timestamptz`다.
 
 ```mermaid
 erDiagram
@@ -26,6 +26,7 @@ erDiagram
     members ||--o{ sessions : "로그인 상태"
     members |o..o{ agreements : "약관 동의 (외래 키 없음)"
     members |o..o{ records : "내 기록 (외래 키 없음)"
+    members ||--o{ restrictions : "이용제한"
     terms_kinds ||--o{ terms : "약관 종류"
     terms ||--o{ agreements : "동의한 판"
     memories ||--o{ records : "그 메모리 버전의 기록"
@@ -39,6 +40,8 @@ erDiagram
         int nickname_tries "24시간 안 시도 수"
         timestamptz nickname_tries_since
         timestamptz leave_at "null이면 탈퇴 요청 없음"
+        timestamptz rename_at "null이면 바꾸기 요구 없음"
+        text rename_reason
     }
     links {
         text company PK
@@ -100,6 +103,18 @@ erDiagram
         timestamptz fewest_questions_at
         timestamptz hidden_at "null이면 보임"
         text hidden_reason
+        timestamptz appeal_at "null이면 이의 없음"
+    }
+    restrictions {
+        bigint id PK
+        bigint member_id FK
+        text kind "warning, suspension, ban"
+        text reason
+        timestamptz starts_at
+        timestamptz ends_at "기간 정지만"
+        timestamptz appeal_at
+        text appeal_result "accepted, rejected"
+        timestamptz lifted_at "null이면 풀리지 않음"
     }
 ```
 
@@ -118,6 +133,8 @@ erDiagram
 | `nickname_tries` | `int`, 기본 0 | `nickname_tries_since`부터 24시간 안에 한 바꾸기 시도 수. 실패도 센다 |
 | `nickname_tries_since` | `timestamptz`, 빈 값 허용 | 지금 세는 24시간이 시작된 때(그 안의 첫 시도) |
 | `leave_at` | `timestamptz`, 빈 값 허용 | 탈퇴를 요청한 때. 비어 있으면 요청하지 않은 것이다 |
+| `rename_at` | `timestamptz`, 빈 값 허용 | 운영자가 닉네임을 바꾸라고 한 때. 비어 있으면 요구가 없다([D180](ARCHITECTURE.md#결정-기록)) |
+| `rename_reason` | `text`, 빈 값 허용 | 바꾸라고 한 까닭. 본인에게 보인다 |
 
 닉네임 규칙은 [D152](ARCHITECTURE.md#결정-기록)다. 코드 포인트는 24개까지이고, 문자로 분류되지만 보이지 않는 한글 채움 문자들과 자형 선택자도 막는다([D166](ARCHITECTURE.md#결정-기록)). 서버는 받은 닉네임을 유니코드 NFC로 맞춘 뒤 검사하고, 맞춘 그대로 저장한다. 겹침을 보는 값(이름 키)은 NFC로 맞추고 영문 대소문자를 가리지 않은 값(`lower(normalize(nickname, NFC))`)이고, 여기에 유일 색인을 두어 겹치지 않게 한다.
 
@@ -126,7 +143,8 @@ erDiagram
 - **시도**: 첫 시도부터 24시간 동안 실패를 포함해 3번까지다. 처음 시도하거나 `nickname_tries_since`에서 24시간이 지난 뒤 시도하면 `nickname_tries = 1`, `nickname_tries_since = now()`로 새로 센다. 그 안이면 `nickname_tries`에 1을 더한다. 처음 가입할 때 정하는 닉네임은 세지 않는다.
 - **보류**: 바꾸면 옛 이름을 `old_nickname`에 두고 `old_nickname_until`을 7일 뒤로 잡는다. 그동안 다른 회원은 그 이름을 못 쓰고 본인은 되돌릴 수 있다. 가장 최근의 옛 이름 하나만 잡아 두므로, 7일 안에 또 바꾸면 그 전 이름의 보류는 끝난다.
 - **같은 이름 동시 지정**: 보류 중인 옛 이름은 DB의 유일 색인이 아니라 서버 코드가 확인한다. 그래서 닉네임을 정하는 트랜잭션은 먼저 그 이름 키로 이름 잠금(`pg_advisory_xact_lock`)을 잡아, 두 회원이 같은 이름을 동시에 정하지 못하게 한다.
-- 검사(`CHECK`): `old_nickname`과 `old_nickname_until`은 함께 차거나 함께 비고, `nickname_tries`는 0~3이다.
+- **바꾸기 요구**: 운영자가 `rename_at`과 `rename_reason`을 채우고 지금 닉네임을 예약어에 넣는다. 그동안 순위에는 이 회원의 닉네임 자리가 빈 값(`null`)이고, 이 회원은 새 닉네임을 정하기 전에는 내 정보, 닉네임 바꾸기, 약관 동의, 로그아웃, 탈퇴만 된다. 새 이름을 정하면 두 칸을 비운다. 이때는 정한 지 24시간이 안 되었어도 바꿀 수 있고(시도는 센다), 규칙을 어긴 이름은 보류하지 않는다.
+- 검사(`CHECK`): `old_nickname`과 `old_nickname_until`은 함께 차거나 함께 비고, `nickname_tries`는 0~3이고, `rename_at`과 `rename_reason`은 함께 차거나 함께 빈다.
 
 ### 연결 `links`
 
@@ -247,10 +265,36 @@ erDiagram
 | `fewest_questions_at` | `timestamptz` | 가장 적은 질문 수를 낸 때 |
 | `hidden_at` | `timestamptz`, 빈 값 허용 | 운영자가 숨긴 때. 비어 있으면 보이는 기록이다 |
 | `hidden_reason` | `text`, 빈 값 허용 | 숨긴 까닭. 기록의 주인에게 보인다 |
+| `appeal_at` | `timestamptz`, 빈 값 허용 | 숨긴 기록에 이의를 받은 때. 비어 있으면 이의가 없다 |
 
-(`member_id`, `memory_id`, `memory_version`)에 유일 키를 두어 회원과 메모리 버전마다 최고 기록 한 줄이다. 회원 번호를 다시 쓰지 않으니 탈퇴한 사람의 줄과 겹치지 않는다. 순위를 위해 (`memory_id`, `memory_version`, `steps`, `best_at`)에 색인을 둔다. 순위는 `steps`만 쓰고 질문 수는 쓰지 않는다([D142](ARCHITECTURE.md#결정-기록)). 탈퇴한 사람은 순위와 닉네임처럼 사람이 드러나는 표시에서만 빠진다: 그 기록은 `members`에 번호가 없어 순위의 JOIN에서 빠지고, 옛 번호도 어느 화면에도 보이지 않는다. 개인정보가 없는 전체 합계와 통계에는 함께 센다: `members` 없이 `records`를 모두 센다([D156](ARCHITECTURE.md#결정-기록)). 합계용 표는 지금 두지 않는다([D167](ARCHITECTURE.md#결정-기록)). 옛 버전의 기록도 지우지 않는다. 새 기록은 쓰는 중인 메모리의 지금 버전만 받는다.
+(`member_id`, `memory_id`, `memory_version`)에 유일 키를 두어 회원과 메모리 버전마다 최고 기록 한 줄이다. 회원 번호를 다시 쓰지 않으니 탈퇴한 사람의 줄과 겹치지 않는다. 순위를 위해 (`memory_id`, `memory_version`, `steps`, `best_at`)에 색인을 둔다. 순위는 `steps`만 쓰고 질문 수는 쓰지 않는다([D142](ARCHITECTURE.md#결정-기록)). 탈퇴한 사람은 순위와 닉네임처럼 사람이 드러나는 표시에서만 빠진다: 그 기록은 `members`에 번호가 없어 순위의 JOIN에서 빠지고, 옛 번호도 어느 화면에도 보이지 않는다. 개인정보가 없는 전체 합계와 통계에는 함께 센다: `members` 없이, 숨기지 않은(`hidden_at`이 빈) `records`를 모두 센다([D156](ARCHITECTURE.md#결정-기록)). 합계용 표는 지금 두지 않는다([D167](ARCHITECTURE.md#결정-기록)). 옛 버전의 기록도 지우지 않는다. 새 기록은 쓰는 중인 메모리의 지금 버전만 받는다.
 
-조작이 확실한 기록은 운영자가 DB에서 `hidden_at`과 `hidden_reason`을 채워 숨긴다([D154](ARCHITECTURE.md#결정-기록)). 숨긴 기록은 순위 표(누가 몇 등인지)에서만 빠지고, 화면에 보이지 않는 전체 합계와 통계에는 그대로 든다. 주인은 내 기록에서 숨겨졌다는 것과 그 까닭을 본다. 숨긴 뒤에 더 나은 기록을 내도 숨김은 그대로이고, 되돌리는 것도 운영자가 한다. API는 이 두 칸을 바꾸지 못한다.
+부정한 기록은 운영자가 `moderate.py hide`로 `hidden_at`과 `hidden_reason`을 채워 숨긴다([D154](ARCHITECTURE.md#결정-기록), [D177](ARCHITECTURE.md#결정-기록), [운영자가 하는 일](#운영자가-하는-일)). 숨기는 순간 순위와 모든 합계와 통계에서 빠진다. 주인은 보드의 내 알림에서 숨겨졌다는 것, 그 까닭, 이의 기한(숨긴 날부터 15일)을 본다. 숨긴 뒤에 더 나은 기록을 내도 숨김은 그대로다.
+
+- 이의는 기한 안에 문의(GitHub 이슈)로 받고, 운영자가 `appeal_at`을 채운다. 이의를 다루는 동안에는 기한이 지나도 지우지 않는다.
+- 이의를 받아들이면 세 칸을 비워 되돌린다. 받아들이지 않으면 그 기록 줄(로직 포함)을 바로 지운다.
+- 기한 안에 이의가 없으면 정리 타이머가 기한 다음 날 안에 그 기록 줄을 지운다([탈퇴와 정리](#탈퇴와-정리)).
+- API는 이 세 칸을 바꾸지 못하고, `records`의 줄을 지우지도 못한다.
+
+### 이용제한 `restrictions`
+
+운영자가 내린 경고, 기간 정지, 영구 정지([D179](ARCHITECTURE.md#결정-기록)). 운영자가 `moderate.py`로 쓰고 API는 읽기만 한다.
+
+| 칸 | 형 | 뜻 |
+| :--- | :--- | :--- |
+| `id` | `bigint` | 이용제한 번호. DB가 매긴다 |
+| `member_id` | `bigint` | 받은 회원. 회원 줄을 지우면 함께 지워진다(`ON DELETE CASCADE`) |
+| `kind` | `text` | `warning`(경고), `suspension`(기간 정지), `ban`(영구 정지) |
+| `reason` | `text` | 까닭. 본인에게 보인다. 빈 글은 안 된다 |
+| `starts_at` | `timestamptz` | 내린 때. 이의 기한은 이때부터 15일이다 |
+| `ends_at` | `timestamptz`, 빈 값 허용 | 기간 정지가 끝나는 때. 기간 정지만 차 있다 |
+| `appeal_at` | `timestamptz`, 빈 값 허용 | 이의를 받은 때 |
+| `appeal_result` | `text`, 빈 값 허용 | `accepted`(받아들임)나 `rejected`(받아들이지 않음). 이의를 받아야 찬다 |
+| `lifted_at` | `timestamptz`, 빈 값 허용 | 이의를 받아들여 푼 때 |
+
+- **정지 중**: 풀리지 않은 영구 정지나, 풀리지 않았고 `ends_at`이 지나지 않은 기간 정지가 있으면 정지 중이다. 정지 중에는 내 정보 보기(까닭 보기), 약관 보기, 바뀐 약관에 동의, 로그아웃, 탈퇴 요청과 취소만 되고 나머지는 `403 stopped`다. 경고는 아무것도 막지 않는다.
+- **본인에게 보이는 것**: 풀리지 않았고, 효력이 있거나(영구 정지, 끝나지 않은 기간 정지) 이의 기한이 남은 것. 그 까닭, 기간, 이의 기한, 이의를 다루는 상태를 [내 정보](#내-정보)로 받아 보드의 내 알림에 띄운다.
+- 이용제한 줄은 회원 줄과 함께 지워질 때까지 남는다.
 
 ### 표 사이의 묶음
 
@@ -277,7 +321,7 @@ erDiagram
 | 약관 동의 이력 | 남는다 | 옛 회원 번호로 남는다. 운영자만 DB로 본다 |
 | 백업 | 남는다 | 백업 파일이 지워질 때(서버 15일, PC 30일)까지 암호화된 파일에 남는다 |
 
-정리 타이머는 하루 한 번(새벽 4시 30분 KST) API와 같은 DB 역할로 `online/cleanup.sql`을 한 트랜잭션에 돌린다([D162](ARCHITECTURE.md#결정-기록)). 끝난 세션을 지우고, 보류가 끝난 바꾸기 전 닉네임을 비우고, 탈퇴를 요청한 지 15일이 지난 회원 줄을 지운다. 지우는 기준은 모두 지난 시간(보류 7일, 탈퇴 15일)이고, 하루 한 번 도니 실제로 지우는 때는 기준에서 하루 안쪽으로 늦을 수 있다.
+정리 타이머는 하루 한 번(새벽 4시 30분 KST) API와 같은 DB 역할로 `online/cleanup.sql`을 한 트랜잭션에 돌린다([D162](ARCHITECTURE.md#결정-기록)). 끝난 세션을 지우고, 보류가 끝난 바꾸기 전 닉네임을 비우고, 탈퇴를 요청한 지 15일이 지난 회원 줄을 지우고, 숨긴 지 15일이 지났고 이의가 없는 기록 줄을 지운다. 이 DB 역할에는 `records`를 지우는 권한이 없어서, 마지막 일은 그 줄만 지우는 함수 `delete_expired_hidden_records()`(표의 주인 권한으로 돈다)를 불러 한다([D177](ARCHITECTURE.md#결정-기록)). 지우는 기준은 모두 지난 시간(보류 7일, 탈퇴 15일, 이의 기한 15일)이고, 하루 한 번 도니 실제로 지우는 때는 기준에서 하루 안쪽으로 늦을 수 있다.
 
 틀린 제출은 어디에도 저장하지 않는다. 너무 잦은 제출을 막으려 세는 수는 API 프로세스의 메모리에만 잠깐 둔다.
 
@@ -318,6 +362,7 @@ erDiagram
 - 로그인 상태는 쿠키 `session` 하나다. 값은 무작위이고 `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/api/`, 15일이다. 15일이 지나면 다시 로그인한다.
 - `POST`, `PATCH`, `DELETE`는 `Origin` 머리글이 `https://explain.unqbit.com`일 때만 받는다. 아니면 `403 bad_origin`이다.
 - 로그인이 필요한 곳에 세션이 없으면 `401 login`이다.
+- 서버는 탈퇴 요청(`409 leaving`), 최신 약관 동의(`409 terms_old`), 정지(`403 stopped`), 닉네임 바꾸기 요구(`409 rename`)를 이 차례로 본다. 정지 중에 되는 것은 [이용제한](#이용제한-restrictions)에, 바꾸기 요구 중에 되는 것은 [회원](#회원-members)에 있다.
 - 탈퇴를 요청한 회원은 내 정보 보기, 탈퇴 취소, 로그아웃만 된다. 나머지는 `409 leaving`이다. 페이지는 [탈퇴를 기다리는 동안의 첫 화면](#탈퇴를-기다리는-동안의-첫-화면) 말고는 아무것도 띄우지 않는다.
 - 서버는 로그인할 때와, 페이지가 서버와 주고받는 모든 요청에서 최신 약관에 동의했는지 본다. 동의하지 않았으면 내 정보 보기, 바뀐 약관에 동의, 로그아웃, 탈퇴 요청만 되고 나머지는 `409 terms_old`다. 페이지는 이것을 받으면 약관 창을 띄운다([D151](ARCHITECTURE.md#결정-기록)).
 - 요청 크기와 횟수는 [제한](#제한)을 따른다.
@@ -411,11 +456,14 @@ erDiagram
   "nickname_change": {"after": "2027-01-06T10:12:00+09:00", "tries_left": 3},
   "agreed": {"terms": {"version": 1, "effective": "2027-01-01", "at": "2027-01-05T10:12:00+09:00"}, "privacy": {"version": 1, "effective": "2027-01-01", "at": "2027-01-05T10:12:00+09:00"}},
   "terms_ok": true,
-  "leaving": null
+  "leaving": null,
+  "stopped": false,
+  "restrictions": [{"kind": "warning", "reason": "…", "from": "2027-01-05T10:12:00+09:00", "until": null, "appeal_by": "2027-01-20", "appeal": null}],
+  "rename": null
 }
 ```
 
-  `nickname_change`는 닉네임을 다시 바꿀 수 있는 때와 남은 시도 수다. 바꿀 수 있는 때는 마지막으로 정한 때(`nickname_set_at`)에서 24시간 뒤와, 시도를 다 썼으면 지금 세는 24시간이 끝나는 때(`nickname_tries_since`에서 24시간 뒤) 가운데 늦은 쪽이다. 남은 시도 수는 3에서 지금 세는 24시간 안의 시도 수를 뺀 것이고, 그 24시간이 지났으면 3이다. `agreed`는 종류마다 마지막으로 동의한 판과 그 시행일, 동의한 때다. 설정의 약관 줄은 이것만 보인다. 그보다 앞의 동의와 서버의 지금 판은 여기에 넣지 않는다. `terms_ok`는 지금 판이 있는 종류 모두에 동의했는지다. `leaving`은 탈퇴를 요청했으면 지울 때, 아니면 `null`이다. 회사의 사용자 번호는 보내지 않는다.
+  `nickname_change`는 닉네임을 다시 바꿀 수 있는 때와 남은 시도 수다. 바꿀 수 있는 때는 마지막으로 정한 때(`nickname_set_at`)에서 24시간 뒤와, 시도를 다 썼으면 지금 세는 24시간이 끝나는 때(`nickname_tries_since`에서 24시간 뒤) 가운데 늦은 쪽이다. 남은 시도 수는 3에서 지금 세는 24시간 안의 시도 수를 뺀 것이고, 그 24시간이 지났으면 3이다. `agreed`는 종류마다 마지막으로 동의한 판과 그 시행일, 동의한 때다. 설정의 약관 줄은 이것만 보인다. 그보다 앞의 동의와 서버의 지금 판은 여기에 넣지 않는다. `terms_ok`는 지금 판이 있는 종류 모두에 동의했는지다. `leaving`은 탈퇴를 요청했으면 지울 때, 아니면 `null`이다. `stopped`는 정지 중인지다. `restrictions`는 본인에게 보이는 이용제한이고([이용제한](#이용제한-restrictions)), `until`은 기간 정지가 끝나는 때(아니면 `null`), `appeal_by`는 이의 기한의 마지막 날, `appeal`은 이의가 없으면 `null`, 다루는 중이면 `pending`, 받아들이지 않았으면 `rejected`다. `rename`은 운영자가 닉네임을 바꾸라고 했으면 `{"at": "2027-01-09", "reason": "…"}`, 아니면 `null`이다. 회사의 사용자 번호는 보내지 않는다. 정지 중에도, 바꾸기 요구 중에도 된다.
 - 오류: `401 login`.
 
 ### 닉네임 바꾸기
@@ -423,7 +471,7 @@ erDiagram
 `PATCH /api/me`
 
 - 보내는 것: `{"nickname": "새 이름"}`
-- 받는 것: `200`과 내 정보. 순위에도 바로 새 이름이 보인다. 바꾸기 전 이름은 7일 동안 보류한다.
+- 받는 것: `200`과 내 정보. 순위에도 바로 새 이름이 보인다. 바꾸기 전 이름은 7일 동안 보류한다. 운영자가 바꾸라고 한 때는 24시간을 보지 않고, 옛 이름을 보류하지 않으며, 요구를 비운다. 옛 이름은 예약어라 다시 쓸 수 없다.
 - 서버가 보는 차례: 마지막으로 정한 때(`nickname_set_at`)부터 24시간이 지났는지 → 지금 세는 24시간 안의 시도(`nickname_tries`)가 3번보다 적은지 → 시도를 하나 세고([회원](#회원-members)) → 그 이름 키로 이름 잠금을 잡고 → 글자, 길이, 예약어, 겹침(다른 회원의 이름과 보류 중인 바꾸기 전 이름)을 본다. 실패해도 센 시도는 남는다.
 - 오류: `409 nickname_locked`(정한 지 24시간이 안 됨, 시도로 세지 않는다), `429 nickname_tries`(첫 시도부터 24시간 안에 3번을 다 씀), `400 nickname`(글자나 길이), `400 nickname_reserved`(예약어), `409 nickname_taken`(이미 있거나 보류 중인 이름).
 
@@ -479,7 +527,7 @@ erDiagram
 {"records": [{"memory": 3, "memory_version": 2, "current": true, "steps": 6, "logic": ["커서 00", "…"], "first_cleared": "2027-01-05", "best_at": "2027-01-07", "fewest_questions": 3, "fewest_questions_at": "2027-01-05", "hidden": null}]}
 ```
 
-  깬 메모리 버전마다 한 줄이고 보드의 차례로 준다. `current`는 그 버전이 지금 버전인지다. 수정 전에 깬 기록은 `current`가 `false`다. `hidden`은 운영자가 숨겼으면 `{"at": "2027-01-09", "reason": "…"}`, 아니면 `null`이다. 숨긴 기록은 순위에 나오지 않는다. 숨긴 뒤 더 나은 기록을 내도 숨김은 그대로다.
+  깬 메모리 버전마다 한 줄이고 보드의 차례로 준다. `current`는 그 버전이 지금 버전인지다. 수정 전에 깬 기록은 `current`가 `false`다. `hidden`은 운영자가 숨겼으면 `{"at": "2027-01-09", "reason": "…", "appeal_by": "2027-01-24", "appeal": null}`, 아니면 `null`이다. `appeal_by`는 이의 기한의 마지막 날이고, `appeal`은 이의를 다루는 중이면 `pending`, 아니면 `null`이다. 숨긴 기록은 순위와 통계에 들지 않는다. 숨긴 뒤 더 나은 기록을 내도 숨김은 그대로다.
 
 ### 순위
 
@@ -491,7 +539,7 @@ erDiagram
 {"memory": 3, "memory_version": 2, "current": true, "versions": [1, 2], "rows": [{"rank": 1, "nickname": "메모리왕", "steps": 5, "at": "2027-01-06"}], "me": {"rank": 12, "steps": 6}}
 ```
 
-  `version`을 빼면 지금 버전의 순위다. 옛 버전 순위는 `version`에 그 버전을 넣어 본다. `versions`는 그 번호에 있는 버전 목록이다. `rows`는 위에서 100명까지이고, 탈퇴를 기다리는 회원, 탈퇴한 사람의 기록(`members`와 JOIN해 빠진다), 숨긴 기록은 빠진다. 더는 쓰지 않는 메모리의 순위도 그대로 볼 수 있다. `me`는 로그인했고 이 버전을 깼으며 그 기록이 숨겨지지 않았을 때만 있고, 아니면 `null`이다.
+  `version`을 빼면 지금 버전의 순위다. 옛 버전 순위는 `version`에 그 버전을 넣어 본다. `versions`는 그 번호에 있는 버전 목록이다. `rows`는 위에서 100명까지이고, 탈퇴를 기다리는 회원, 탈퇴한 사람의 기록(`members`와 JOIN해 빠진다), 숨긴 기록은 빠진다. 운영자가 닉네임을 바꾸라고 한 회원의 줄은 새 이름을 정할 때까지 `nickname`이 `null`이고 페이지는 이름 없이 보인다. 더는 쓰지 않는 메모리의 순위도 그대로 볼 수 있다. `me`는 로그인했고 이 버전을 깼으며 그 기록이 숨겨지지 않았을 때만 있고, 아니면 `null`이다.
 - 오류: `404 memory`(없는 번호나 버전).
 
 ### 탈퇴 요청
@@ -536,6 +584,24 @@ erDiagram
 
 비밀값(회사마다의 OAuth 클라이언트 비밀, 쿠키의 서명 키)은 서버의 `/etc/aipygame/secrets/`에만 두고 systemd `LoadCredential`로 API에 넘긴다. 저장소와 페이지에는 들어가지 않는다. 클라이언트 ID는 비밀이 아니고 `/etc/aipygame/api.env`에 둔다. nginx 설정, DB 역할과 데이터는 사람이 다룬다. 구현의 세부는 [D166](ARCHITECTURE.md#결정-기록)이다.
 
+## 운영자가 하는 일
+
+숨기기, 이의, 이용제한, 닉네임 바꾸기 요구, 만 14세 미만 계정 지우기는 웹 화면도 API도 없이 `online/moderate.py` 하나로 한다([D181](ARCHITECTURE.md#결정-기록)). 서버의 `ubuntu`가 `postgres`로 돌리고(명령은 [COMMANDS](COMMANDS.md#운영자가-하는-일)), 무엇을 바꿀지 먼저 보이고 `y`를 받아야 바꾼다. 회원은 닉네임이나 `#번호`로 고른다. 게임의 DB 역할 `aipygame`에는 이 일에 쓰는 권한을 더 주지 않았다.
+
+| 명령 | 하는 일 |
+| :--- | :--- |
+| `show 회원` | 회원 줄, 이용제한, 기록(번호와 숨김 상태)을 보인다 |
+| `hide 기록번호 까닭` | 기록을 숨긴다 |
+| `appeal record 번호`, `appeal restriction 번호` | 이의를 받았다고 적는다. 기한이 지났으면 받지 않는다 |
+| `accept record 번호` | 이의를 받아들여 숨김을 푼다 |
+| `reject record 번호` | 이의를 받아들이지 않아 그 기록 줄을 지운다 |
+| `warn 회원 까닭`, `suspend 회원 날수 까닭`, `ban 회원 까닭` | 경고, 기간 정지, 영구 정지 |
+| `accept restriction 번호`, `reject restriction 번호` | 이의를 받아들여 풀거나, 받아들이지 않고 그대로 둔다 |
+| `rename 회원 까닭` | 다음 접속 때 새 닉네임을 정하게 하고 지금 닉네임을 예약어에 넣는다 |
+| `child 회원` | 만 14세 미만으로 확인한 계정을 기다리지 않고 지운다 |
+
+`child`는 탈퇴 15일 뒤와 같이 회원 줄을 지운다([D181](ARCHITECTURE.md#결정-기록)). 닉네임, 연결, 세션, 이용제한이 함께 지워지고 기록과 약관 동의는 옛 번호로 남는다. `accept`와 `reject`는 이의를 먼저 적은 것에만 된다. 이 명령들은 임시 DB에서 API 시험으로 돌려 확인했다 (2026-12-25).
+
 ## 게임과 잇는 곳
 
-로그인 판의 페이지가 이 API를 부른다([D172](ARCHITECTURE.md#결정-기록)). 페이지마다 무엇을 부르는지는 [WEB의 로그인 판](WEB.md#로그인-판)에 있다. 기록을 낼 때 `memory_hash`는 빌드가 메모리 파일(`memories/NN.json`)에 적은 `hash`이고, 서버의 `memories.hash`와 같은 꼴(저장소 파일의 SHA-256)이다. `game_version`은 빌드가 넣은 `VERSION`의 글이고, `questions`는 그 로직으로 클리어할 때까지 쓴 메시지 수다. 약관의 첫 판은 `online/terms/`의 파일을 `seed.py`로 넣는다. 이용약관 파일의 `off`(꺼 둔 유료 조항)는 넣지 않는다([D168](ARCHITECTURE.md#결정-기록)).
+로그인 판의 페이지가 이 API를 부른다([D172](ARCHITECTURE.md#결정-기록)). 페이지마다 무엇을 부르는지는 [WEB의 로그인 판](WEB.md#로그인-판)에 있다. 기록을 낼 때 `memory_hash`는 빌드가 메모리 파일(`memories/NN.json`)에 적은 `hash`이고, 서버의 `memories.hash`와 같은 꼴(저장소 파일의 SHA-256)이다. `game_version`은 빌드가 넣은 `VERSION`의 글이고, `questions`는 그 로직으로 클리어할 때까지 쓴 메시지 수다. 로그인한 사람의 깬 표시는 서버에 닿지 않을 때를 위해 브라우저에도 베껴 둔다([D178](ARCHITECTURE.md#결정-기록), [WEB의 로그인 판](WEB.md#로그인-판)). 서버에 닿지 않을 때 깬 것은 올리지 않는다. 약관의 첫 판은 `online/terms/`의 파일을 `seed.py`로 넣는다. 이용약관 파일의 `off`(꺼 둔 유료 조항)는 넣지 않는다([D168](ARCHITECTURE.md#결정-기록)).

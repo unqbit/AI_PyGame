@@ -58,11 +58,14 @@ def find_member(conn, request):
     )
 
 
-def need_member(conn, request, leaving_ok=False, old_terms_ok=False):
+def need_member(
+    conn, request, leaving_ok=False, old_terms_ok=False, stopped_ok=False, rename_ok=False
+):
     """로그인한 회원 줄. 없으면 401 login이다.
 
     탈퇴를 요청한 회원은 leaving_ok인 곳에서만, 최신 약관에 동의하지 않은 회원은
-    old_terms_ok인 곳에서만 받는다. 탈퇴를 먼저 본다.
+    old_terms_ok인 곳에서만, 이용이 정지된 회원은 stopped_ok인 곳에서만, 운영자가
+    닉네임을 바꾸라고 한 회원은 rename_ok인 곳에서만 받는다. 이 차례로 본다.
     """
     member = find_member(conn, request)
     if member is None:
@@ -71,7 +74,25 @@ def need_member(conn, request, leaving_ok=False, old_terms_ok=False):
         raise HTTPException(409, "leaving")
     if not old_terms_ok and not terms.terms_ok(conn, member["id"]):
         raise HTTPException(409, "terms_old")
+    if not stopped_ok and is_stopped(conn, member["id"]):
+        raise HTTPException(403, "stopped")
+    if member["rename_at"] is not None and not rename_ok:
+        raise HTTPException(409, "rename")
     return member
+
+
+# 지금 효력이 있는 정지: 풀리지 않은 영구 정지, 끝나지 않은 기간 정지
+STOPPING = "lifted_at IS NULL AND (kind = 'ban' OR (kind = 'suspension' AND ends_at > now()))"
+
+
+def is_stopped(conn, member_id):
+    """이용이 정지되었는가. 정지 중에는 내 정보 보기, 약관, 로그아웃, 탈퇴만 된다."""
+    found = db.one(
+        conn,
+        "SELECT 1 FROM restrictions WHERE member_id = %s AND " + STOPPING,  # noqa: S608
+        (member_id,),
+    )
+    return found is not None
 
 
 def delete_session(conn, request):

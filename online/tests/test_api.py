@@ -6,10 +6,11 @@ from pathlib import Path
 
 import pytest
 
-from conftest import admin, log_in, sign_up
+from conftest import admin, as_game, log_in, moderate, sign_up
 
 ROOT = Path(__file__).resolve().parents[2]
 VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+CLEANUP = (ROOT / "online" / "cleanup.sql").read_text(encoding="utf-8")
 
 
 def memory_file(name):
@@ -295,7 +296,7 @@ def test_cleanup_deletes_member_after_15_days(client, database):
     sign_up(client)
     client.post("/api/me/leave")
     admin(database, "UPDATE members SET leave_at = now() - interval '16 days';")
-    admin(database, (ROOT / "online" / "cleanup.sql").read_text(encoding="utf-8"))
+    as_game(database, CLEANUP)
     # 같은 회사 계정이 다시 오면 새 사람이다
     assert log_in(client) == "/welcome.html"
 
@@ -429,3 +430,166 @@ def test_rankings(client, database):
     assert [row["nickname"] for row in board["rows"]] == ["빠름"]
     assert client.get("/api/rankings/9999").json() == {"error": "memory"}
     assert client.get(f"/api/rankings/{memory['id']}?version=99").json() == {"error": "memory"}
+
+
+# ---- 운영자가 하는 일 ----
+
+ONE_CELL = "01-copy/01-one-cell.json"
+
+
+def record_id(database, client):
+    """지금 로그인한 회원이 메모리 01을 깬 기록의 번호."""
+    memory = memory_file(ONE_CELL)
+    client.post("/api/records", json=record(memory, memory["solution"]))
+    return admin_value(database, "SELECT max(id) FROM records")
+
+
+def test_moderate_changes_nothing_without_y(client, database):
+    sign_up(client)
+    number = record_id(database, client)
+    code, out = moderate(database, "hide", number, "시험", answer="n")
+    assert code == 0 and "숨긴다" in out
+    assert client.get("/api/records/me").json()["records"][0]["hidden"] is None
+    assert moderate(database, "show", "없는이름")[0] != 0
+
+
+def test_hidden_record_leaves_ranking_and_is_deleted_after_15_days(client, database):
+    sign_up(client)
+    number = record_id(database, client)
+    memory = memory_file(ONE_CELL)
+    assert moderate(database, "hide", number, "남의 로직")[0] == 0
+    hidden = client.get("/api/records/me").json()["records"][0]["hidden"]
+    assert hidden["reason"] == "남의 로직" and hidden["appeal"] is None
+    assert hidden["appeal_by"] > hidden["at"]
+    assert client.get(f"/api/rankings/{memory['id']}").json()["rows"] == []
+
+    # 이의를 다루는 동안에는 기한이 지나도 지우지 않는다
+    assert moderate(database, "appeal", "record", number)[0] == 0
+    assert client.get("/api/records/me").json()["records"][0]["hidden"]["appeal"] == "pending"
+    admin(database, "UPDATE records SET hidden_at = now() - interval '16 days';")
+    as_game(database, CLEANUP)
+    assert len(client.get("/api/records/me").json()["records"]) == 1
+
+    # 받아들이면 되돌린다
+    assert moderate(database, "accept", "record", number)[0] == 0
+    assert client.get("/api/records/me").json()["records"][0]["hidden"] is None
+    assert client.get(f"/api/rankings/{memory['id']}").json()["me"]["rank"] == 1
+
+    # 이의가 없이 기한이 지나면 정리가 지운다
+    moderate(database, "hide", number, "남의 로직")
+    admin(database, "UPDATE records SET hidden_at = now() - interval '16 days';")
+    assert moderate(database, "appeal", "record", number)[1].strip().endswith("기한이 지났어요.")
+    as_game(database, CLEANUP)
+    assert client.get("/api/records/me").json()["records"] == []
+
+
+def test_rejected_appeal_deletes_record(client, database):
+    sign_up(client)
+    number = record_id(database, client)
+    moderate(database, "hide", number, "남의 로직")
+    assert "먼저 appeal" in moderate(database, "reject", "record", number)[1]
+    moderate(database, "appeal", "record", number)
+    assert moderate(database, "reject", "record", number)[0] == 0
+    assert client.get("/api/records/me").json()["records"] == []
+
+
+def test_game_role_cannot_delete_records(client, database):
+    sign_up(client)
+    record_id(database, client)
+    with pytest.raises(subprocess.CalledProcessError):
+        as_game(database, "DELETE FROM records;")
+    with pytest.raises(subprocess.CalledProcessError):
+        as_game(database, "UPDATE records SET hidden_at = NULL;")
+
+
+def test_warning_is_shown_but_does_not_stop(client, database):
+    sign_up(client)
+    assert moderate(database, "warn", "메모리왕", "도배")[0] == 0
+    me = client.get("/api/me").json()
+    assert me["stopped"] is False
+    [warning] = me["restrictions"]
+    assert warning["kind"] == "warning" and warning["reason"] == "도배"
+    assert warning["until"] is None and warning["appeal"] is None
+    assert warning["appeal_by"] > warning["from"][:10]
+    assert client.get("/api/records/me").status_code == 200
+
+
+def test_suspension_allows_only_reason_terms_and_leaving(client, database):
+    sign_up(client)
+    memory = memory_file(ONE_CELL)
+    assert moderate(database, "suspend", "#0", "1", "까닭")[0] != 0  # 없는 회원
+    assert moderate(database, "suspend", "메모리왕", "7", "부정한 기록")[0] == 0
+    me = client.get("/api/me").json()
+    assert me["stopped"] is True and me["restrictions"][0]["until"] is not None
+    stopped = {"error": "stopped"}
+    assert client.post("/api/records", json=record(memory, memory["solution"])).json() == stopped
+    assert client.get("/api/records/me").json() == stopped
+    assert client.patch("/api/me", json={"nickname": "새이름"}).json() == stopped
+    assert client.get("/api/terms/terms").status_code == 200
+
+    # 이의를 받아들이면 풀린다
+    number = admin_value(database, "SELECT max(id) FROM restrictions")
+    moderate(database, "appeal", "restriction", number)
+    assert client.get("/api/me").json()["restrictions"][0]["appeal"] == "pending"
+    assert moderate(database, "accept", "restriction", number)[0] == 0
+    me = client.get("/api/me").json()
+    assert me["stopped"] is False and me["restrictions"] == []
+
+    # 끝난 기간 정지는 기록을 막지 않는다
+    moderate(database, "suspend", "메모리왕", "1", "부정한 기록")
+    admin(
+        database,
+        "UPDATE restrictions SET starts_at = now() - interval '2 days',"
+        " ends_at = now() - interval '1 day' WHERE lifted_at IS NULL;",
+    )
+    assert client.get("/api/me").json()["stopped"] is False
+    assert client.get("/api/records/me").status_code == 200
+
+
+def test_ban_keeps_leaving_possible(client, database):
+    sign_up(client)
+    moderate(database, "ban", "메모리왕", "반복된 부정")
+    number = admin_value(database, "SELECT max(id) FROM restrictions")
+    moderate(database, "appeal", "restriction", number)
+    assert moderate(database, "reject", "restriction", number)[0] == 0
+    me = client.get("/api/me").json()
+    assert me["stopped"] is True and me["restrictions"][0]["appeal"] == "rejected"
+    assert client.post("/api/me/leave").status_code == 200
+
+
+def test_forced_rename(client, database):
+    sign_up(client, nickname="나쁜이름")
+    memory = memory_file(ONE_CELL)
+    client.post("/api/records", json=record(memory, memory["solution"]))
+    assert moderate(database, "rename", "나쁜이름", "욕설")[0] == 0
+    assert client.get("/api/me").json()["rename"]["reason"] == "욕설"
+    assert client.get("/api/records/me").json() == {"error": "rename"}
+    rows = client.get(f"/api/rankings/{memory['id']}").json()["rows"]
+    assert rows[0]["nickname"] is None
+    # 같은 이름으로는 못 바꾸고, 가입한 지 24시간이 안 되었어도 바꾼다
+    same = client.patch("/api/me", json={"nickname": "나쁜이름"})
+    assert same.json() == {"error": "nickname_reserved"}
+    me = client.patch("/api/me", json={"nickname": "좋은이름"}).json()
+    assert me["nickname"] == "좋은이름" and me["rename"] is None
+    rows = client.get(f"/api/rankings/{memory['id']}").json()["rows"]
+    assert rows[0]["nickname"] == "좋은이름"
+
+
+def test_child_account_is_deleted_at_once(client, database):
+    sign_up(client)
+    code, out = moderate(database, "child", "메모리왕")
+    assert code == 0 and "github" in out
+    assert client.get("/api/me").json() == {"error": "login"}
+    assert log_in(client) == "/welcome.html"
+
+
+def admin_value(database, sql):
+    """postgres로 값 하나를 읽는다."""
+    found = subprocess.run(  # noqa: S603
+        ["psql", "-X", "-A", "-t", "-d", "aipygame", "-c", sql],  # noqa: S607
+        env=database["env"],
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+    return found.stdout.strip()

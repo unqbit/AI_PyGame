@@ -82,6 +82,8 @@ const ERRORS = {
   agree: "필수 항목에 모두 동의해 주세요.",
   slow: "너무 자주 보냈어요. 잠시 뒤에 다시 해 주세요.",
   leaving: "탈퇴를 기다리는 계정이에요.",
+  stopped: "이용이 정지된 계정이에요. 까닭은 보드에서 볼 수 있어요.",
+  rename: "닉네임을 새로 정해야 이어 갈 수 있어요.",
 };
 
 export function errorText(data) {

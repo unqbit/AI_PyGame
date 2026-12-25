@@ -14,7 +14,7 @@
     <link rel="stylesheet" href="css/pages.css">
     <link rel="stylesheet" href="css/login.css">
 </head>
-<!-- 로그인 페이지. 회사 하나를 고르거나 로그인 없이 시작한다. 가입 버튼은 따로 없다. 회사에서 돌아온 뒤 탈퇴 대기와 바뀐 약관도 여기서 묻는다. 엔진은 없다. -->
+<!-- 로그인 페이지. 회사 하나를 고르거나 로그인 없이 시작한다. 가입 버튼은 따로 없다. 회사에서 돌아온 뒤 탈퇴 대기, 바뀐 약관, 운영자가 바꾸라고 한 닉네임도 여기서 묻는다. 엔진은 없다. -->
 <body data-page="login">
     <main class="page">
         <div class="narrow">
@@ -46,6 +46,16 @@
         <p id="leaving-error" class="note error" role="alert" hidden></p>
         <button type="button" id="leaving-cancel">탈퇴 취소</button>
         <button type="button" id="leaving-out" class="plain">그대로 나가기</button>
+    </dialog>
+    <dialog id="must-rename" class="ask" aria-labelledby="must-rename-title">
+        <form id="must-rename-form" autocomplete="off">
+            <h2 id="must-rename-title">새 닉네임을 정해 주세요</h2>
+            <p id="must-rename-why"></p>
+            <input id="must-rename-name" type="text" maxlength="24" autocapitalize="off" spellcheck="false" aria-label="새 닉네임" aria-describedby="must-rename-note">
+            <p id="must-rename-note" class="note">2~12자로 적어요. 정할 때까지 순위에 닉네임이 보이지 않아요.</p>
+            <button id="must-rename-yes" disabled>정하고 계속</button>
+            <button type="button" id="must-rename-out" class="plain">로그아웃</button>
+        </form>
     </dialog>
     <dialog id="agreed" class="ask" aria-labelledby="agreed-title">
         <h2 id="agreed-title">동의했어요</h2>

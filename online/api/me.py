@@ -38,6 +38,9 @@ def me_body(conn, member):
             "effective": show.day(row["effective_on"]),
             "at": show.when(row["agreed_at"]),
         }
+    rename = None
+    if member["rename_at"] is not None:
+        rename = {"at": show.day(member["rename_at"]), "reason": member["rename_reason"]}
     leaving = None
     if member["leave_at"] is not None:
         leaving = show.day(member["leave_at"] + timedelta(days=settings.LEAVE_DAYS))
@@ -49,7 +52,40 @@ def me_body(conn, member):
         "agreed": agreed,
         "terms_ok": terms.terms_ok(conn, member["id"]),
         "leaving": leaving,
+        "stopped": members.is_stopped(conn, member["id"]),
+        "restrictions": restrictions_of(conn, member["id"]),
+        "rename": rename,
     }
+
+
+def appeal_state(row):
+    """이의가 없으면 None, 다루는 중이면 pending, 받아들이지 않았으면 rejected다."""
+    if row["appeal_at"] is None:
+        return None
+    return row["appeal_result"] or "pending"
+
+
+def restrictions_of(conn, member_id):
+    """본인에게 보일 이용제한. 풀린 것은 빼고, 효력이 있거나 이의 기한이 남은 것만 보인다."""
+    found = db.rows(
+        conn,
+        "SELECT *, starts_at + make_interval(days => %s) AS appeal_by FROM restrictions"
+        " WHERE member_id = %s AND lifted_at IS NULL AND (kind = 'ban' OR ends_at > now()"
+        "   OR starts_at > now() - make_interval(days => %s))"
+        " ORDER BY starts_at, id",
+        (settings.APPEAL_DAYS, member_id, settings.APPEAL_DAYS),
+    )
+    return [
+        {
+            "kind": row["kind"],
+            "reason": row["reason"],
+            "from": show.when(row["starts_at"]),
+            "until": show.when(row["ends_at"]),
+            "appeal_by": show.day(row["appeal_by"]),
+            "appeal": appeal_state(row),
+        }
+        for row in found
+    ]
 
 
 def reload(conn, member_id):
@@ -59,7 +95,9 @@ def reload(conn, member_id):
 @router.get("/api/me")
 def read_me(request: Request):
     with db.connect() as conn:
-        member = members.need_member(conn, request, leaving_ok=True, old_terms_ok=True)
+        member = members.need_member(
+            conn, request, leaving_ok=True, old_terms_ok=True, stopped_ok=True, rename_ok=True
+        )
         return me_body(conn, member)
 
 
@@ -86,9 +124,11 @@ def count_try(conn, member_id):
 @router.patch("/api/me")
 def change_nickname(request: Request, body: dict = Body(...)):  # noqa: B008
     with db.connect() as conn:
-        member = members.need_member(conn, request)
+        member = members.need_member(conn, request, rename_ok=True)
+        # 운영자가 바꾸라고 했으면 정한 지 24시간이 안 되었어도 바꾼다
+        forced = member["rename_at"] is not None
         unlock = member["nickname_set_at"] + timedelta(hours=settings.NICKNAME_LOCK_HOURS)
-        if unlock > datetime.now(settings.KST):
+        if not forced and unlock > datetime.now(settings.KST):
             raise HTTPException(409, "nickname_locked")
         if not count_try(conn, member["id"]):
             raise HTTPException(429, "nickname_tries")
@@ -97,11 +137,19 @@ def change_nickname(request: Request, body: dict = Body(...)):  # noqa: B008
         name = nickname.clean(body.get("nickname"))
         nickname.lock_name(conn, name)
         nickname.check_free(conn, name, member["id"])
+        if not forced:
+            conn.execute(
+                "UPDATE members SET old_nickname = nickname,"
+                " old_nickname_until = now() + make_interval(days => %s),"
+                " nickname = %s, nickname_set_at = now() WHERE id = %s",
+                (settings.NICKNAME_HOLD_DAYS, name, member["id"]),
+            )
+            return me_body(conn, reload(conn, member["id"]))
+        # 규칙을 어긴 이름은 보류하지 않는다. 그 이름은 운영자가 예약어로 막아 두었다
         conn.execute(
-            "UPDATE members SET old_nickname = nickname,"
-            " old_nickname_until = now() + make_interval(days => %s),"
-            " nickname = %s, nickname_set_at = now() WHERE id = %s",
-            (settings.NICKNAME_HOLD_DAYS, name, member["id"]),
+            "UPDATE members SET nickname = %s, nickname_set_at = now(),"
+            " rename_at = NULL, rename_reason = NULL WHERE id = %s",
+            (name, member["id"]),
         )
         return me_body(conn, reload(conn, member["id"]))
 
@@ -109,7 +157,9 @@ def change_nickname(request: Request, body: dict = Body(...)):  # noqa: B008
 @router.post("/api/me/agree")
 def agree_terms(request: Request, body: dict = Body(...)):  # noqa: B008
     with db.connect() as conn:
-        member = members.need_member(conn, request, old_terms_ok=True)
+        member = members.need_member(
+            conn, request, old_terms_ok=True, stopped_ok=True, rename_ok=True
+        )
         result, now = terms.check_versions(conn, body)
         if result != "ok":
             raise HTTPException(409, "terms_old")
@@ -120,7 +170,9 @@ def agree_terms(request: Request, body: dict = Body(...)):  # noqa: B008
 @router.post("/api/me/leave")
 def leave(request: Request):
     with db.connect() as conn:
-        member = members.need_member(conn, request, old_terms_ok=True)
+        member = members.need_member(
+            conn, request, old_terms_ok=True, stopped_ok=True, rename_ok=True
+        )
         row = db.one(
             conn,
             "UPDATE members SET leave_at = now() WHERE id = %s RETURNING leave_at",
@@ -137,7 +189,9 @@ def leave(request: Request):
 @router.delete("/api/me/leave")
 def cancel_leave(request: Request):
     with db.connect() as conn:
-        member = members.need_member(conn, request, leaving_ok=True, old_terms_ok=True)
+        member = members.need_member(
+            conn, request, leaving_ok=True, old_terms_ok=True, stopped_ok=True, rename_ok=True
+        )
         if member["leave_at"] is None:
             raise HTTPException(409, "not_leaving")
         conn.execute("UPDATE members SET leave_at = NULL WHERE id = %s", (member["id"],))

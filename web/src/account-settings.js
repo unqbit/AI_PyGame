@@ -3,6 +3,7 @@
 // 로그인했는지는 서버에 묻는다. 서버에 닿지 않으면 로그인하지 않은 것처럼 보인다.
 
 import { errorText, goodNickname, leave, logout, me, rename } from "./account.js";
+import { forgetMarks } from "./marks.js";
 import { $ } from "./util.js";
 
 let member = null; // 내 정보. 로그인하지 않았으면 null
@@ -19,8 +20,9 @@ function draw() {
 
 async function load() {
   const { status, data } = await me();
-  if (status === 200 && (data.leaving || !data.terms_ok)) {
-    // 탈퇴 대기와 바뀐 약관은 로그인 페이지가 먼저 묻는다.
+  if (status === 200 && (data.leaving || !data.terms_ok || (data.rename && !data.stopped))) {
+    // 탈퇴 대기, 바뀐 약관, 닉네임 바꾸기 요구는 로그인 페이지가 먼저 묻는다.
+    // 정지 중에는 여기 머문다. 정지 중에도 약관 보기와 탈퇴는 된다.
     location.replace("login.html");
     return;
   }
@@ -76,6 +78,7 @@ $("rename-no").onclick = () => $("rename").close();
 
 $("logout").onclick = async () => {
   await logout();
+  forgetMarks();
   member = null;
   draw();
 };
@@ -95,6 +98,7 @@ $("quit-yes").onclick = async () => {
   $("quit-yes").disabled = true;
   const { status, data } = await leave();
   if (status === 200) {
+    forgetMarks();
     location.replace("index.html");
     return;
   }

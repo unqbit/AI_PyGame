@@ -22,6 +22,7 @@ LEAVE_DAYS = 15  # 탈퇴를 요청하고 회원 줄을 지울 때까지
 NICKNAME_LOCK_HOURS = 24  # 닉네임을 정한 뒤 바꿀 수 없는 시간
 NICKNAME_TRIES = 3  # 첫 시도부터 24시간 안에 할 수 있는 바꾸기 시도
 NICKNAME_HOLD_DAYS = 7  # 바꾸기 전 닉네임을 다른 회원이 못 쓰는 날
+APPEAL_DAYS = 15  # 기록을 숨기거나 이용을 제한한 날부터 이의를 받는 날
 
 MAX_BODY = 16 * 1024  # 요청 본문의 가장 큰 크기(byte). 가장 긴 허용 로직이 넉넉히 들어간다
 RECORDS_PER_MINUTE = 10  # 회원마다 1분에 받는 기록 제출

@@ -139,7 +139,9 @@ def signup(request: Request, body: dict = Body(...)):  # noqa: B008
 @router.post("/api/logout", status_code=204)
 def logout(request: Request):
     with db.connect() as conn:
-        members.need_member(conn, request, leaving_ok=True, old_terms_ok=True)
+        members.need_member(
+            conn, request, leaving_ok=True, old_terms_ok=True, stopped_ok=True, rename_ok=True
+        )
         members.delete_session(conn, request)
     response = Response(status_code=204)
     members.clear_session_cookie(response)

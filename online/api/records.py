@@ -7,10 +7,12 @@ from api import db, members, official, ratelimit, settings, show
 
 router = APIRouter()
 
-# 순위 표에 드는 기록: 숨기지 않았고 탈퇴를 요청하지 않은 회원의 것. 스텝이 적고 먼저 낸 것이 위다
+# 순위 표에 드는 기록: 숨기지 않았고 탈퇴를 요청하지 않은 회원의 것. 스텝이 적고 먼저 낸 것이 위다.
+# 운영자가 닉네임을 바꾸라고 한 회원은 새 이름을 정할 때까지 이름 없이 보인다
 RANKED = """
 WITH ranked AS (
-    SELECT r.member_id, m.nickname, r.steps, r.best_at,
+    SELECT r.member_id, CASE WHEN m.rename_at IS NULL THEN m.nickname END AS nickname,
+           r.steps, r.best_at,
            row_number() OVER (ORDER BY r.steps, r.best_at, r.id) AS rank
     FROM records r JOIN members m ON m.id = r.member_id
     WHERE r.memory_id = %s AND r.memory_version = %s
@@ -146,9 +148,10 @@ def my_records(request: Request):
         found = db.rows(
             conn,
             "SELECT r.*, r.memory_version = (SELECT max(version) FROM memories"
-            " WHERE id = r.memory_id) AS current"
+            " WHERE id = r.memory_id) AS current,"
+            " r.hidden_at + make_interval(days => %s) AS appeal_by"
             " FROM records r WHERE r.member_id = %s",
-            (member["id"],),
+            (settings.APPEAL_DAYS, member["id"]),
         )
 
     def board_order(row):
@@ -160,7 +163,12 @@ def my_records(request: Request):
     for row in sorted(found, key=board_order):
         hidden = None
         if row["hidden_at"] is not None:
-            hidden = {"at": show.day(row["hidden_at"]), "reason": row["hidden_reason"]}
+            hidden = {
+                "at": show.day(row["hidden_at"]),
+                "reason": row["hidden_reason"],
+                "appeal_by": show.day(row["appeal_by"]),
+                "appeal": "pending" if row["appeal_at"] is not None else None,
+            }
         result.append(
             {
                 "memory": row["memory_id"],

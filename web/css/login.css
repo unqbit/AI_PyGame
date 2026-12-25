@@ -79,5 +79,7 @@ a.row:focus-visible, button.row:focus-visible { outline-offset: -3px; }
 #notices { display: grid; gap: 8px; margin: 0 18px 12px; }
 #notices[hidden] { display: none; }
 .notice { padding: 10px 12px; border-radius: var(--corner); background: var(--accent-soft); font-size: 14px; word-break: keep-all; }
-.notice.maintenance { border-left: 3px solid var(--wrong); }
+.notice.maintenance, .notice.stop { border-left: 3px solid var(--wrong); }
+.notice.warning { border-left: 3px solid var(--accent-dark); }
+.notice a { display: inline-block; margin-top: 4px; color: var(--accent-dark); }
 .notice p { margin: 4px 0 0; color: var(--muted); }

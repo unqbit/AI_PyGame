@@ -10,12 +10,14 @@
 // 키와 모델은 "AI 바꾸기"로만 바뀐다. 바꾸면 Python이 메모리를 처음부터 한다.
 // 로그인 판은 로그인한 사람의 최고 기록 로직을 미리 넣고, 클리어하면 로직과 질문 수를 우리
 // 서버에 기록으로 낸다. 키와 AI 대화는 서버에 보내지 않는다. 로그인하지 않았으면 깬 메모리를
-// 이 브라우저에만 남기고, 로그인하면 순위에 남는다고 알린다.
+// 이 브라우저에만 남기고, 로그인하면 순위에 남는다고 알린다. 로그인한 적이 있는데 서버에 닿지
+// 않으면 그대로 하게 두고, 그때 깬 것은 올리지 않고 이 브라우저에 따로 적는다.
 
 import { errorText, me, myRecords, submitRecord } from "./account.js";
 import { apiFormatOf, askAI, describeError, errorKind } from "./ai.js";
 import { clearLog, giveBack, lockChat, openChat, playerMessages, setBusy, show, showTrouble } from "./chat.js";
 import { markCleared } from "./guest.js";
+import { addServerMark, forgetMarks, markOffline, offlineMarks } from "./marks.js";
 import { defaultPick, openKeyDialog, setupKeyDialog } from "./keydialog.js";
 import { blinkRun, drawScreen, leaveFull, setupScreen, startFollowing } from "./screen.js";
 import { $ } from "./util.js";
@@ -37,6 +39,7 @@ const actions = []; // Python이 아직 가져가지 않은 화면의 동작
 let memoryInfo = null; // 받아 온 메모리의 번호, 버전, 해시. 기록을 낼 때 쓴다
 let member = false; // 기록을 낼 수 있게 로그인했는가
 let guest = false; // 로그인하지 않았다고 서버가 답했는가. 서버에 닿지 않으면 어느 쪽도 아니다
+let offline = false; // 로그인한 적이 있는데 서버에 닿지 않는가. 그동안 깬 것은 올리지 않는다
 let lastSent = null; // 마지막으로 기록에 낸 로직(또는 받아 온 최고 기록). 같은 로직은 다시 내지 않는다
 
 // ASCII가 아닌 UTF-16 단위를 모두 \uXXXX로 적은 JSON을 만든다. surrogate pair는
@@ -222,7 +225,9 @@ function recordNote(text) {
 async function loadRecord(memoryReady) {
   const { status, data } = await me();
   guest = status === 401;
-  if (status !== 200 || data.leaving || !data.terms_ok) return;
+  if (guest) forgetMarks();
+  offline = status === 0 && offlineMarks() !== null;
+  if (status !== 200 || data.leaving || !data.terms_ok || data.stopped || data.rename) return;
   member = true;
   await memoryReady;
   const records = await myRecords();
@@ -248,6 +253,7 @@ async function sendRecord(state) {
     questions: state.used,
   });
   if (status !== 200) {
+    if (status === 0) markOffline(memoryInfo.id);
     recordNote(`기록을 내지 못했어요. ${errorText(data)}`);
     return;
   }
@@ -255,6 +261,7 @@ async function sendRecord(state) {
     recordNote("서버가 다른 시작값으로 다시 돌려 보니 맞지 않아 기록하지 못했어요.");
     return;
   }
+  addServerMark(memoryInfo.id);
   const rank = data.rank ? ` · ${data.rank}위` : "";
   recordNote(
     data.new_best
@@ -270,6 +277,7 @@ function realTime(ns) {
 
 // 클리어하면 실제 코드로 돌려 보기를 보이고, 로그인했으면 새 로직일 때 한 번 기록을 낸다.
 // 로그인하지 않았으면 깬 메모리를 이 브라우저에 남기고 로그인을 권하는 한 줄을 보인다.
+// 서버에 닿지 않으면 깬 메모리를 따로 적고 기록되지 않는다고 알린다.
 function drawRecord(state) {
   $("real-run-part").hidden = !state.cleared;
   $("real-time").textContent = state.real_ns === null ? "" : realTime(state.real_ns);
@@ -279,11 +287,16 @@ function drawRecord(state) {
   $("real-code").textContent = code;
   // 코드가 로직 아래에 새로 나오면 코드의 첫 줄까지 내려 보인다. 없으면 로직이 길 때 코드가 가려진다.
   if (shownNow) $("real-code").scrollIntoView({ block: "start" });
-  if (guest && !state.cleared) recordNote("");
+  if ((guest || offline) && !state.cleared) recordNote("");
   if (!state.cleared || !memoryInfo) return;
   if (guest) {
     markCleared(memoryInfo.id);
     recordNote("로그인하면 이런 기록이 순위에 남아요");
+    return;
+  }
+  if (offline) {
+    markOffline(memoryInfo.id);
+    recordNote("서버에 닿지 않아 이번 클리어는 기록되지 않아요");
     return;
   }
   if (!member) return;

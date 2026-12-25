@@ -62,6 +62,27 @@ def admin(database, sql):
     )
 
 
+def as_game(database, sql):
+    """게임의 DB 역할 aipygame으로 SQL을 돌린다(하루 한 번 정리처럼)."""
+    run(
+        ["psql", "-X", "-q", "-v", "ON_ERROR_STOP=1", "--single-transaction", "-d", "aipygame"],
+        env={**database["env"], "PGUSER": "aipygame"},
+        input=sql.encode("utf-8"),
+    )
+
+
+def moderate(database, *args, answer="y"):
+    """운영자처럼 postgres로 moderate.py를 돌리고 (끝난 코드, 출력)을 돌려준다."""
+    done = subprocess.run(  # noqa: S603
+        [sys.executable, ONLINE / "moderate.py", *args],
+        env=database["env"],
+        input=answer + "\n",
+        text=True,
+        capture_output=True,
+    )
+    return done.returncode, done.stdout + done.stderr
+
+
 # ---- 가짜 로그인 회사 ----
 
 USERS = {}  # 가짜 회사가 내준 code → 사용자 번호
@@ -119,7 +140,11 @@ def client(app, database):
 
     from api import ratelimit
 
-    admin(database, "DELETE FROM records; DELETE FROM agreements; DELETE FROM members;")
+    admin(
+        database,
+        "DELETE FROM records; DELETE FROM agreements; DELETE FROM members;"
+        " DELETE FROM reserved_names WHERE name_key NOT IN ('admin', '운영자');",
+    )
     ratelimit.forget_all()
     with TestClient(app, base_url=ORIGIN, headers={"Origin": ORIGIN}) as test_client:
         yield test_client

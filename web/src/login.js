@@ -2,9 +2,12 @@
 //
 // 회사에서 돌아오면 서버가 이 페이지나 보드로 보낸다. 이 페이지는 내 정보를 보고
 // 탈퇴를 기다리는 사람에게는 탈퇴 취소를, 약관이 바뀐 사람에게는 새 약관 동의를 먼저 묻는다.
+// 운영자가 닉네임을 바꾸라고 했으면 새 닉네임을 정해야 보드로 간다. 정지 중에는 바꿀 수 없으니
+// 묻지 않고 보드로 보낸다. 보드가 정지의 까닭을 보인다.
 // 서버에 닿지 않으면 로그인 버튼을 끄고 로그인 없이 시작만 남긴다.
 
-import { agree, cancelLeave, errorText, logout, me, startLogin, termsList } from "./account.js";
+import { agree, cancelLeave, errorText, goodNickname, logout, me, rename, startLogin, termsList } from "./account.js";
+import { forgetMarks } from "./marks.js";
 import { $, longDay } from "./util.js";
 
 // 종류마다 전문을 보이는 페이지.
@@ -64,6 +67,9 @@ function next(member) {
     $("leaving").showModal();
   } else if (!member.terms_ok) {
     askToAgree(member);
+  } else if (member.rename && !member.stopped) {
+    $("must-rename-why").textContent = `운영자가 닉네임을 바꿔 달라고 했어요. 까닭: ${member.rename.reason}`;
+    $("must-rename").showModal();
   } else {
     goToBoard();
   }
@@ -90,12 +96,14 @@ for (const button of document.querySelectorAll("#providers button")) {
   button.onclick = () => startLogin(button.id);
 }
 
-// 탈퇴 대기와 바뀐 약관은 고르기 전에는 닫히지 않는다.
+// 탈퇴 대기, 바뀐 약관, 닉네임 바꾸기 요구는 고르기 전에는 닫히지 않는다.
 $("leaving").oncancel = (event) => event.preventDefault();
 $("changed").oncancel = (event) => event.preventDefault();
+$("must-rename").oncancel = (event) => event.preventDefault();
 
 async function logOutHere(dialog) {
   await logout();
+  forgetMarks();
   $(dialog).close();
   setProviders(true);
 }
@@ -129,6 +137,21 @@ $("changed-yes").onclick = async () => {
       showError("changed-error", errorText(data));
     }
   }
+};
+$("must-rename-out").onclick = () => logOutHere("must-rename");
+$("must-rename-name").oninput = () => {
+  $("must-rename-yes").disabled = !goodNickname($("must-rename-name").value);
+};
+$("must-rename-form").onsubmit = async (event) => {
+  event.preventDefault();
+  $("must-rename-yes").disabled = true;
+  const { status, data } = await rename(goodNickname($("must-rename-name").value));
+  if (status === 200) {
+    $("must-rename").close();
+    next(data);
+    return;
+  }
+  $("must-rename-note").textContent = errorText(data);
 };
 $("agreed-close").onclick = () => $("agreed").close();
 $("agreed").onclose = goToBoard;
