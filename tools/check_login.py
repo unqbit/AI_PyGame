@@ -269,9 +269,74 @@ async def check_offline(context, base: str, size: str, shots: Path | None) -> No
     await context.unroute("**/api/**")
 
 
+async def clear_memory_04(page, base: str) -> None:
+    """메모리 04를 키 없이 예시 로직으로 4배속에 클리어한다."""
+    await page.goto(base + "memory.html?memory=04")
+    await page.wait_for_selector("#login[open]")
+    await page.click("#no-key")
+    await page.wait_for_selector("#logic li", state="attached", timeout=60_000)
+    need(not await page.is_visible("#real-run"), "the real run shows before a clear")
+    while await page.eval_on_selector("#speed", "e => e.textContent") != "4×":
+        await page.eval_on_selector("#speed", "e => e.click()")
+        await page.wait_for_timeout(100)
+    await page.click("#run")
+    await page.wait_for_selector("#verdict.match", timeout=15_000)
+
+
+async def cleared_lines(page, base: str) -> list[int]:
+    """보드에서 `클리어`가 붙은 줄의 차례(0부터)."""
+    await page.goto(base + "board.html")
+    await expect(page.locator("#logic li").first).to_be_visible()
+    await page.wait_for_timeout(300)
+    return await page.eval_on_selector_all(
+        "#logic li", "items => items.flatMap((li, i) => li.querySelector('.cleared') ? [i] : [])"
+    )
+
+
+async def check_guest(page, server: FakeServer, base: str, size: str, shots: Path | None) -> None:
+    """시작 화면의 두 버튼과, 로그인 없이 하는 사람의 안내 창과 깬 표시."""
+    await page.goto(base)
+    need(await page.locator("#start-game").count() == 0, "the login edition still has 시작")
+    need(
+        await page.get_attribute("#start-login", "href") == "login.html",
+        "로그인 does not go to login",
+    )
+    await expect(page.locator("#as-guest")).to_have_text("로그인 없이 시작")
+    await look(page, f"{size}-start", shots)
+    # 처음 한 번만 안내 창이 뜬다. 그냥 시작은 보드로 간다.
+    await page.click("#as-guest")
+    await expect(page.locator("#guest-ask")).to_be_visible()
+    await expect(page.locator("#guest-ask h2")).to_have_text("로그인 없이 시작할까요?")
+    await expect(page.locator("#guest-ask p")).to_have_text(
+        "깬 기록은 서버에 남지 않고 이 브라우저에만 남아요. "
+        "기록을 서버에 남기고 순위에도 오르고 싶으면 로그인해 주세요."
+    )
+    await look(page, f"{size}-guest-ask", shots)
+    await page.click("#guest-go")
+    await page.wait_for_url("**/board.html")
+    await page.goto(base)
+    await page.click("#as-guest")
+    await page.wait_for_url("**/board.html")
+    # 처음 보는 브라우저에서 로그인하기를 고르면 로그인 페이지로 간다.
+    await page.evaluate("localStorage.clear()")
+    await page.goto(base)
+    await page.click("#as-guest")
+    await page.click("#guest-login")
+    await page.wait_for_url("**/login.html")
+    if size != "pc":
+        return
+    # 깨면 순위에 남는다고 알리고, 서버에는 아무것도 보내지 않으며, 보드에 클리어가 붙는다.
+    await clear_memory_04(page, base)
+    await expect(page.locator("#record-note")).to_have_text("로그인하면 이런 기록이 순위에 남아요")
+    need(not server.records, "a guest record went to the server")
+    need(await cleared_lines(page, base) == [4], "the board does not mark the guest clear")
+    stored = await page.evaluate("localStorage.getItem('guest-cleared')")
+    need(stored == "[5]", f"the guest keeps more than the cleared ids: {stored}")
+
+
 async def check_first_login(page, base: str, size: str, shots: Path | None) -> None:
     await page.goto(base)
-    await page.click("#start-game")
+    await page.click("#start-login")
     await page.wait_for_url("**/login.html")
     await expect(page.locator("h1")).to_have_text("로그인")
     await expect(page.locator("#providers button")).to_have_count(3)
@@ -462,17 +527,10 @@ async def check_quit(page, server: FakeServer, base: str, size: str, shots: Path
 
 
 async def check_record(page, server: FakeServer, base: str, shots: Path | None) -> None:
-    """메모리 04를 키 없이 예시 로직으로 클리어하면 기록을 낸다."""
-    await page.goto(base + "memory.html?memory=04")
-    await page.wait_for_selector("#login[open]")
-    await page.click("#no-key")
-    await page.wait_for_selector("#logic li", state="attached", timeout=60_000)
-    need(not await page.is_visible("#real-run"), "the real run shows before a clear")
-    while await page.eval_on_selector("#speed", "e => e.textContent") != "4×":
-        await page.eval_on_selector("#speed", "e => e.click()")
-        await page.wait_for_timeout(100)
-    await page.click("#run")
-    await page.wait_for_selector("#verdict.match", timeout=15_000)
+    """메모리 04를 키 없이 예시 로직으로 클리어하면 기록을 낸다. 로그인한 동안 보드에는 서버의
+    기록만 붙고, 로그인하기 전에 이 브라우저에 남긴 깬 표시는 쓰지 않는다."""
+    need(await cleared_lines(page, base) == [], "the board shows guest clears while logged in")
+    await clear_memory_04(page, base)
     await expect(page.locator("#record-note")).to_have_text("기록을 남겼어요. 스텝 5 · 1위")
     need(len(server.records) == 1, f"records sent: {len(server.records)}")
     need(
@@ -503,6 +561,7 @@ async def check_record(page, server: FakeServer, base: str, shots: Path | None) 
         await page.locator("#logic li").count() == 5,
         "the best record logic is not on the logic tab",
     )
+    need(await cleared_lines(page, base) == [4], "the board does not mark the server record")
 
 
 def watch_console(message, problems: list[str]) -> None:
@@ -538,6 +597,7 @@ async def main(base: str, shots: Path | None) -> int:
             page = await context.new_page()
             page.on("pageerror", lambda e: problems.append(f"page error: {e}"))
             page.on("console", lambda m: watch_console(m, problems))
+            await check_guest(page, server, base, size, shots)
             await check_first_login(page, base, size, shots)
             await check_settings(page, base, size, shots)
             await check_rename(page, server, base, size, shots)

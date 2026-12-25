@@ -13,17 +13,36 @@
     <link rel="stylesheet" href="css/design.css">
     <link rel="stylesheet" href="css/base.css">
     <link rel="stylesheet" href="css/start.css">
+    <!--LOGIN-->
+    <link rel="stylesheet" href="css/login.css">
+    <!--/LOGIN-->
 </head>
-<!-- 시작 화면. 배경의 칩 위에 로고, 그 아래 제목과 시작 버튼이 있다. 엔진도 스크립트도 없다. -->
+<!-- 시작 화면. 배경의 칩 위에 로고, 그 아래 제목과 시작 버튼이 있다. 엔진은 없다.
+     공개 판은 `시작` 하나이고 스크립트가 없다. 로그인 판은 `로그인`과 `로그인 없이 시작`이다. -->
 <body data-page="start">
     <main id="start">
         <div id="stage">
             <div id="logo"><img src="icons/icon.svg" alt=""></div>
             <div id="words">
                 <h1 id="title">Explain It to Me</h1>
+                <!--PUBLIC-->
                 <a id="start-game" class="button" href="board.html">시작</a>
+                <!--/PUBLIC-->
+                <!--LOGIN-->
+                <a id="start-login" class="button" href="login.html">로그인</a>
+                <button type="button" id="as-guest" class="second">로그인 없이 시작</button>
+                <!--/LOGIN-->
             </div>
         </div>
     </main>
+    <!--LOGIN-->
+    <dialog id="guest-ask" class="ask" aria-labelledby="guest-ask-title">
+        <h2 id="guest-ask-title">로그인 없이 시작할까요?</h2>
+        <p>깬 기록은 서버에 남지 않고 이 브라우저에만 남아요. 기록을 서버에 남기고 순위에도 오르고 싶으면 로그인해 주세요.</p>
+        <button type="button" id="guest-login">로그인하기</button>
+        <button type="button" id="guest-go" class="plain">그냥 시작</button>
+    </dialog>
+    <script type="module" src="start.js"></script>
+    <!--/LOGIN-->
 </body>
 </html>

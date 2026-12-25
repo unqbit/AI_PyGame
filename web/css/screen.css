@@ -177,6 +177,7 @@ body.in-full { overflow: hidden; }
 #logic .line.locked { color: var(--muted); }
 #logic .num, #logic .range { color: var(--muted); font-size: 12px; font-weight: 400; }
 #logic .range { margin-left: auto; font-family: var(--sans); }
+#logic .range.cleared { color: var(--accent-dark); font-weight: 600; }
 #logic .lock { width: 13px; height: 13px; margin-right: 4px; vertical-align: -2px; fill: currentColor; stroke: currentColor; stroke-width: 2.5; }
 #logic .lock .ring { fill: none; }
 #logic li.current .line { font-weight: 700; }

@@ -128,7 +128,8 @@ function drawLock() {
   return lock;
 }
 
-// 목록 한 줄. 번호와 글을 보여 준다. 보드의 잠긴 메모리는 자물쇠와 `잠김`이 붙는다.
+// 목록 한 줄. 번호와 글을 보여 준다. 보드의 잠긴 메모리는 자물쇠와 `잠김`이, 로그인 판에서
+// 깬 메모리는 `클리어`가 붙는다.
 // 누르면 그 줄 바로 앞으로 간다.
 function drawLine(line, index, state) {
   const item = document.createElement("li");
@@ -145,6 +146,11 @@ function drawLine(line, index, state) {
     range.append(drawLock(), line.note);
     button.append(range);
     button.classList.add("locked");
+  } else if (line.note === "클리어") {
+    const range = document.createElement("span");
+    range.className = "range cleared";
+    range.textContent = line.note;
+    button.append(range);
   }
   button.onclick = () => actions.line(index);
   // 지금 줄만 굵게 보인다. 지나간 줄과 남은 줄, 실행되지 않은 줄은 따로 표시하지 않는다.

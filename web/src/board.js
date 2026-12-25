@@ -7,14 +7,18 @@
 // 메모리가 열려 있으면 그 메모리 페이지로 간다. 챕터 바는 메모리 하나가 한 구간이다.
 // 메모리를 고르면 ▶가 한 번 반짝인다.
 // 로그인 판은 서버의 공지를 목록 위에 글로만 띄운다. 서버에 닿지 않으면 공지 없이 돈다.
+// 로그인 판은 깬 메모리에 `클리어`를 붙인다. 로그인했으면 서버에 있는 내 기록만, 로그인하지
+// 않았으면 이 브라우저에 남긴 것만 쓴다. 서버에 닿지 않아 어느 쪽인지 모르면 붙이지 않는다.
 
-import { notices } from "./account.js";
+import { myRecords, notices } from "./account.js";
+import { clearedIds } from "./guest.js";
 import { blinkRun, drawScreen, setupScreen } from "./screen.js";
 import { $, clamp, hex } from "./util.js";
 
 const BOARD_ROW = 8; // 보드는 한 줄을 이만큼의 칸으로 꽉 채운다
 
-let memories = []; // [{number, title, open}]
+let memories = []; // [{number, id, title, open}]
+let cleared = new Set(); // 깬 메모리의 id
 let chosen = 0; // 커서가 있는 메모리
 
 // 메모리 목록을 화면 상태 모양으로 만든다. 그래서 메모리 페이지와 같은 코드가 그린다.
@@ -26,7 +30,7 @@ function memoriesState() {
     cells.push(hex(address));
     if (!memories[address]?.open) gray.push(address);
   }
-  const logic = memories.map((memory) => ({ number: memory.number, text: memory.title, note: memory.open ? "" : "잠김" }));
+  const logic = memories.map((memory) => ({ number: memory.number, text: memory.title, note: noteOf(memory) }));
   // 챕터 바의 위치는 1부터 센다. 메모리 하나가 한 스텝짜리 구간이다.
   const chapters = memories.map((memory, index) => ({ name: `메모리 ${memory.number}`, from: index + 1, to: index + 1 }));
   const now = memories[chosen];
@@ -48,9 +52,15 @@ function memoriesState() {
     verdict: null,
     notice: "",
     count: `${chosen + 1} / ${memories.length}`,
-    status: `${now.number} ${now.title}${now.open ? "" : " · 잠김"}`,
+    status: `${now.number} ${now.title}${noteOf(now) ? ` · ${noteOf(now)}` : ""}`,
     canRun: now.open,
   };
+}
+
+// 목록 줄 끝에 붙는 글. 잠긴 메모리는 `잠김`, 깬 메모리는 `클리어`다.
+function noteOf(memory) {
+  if (!memory.open) return "잠김";
+  return cleared.has(memory.id) ? "클리어" : "";
 }
 
 // 메모리가 있는 칸은 누를 수 있다.
@@ -110,6 +120,14 @@ async function showNotices() {
   $("notices").hidden = items.length === 0;
 }
 
+// 깬 메모리를 받아 다시 그린다. 비로그인 기록은 로그인해도 서버로 옮기지 않는다.
+async function loadCleared() {
+  const { status, data } = await myRecords();
+  if (status === 200) cleared = new Set(data.records.map((record) => record.memory));
+  else if (status === 401) cleared = new Set(clearedIds());
+  if (memories.length > 0) draw();
+}
+
 setupScreen({
   runLabel: "들어가기",
   run: enter,
@@ -120,3 +138,4 @@ setupScreen({
 });
 load();
 if (LOGIN_EDITION) showNotices();
+if (LOGIN_EDITION) loadCleared();

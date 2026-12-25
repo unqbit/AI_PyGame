@@ -9,11 +9,13 @@
 // 보내지 않는다. 페이지를 떠나면 함께 사라진다.
 // 키와 모델은 "AI 바꾸기"로만 바뀐다. 바꾸면 Python이 메모리를 처음부터 한다.
 // 로그인 판은 로그인한 사람의 최고 기록 로직을 미리 넣고, 클리어하면 로직과 질문 수를 우리
-// 서버에 기록으로 낸다. 키와 AI 대화는 서버에 보내지 않는다.
+// 서버에 기록으로 낸다. 키와 AI 대화는 서버에 보내지 않는다. 로그인하지 않았으면 깬 메모리를
+// 이 브라우저에만 남기고, 로그인하면 순위에 남는다고 알린다.
 
 import { errorText, me, myRecords, submitRecord } from "./account.js";
 import { apiFormatOf, askAI, describeError, errorKind } from "./ai.js";
 import { clearLog, giveBack, lockChat, openChat, playerMessages, setBusy, show, showTrouble } from "./chat.js";
+import { markCleared } from "./guest.js";
 import { defaultPick, openKeyDialog, setupKeyDialog } from "./keydialog.js";
 import { blinkRun, drawScreen, leaveFull, setupScreen, startFollowing } from "./screen.js";
 import { $ } from "./util.js";
@@ -34,6 +36,7 @@ let response = null; // AI의 답. Python이 가져가면 null로 돌아간다
 const actions = []; // Python이 아직 가져가지 않은 화면의 동작
 let memoryInfo = null; // 받아 온 메모리의 번호, 버전, 해시. 기록을 낼 때 쓴다
 let member = false; // 기록을 낼 수 있게 로그인했는가
+let guest = false; // 로그인하지 않았다고 서버가 답했는가. 서버에 닿지 않으면 어느 쪽도 아니다
 let lastSent = null; // 마지막으로 기록에 낸 로직(또는 받아 온 최고 기록). 같은 로직은 다시 내지 않는다
 
 // ASCII가 아닌 UTF-16 단위를 모두 \uXXXX로 적은 JSON을 만든다. surrogate pair는
@@ -218,6 +221,7 @@ function recordNote(text) {
 // 로그인했으면 이 메모리의 내 최고 기록을 받아 그 로직을 미리 넣는다(로직이 비어 있을 때만).
 async function loadRecord(memoryReady) {
   const { status, data } = await me();
+  guest = status === 401;
   if (status !== 200 || data.leaving || !data.terms_ok) return;
   member = true;
   await memoryReady;
@@ -265,6 +269,7 @@ function realTime(ns) {
 }
 
 // 클리어하면 실제 코드로 돌려 보기를 보이고, 로그인했으면 새 로직일 때 한 번 기록을 낸다.
+// 로그인하지 않았으면 깬 메모리를 이 브라우저에 남기고 로그인을 권하는 한 줄을 보인다.
 function drawRecord(state) {
   $("real-run-part").hidden = !state.cleared;
   $("real-time").textContent = state.real_ns === null ? "" : realTime(state.real_ns);
@@ -274,7 +279,14 @@ function drawRecord(state) {
   $("real-code").textContent = code;
   // 코드가 로직 아래에 새로 나오면 코드의 첫 줄까지 내려 보인다. 없으면 로직이 길 때 코드가 가려진다.
   if (shownNow) $("real-code").scrollIntoView({ block: "start" });
-  if (!state.cleared || !member || !memoryInfo) return;
+  if (guest && !state.cleared) recordNote("");
+  if (!state.cleared || !memoryInfo) return;
+  if (guest) {
+    markCleared(memoryInfo.id);
+    recordNote("로그인하면 이런 기록이 순위에 남아요");
+    return;
+  }
+  if (!member) return;
   const text = logicText(state);
   if (text === lastSent) return;
   lastSent = text;

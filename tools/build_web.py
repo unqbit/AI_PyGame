@@ -38,11 +38,11 @@ DIST = ROOT / ("dist-login" if LOGIN else "dist")
 CDN_DIR = "cdn/"
 PYGBAG_CDN = CDN_DIR + "0.9.3/"
 
-# 페이지마다 묶을 시작 파일. 첫 페이지는 스크립트가 없다.
+# 페이지마다 묶을 시작 파일. 공개 판의 첫 페이지는 스크립트가 없다.
 ENTRIES = ["memory.js", "board.js", "settings.js"]
 LOGIN_PAGES = ["login.html", "welcome.html", "terms.html", "privacy.html"]
 if LOGIN:
-    ENTRIES += ["login.js", "welcome.js", "terms.js", "account-settings.js"]
+    ENTRIES += ["start.js", "login.js", "welcome.js", "terms.js", "account-settings.js"]
 
 # AI 제공사의 명단. 메모리 페이지는 여기 적힌 곳(connect)에만 연결할 수 있다. 페이지도 같은
 # 파일로 보내므로, 새 제공사는 web/providers.json에만 더한다.
@@ -115,14 +115,10 @@ def with_screen(html: str) -> str:
 
 
 def with_login(html: str) -> str:
-    """<!--LOGIN-->과 <!--/LOGIN--> 사이는 로그인 판에만 남긴다. 시작 버튼도 로그인 판에서만
-    로그인 페이지로 간다."""
-    if not LOGIN:
-        return re.sub(r"\s*<!--LOGIN-->.*?<!--/LOGIN-->", "", html, flags=re.S)
-    return html.replace(
-        'id="start-game" class="button" href="board.html"',
-        'id="start-game" class="button" href="login.html"',
-    )
+    """<!--LOGIN-->과 <!--/LOGIN--> 사이는 로그인 판에만, <!--PUBLIC-->과 <!--/PUBLIC--> 사이는
+    공개 판에만 남긴다."""
+    gone = "PUBLIC" if LOGIN else "LOGIN"
+    return re.sub(rf"\s*<!--{gone}-->.*?<!--/{gone}-->", "", html, flags=re.S)
 
 
 def run(*cmd: str, cwd: Path = ROOT) -> None:
@@ -153,7 +149,8 @@ def bundle() -> None:
 
 
 def write_memories() -> None:
-    """메모리 목록(board.json)과, 플레이할 수 있는 메모리의 파일(memories/NN.json)을 쓴다.
+    """메모리 목록(board.json: 번호, id, 이름, 열림)과, 플레이할 수 있는 메모리의 파일
+    (memories/NN.json)을 쓴다.
     메모리 파일의 테스트는 검증에 쓸 시작값 여러 벌로 늘린다. 저장소 파일의 해시를 함께 적어
     기록을 낼 때 서버가 같은 파일인지 본다."""
     (DIST / "memories").mkdir()
@@ -161,7 +158,9 @@ def write_memories() -> None:
     for memory, raw, path in zip(load_memories(), page_memories(), memory_files(), strict=True):
         number = f"{memory['number']:02X}"
         ready = is_ready(memory)
-        memories.append({"number": number, "title": memory["title"], "open": ready})
+        memories.append(
+            {"number": number, "id": memory["id"], "title": memory["title"], "open": ready}
+        )
         if ready:
             raw["tests"] = page_tests(memory, read_json(path))
             raw["hash"] = "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
@@ -183,6 +182,8 @@ def write_pages(build: Path) -> None:
     if LOGIN:
         # 로그인 판의 페이지는 우리 서버의 /api/에 묻는다.
         policies["settings.html"] = plain_policy("'self'", "'self'")
+        # 로그인 판의 첫 페이지는 안내 창을 띄우는 스크립트만 있고 서버에 묻지 않는다.
+        policies["index.html"] = plain_policy("'self'", "'none'")
         policies |= {name: plain_policy("'self'", "'self'") for name in LOGIN_PAGES}
     for name, policy in policies.items():
         html = with_login((WEB / "pages" / name).read_text())
