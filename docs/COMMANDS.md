@@ -241,7 +241,7 @@ sudo systemctl start aipygame-cleanup.service
 sudo journalctl -u aipygame-cleanup -n 5 --no-pager
 ```
 
-`--check`가 `적용할 파일: 0002_terms_changes.sql`과 `적용할 파일: 0003_moderation.sql`을 보이면(0002를 이미 넣었으면 0003 하나) 다음 줄로 간다. 적용하면 `적용함:` 줄이 같은 수만큼 나온다. `\d terms`의 칸 목록에 `changes | jsonb | not null | '[]'::jsonb`가 있고 `\d restrictions`가 칸 목록을 보이면 된다. 정리를 한 번 돌려 로그에 오류가 없으면 새 정리 SQL이 0003의 함수를 부를 수 있는 것이다. 0002와 0003은 작업 계정이 임시 PostgreSQL 16에서 0001 다음에 적용해 시험했다(`online/tests/`, 40개 통과) (2026-12-25).
+`--check`가 `적용할 파일: 0002_terms_changes.sql`과 `적용할 파일: 0003_moderation.sql`을 보이면(0002를 이미 넣었으면 0003 하나) 다음 줄로 간다. 적용하면 `적용함:` 줄이 같은 수만큼 나온다. `\d terms`의 칸 목록에 `changes | jsonb | not null | '[]'::jsonb`가 있고 `\d restrictions`가 칸 목록을 보이면 된다. 정리를 한 번 돌려 로그에 오류가 없으면 새 정리 SQL이 0003의 함수를 부를 수 있는 것이다. 0002와 0003은 작업 계정이 임시 PostgreSQL 16에서 0001 다음에 적용해 시험했다(`online/tests/`, 41개 통과) (2026-12-25).
 
 백업 스크립트나 정리 SQL을 고쳤을 때는 3만 다시 한다. 정리 SQL이 새 마이그레이션에 기대면 4까지 한다. systemd 파일을 고쳤으면 6의 `install`과 `daemon-reload`도 다시 한다. 백업 보관을 15일로 늘린 것은 3을 다시 해 넣었다 (2026-12-24).
 
@@ -397,7 +397,7 @@ $M suspend 메모리왕 7 "부정한 기록을 냈어요"
 $M ban 메모리왕 "부정한 기록을 되풀이했어요"
 $M appeal restriction 3                # accept, reject도 같다
 $M rename 메모리왕 "다른 사람을 흉내 낸 이름이에요"
-$M child 메모리왕                       # 만 14세 미만으로 확인한 계정을 바로 지운다
+$M child 메모리왕                       # 만 14세 미만으로 확인한 계정과 그 게임 기록을 바로 지운다
 ```
 
 회원은 닉네임 대신 `#12`처럼 번호로도 고른다. 까닭은 본인에게 그대로 보이니 개인정보를 적지 않는다. 이의는 문의(GitHub 이슈)로 오고, 기한(숨기거나 제한한 날부터 15일)이 지난 것은 `appeal`이 받지 않는다. 기한이 지났고 이의가 없는 숨긴 기록은 하루 한 번 정리가 지운다. 서버에서는 아직 돌리지 않았고, 임시 DB에서 API 시험으로 확인했다 (2026-12-25).

@@ -258,12 +258,18 @@ def delete_child(conn, target):
         "SELECT company FROM links WHERE member_id = %s ORDER BY company", (member["id"],)
     ).fetchall()
     companies = ", ".join(link["company"] for link in links) or "없음"
+    records = conn.execute(
+        "SELECT count(*) AS n FROM records WHERE member_id = %s", (member["id"],)
+    ).fetchone()["n"]
     text = (
-        f"{member_line(member)}, 로그인 회사: {companies}"
+        f"{member_line(member)}, 로그인 회사: {companies}, 게임 기록 {records}개"
         "\n→ 만 14세 미만으로 확인한 계정을 기다리지 않고 지운다."
-        "\n  닉네임, 연결, 세션, 이용제한이 지워지고 기록과 약관 동의는 옛 번호로 남는다."
+        "\n  닉네임, 연결, 세션, 이용제한, 게임 기록(로직 포함)이 지워지고"
+        " 약관 동의는 옛 번호로 남는다."
     )
     if ask(text):
+        # 회원 줄을 지우면 번호를 알 수 없으니 기록을 먼저 지운다
+        conn.execute("DELETE FROM records WHERE member_id = %s", (member["id"],))
         conn.execute("DELETE FROM members WHERE id = %s", (member["id"],))
         print("지웠어요.")
 

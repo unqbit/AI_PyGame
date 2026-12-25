@@ -258,9 +258,9 @@ AI는 플레이어의 말을 명령으로 옮기는 일을 뒤에서 한다([D12
 | 닉네임 바꾸기 요구의 까닭 | DB `members`의 `rename_reason` | 새 닉네임을 정할 때까지 | 적을지 |
 | 규칙을 어긴 닉네임 | DB `reserved_names`(이름 키만, 누구 것인지는 남기지 않는다) | 운영자가 지울 때까지 | 개인정보로 보고 적을지 |
 | 로그인한 사람의 깬 메모리 id 목록, 서버에 닿지 않을 때 깬 메모리 id 목록 | 브라우저 `localStorage`의 `member-cleared`, `member-offline-cleared` | 로그아웃, 탈퇴 요청, 로그인이 끝날 때까지 | 지금의 `모으지 않는 정보`(비로그인의 브라우저 저장)에 함께 적을지 |
-| 14세 미만 계정을 지울 때의 기록과 약관 동의 | DB `records`, `agreements` | 탈퇴처럼 옛 번호로 남는다 | 기록과 동의도 함께 지울지. 지우려면 `moderate.py child`를 고친다 |
+| 14세 미만 계정을 지울 때의 약관 동의 | DB `agreements` | 탈퇴처럼 옛 번호로 남는다(게임 기록은 함께 지운다, [D181](docs/ARCHITECTURE.md)) | 동의도 함께 지울지. 지우려면 `moderate.py child`를 고친다 |
 
-- **영향**: `online/terms/privacy.json`(새 판), `online/moderate.py`(14세 미만에서 더 지우면), [ONLINE](docs/ONLINE.md#운영자가-하는-일).
+- **영향**: `online/terms/privacy.json`(새 판), `online/moderate.py`(14세 미만에서 동의도 지우면), [ONLINE](docs/ONLINE.md#운영자가-하는-일).
 
 ---
 

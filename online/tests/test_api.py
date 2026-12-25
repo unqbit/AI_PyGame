@@ -576,11 +576,30 @@ def test_forced_rename(client, database):
 
 
 def test_child_account_is_deleted_at_once(client, database):
+    sign_up(client, nickname="어른", user="1")
+    record_id(database, client)
+    client.cookies.clear()
     sign_up(client)
+    record_id(database, client)
+    member = admin_value(database, "SELECT id FROM members WHERE nickname = '메모리왕'")
     code, out = moderate(database, "child", "메모리왕")
-    assert code == 0 and "github" in out
+    assert code == 0 and "github" in out and "게임 기록 1개" in out
     assert client.get("/api/me").json() == {"error": "login"}
+    # 그 회원의 기록만 지우고, 약관 동의는 옛 번호로 남는다
+    assert admin_value(database, f"SELECT count(*) FROM records WHERE member_id = {member}") == "0"
+    assert admin_value(database, "SELECT count(*) FROM records") == "1"
+    assert (
+        admin_value(database, f"SELECT count(*) FROM agreements WHERE member_id = {member}") == "2"
+    )
     assert log_in(client) == "/welcome.html"
+
+
+def test_child_delete_needs_y(client, database):
+    sign_up(client)
+    record_id(database, client)
+    assert moderate(database, "child", "메모리왕", answer="n")[0] == 0
+    assert admin_value(database, "SELECT count(*) FROM records") == "1"
+    assert client.get("/api/me").status_code == 200
 
 
 def admin_value(database, sql):
