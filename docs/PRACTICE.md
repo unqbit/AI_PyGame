@@ -10,6 +10,7 @@
 | `game/aipygame/commands.json` | 명령 목록. 설명서, 새 명령 팁, AI 규칙이 여기서 나온다 |
 | `game/aipygame/memories.py` | 메모리 파일을 모두 읽고(`load_memories`, 빌드와 테스트가 쓴다) `COMMANDS`를 만든다. 메모리 번호는 차례대로 00부터 붙인다. 주소와 값이 범위를 벗어나면 메모리를 거절한다. `page_memories`는 페이지에 내줄 메모리 파일들을 만들고(`memo`, `solution`, `ranges`를 빼고 `number`와 `commands`를 더한다. 웹 빌드가 `tests`를 `starts.page_tests`의 32벌로 바꾼다), 메모리 페이지에서는 `memory_from_page`가 페이지가 보낸 메모리 하나를 다시 검사해 읽는다([D107](ARCHITECTURE.md#결정-기록)). `memo`와 `solution`은 AI와 화면에 가지 않는다 |
 | `game/aipygame/cpu.py` | 규칙. 명령 읽기, 실행, 판정, 메시지 제한 |
+| `game/aipygame/real_code.py` | 클리어한 로직을 같은 일을 하는 Python 코드로 옮기고(`to_python`), 그 코드를 돌리고(`run_python`) 시간을 잰다(`time_python`). 명령과 코드의 짝은 [D173](ARCHITECTURE.md#결정-기록)에 있다 |
 | `game/aipygame/starts.py` | 검증용 시작값(임시, [D127](ARCHITECTURE.md#결정-기록)). `page_tests`가 메모리의 `ranges`에서 시작값을 골라 답으로 기대값을 셈한 테스트 32벌(`POOL`)을 만든다. 같은 메모리면 늘 같은 32벌이다(메모리 번호로 고른다) |
 | `game/aipygame/ai_prompt.py` | AI 함수(`set_logic`), 시스템 프롬프트, 설명서, 결과 알림. 한 차례의 도구 호출 상한 `MAX_TOOL_CALLS`, 회사에 보내는 토큰 상한(`output_tokens`), 답 자르기(`cut_reply`) |
 | `game/aipygame/anthropic_chat.py` | Anthropic 형식의 AI 대화(`AnthropicChat`, Messages API). Anthropic 모델 목록 `MODELS`. 요청에 `output_config`의 `effort`를 `low`로 두고, `FALLBACK_MODELS`(opus, sonnet)이면 거절당했을 때 다른 모델이 대신 답하게 하는 beta(`FALLBACK_BETA`, `fallbacks`)를 단다 |
@@ -19,7 +20,7 @@
 | `game/main.py` | 화면(불러오기, 플레이, 끝)을 돌리고, 나가기 동작에 `Debugger`와 `Chat`을 멈춘다 |
 | `web/src/screen.js`, `web/src/memory.js` | `Debugger.show`가 보낸 값을 SVG 메모리(목적지 칸의 색, 발자국), 레지스터 줄(레지스터 칸, 올림, 판정), 로직 목록과 탭, 두 줄 재생 막대(챕터 바, 스텝 글), 전체 화면의 로직 세 줄로 그리고, 읽기, 쓰기, 더하기의 주소 사이클에 건드릴 칸을 잠깐 드러내고 메모리 사이클에 값이 칸과 레지스터 사이를 옮겨 가는 모습을 보인다 |
 
-`aipygame/` 안의 것은 pygame을 모른다. 테스트는 `tests/test_memories.py`(메모리 파일), `tests/test_cpu.py`, `tests/test_ai_prompt.py`, `tests/test_debugger.py`, `tests/test_chat.py`, `tests/test_openai_chat.py`이고, 화면은 `tools/check_web.py`가 확인한다.
+`aipygame/` 안의 것은 pygame을 모른다. 테스트는 `tests/test_memories.py`(메모리 파일), `tests/test_cpu.py`, `tests/test_real_code.py`, `tests/test_ai_prompt.py`, `tests/test_debugger.py`, `tests/test_chat.py`, `tests/test_openai_chat.py`이고, 화면은 `tools/check_web.py`가 확인한다.
 
 ## 메모리
 
@@ -92,7 +93,7 @@
 | `speed` | 속도 배율(0.5, 1, 2, 4) |
 | `retry` | 같은 메모리를 처음부터 다시 한다(새 `state`). 화면의 시작값과 검증용 7벌을 새로 고른다 |
 | `record` | 로그인 판: 받은 줄(`lines`, 내 최고 기록의 로직)을 로직이 비어 있을 때만 넣는다 |
-| `real_run` | 로그인 판: 클리어한 로직을 화면 없이 0.2초나 1000번까지 돌려 한 번에 걸린 ms를 `real_ms`로 보인다. 클리어 전이면 거절하고, 로직이 바뀌면 `real_ms`는 `null`로 돌아간다 |
+| `real_run` | 로그인 판: 클리어한 로직을 `real_code.to_python`으로 Python 코드 줄로 옮겨 `real_code`로, 그 코드를 화면의 시작값으로 0.2초나 1000번까지 돌려 한 번에 걸린 ns를 `real_ns`로 보인다([D173](ARCHITECTURE.md#결정-기록)). 코드의 결과가 규칙과 다르거나 비교가 엇갈리면 거절한다. 클리어 전이면 거절하고, 로직이 바뀌면 둘 다 `null`로 돌아간다 |
 | `change_ai` | `main.py`가 받아 `Chat.change_ai`를 부른다. 페이지에서 새 키와 모델을 받고(`switchAI`), 대화를 버리고 메모리를 처음부터 한다 |
 | `resend` | `main.py`가 받아 `Chat.resend`를 부른다. 잠깐의 문제로 실패한 요청을 그대로 다시 보낸다. 플레이어의 메시지였으면 메시지 수를 다시 쓴다 |
 | `leave` | `main.py`가 받는다. `Debugger.stop`으로 재생을 멈추고 알리지 않은 불일치를 버리며, `Chat.end`로 대화를 닫고 페이지를 보드로 보낸다 |

@@ -147,28 +147,30 @@ git clone https://github.com/unqbit/AI_PyGame.git
 **1. 준비 — 작업 계정.** main에 합친 커밋에서 한다([D26](ARCHITECTURE.md)). [린트와 테스트](#린트와-테스트)를 통과시키고, [웹 빌드](#웹-빌드)로 `dist/`를 만들어 [브라우저 검사](#브라우저-검사)를 통과시킨 뒤 준비 폴더에 복사한다. 판 번호와 바뀌는 파일을 사용자에게 알린다.
 
 ```bash
-rsync -a --delete --chmod=D755,F644 dist/ ~/aipygame-ready/
+rsync -a --delete --chmod=D755,F644 dist/ ~/aipygame-ready/ && git rev-parse main > ~/aipygame-ready/.commit
 ```
 
 ```bash
-rsync -rcn --delete --itemize-changes ~/aipygame-ready/ /var/www/aipygame/
+rsync -rcn --delete --exclude=.commit --itemize-changes ~/aipygame-ready/ /var/www/aipygame/
 ```
 
-두 번째 줄은 무엇이 바뀌는지 보기만 한다. `dist/` 끝의 `/`를 빼면 폴더째 한 단계 아래로 들어가니 그대로 적는다.
+`.commit`은 그 폴더를 빌드한 main 커밋이다. 배포 명령은 이것으로 API에 같은 커밋을 넣고, 사이트에는 올리지 않는다([D174](ARCHITECTURE.md)). 두 번째 줄은 무엇이 바뀌는지 보기만 한다. `dist/` 끝의 `/`를 빼면 폴더째 한 단계 아래로 들어가니 그대로 적는다.
 
 로그인 판(`dist-login/`)은 같은 커밋에서 [브라우저 검사](#브라우저-검사)의 `check_login.py`까지 통과시킨 뒤 다른 폴더에 준비한다. `~/aipygame-ready/`에는 넣지 않는다([D172](ARCHITECTURE.md)). 옮기는 것은 [로그인 판 공개하기](#로그인-판-공개하기)에서 사람이 한다.
 
 ```bash
-rsync -a --delete --chmod=D755,F644 dist-login/ ~/aipygame-ready-login/
+rsync -a --delete --chmod=D755,F644 dist-login/ ~/aipygame-ready-login/ && git rev-parse main > ~/aipygame-ready-login/.commit
 ```
 
 **2. 배포 — `ubuntu`.** `sudo`를 앞에 붙이지 않는다. 바뀌는 파일을 `바뀜`, `새로`, `지움`, `권한`으로 보여 주고, `y`를 넣어야 올라간다. 바뀐 것이 없으면 `바뀐 파일이 없어요.`로 끝난다. 준비 폴더에 꼭 있어야 할 파일이 없으면 멈춘다.
+
+[API를 설치했으면](#api-서버-켜기) 같은 명령이 준비 폴더의 `.commit`으로 API도 고친다([D174](ARCHITECTURE.md)). 목록 아래에 `API: 옛 커밋 → 새 커밋 …`이 나오고, `y`를 넣으면 그 커밋의 서버 파일 넣기(API 서버 켜기의 1번), 바뀌었을 때만 패키지(2번), 메모리 넣기(4번의 첫 줄), API 다시 켜기와 답하는지 확인을 한 뒤 페이지를 올린다. 한 단계라도 실패하면 `멈췄어요. … 단계에서 실패했어요.`로 멈추고 페이지는 올리지 않는다. 오류를 작업 계정에 알리고, 고친 뒤 다시 돌리면 처음부터 다시 한다. API를 설치하지 않았으면 `API: 설치하지 않아서 페이지만 올려요.`가 나오고 페이지만 올린다. 중간의 `sudo`는 관리 계정의 비밀번호를 물을 수 있다.
 
 ```bash
 aipygame-publish
 ```
 
-같은 내용을 준비해 돌리면 `바뀐 파일이 없어요.`가 나온다 (2026-12-17). 목록, 거절, 올리기, 되돌리기는 임시 폴더에서 확인했고 (2026-12-17), 사용자가 0.6.23을 실제 사이트에 `y`로 올렸다 (2026-12-19).
+같은 내용을 준비해 돌리면 `바뀐 파일이 없어요.`가 나온다 (2026-12-17). API까지 고치는 길은 `sudo`, `systemctl`, `curl`, `seed.py`를 가짜로 바꾼 임시 폴더에서 돌려 봤다: API가 없으면 페이지만 올리고, `.commit`이 없으면 멈추고, 메모리 넣기나 답 확인이 실패하면 그 단계 이름을 알리고 페이지와 `COMMIT`을 그대로 두며, 다 되면 `COMMIT`을 적고 다시 돌리면 `바뀐 파일이 없어요.`다 (2026-12-25). 실제 서버에서는 아직 돌리지 않았다. 목록, 거절, 올리기, 되돌리기는 임시 폴더에서 확인했고 (2026-12-17), 사용자가 0.6.23을 실제 사이트에 `y`로 올렸다 (2026-12-19).
 
 **3. 공개 검사 — 작업 계정.** [브라우저 검사](#브라우저-검사)를 `https://explain.unqbit.com/`에 돌린다.
 
@@ -178,7 +180,7 @@ aipygame-publish
 rsync -rpc --delete --chmod=D755,F644 ~/aipygame-prev/ /var/www/aipygame/
 ```
 
-**배포 명령 설치 — `ubuntu`.** `deploy/aipygame-publish`를 고쳤을 때만 한다. 배포 명령은 준비 폴더에 꼭 있어야 할 파일(페이지 넷, 페이지 스크립트 셋, `board.json`, `memories/00.json`, `css/base.css`, `manifest.json`, 엔진 묶음, 런타임)이 있는지 먼저 본다. 관리 계정은 작업 계정의 홈을 바로 읽지 못하므로, 작업 계정의 권한으로 읽어 넣는다. 넣기 전에 내용을 읽어 본다.
+**배포 명령 설치 — `ubuntu`.** `deploy/aipygame-publish`를 고쳤을 때만 한다. API까지 고치게 바뀌었으므로([D174](ARCHITECTURE.md)) 지금 한 번 다시 넣는다. 배포 명령은 준비 폴더에 꼭 있어야 할 파일(페이지 넷, 페이지 스크립트 셋, `board.json`, `memories/00.json`, `css/base.css`, `manifest.json`, 엔진 묶음, 런타임)이 있는지 먼저 본다. 관리 계정은 작업 계정의 홈을 바로 읽지 못하므로, 작업 계정의 권한으로 읽어 넣는다. 넣기 전에 내용을 읽어 본다.
 
 ```bash
 sudo -u claude cat /home/claude/workspace/AI_PyGame/deploy/aipygame-publish
@@ -316,7 +318,7 @@ sudo systemctl status aipygame-api.service --no-pager
 sudo journalctl -u aipygame-api -n 20 --no-pager
 ```
 
-`{"terms":[…]}`가 나오면 된다. `missing settings: …`가 로그에 있으면 그 이름의 비밀값이나 클라이언트 ID가 빠진 것이다(값은 찍히지 않는다). 코드나 `api.env`를 바꾼 뒤에는 `sudo systemctl restart aipygame-api.service`로 다시 켠다.
+`{"terms":[…]}`가 나오면 된다. `missing settings: …`가 로그에 있으면 그 이름의 비밀값이나 클라이언트 ID가 빠진 것이다(값은 찍히지 않는다). `api.env`를 바꾼 뒤에는 `sudo systemctl restart aipygame-api.service`로 다시 켠다. 이 소켓이 생긴 뒤로는 새 판의 서버 파일 넣기, 메모리 넣기, 다시 켜기를 `aipygame-publish`가 한다([D174](ARCHITECTURE.md)).
 
 **6. nginx `/api/`.** `deploy/nginx-aipygame-public.conf`에 IP마다 횟수 제한(`limit_req_zone` 두 줄, 파일 맨 위)과 `location /api/`, `location = /api/signup`을 더했다. 지금 설정을 `/root`에 남기고 넣는다. 넣기 전에 바뀐 곳을 본다.
 
@@ -369,7 +371,7 @@ API 코드는 작업 계정이 임시 PostgreSQL 16과 가짜 로그인 회사�
 1. **약관 확인 — 사람.** `online/terms/terms.json`의 `content`(아홉 조항)를 읽고 고칠 곳을 작업 계정에 알린다. `off`(꺼 둔 유료 조항)는 DB에 들어가지 않으니 읽지 않아도 된다([D168](ARCHITECTURE.md)). 공개 전에 문의 창구를 메일로 바꿀지도 정한다([Q66](../QUESTIONS.md)).
 2. **확정본 준비 — 작업 계정.** 고친 약관을 `"draft": false`로 바꿔 main에 합치고, 공개 판(`~/aipygame-ready/`)과 로그인 판(`~/aipygame-ready-login/`)을 **같은 커밋**에서 준비한다. API는 `/opt/aipygame/VERSION`과 페이지의 판이 같아야 기록을 받는다.
 3. **API 설치 — `ubuntu`.** [API 서버 켜기](#api-서버-켜기)의 1~7번을 한다. 4번의 약관은 **공개** 쪽으로, 시행일은 오늘(`"$(TZ=Asia/Seoul date +%F)"`)이나 정한 날로 넣는다.
-4. **로그인 판 올리기 — `ubuntu`.** 준비한 로그인 판을 배포 준비 폴더로 옮기고 배포한다. 바뀌는 파일에 `login.html`, `welcome.html`, `terms.html`, `privacy.html`, `login.js` 들이 `새로`로 보여야 한다.
+4. **로그인 판 올리기 — `ubuntu`.** 준비한 로그인 판을 배포 준비 폴더로 옮기고 배포한다. 바뀌는 파일에 `login.html`, `welcome.html`, `terms.html`, `privacy.html`, `login.js` 들이 `새로`로 보여야 한다. 로그인 판의 `.commit`도 함께 옮겨져, 배포 명령이 그 커밋으로 API의 파일과 메모리를 한 번 더 맞추고 다시 켠다([D174](ARCHITECTURE.md)).
 
 ```bash
 sudo -u claude rsync -a --delete /home/claude/aipygame-ready-login/ /home/claude/aipygame-ready/

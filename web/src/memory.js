@@ -259,10 +259,21 @@ async function sendRecord(state) {
   );
 }
 
+// 실제 코드로 한 번 돌린 시간. 0.00005ms (50ns) 꼴이다.
+function realTime(ns) {
+  return `${(ns / 1e6).toFixed(5)}ms (${Math.round(ns)}ns)`;
+}
+
 // 클리어하면 실제 코드로 돌려 보기를 보이고, 로그인했으면 새 로직일 때 한 번 기록을 낸다.
 function drawRecord(state) {
   $("real-run-part").hidden = !state.cleared;
-  $("real-ms").textContent = state.real_ms === null ? "" : `${state.real_ms.toFixed(3)}ms`;
+  $("real-time").textContent = state.real_ns === null ? "" : realTime(state.real_ns);
+  const code = state.real_code === null ? "" : state.real_code.join("\n");
+  const shownNow = code !== "" && $("real-code").textContent !== code;
+  $("real-code").hidden = code === "";
+  $("real-code").textContent = code;
+  // 코드가 로직 아래에 새로 나오면 코드의 첫 줄까지 내려 보인다. 없으면 로직이 길 때 코드가 가려진다.
+  if (shownNow) $("real-code").scrollIntoView({ block: "start" });
   if (!state.cleared || !member || !memoryInfo) return;
   const text = logicText(state);
   if (text === lastSent) return;

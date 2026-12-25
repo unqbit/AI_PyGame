@@ -13,13 +13,12 @@
 빈 로직은 아무것도 돌리지 않고 판정하지도 않는다.
 
 깬 기록은 여기서 남기지 않는다. 기록은 로그인 판의 페이지가 서버에 낸다.
-클리어한 로직은 화면 없이 한 번 돌려 걸린 시간(ms)을 잴 수 있다.
+클리어한 로직은 Python 코드로 옮겨 보이고, 그 코드를 돌린 시간을 잴 수 있다.
 """
 
 import random
-import time
 
-from aipygame import cpu
+from aipygame import cpu, real_code
 
 FRAMES_PER_CYCLE = 9  # 속도 1에서 한 사이클이 화면에 머무는 프레임 수 (0.3초)
 SPEEDS = (0.5, 1, 2, 4)  # 고를 수 있는 재생 속도
@@ -102,7 +101,8 @@ class Debugger:
         self.wait = 0  # 다음 사이클까지 남은 프레임 수
         self.ended = False  # 실행이 마지막 사이클에 한 번 닿았는가
         self.mismatch_unreported = False  # 불일치한 결과를 아직 AI에게 알리지 않았는가
-        self.real_ms = None  # 실제 코드로 한 번 돌린 시간(ms). 돌리기 전에는 None
+        self.real_code = None  # 로직을 옮긴 Python 코드 줄. 실제 코드로 실행해 보기 전에는 None
+        self.real_ns = None  # 그 코드를 한 번 돌린 시간(ns)
 
     def last(self) -> int:
         """마지막 사이클의 번호."""
@@ -174,20 +174,23 @@ class Debugger:
                 lines = [str(line) for line in action["lines"]]
                 self.state["logic"] = cpu.parse_logic(self.memory, lines)
         elif do == "real_run":
-            # 클리어한 로직을 화면 없이 돌려 한 번에 걸린 시간을 잰다. 브라우저의 시계는
-            # 거칠어서 한 번만 재면 0이 나오므로, 여러 번 돌려 나눈다.
-            if not self.cleared():
-                raise ValueError("클리어한 뒤에 실제 코드로 실행해 볼 수 있어요.")
-            runs = 0
-            began = time.perf_counter()
-            while runs < REAL_RUNS and time.perf_counter() - began < REAL_SECONDS:
-                cpu.judge(self.memory, self.logic, self.start)
-                runs += 1
-            self.real_ms = (time.perf_counter() - began) * 1000 / runs
+            self.real_run()
         elif do == "speed":
             if action["value"] in SPEEDS:
                 self.speed = action["value"]
         self.check_logic()
+
+    def real_run(self) -> None:
+        """클리어한 로직을 Python 코드로 옮겨 화면의 시작값으로 돌리고 걸린 시간을 잰다.
+        코드의 결과는 규칙이 돌린 결과와 같아야 한다."""
+        if not self.cleared():
+            raise ValueError("클리어한 뒤에 실제 코드로 실행해 볼 수 있어요.")
+        code = real_code.to_python(self.logic)
+        cells = cpu.start_cells(self.memory, self.start)
+        if real_code.run_python(code, cells)["memory"] != self.result["frames"][-1]["cells"]:
+            raise ValueError("코드로 돌린 결과가 규칙과 달라요.")
+        self.real_code = code
+        self.real_ns = real_code.time_python(code, cells, REAL_RUNS, REAL_SECONDS)
 
     def stop(self) -> None:
         """재생을 멈추고, 아직 알리지 않은 불일치도 버린다. 메모리를 나갈 때 쓴다."""
@@ -318,6 +321,7 @@ class Debugger:
                 "verdict": verdict,
                 "other": verdict == "mismatch" and self.other_starts(),
                 "notice": self.notice,
-                "real_ms": self.real_ms,
+                "real_code": self.real_code,
+                "real_ns": self.real_ns,
             }
         )

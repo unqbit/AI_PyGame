@@ -1,11 +1,18 @@
 #!/bin/bash
 # Deploy the checked site that claude prepared, after showing what changes.
+# When the API is installed, also put the same commit's server files into /opt/aipygame,
+# add its memories to the DB and restart the API, so pages and API never disagree on a version.
 set -euo pipefail
 cd /
 ready=/home/claude/aipygame-ready
+repo=/home/claude/workspace/AI_PyGame
 root=/var/www/aipygame
 prev=$HOME/aipygame-prev
+opt=/opt/aipygame
+step=""
+trap 'echo "멈췄어요. $step 단계에서 실패했어요. 위의 오류를 보고 작업 계정에 알려 주세요."' ERR
 
+step="준비 폴더 읽기"
 new=$(mktemp -d)
 trap 'rm -rf "$new"' EXIT
 # Read it as claude, so a link in the folder cannot pull in files only root can read.
@@ -13,16 +20,76 @@ sudo -u claude tar -C "$ready" -cf - . | tar -x -C "$new" -f -
 for f in index.html board.html memory.html settings.html memory.js board.js settings.js board.json memories/00.json css/base.css manifest.json game.tar.gz cdn/0.9.3/pythons.js; do
     test -s "$new/$f" || { echo "멈췄어요. 준비된 폴더에 $f 파일이 없어요."; exit 1; }
 done
+# The commit the folder was built from. It is not part of the site.
+commit=""
+if [ -f "$new/.commit" ]; then commit=$(tr -d '\n' < "$new/.commit"); rm "$new/.commit"; fi
+
+# The API counts as installed once its socket unit is in place.
+api=no
+api_now=""
+if [ -f /etc/systemd/system/aipygame-api.socket ]; then
+    api=yes
+    step="커밋 확인"
+    # Without the commit the server files could come from a different build than the pages.
+    [[ $commit =~ ^[0-9a-f]{40}$ ]] || { echo "멈췄어요. 준비된 폴더에 빌드한 커밋(.commit)이 없어요."; exit 1; }
+    sudo -u claude git -C "$repo" merge-base --is-ancestor "$commit" main \
+        || { echo "멈췄어요. 커밋 $commit 이 main에 없어요."; exit 1; }
+    api_now=$(sudo cat "$opt/COMMIT" 2>/dev/null || true)
+fi
 
 # Links are left out: nginx would follow them to files outside the site.
 copy=(rsync -rpc --delete --chmod=D755,F644)
 changes=$("${copy[@]}" -n --itemize-changes "$new"/ "$root"/)
-if [ -z "$changes" ]; then echo "바뀐 파일이 없어요."; exit 0; fi
-echo "바뀌는 파일:"
-echo "$changes" | sed -E 's/^\*deleting +/  지움   /; s/^[>c][fd]\++ /  새로   /; s/^>f[^ ]* /  바뀜   /; s/^\.[^ ]* /  권한   /'
+api_changes=no
+if [ "$api" = yes ] && [ "$api_now" != "$commit" ]; then api_changes=yes; fi
+if [ -z "$changes" ] && [ "$api_changes" = no ]; then echo "바뀐 파일이 없어요."; exit 0; fi
+if [ -n "$changes" ]; then
+    echo "바뀌는 파일:"
+    echo "$changes" | sed -E 's/^\*deleting +/  지움   /; s/^[>c][fd]\++ /  새로   /; s/^>f[^ ]* /  바뀜   /; s/^\.[^ ]* /  권한   /'
+fi
+if [ "$api_changes" = yes ]; then
+    echo "API: ${api_now:-처음} → $commit 의 서버 파일을 넣고, 메모리를 DB에 더하고, API를 다시 켜요."
+elif [ "$api" = no ]; then
+    echo "API: 설치하지 않아서 페이지만 올려요."
+fi
 read -rp "배포할까요? (y를 누르면 배포) " answer
 if [ "$answer" != y ]; then echo "배포하지 않았어요."; exit 0; fi
 
-rsync -a --delete "$root"/ "$prev"/
-"${copy[@]}" "$new"/ "$root"/
-echo "배포했어요. 바로 전 사이트는 $prev 에 있어요."
+if [ "$api_changes" = yes ]; then
+    step="서버 파일 꺼내기"
+    stage=$(sudo mktemp -d "$opt/.new.XXXXXX")
+    trap 'rm -rf "$new"; sudo rm -rf "$stage"' EXIT
+    # Only files committed to main come out, read with claude's rights.
+    sudo -u claude git -C "$repo" -c tar.umask=022 archive "$commit" online game/aipygame memories VERSION deploy/aipygame-backup deploy/systemd \
+        | sudo tar -x -C "$stage" --no-same-owner
+
+    step="패키지"
+    # A changed requirements file would leave the API without the packages its code needs.
+    if ! sudo cmp -s "$stage/online/requirements.txt" "$opt/online/requirements.txt"; then
+        sudo "$opt/venv/bin/pip" install --no-cache-dir -r "$stage/online/requirements.txt"
+        sudo "$opt/venv/bin/pip" check
+    fi
+
+    step="서버 파일 넣기"
+    # Old code must not stay behind; the venv is kept.
+    sudo rm -rf "$opt/online" "$opt/game" "$opt/memories" "$opt/deploy" "$opt/VERSION"
+    sudo mv "$stage/online" "$stage/game" "$stage/memories" "$stage/deploy" "$stage/VERSION" "$opt"/
+
+    step="메모리 넣기"
+    sudo -u postgres "$opt/venv/bin/python" "$opt/online/seed.py" memories
+
+    step="API 다시 켜기"
+    sudo install -o root -g root -m 644 "$opt"/deploy/systemd/aipygame-api.* /etc/systemd/system/
+    sudo systemctl daemon-reload
+    sudo systemctl restart aipygame-api.service
+    sudo -u www-data curl -fsS -o /dev/null --unix-socket /run/aipygame-api.sock http://localhost/api/terms
+    echo "$commit" | sudo tee "$opt/COMMIT" > /dev/null
+    echo "API를 $commit 으로 다시 켰어요."
+fi
+
+if [ -n "$changes" ]; then
+    step="페이지 올리기"
+    rsync -a --delete "$root"/ "$prev"/
+    "${copy[@]}" "$new"/ "$root"/
+    echo "배포했어요. 바로 전 사이트는 $prev 에 있어요."
+fi

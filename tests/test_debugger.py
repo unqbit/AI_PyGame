@@ -311,13 +311,15 @@ def test_the_best_record_fills_only_an_empty_logic():
 
 def test_the_real_run_is_timed_only_after_a_clear():
     debugger, page = debugger_after(SOLUTION, {"do": "real_run"})
-    assert page.shown["real_ms"] is None
+    assert page.shown["real_ns"] is None
+    assert page.shown["real_code"] is None
     assert page.shown["notice"]
     debugger.handle({"do": "run"})
     play_to_the_end(debugger)
     assert page.shown["cleared"]
     debugger.handle({"do": "real_run"})
-    assert page.shown["real_ms"] >= 0
+    assert page.shown["real_ns"] > 0
+    assert page.shown["real_code"][-1].endswith("# 4 쓰기")
     assert page.shown["notice"] == ""
 
 
@@ -326,4 +328,5 @@ def test_new_logic_forgets_the_real_run_time():
     play_to_the_end(debugger)
     debugger.handle({"do": "real_run"})
     debugger.handle({"do": "retry"})
-    assert page.shown["real_ms"] is None
+    assert page.shown["real_ns"] is None
+    assert page.shown["real_code"] is None

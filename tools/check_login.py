@@ -480,8 +480,19 @@ async def check_record(page, server: FakeServer, base: str, shots: Path | None) 
         "record logic",
     )
     await page.click("#real-run")
-    await expect(page.locator("#real-ms")).to_have_text(re.compile(r"^\d+\.\d{3}ms$"))
-    need(await page.inner_text("#real-ms") != "0.000ms", "the real run time is zero")
+    real_time = re.compile(r"^\d+\.\d{5}ms \((\d+)ns\)$")
+    await expect(page.locator("#real-time")).to_have_text(real_time)
+    ns = real_time.match(await page.inner_text("#real-time")).group(1)
+    need(int(ns) > 0, "the real run time is zero")
+    code = await page.inner_text("#real-code")
+    need("cursor = 0x00  # 1 커서 00" in code, "the real code does not show the logic")
+    need("register = memory[cursor]" in code, "the real code has no read line")
+    need(await page.is_visible("#real-code"), "the real code is not shown")
+    await page.wait_for_timeout(800)
+    squashed = await page.eval_on_selector(
+        "#real-code", "e => e.getBoundingClientRect().height + 1 < e.scrollHeight"
+    )
+    need(not squashed, "the real code box is squashed")
     await look(page, "pc-record", shots)
 
     # 다시 열면 키를 고르기 전에도 내 최고 기록의 로직이 들어 있다.
