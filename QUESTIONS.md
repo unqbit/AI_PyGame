@@ -249,27 +249,16 @@ AI는 플레이어의 말을 명령으로 옮기는 일을 뒤에서 한다([D12
 
 ## Q81. 개인정보 처리방침에 새로 적을 것
 
-운영자의 일([D177](docs/ARCHITECTURE.md), [D179](docs/ARCHITECTURE.md)~[D181](docs/ARCHITECTURE.md))과 로그인한 사람의 브라우저 표시([D178](docs/ARCHITECTURE.md))로 새로 생긴 정보다. 처리방침 초안(`online/terms/privacy.json`)은 고치지 않았다. 사용자가 문장을 정해 보내면 그대로 넣는다.
+운영자의 일([D177](docs/ARCHITECTURE.md), [D179](docs/ARCHITECTURE.md)~[D182](docs/ARCHITECTURE.md))과 로그인한 사람의 브라우저 표시([D178](docs/ARCHITECTURE.md))로 새로 생긴 정보다. 처리방침 초안(`online/terms/privacy.json`)은 고치지 않았다. 사용자가 문장을 정해 보내면 그대로 넣는다.
 
 | 정보 | 어디에 | 지금 두는 기간 | 정할 것 |
 | :--- | :--- | :--- | :--- |
-| 이용제한 기록(종류, 까닭, 기간, 이의를 받은 때와 결과, 푼 때) | DB `restrictions` | 회원 줄을 지울 때까지(탈퇴 15일 뒤, 또는 14세 미만 계정을 지울 때) | 모으는 정보와 목적, 두는 기간. 탈퇴한 뒤에도 일정 기간 둘지(Q82와 이어진다) |
+| 이용제한 기록(종류, 까닭, 기간, 이의를 받은 때와 결과, 푼 때) | DB `restrictions` | 회원 줄을 지울 때까지(탈퇴 15일 뒤, 또는 14세 미만 계정을 지울 때) | 모으는 정보와 목적, 두는 기간. 탈퇴한 뒤에도 일정 기간 둘지 |
 | 숨긴 기록의 까닭과 이의를 받은 때 | DB `records`의 `hidden_reason`, `appeal_at` | 숨김을 풀 때까지, 또는 기록을 지울 때까지(이의 없이 15일, 받아들이지 않으면 바로) | 숨긴 기록과 로직을 지우는 것을 적을지 |
+| 영구 정지한 소셜 계정의 다시 가입 막기(회사와 사용자 번호에 비밀 값을 섞은 해시, 까닭, 날짜, 막은 번호) | DB `blocked_accounts`, `block_key`([D182](docs/ARCHITECTURE.md)) | 운영자가 풀 때까지(탈퇴 뒤에도 남는다) | 두는 기간(예: 몇 년 뒤 지운다), 모으는 정보와 목적, 탈퇴 뒤에도 남긴다는 것, 문의로 풀 수 있다는 것 |
 | 닉네임 바꾸기 요구의 까닭 | DB `members`의 `rename_reason` | 새 닉네임을 정할 때까지 | 적을지 |
 | 규칙을 어긴 닉네임 | DB `reserved_names`(이름 키만, 누구 것인지는 남기지 않는다) | 운영자가 지울 때까지 | 개인정보로 보고 적을지 |
 | 로그인한 사람의 깬 메모리 id 목록, 서버에 닿지 않을 때 깬 메모리 id 목록 | 브라우저 `localStorage`의 `member-cleared`, `member-offline-cleared` | 로그아웃, 탈퇴 요청, 로그인이 끝날 때까지 | 지금의 `모으지 않는 정보`(비로그인의 브라우저 저장)에 함께 적을지 |
 | 14세 미만 계정을 지울 때의 약관 동의 | DB `agreements` | 탈퇴처럼 옛 번호로 남는다(게임 기록은 함께 지운다, [D181](docs/ARCHITECTURE.md)) | 동의도 함께 지울지. 지우려면 `moderate.py child`를 고친다 |
 
-- **영향**: `online/terms/privacy.json`(새 판), `online/moderate.py`(14세 미만에서 동의도 지우면), [ONLINE](docs/ONLINE.md#운영자가-하는-일).
-
----
-
-## Q82. 영구 정지한 사람이 탈퇴하고 다시 가입하는 것을 막는가
-
-정지 중에도 탈퇴는 된다([D179](docs/ARCHITECTURE.md)). 탈퇴 15일 뒤 회원 줄을 지우면 소셜 연결과 이용제한도 함께 지워지므로, 같은 소셜 계정으로 다시 오면 새 회원으로 가입된다.
-
-- **고를 것**
-  - **그대로 둔다**: 다시 가입해도 운영자가 다시 제한한다. 남기는 정보가 가장 적다.
-  - **영구 정지한 소셜 계정을 남긴다**: 회사와 사용자 번호의 해시를 따로 표에 두고 그 계정의 가입을 막는다. 두는 기간을 처리방침에 적어야 한다(Q81).
-- **추천**: 공개 뒤 실제로 일어날 때까지 그대로 둔다.
-- **영향**: `online/migrations/`(새 표), `online/api/auth.py`, `online/moderate.py`, `online/terms/privacy.json`.
+- **영향**: `online/terms/privacy.json`(새 판), `online/moderate.py`(14세 미만에서 동의도 지우면), `online/cleanup.sql`(다시 가입 막기에 기간을 두면), [ONLINE](docs/ONLINE.md#운영자가-하는-일).

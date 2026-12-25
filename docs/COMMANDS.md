@@ -217,7 +217,7 @@ sudo -u claude git -C /home/claude/workspace/AI_PyGame -c tar.umask=022 archive 
 sudo ls -lR /opt/aipygame
 ```
 
-**4. 표 만들기.** `--check`로 무엇을 적용할지 먼저 본다. 적용한 뒤 `aipygame` 계정으로 표 12개(게임용 11개와 `schema_versions`)가 보이면 peer 인증과 권한이 맞다. 0001만 적용한 서버에서는 11개였다.
+**4. 표 만들기.** `--check`로 무엇을 적용할지 먼저 본다. 적용한 뒤 `aipygame` 계정으로 표 14개(게임용 13개와 `schema_versions`)가 보이면 peer 인증과 권한이 맞다. 0001만 적용한 서버에서는 11개였다.
 
 ```bash
 sudo -u postgres python3 /opt/aipygame/online/migrate.py --check
@@ -227,21 +227,21 @@ sudo -u aipygame psql -X -d aipygame -c '\dt'
 
 나중에 마이그레이션 파일이 늘면 3과 4만 다시 한다. 적용한 파일이 바뀌었으면 `migrate.py`는 아무것도 적용하지 않고 멈춘다. API를 설치한 뒤에도 마이그레이션은 이 차례로 사람이 적용한다. `aipygame-publish`는 적용하지 않은 파일이 있으면 API를 고치기 전에 멈춘다([D176](ARCHITECTURE.md)).
 
-**0002와 0003 넣기 — `ubuntu`.** 서버의 DB에는 0001까지 적용돼 있다. 약관의 바뀐 점 요약 칸(`0002_terms_changes.sql`)과 운영자의 일에 쓰는 칸, 표, 함수(`0003_moderation.sql`)를 [API 서버 켜기](#api-서버-켜기)의 4번(약관 넣기) 전에 넣는다. PC에서 터널로 서버에 들어가 아래를 차례로 돌린다. 첫 줄과 둘째 줄이 3번, 나머지가 4번이다. 새 정리 SQL은 0003의 함수를 부르므로, 3번으로 파일을 넣었으면 그날 정리 타이머가 돌기 전(4시 30분)에 4번까지 한다.
+**0002, 0003, 0004 넣기 — `ubuntu`.** 서버의 DB에는 0001까지 적용돼 있다. 약관의 바뀐 점 요약 칸(`0002_terms_changes.sql`)과 운영자의 일에 쓰는 칸, 표, 함수(`0003_moderation.sql`), 영구 정지한 소셜 계정의 다시 가입 막기(`0004_blocked_accounts.sql`)를 [API 서버 켜기](#api-서버-켜기)의 4번(약관 넣기) 전에 넣는다. PC에서 터널로 서버에 들어가 아래를 차례로 돌린다. 첫 줄과 둘째 줄이 3번, 나머지가 4번이다. 새 정리 SQL은 0003의 함수를 부르므로, 3번으로 파일을 넣었으면 그날 정리 타이머가 돌기 전(4시 30분)에 4번까지 한다.
 
 ```bash
 cd /
 sudo -u claude git -C /home/claude/workspace/AI_PyGame -c tar.umask=022 archive main online deploy/aipygame-backup deploy/systemd | sudo tar -x -C /opt/aipygame --no-same-owner
 sudo -u postgres python3 /opt/aipygame/online/migrate.py --check
 sudo -u postgres python3 /opt/aipygame/online/migrate.py
-sudo -u postgres psql -X -d aipygame -c '\d terms' -c '\d restrictions'
+sudo -u postgres psql -X -d aipygame -c '\d terms' -c '\d restrictions' -c '\d blocked_accounts'
 sudo install -o root -g root -m 644 /opt/aipygame/deploy/systemd/aipygame-cleanup.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl start aipygame-cleanup.service
 sudo journalctl -u aipygame-cleanup -n 5 --no-pager
 ```
 
-`--check`가 `적용할 파일: 0002_terms_changes.sql`과 `적용할 파일: 0003_moderation.sql`을 보이면(0002를 이미 넣었으면 0003 하나) 다음 줄로 간다. 적용하면 `적용함:` 줄이 같은 수만큼 나온다. `\d terms`의 칸 목록에 `changes | jsonb | not null | '[]'::jsonb`가 있고 `\d restrictions`가 칸 목록을 보이면 된다. 정리를 한 번 돌려 로그에 오류가 없으면 새 정리 SQL이 0003의 함수를 부를 수 있는 것이다. 0002와 0003은 작업 계정이 임시 PostgreSQL 16에서 0001 다음에 적용해 시험했다(`online/tests/`, 41개 통과) (2026-12-25).
+`--check`가 `적용할 파일:` 줄로 0002, 0003, 0004를 보이면(먼저 넣은 것은 빠진다) 다음 줄로 간다. 적용하면 `적용함:` 줄이 같은 수만큼 나온다. `\d terms`의 칸 목록에 `changes | jsonb | not null | '[]'::jsonb`가 있고 `\d restrictions`와 `\d blocked_accounts`가 칸 목록을 보이면 된다. 정리를 한 번 돌려 로그에 오류가 없으면 새 정리 SQL이 0003의 함수를 부를 수 있는 것이다. 0002~0004는 작업 계정이 임시 PostgreSQL 16에서 0001 다음에 적용해 시험했다(`online/tests/`, 46개 통과) (2026-12-25).
 
 백업 스크립트나 정리 SQL을 고쳤을 때는 3만 다시 한다. 정리 SQL이 새 마이그레이션에 기대면 4까지 한다. systemd 파일을 고쳤으면 6의 `install`과 `daemon-reload`도 다시 한다. 백업 보관을 15일로 늘린 것은 3을 다시 해 넣었다 (2026-12-24).
 
@@ -394,7 +394,9 @@ $M accept record 12                    # 받아들여 되돌린다
 $M reject record 12                    # 받아들이지 않아 기록을 지운다
 $M warn 메모리왕 "같은 글을 되풀이했어요"
 $M suspend 메모리왕 7 "부정한 기록을 냈어요"
-$M ban 메모리왕 "부정한 기록을 되풀이했어요"
+$M ban 메모리왕 "부정한 기록을 되풀이했어요"   # 그 소셜 계정의 다시 가입도 막는다
+$M blocks                              # 막은 소셜 계정의 번호, 날짜, 까닭
+$M unblock 4                           # 탈퇴한 사람이 막은 번호 4로 문의하면 푼다
 $M appeal restriction 3                # accept, reject도 같다
 $M rename 메모리왕 "다른 사람을 흉내 낸 이름이에요"
 $M child 메모리왕                       # 만 14세 미만으로 확인한 계정과 그 게임 기록을 바로 지운다
@@ -408,7 +410,7 @@ $M child 메모리왕                       # 만 14세 미만으로 확인한 �
 
 1. **약관 확인 — 사람.** `online/terms/terms.json`의 `content`(아홉 조항)를 읽고 고칠 곳을 작업 계정에 알린다. `off`(꺼 둔 유료 조항)는 DB에 들어가지 않으니 읽지 않아도 된다([D168](ARCHITECTURE.md)).
 2. **확정본 준비 — 작업 계정.** 고친 약관을 `"draft": false`로 바꿔 main에 합치고, 공개 판(`~/aipygame-ready/`)과 로그인 판(`~/aipygame-ready-login/`)을 **같은 커밋**에서 준비한다. API는 `/opt/aipygame/VERSION`과 페이지의 판이 같아야 기록을 받는다.
-3. **API 설치 — `ubuntu`.** 아직 하지 않았으면 [DB 만들기](#db-만들기)의 0002와 0003 넣기를 먼저 한다. 그다음 [API 서버 켜기](#api-서버-켜기)의 1~7번을 한다. 4번의 약관은 **공개** 쪽으로, 시행일은 오늘(`"$(TZ=Asia/Seoul date +%F)"`)이나 정한 날로 넣는다.
+3. **API 설치 — `ubuntu`.** 아직 하지 않았으면 [DB 만들기](#db-만들기)의 0002, 0003, 0004 넣기를 먼저 한다. 그다음 [API 서버 켜기](#api-서버-켜기)의 1~7번을 한다. 4번의 약관은 **공개** 쪽으로, 시행일은 오늘(`"$(TZ=Asia/Seoul date +%F)"`)이나 정한 날로 넣는다.
 4. **로그인 판 올리기 — `ubuntu`.** 준비한 로그인 판을 배포 준비 폴더로 옮기고 배포한다. 바뀌는 파일에 `login.html`, `welcome.html`, `terms.html`, `privacy.html`, `login.js` 들이 `새로`로 보여야 한다. 로그인 판의 `.commit`도 함께 옮겨져, 배포 명령이 그 커밋으로 API의 파일과 메모리를 한 번 더 맞추고 다시 켠다([D174](ARCHITECTURE.md)).
 
 ```bash

@@ -73,6 +73,11 @@ def finish_login(company: str, request: Request):
             (company, user),
         )
         if member is None:
+            blocked = blocked_number(conn, company, user)
+            if blocked is not None:
+                response = go(f"/login.html?blocked={blocked}")
+                response.delete_cookie(LOGIN_COOKIE, path="/api/auth/", secure=True, httponly=True)
+                return response
             response = go("/welcome.html")
             values = {"company": company, "user": user}
             response.set_cookie(
@@ -95,6 +100,12 @@ def finish_login(company: str, request: Request):
     return response
 
 
+def blocked_number(conn, company, user):
+    """영구 정지로 다시 가입을 막은 소셜 계정이면 막은 번호, 아니면 None이다."""
+    row = db.one(conn, "SELECT blocked_number(%s, %s) AS number", (company, user))
+    return row["number"]
+
+
 def read_agree(body):
     """가입할 때 보낸 동의: 나이 확인과 {종류: 판}."""
     agree = body.get("agree")
@@ -111,6 +122,9 @@ def signup(request: Request, body: dict = Body(...)):  # noqa: B008
     name = nickname.clean(body.get("nickname"))
     sent = read_agree(body)
     with db.connect() as conn:
+        # 첫 로그인 쿠키를 받은 뒤 막았을 수도 있어 가입할 때도 본다
+        if blocked_number(conn, saved["company"], saved["user"]) is not None:
+            raise HTTPException(403, "blocked")
         result, now = terms.check_versions(conn, sent)
         if result == "missing":
             raise HTTPException(400, "agree")

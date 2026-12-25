@@ -84,6 +84,7 @@ const ERRORS = {
   leaving: "탈퇴를 기다리는 계정이에요.",
   stopped: "이용이 정지된 계정이에요. 까닭은 보드에서 볼 수 있어요.",
   rename: "닉네임을 새로 정해야 이어 갈 수 있어요.",
+  blocked: "영구 정지되어 다시 가입할 수 없는 계정이에요. 로그인 페이지의 안내를 봐 주세요.",
 };
 
 export function errorText(data) {

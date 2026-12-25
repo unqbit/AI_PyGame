@@ -30,6 +30,7 @@
 
 /* 서버가 알린 오류. */
 .note.error { color: var(--wrong); text-align: center; }
+.note.error a { color: inherit; }
 
 /* 첫 로그인. */
 .field { margin-top: 12px; }

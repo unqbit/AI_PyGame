@@ -366,6 +366,23 @@ async def check_guest(page, server: FakeServer, base: str, size: str, shots: Pat
     need(stored == "[5]", f"the guest keeps more than the cleared ids: {stored}")
 
 
+async def check_blocked(page, base: str, size: str, shots: Path | None) -> None:
+    """영구 정지로 다시 가입을 막은 계정이 돌아오면 안내와 문의 번호를 보인다."""
+    await page.goto(base + "login.html?blocked=12")
+    await expect(page.locator("#blocked")).to_be_visible()
+    await expect(page.locator("#blocked")).to_contain_text("다시 가입할 수 없어요")
+    await expect(page.locator("#blocked-number")).to_have_text("12")
+    need(
+        await page.get_attribute("#blocked a", "href")
+        == "https://github.com/unqbit/AI_PyGame/issues",
+        "the blocked note does not link the issues",
+    )
+    await look(page, f"{size}-blocked", shots)
+    await page.goto(base + "login.html?blocked=%3Cb%3E1")
+    await expect(page.locator("#google")).to_be_enabled()
+    need(await page.is_hidden("#blocked"), "the blocked note shows for a wrong number")
+
+
 async def check_first_login(page, base: str, size: str, shots: Path | None) -> None:
     await page.goto(base)
     await page.click("#start-login")
@@ -721,6 +738,7 @@ async def main(base: str, shots: Path | None) -> int:
             page.on("pageerror", lambda e: problems.append(f"page error: {e}"))
             page.on("console", lambda m: watch_console(m, problems))
             await check_guest(page, server, base, size, shots)
+            await check_blocked(page, base, size, shots)
             await check_first_login(page, base, size, shots)
             await check_settings(page, base, size, shots)
             await check_rename(page, server, base, size, shots)

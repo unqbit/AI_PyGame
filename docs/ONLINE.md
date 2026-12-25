@@ -18,7 +18,7 @@
 
 ## 표
 
-게임의 표는 열한 개다([D155](ARCHITECTURE.md#결정-기록), [D179](ARCHITECTURE.md#결정-기록)). 이 밖에 어느 마이그레이션 파일까지 적용했는지 적는 관리용 표 `schema_versions`(번호, 파일 이름, 파일 해시, 적용한 때)가 하나 있다. 대화를 담는 표, 통계를 담는 표, 틀린 제출을 담는 표는 없다([D141](ARCHITECTURE.md#결정-기록)). 칸 이름과 형은 PostgreSQL 16 기준이고, 시각은 모두 `timestamptz`다.
+게임의 표는 열세 개다([D155](ARCHITECTURE.md#결정-기록), [D179](ARCHITECTURE.md#결정-기록), [D182](ARCHITECTURE.md#결정-기록)). 이 밖에 어느 마이그레이션 파일까지 적용했는지 적는 관리용 표 `schema_versions`(번호, 파일 이름, 파일 해시, 적용한 때)가 하나 있다. 대화를 담는 표, 통계를 담는 표, 틀린 제출을 담는 표는 없다([D141](ARCHITECTURE.md#결정-기록)). 칸 이름과 형은 PostgreSQL 16 기준이고, 시각은 모두 `timestamptz`다.
 
 ```mermaid
 erDiagram
@@ -27,6 +27,7 @@ erDiagram
     members |o..o{ agreements : "약관 동의 (외래 키 없음)"
     members |o..o{ records : "내 기록 (외래 키 없음)"
     members ||--o{ restrictions : "이용제한"
+    restrictions |o..o{ blocked_accounts : "막게 한 영구 정지"
     terms_kinds ||--o{ terms : "약관 종류"
     terms ||--o{ agreements : "동의한 판"
     memories ||--o{ records : "그 메모리 버전의 기록"
@@ -115,6 +116,17 @@ erDiagram
         timestamptz appeal_at
         text appeal_result "accepted, rejected"
         timestamptz lifted_at "null이면 풀리지 않음"
+    }
+    blocked_accounts {
+        bigint id PK "문의할 때 알려 주는 번호"
+        bytea account_hash "회사와 사용자 번호의 해시"
+        text reason
+        timestamptz blocked_at
+        bigint restriction_id FK "null이면 회원 줄이 지워짐"
+    }
+    block_key {
+        boolean only_row PK
+        text key "해시에 섞는 비밀 값"
     }
 ```
 
@@ -295,6 +307,23 @@ erDiagram
 - **정지 중**: 풀리지 않은 영구 정지나, 풀리지 않았고 `ends_at`이 지나지 않은 기간 정지가 있으면 정지 중이다. 정지 중에는 내 정보 보기(까닭 보기), 약관 보기, 바뀐 약관에 동의, 로그아웃, 탈퇴 요청과 취소만 되고 나머지는 `403 stopped`다. 경고는 아무것도 막지 않는다.
 - **본인에게 보이는 것**: 풀리지 않았고, 효력이 있거나(영구 정지, 끝나지 않은 기간 정지) 이의 기한이 남은 것. 그 까닭, 기간, 이의 기한, 이의를 다루는 상태를 [내 정보](#내-정보)로 받아 보드의 내 알림에 띄운다.
 - 이용제한 줄은 회원 줄과 함께 지워질 때까지 남는다.
+- 영구 정지를 내리면 그 회원의 소셜 계정마다 [다시 가입 막기](#다시-가입-막기-blocked_accounts)를 함께 남긴다. 경고와 기간 정지는 남기지 않는다.
+
+### 다시 가입 막기 `blocked_accounts`
+
+영구 정지한 사람이 탈퇴한 뒤 같은 소셜 계정으로 다시 가입하지 못하게 하는 표시([D182](ARCHITECTURE.md#결정-기록)). 회원 줄과 이어지지 않아 탈퇴 15일 뒤 회원 줄을 지워도 남는다. 운영자가 풀 때까지 둔다(두는 기간은 [Q81](../QUESTIONS.md)).
+
+| 칸 | 형 | 뜻 |
+| :--- | :--- | :--- |
+| `id` | `bigint` | 막은 번호. 막힌 사람에게 보이고, 문의할 때 이 번호를 알려 준다 |
+| `account_hash` | `bytea`, 겹치지 않음 | 회사와 사용자 번호에 `block_key`의 비밀 값을 섞은 SHA-256. 회사의 사용자 번호 자체는 남기지 않는다 |
+| `reason` | `text` | 까닭. 영구 정지의 까닭과 같다. 운영자만 본다 |
+| `blocked_at` | `timestamptz` | 막은 때 |
+| `restriction_id` | `bigint`, 빈 값 허용 | 막게 한 영구 정지(`restrictions`). 회원 줄과 함께 그 줄이 지워지면 빈 값이 된다(`ON DELETE SET NULL`) |
+
+- `block_key`는 비밀 값 한 줄뿐인 표다. 0004를 적용할 때 DB가 무작위로 만든다(`gen_random_uuid()` 둘). 사용자 번호는 차례대로 매기는 회사가 있어, 비밀 값 없이 해시만 두면 번호를 하나씩 넣어 보아 되찾을 수 있다.
+- `aipygame`은 두 표를 읽지 못한다. 가입 전에 함수 `blocked_number(회사, 사용자 번호)`(표의 주인 권한으로 돈다)로 그 계정 하나가 막혔는지만 묻고, 막혔으면 막은 번호를 받는다. 해시를 만드는 함수 `account_hash`는 운영자(`postgres`)만 부른다.
+- 이의를 받아들여 영구 정지를 풀면(`accept restriction`) 그 정지로 막은 것도 함께 지운다. 탈퇴한 뒤 문의하면 운영자가 막은 번호로 `unblock`한다.
 
 ### 표 사이의 묶음
 
@@ -410,6 +439,7 @@ erDiagram
 | 회원이고 약관이 지금 것 | `/board.html` | `session` |
 | 회원인데 탈퇴를 요청한 상태 | `/login.html` | `session`. 페이지가 내 정보의 `leaving`을 보고 [탈퇴를 기다리는 동안의 첫 화면](#탈퇴를-기다리는-동안의-첫-화면)만 띄운다. 약관이 바뀌었어도 이것이 먼저다 |
 | 회원인데 약관이 바뀐 상태 | `/login.html` | `session`. 페이지가 내 정보를 보고 약관 창([D138](ARCHITECTURE.md#결정-기록))을 띄운다 |
+| 처음 온 사람인데 그 소셜 계정을 [막음](#다시-가입-막기-blocked_accounts) | `/login.html?blocked={막은 번호}` | 없음. 페이지가 다시 가입할 수 없다는 안내, GitHub 이슈 링크, 문의할 때 알려 줄 막은 번호를 보인다 |
 | 거절, `state`가 틀림, 회사 오류 | `/login.html?error=login` | 없음 |
 
 ### 첫 로그인
@@ -425,7 +455,7 @@ erDiagram
   `age`는 만 14세 이상인지이고, 나머지 키는 [지금 약관 목록](#지금-약관-목록)의 종류마다 플레이어가 본 판(`version`)이다.
 - 닉네임은 [닉네임 바꾸기](#닉네임-바꾸기)와 같은 규칙으로 본다. 처음 정하는 것은 바꾸기 시도에 세지 않고, nginx의 IP마다 횟수 제한으로만 막는다. 가입하면 `nickname_set_at`이 그때라 24시간 동안은 바꿀 수 없다.
 - 받는 것: `201`과 [내 정보](#내-정보). 회원과 연결을 만들고, 약관 동의를 종류마다 한 줄씩 `agreements`에 더하고, `session`을 주며 `signup`을 지운다.
-- 오류: `401 signup`(첫 로그인 쿠키가 없거나 지남), `400 nickname`, `409 nickname_taken`(이미 있는 닉네임), `400 nickname_reserved`(예약어), `400 agree`(나이 확인이나 지금 판이 있는 종류 가운데 빠진 것이 있음), `409 terms_old`(그 사이 약관이 바뀜), `409 already_member`(같은 회사 계정으로 이미 가입함, 가입하기를 두 번 누른 때).
+- 오류: `401 signup`(첫 로그인 쿠키가 없거나 지남), `400 nickname`, `409 nickname_taken`(이미 있는 닉네임), `400 nickname_reserved`(예약어), `400 agree`(나이 확인이나 지금 판이 있는 종류 가운데 빠진 것이 있음), `409 terms_old`(그 사이 약관이 바뀜), `409 already_member`(같은 회사 계정으로 이미 가입함, 가입하기를 두 번 누른 때), `403 blocked`(첫 로그인 쿠키를 받은 뒤 그 소셜 계정을 막음).
 
 ### 바뀐 약관에 동의
 
@@ -586,17 +616,19 @@ erDiagram
 
 ## 운영자가 하는 일
 
-숨기기, 이의, 이용제한, 닉네임 바꾸기 요구, 만 14세 미만 계정 지우기는 웹 화면도 API도 없이 `online/moderate.py` 하나로 한다([D181](ARCHITECTURE.md#결정-기록)). 서버의 `ubuntu`가 `postgres`로 돌리고(명령은 [COMMANDS](COMMANDS.md#운영자가-하는-일)), 무엇을 바꿀지 먼저 보이고 `y`를 받아야 바꾼다. 회원은 닉네임이나 `#번호`로 고른다. 게임의 DB 역할 `aipygame`에는 이 일에 쓰는 권한을 더 주지 않았다.
+숨기기, 이의, 이용제한과 다시 가입 막기, 닉네임 바꾸기 요구, 만 14세 미만 계정 지우기는 웹 화면도 API도 없이 `online/moderate.py` 하나로 한다([D181](ARCHITECTURE.md#결정-기록)). 서버의 `ubuntu`가 `postgres`로 돌리고(명령은 [COMMANDS](COMMANDS.md#운영자가-하는-일)), 무엇을 바꿀지 먼저 보이고 `y`를 받아야 바꾼다. 회원은 닉네임이나 `#번호`로 고른다. 게임의 DB 역할 `aipygame`에는 이 일에 쓰는 권한을 더 주지 않았다.
 
 | 명령 | 하는 일 |
 | :--- | :--- |
-| `show 회원` | 회원 줄, 이용제한, 기록(번호와 숨김 상태)을 보인다 |
+| `show 회원` | 회원 줄, 이용제한, 다시 가입 막기, 기록(번호와 숨김 상태)을 보인다 |
 | `hide 기록번호 까닭` | 기록을 숨긴다 |
 | `appeal record 번호`, `appeal restriction 번호` | 이의를 받았다고 적는다. 기한이 지났으면 받지 않는다 |
 | `accept record 번호` | 이의를 받아들여 숨김을 푼다 |
 | `reject record 번호` | 이의를 받아들이지 않아 그 기록 줄을 지운다 |
-| `warn 회원 까닭`, `suspend 회원 날수 까닭`, `ban 회원 까닭` | 경고, 기간 정지, 영구 정지 |
-| `accept restriction 번호`, `reject restriction 번호` | 이의를 받아들여 풀거나, 받아들이지 않고 그대로 둔다 |
+| `warn 회원 까닭`, `suspend 회원 날수 까닭`, `ban 회원 까닭` | 경고, 기간 정지, 영구 정지. 영구 정지는 그 회원의 소셜 계정마다 다시 가입을 막는다 |
+| `blocks` | 막은 소셜 계정을 번호, 날짜, 까닭, 막게 한 이용제한(탈퇴했으면 `탈퇴한 회원`)으로 보인다 |
+| `unblock 막은번호` | 그 소셜 계정이 다시 가입할 수 있게 푼다. 영구 정지는 그대로다 |
+| `accept restriction 번호`, `reject restriction 번호` | 이의를 받아들여 풀거나(그 정지로 막은 다시 가입도 함께 푼다), 받아들이지 않고 그대로 둔다 |
 | `rename 회원 까닭` | 다음 접속 때 새 닉네임을 정하게 하고 지금 닉네임을 예약어에 넣는다 |
 | `child 회원` | 만 14세 미만으로 확인한 계정과 그 게임 기록을 기다리지 않고 지운다 |
 

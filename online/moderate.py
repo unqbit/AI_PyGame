@@ -1,4 +1,5 @@
-"""운영자가 하는 일: 기록 숨기기, 이의 처리, 이용제한, 닉네임 바꾸기 요구, 14세 미만 계정 지우기.
+"""운영자가 하는 일: 기록 숨기기, 이의 처리, 이용제한, 다시 가입 막기, 닉네임 바꾸기 요구,
+14세 미만 계정 지우기.
 
 표의 주인인 postgres 계정으로 돌린다. 웹 화면도 API도 없다. 무엇을 바꿀지 먼저 보이고
 y를 받아야 바꾼다. 회원은 닉네임이나 #번호로 고른다.
@@ -10,7 +11,9 @@ y를 받아야 바꾼다. 회원은 닉네임이나 #번호로 고른다.
     ... moderate.py reject record 12        # 이의를 받아들이지 않아 기록을 지운다
     ... moderate.py warn 메모리왕 "까닭"
     ... moderate.py suspend 메모리왕 7 "까닭"
-    ... moderate.py ban 메모리왕 "까닭"
+    ... moderate.py ban 메모리왕 "까닭"      # 그 소셜 계정의 다시 가입도 막는다
+    ... moderate.py blocks                   # 막은 소셜 계정 목록
+    ... moderate.py unblock 4                # 막은 번호 4를 푼다
     ... moderate.py appeal restriction 3     # accept, reject도 같다
     ... moderate.py rename 메모리왕 "까닭"
     ... moderate.py child 메모리왕
@@ -125,6 +128,13 @@ def show(conn, target):
         "SELECT id FROM restrictions WHERE member_id = %s ORDER BY id", (member["id"],)
     ).fetchall():
         print("  " + restriction_line(find_restriction(conn, item["id"])))
+    for block in conn.execute(
+        "SELECT b.* FROM blocked_accounts b JOIN links l"
+        " ON b.account_hash = account_hash(l.company, l.company_user_id)"
+        " WHERE l.member_id = %s ORDER BY b.id",
+        (member["id"],),
+    ).fetchall():
+        print("  " + block_line(block))
     for item in conn.execute(
         "SELECT id FROM records WHERE member_id = %s ORDER BY memory_id, memory_version",
         (member["id"],),
@@ -186,12 +196,25 @@ def restrict(conn, target, kind, reason, days=None):
     member = find_member(conn, target)
     period = f"{days}일" if days else ("영구" if kind == "ban" else "")
     text = f"{member_line(member)}\n→ {KINDS[kind]} {period}. 까닭: {reason}. 이의 기한 15일."
+    links = conn.execute(
+        "SELECT company, company_user_id FROM links WHERE member_id = %s", (member["id"],)
+    ).fetchall()
+    if kind == "ban":
+        text += f"\n  로그인 회사 {len(links)}곳의 계정은 탈퇴한 뒤에도 다시 가입하지 못한다."
     if ask(text):
-        conn.execute(
+        restriction = conn.execute(
             "INSERT INTO restrictions (member_id, kind, reason, ends_at) VALUES (%s, %s, %s,"
-            " CASE WHEN %s::int IS NULL THEN NULL ELSE now() + make_interval(days => %s) END)",
+            " CASE WHEN %s::int IS NULL THEN NULL ELSE now() + make_interval(days => %s) END)"
+            " RETURNING id",
             (member["id"], kind, reason, days, days),
-        )
+        ).fetchone()
+        if kind == "ban":
+            for link in links:
+                conn.execute(
+                    "INSERT INTO blocked_accounts (account_hash, reason, restriction_id)"
+                    " VALUES (account_hash(%s, %s), %s, %s) ON CONFLICT DO NOTHING",
+                    (link["company"], link["company_user_id"], reason, restriction["id"]),
+                )
         print("적었어요.")
 
 
@@ -214,11 +237,21 @@ def decide_restriction(conn, restriction_id, accepted):
     if item["appeal_result"] is not None:
         stop("이미 정했어요.")
     if accepted:
-        if ask(f"{restriction_line(item)}\n→ 이의를 받아들여 이용제한을 푼다."):
+        blocks = conn.execute(
+            "SELECT count(*) AS n FROM blocked_accounts WHERE restriction_id = %s",
+            (restriction_id,),
+        ).fetchone()["n"]
+        text = f"{restriction_line(item)}\n→ 이의를 받아들여 이용제한을 푼다."
+        if blocks:
+            text += f" 다시 가입 막기 {blocks}개도 함께 푼다."
+        if ask(text):
             conn.execute(
                 "UPDATE restrictions SET appeal_result = 'accepted', lifted_at = now()"
                 " WHERE id = %s",
                 (restriction_id,),
+            )
+            conn.execute(
+                "DELETE FROM blocked_accounts WHERE restriction_id = %s", (restriction_id,)
             )
             print("풀었어요.")
     elif ask(f"{restriction_line(item)}\n→ 이의를 받아들이지 않는다. 이용제한은 그대로다."):
@@ -226,6 +259,38 @@ def decide_restriction(conn, restriction_id, accepted):
             "UPDATE restrictions SET appeal_result = 'rejected' WHERE id = %s", (restriction_id,)
         )
         print("적었어요.")
+
+
+# ---- 다시 가입 막기 ----
+
+
+def block_line(block):
+    text = f"막은 번호 {block['id']}: {block['blocked_at']:%Y-%m-%d}, {block['reason']}"
+    if block["restriction_id"] is not None:
+        text += f", 이용제한 {block['restriction_id']}"
+    else:
+        text += ", 탈퇴한 회원"
+    return text
+
+
+def list_blocks(conn):
+    found = conn.execute("SELECT * FROM blocked_accounts ORDER BY id").fetchall()
+    for block in found:
+        print(block_line(block))
+    if not found:
+        print("막은 소셜 계정이 없어요.")
+
+
+def unblock(conn, block_id):
+    block = conn.execute("SELECT * FROM blocked_accounts WHERE id = %s", (block_id,)).fetchone()
+    if block is None:
+        stop(f"막은 번호가 없어요: {block_id}")
+    text = f"{block_line(block)}\n→ 이 소셜 계정이 다시 가입할 수 있게 푼다."
+    if block["restriction_id"] is not None:
+        text += " 영구 정지는 그대로다."
+    if ask(text):
+        conn.execute("DELETE FROM blocked_accounts WHERE id = %s", (block_id,))
+        print("풀었어요.")
 
 
 # ---- 닉네임과 계정 ----
@@ -294,6 +359,8 @@ def parser():
     suspend_part.add_argument("days", type=int)
     suspend_part.add_argument("reason")
     parts.add_parser("child").add_argument("member")
+    parts.add_parser("blocks")
+    parts.add_parser("unblock").add_argument("id", type=int)
     return found
 
 
@@ -325,6 +392,10 @@ def run(conn, args):
         rename(conn, args.member, args.reason)
     elif args.what == "child":
         delete_child(conn, args.member)
+    elif args.what == "blocks":
+        list_blocks(conn)
+    elif args.what == "unblock":
+        unblock(conn, args.id)
 
 
 def main():

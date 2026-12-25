@@ -5,6 +5,7 @@
 // 운영자가 닉네임을 바꾸라고 했으면 새 닉네임을 정해야 보드로 간다. 정지 중에는 바꿀 수 없으니
 // 묻지 않고 보드로 보낸다. 보드가 정지의 까닭을 보인다.
 // 서버에 닿지 않으면 로그인 버튼을 끄고 로그인 없이 시작만 남긴다.
+// 영구 정지로 다시 가입을 막은 계정이면 서버가 막은 번호를 붙여 이 페이지로 보낸다.
 
 import { agree, cancelLeave, errorText, goodNickname, logout, me, rename, startLogin, termsList } from "./account.js";
 import { forgetMarks } from "./marks.js";
@@ -76,8 +77,14 @@ function next(member) {
 }
 
 async function start() {
-  if (new URLSearchParams(location.search).get("error") === "login") {
+  const query = new URLSearchParams(location.search);
+  if (query.get("error") === "login") {
     showError("login-error", "로그인하지 못했어요. 다시 해 주세요.");
+  }
+  const blocked = query.get("blocked") ?? "";
+  if (/^[0-9]{1,18}$/.test(blocked)) {
+    $("blocked-number").textContent = blocked;
+    $("blocked").hidden = false;
   }
   setProviders(false);
   const { status, data } = await me();

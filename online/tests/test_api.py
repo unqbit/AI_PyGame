@@ -602,6 +602,72 @@ def test_child_delete_needs_y(client, database):
     assert client.get("/api/me").status_code == 200
 
 
+def leave_for_good(client, database):
+    """탈퇴하고 15일이 지나 정리가 회원 줄을 지운 것처럼 한다."""
+    client.post("/api/me/leave")
+    admin(database, "UPDATE members SET leave_at = now() - interval '16 days';")
+    as_game(database, CLEANUP)
+    client.cookies.clear()
+
+
+def test_ban_blocks_signing_up_again(client, database):
+    sign_up(client)
+    assert moderate(database, "ban", "메모리왕", "반복된 부정")[0] == 0
+    number = admin_value(database, "SELECT max(id) FROM blocked_accounts")
+    leave_for_good(client, database)
+    assert log_in(client) == f"/login.html?blocked={number}"
+    assert "signup" not in client.cookies
+    # 다른 회사의 계정이나 다른 사람은 막지 않는다
+    assert log_in(client, company="google") == "/welcome.html"
+    code, out = moderate(database, "blocks")
+    assert code == 0 and f"막은 번호 {number}" in out and "탈퇴한 회원" in out
+    assert moderate(database, "unblock", number, answer="n")[0] == 0
+    assert log_in(client) == f"/login.html?blocked={number}"
+    assert moderate(database, "unblock", number)[0] == 0
+    assert log_in(client) == "/welcome.html"
+
+
+def test_signup_checks_block_again(client, database):
+    assert log_in(client) == "/welcome.html"
+    admin(
+        database,
+        "INSERT INTO blocked_accounts (account_hash, reason)"
+        " VALUES (account_hash('github', '1001'), '시험');",
+    )
+    body = {"nickname": "메모리왕", "agree": {"age": True, "terms": 1, "privacy": 1}}
+    assert client.post("/api/signup", json=body).json() == {"error": "blocked"}
+
+
+def test_warning_and_suspension_do_not_block(client, database):
+    sign_up(client)
+    moderate(database, "warn", "메모리왕", "도배")
+    moderate(database, "suspend", "메모리왕", "7", "부정한 기록")
+    leave_for_good(client, database)
+    assert log_in(client) == "/welcome.html"
+
+
+def test_accepted_ban_appeal_lifts_block(client, database):
+    sign_up(client)
+    moderate(database, "ban", "메모리왕", "반복된 부정")
+    number = admin_value(database, "SELECT max(id) FROM restrictions")
+    moderate(database, "appeal", "restriction", number)
+    code, out = moderate(database, "accept", "restriction", number)
+    assert code == 0 and "다시 가입 막기 1개도 함께 푼다" in out
+    assert admin_value(database, "SELECT count(*) FROM blocked_accounts") == "0"
+    leave_for_good(client, database)
+    assert log_in(client) == "/welcome.html"
+
+
+def test_game_role_only_asks_one_account(client, database):
+    with pytest.raises(subprocess.CalledProcessError):
+        as_game(database, "SELECT * FROM blocked_accounts;")
+    with pytest.raises(subprocess.CalledProcessError):
+        as_game(database, "SELECT * FROM block_key;")
+    with pytest.raises(subprocess.CalledProcessError):
+        as_game(database, "SELECT account_hash('github', '1');")
+    as_game(database, "SELECT blocked_number('github', '1');")
+
+
 def admin_value(database, sql):
     """postgres로 값 하나를 읽는다."""
     found = subprocess.run(  # noqa: S603
