@@ -11,7 +11,7 @@
 --login은 로그인 화면까지 넣은 판을 dist-login/에 만든다. API 서버(/api/)가 있어야 도는 판이다.
 dist/에는 로그인 페이지도, 그 스크립트도, 그리로 가는 링크도 들어가지 않는다.
 
-페이지는 넷이고, 로그인 판에는 넷이 더 있다. 엔진(Python)을 싣는 것은
+페이지는 넷이고, 로그인 판에는 다섯이 더 있다. 엔진(Python)을 싣는 것은
 메모리 페이지(memory.html) 하나다.
 """
 
@@ -40,9 +40,16 @@ PYGBAG_CDN = CDN_DIR + "0.9.3/"
 
 # 페이지마다 묶을 시작 파일. 공개 판의 첫 페이지는 스크립트가 없다.
 ENTRIES = ["memory.js", "board.js", "settings.js"]
-LOGIN_PAGES = ["login.html", "welcome.html", "terms.html", "privacy.html"]
+LOGIN_PAGES = ["login.html", "welcome.html", "terms.html", "privacy.html", "mypage.html"]
 if LOGIN:
-    ENTRIES += ["start.js", "login.js", "welcome.js", "terms.js", "account-settings.js"]
+    ENTRIES += [
+        "start.js",
+        "login.js",
+        "welcome.js",
+        "terms.js",
+        "account-settings.js",
+        "mypage.js",
+    ]
 
 # AI 제공사의 명단. 메모리 페이지는 여기 적힌 곳(connect)에만 연결할 수 있다. 페이지도 같은
 # 파일로 보내므로, 새 제공사는 web/providers.json에만 더한다.
@@ -182,8 +189,8 @@ def write_pages(build: Path) -> None:
     if LOGIN:
         # 로그인 판의 페이지는 우리 서버의 /api/에 묻는다.
         policies["settings.html"] = plain_policy("'self'", "'self'")
-        # 로그인 판의 첫 페이지는 안내 창을 띄우는 스크립트만 있고 서버에 묻지 않는다.
-        policies["index.html"] = plain_policy("'self'", "'none'")
+        # 로그인 판의 첫 페이지는 로그인했는지와 전체 통계를 묻는다.
+        policies["index.html"] = plain_policy("'self'", "'self'")
         policies |= {name: plain_policy("'self'", "'self'") for name in LOGIN_PAGES}
     for name, policy in policies.items():
         html = with_login((WEB / "pages" / name).read_text())

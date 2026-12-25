@@ -1,0 +1,51 @@
+/* 로그인 판에만 있는 통계 화면: 시작 화면 아래의 전체 통계와 마이페이지. */
+
+/* 시작 화면. 오른쪽 위에 로그인(또는 마이페이지)이 있고, 첫 화면 아래 끝에 통계 제목이 살짝
+   보여 내려 보면 통계가 이어진다는 것을 알린다. */
+#start { position: relative; }
+#top-account { position: absolute; top: 10px; right: 12px; z-index: 1; min-height: 44px; display: grid; place-items: center; padding: 0 14px; }
+#start #stage { height: calc(100% - 56px); }
+#stats { max-width: 640px; margin: 0 auto; padding: 16px 16px 40px; display: grid; gap: 14px; }
+#stats h2 { font-size: 18px; text-align: center; }
+#stats h3 { margin: 0; font-size: 15px; }
+#stats-error { text-align: center; }
+
+/* 숫자 넷은 PC에서 한 줄, 좁은 화면에서 두 줄이다. */
+#stat-tiles { margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+#stat-tiles div { padding: 12px; background: var(--white); border: 1px solid var(--line); border-radius: var(--corner); text-align: center; }
+#stat-tiles dt { color: var(--muted); font-size: 13px; }
+#stat-tiles dd { margin: 2px 0 0; font-size: 22px; font-weight: 600; }
+@media (max-width: 560px) {
+    #stat-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.stat-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin-top: 8px; }
+#memory-sort { display: flex; gap: 4px; }
+#memory-sort button { min-height: 36px; padding: 0 10px; background: var(--white); color: var(--text); border: 1px solid var(--line); font-weight: 500; font-size: 13px; border-radius: calc(36px * var(--round)); }
+#memory-sort button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-dark); }
+
+/* 막대 줄: 이름, 막대, 수. 막대의 길이는 --share(0~1)다. */
+.bars { margin: 0; padding: 0; list-style: none; background: var(--white); border: 1px solid var(--line); border-radius: var(--corner); }
+.bars li { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 9fr) 3.5em; align-items: center; gap: 10px; min-height: 40px; padding: 4px 14px; font-size: 14px; }
+.bars li + li { border-top: 1px solid var(--line); }
+.bar-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar { height: 8px; border-radius: 4px; background: var(--bg); position: relative; overflow: hidden; }
+.bar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--share) * 100%); background: var(--accent); border-radius: 4px; }
+.bars b { text-align: right; font-weight: 600; }
+
+/* 마이페이지 */
+#my-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0 0 8px; }
+#my-summary div { padding: 12px; background: var(--white); border: 1px solid var(--line); border-radius: var(--corner); text-align: center; }
+#my-summary dt { color: var(--muted); font-size: 13px; }
+#my-summary dd { margin: 2px 0 0; font-size: 18px; font-weight: 600; }
+#my-error { margin: 0 0 8px; }
+.my-table { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--white); border: 1px solid var(--line); border-radius: var(--corner); font-size: 14px; }
+.my-table th, .my-table td { padding: 10px 12px; text-align: right; white-space: nowrap; }
+.my-table th:first-child, .my-table td:first-child { text-align: left; white-space: normal; word-break: keep-all; }
+.my-table thead th { color: var(--muted); font-size: 12px; font-weight: 500; }
+.my-table tbody th, .my-table tbody td { border-top: 1px solid var(--line); }
+.my-table tbody th { font-weight: 500; }
+.my-table .none { color: var(--strong); }
+@media (max-width: 560px) {
+    .my-table th, .my-table td { padding: 10px 8px; }
+}

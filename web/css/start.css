@@ -24,15 +24,11 @@
 }
 /* 글자 뒤에 바탕색을 깔아, 배경 그림이 글자 밑으로 지나가도 글자가 또렷하다. */
 #title { margin: 0; padding: 0 12px; background: var(--bg); font-size: clamp(24px, 2.7vmax, 44px); line-height: 1.25; white-space: nowrap; }
-/* 로그인 판은 `시작` 대신 `로그인`과 `로그인 없이 시작` 두 버튼이 같은 크기로 선다. */
-#start-game, #start-login, #as-guest {
+#start-game {
     --height: 44px;
     height: var(--height); min-width: 132px; padding: 0 28px; display: grid; place-items: center;
     border-radius: calc(var(--height) * var(--round)); font-size: 17px;
 }
-#start-login, #as-guest { min-width: 200px; }
-#as-guest { margin-top: calc(var(--gap) * -0.5); background: var(--white); border: 1px solid var(--line); color: var(--text); font-weight: 500; }
 @media (min-width: 901px) {
-    #start-game, #start-login, #as-guest { --height: 52px; min-width: 160px; font-size: 19px; }
-    #start-login, #as-guest { min-width: 220px; }
+    #start-game { --height: 52px; min-width: 160px; font-size: 19px; }
 }

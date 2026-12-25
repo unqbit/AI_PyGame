@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import JSONResponse
 
-from api import db, members, nickname, settings, show, terms
+from api import counts, db, members, nickname, settings, show, terms
 
 router = APIRouter()
 
@@ -144,6 +144,7 @@ def change_nickname(request: Request, body: dict = Body(...)):  # noqa: B008
                 " nickname = %s, nickname_set_at = now() WHERE id = %s",
                 (settings.NICKNAME_HOLD_DAYS, name, member["id"]),
             )
+            counts.add(conn, "action", "rename")
             return me_body(conn, reload(conn, member["id"]))
         # 규칙을 어긴 이름은 보류하지 않는다. 그 이름은 운영자가 예약어로 막아 두었다
         conn.execute(
@@ -151,6 +152,7 @@ def change_nickname(request: Request, body: dict = Body(...)):  # noqa: B008
             " rename_at = NULL, rename_reason = NULL WHERE id = %s",
             (name, member["id"]),
         )
+        counts.add(conn, "action", "rename")
         return me_body(conn, reload(conn, member["id"]))
 
 
@@ -164,6 +166,7 @@ def agree_terms(request: Request, body: dict = Body(...)):  # noqa: B008
         if result != "ok":
             raise HTTPException(409, "terms_old")
         terms.agree(conn, member["id"], now)
+        counts.add(conn, "terms_reagree")
         return me_body(conn, member)
 
 
@@ -179,6 +182,9 @@ def leave(request: Request):
             (member["id"],),
         )
         members.delete_all_sessions(conn, member["id"])
+        # 온 날은 탈퇴를 요청하면 바로 지운다
+        conn.execute("DELETE FROM visits WHERE member_id = %s", (member["id"],))
+        counts.add(conn, "leave")
     response = JSONResponse(
         {"leaving": show.day(row["leave_at"] + timedelta(days=settings.LEAVE_DAYS))}
     )
@@ -195,4 +201,5 @@ def cancel_leave(request: Request):
         if member["leave_at"] is None:
             raise HTTPException(409, "not_leaving")
         conn.execute("UPDATE members SET leave_at = NULL WHERE id = %s", (member["id"],))
+        counts.add(conn, "leave_cancel")
         return me_body(conn, reload(conn, member["id"]))

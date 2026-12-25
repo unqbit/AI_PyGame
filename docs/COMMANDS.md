@@ -217,7 +217,7 @@ sudo -u claude git -C /home/claude/workspace/AI_PyGame -c tar.umask=022 archive 
 sudo ls -lR /opt/aipygame
 ```
 
-**4. 표 만들기.** `--check`로 무엇을 적용할지 먼저 본다. 적용한 뒤 `aipygame` 계정으로 표 14개(게임용 13개와 `schema_versions`)가 보이면 peer 인증과 권한이 맞다. 0001만 적용한 서버에서는 11개였다.
+**4. 표 만들기.** `--check`로 무엇을 적용할지 먼저 본다. 적용한 뒤 `aipygame` 계정으로 표 16개(게임용 15개와 `schema_versions`)가 보이면 peer 인증과 권한이 맞다. 0001만 적용한 서버에서는 11개였다.
 
 ```bash
 sudo -u postgres python3 /opt/aipygame/online/migrate.py --check
@@ -227,21 +227,21 @@ sudo -u aipygame psql -X -d aipygame -c '\dt'
 
 나중에 마이그레이션 파일이 늘면 3과 4만 다시 한다. 적용한 파일이 바뀌었으면 `migrate.py`는 아무것도 적용하지 않고 멈춘다. API를 설치한 뒤에도 마이그레이션은 이 차례로 사람이 적용한다. `aipygame-publish`는 적용하지 않은 파일이 있으면 API를 고치기 전에 멈춘다([D176](ARCHITECTURE.md)).
 
-**0002, 0003, 0004 넣기 — `ubuntu`.** 서버의 DB에는 0001까지 적용돼 있다. 약관의 바뀐 점 요약 칸(`0002_terms_changes.sql`)과 운영자의 일에 쓰는 칸, 표, 함수(`0003_moderation.sql`), 영구 정지한 소셜 계정의 다시 가입 막기(`0004_blocked_accounts.sql`)를 [API 서버 켜기](#api-서버-켜기)의 4번(약관 넣기) 전에 넣는다. PC에서 터널로 서버에 들어가 아래를 차례로 돌린다. 첫 줄과 둘째 줄이 3번, 나머지가 4번이다. 새 정리 SQL은 0003의 함수를 부르므로, 3번으로 파일을 넣었으면 그날 정리 타이머가 돌기 전(4시 30분)에 4번까지 한다.
+**0002~0005 넣기 — `ubuntu`.** 서버의 DB에는 0001까지 적용돼 있다. 약관의 바뀐 점 요약 칸(`0002_terms_changes.sql`)과 운영자의 일에 쓰는 칸, 표, 함수(`0003_moderation.sql`), 영구 정지한 소셜 계정의 다시 가입 막기(`0004_blocked_accounts.sql`), 통계의 숫자 표와 온 날 표, 기록의 판과 마지막으로 깬 때(`0005_stats.sql`)를 [API 서버 켜기](#api-서버-켜기)의 4번(약관 넣기) 전에 넣는다. PC에서 터널로 서버에 들어가 아래를 차례로 돌린다. 첫 줄과 둘째 줄이 3번, 나머지가 4번이다. 새 정리 SQL은 0003의 함수와 0005의 표를 부르므로, 3번으로 파일을 넣었으면 그날 정리 타이머가 돌기 전(4시 30분)에 4번까지 한다.
 
 ```bash
 cd /
 sudo -u claude git -C /home/claude/workspace/AI_PyGame -c tar.umask=022 archive main online deploy/aipygame-backup deploy/systemd | sudo tar -x -C /opt/aipygame --no-same-owner
 sudo -u postgres python3 /opt/aipygame/online/migrate.py --check
 sudo -u postgres python3 /opt/aipygame/online/migrate.py
-sudo -u postgres psql -X -d aipygame -c '\d terms' -c '\d restrictions' -c '\d blocked_accounts'
+sudo -u postgres psql -X -d aipygame -c '\d terms' -c '\d restrictions' -c '\d blocked_accounts' -c '\d stat_counts' -c '\d visits'
 sudo install -o root -g root -m 644 /opt/aipygame/deploy/systemd/aipygame-cleanup.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl start aipygame-cleanup.service
 sudo journalctl -u aipygame-cleanup -n 5 --no-pager
 ```
 
-`--check`가 `적용할 파일:` 줄로 0002, 0003, 0004를 보이면(먼저 넣은 것은 빠진다) 다음 줄로 간다. 적용하면 `적용함:` 줄이 같은 수만큼 나온다. `\d terms`의 칸 목록에 `changes | jsonb | not null | '[]'::jsonb`가 있고 `\d restrictions`와 `\d blocked_accounts`가 칸 목록을 보이면 된다. 정리를 한 번 돌려 로그에 오류가 없으면 새 정리 SQL이 0003의 함수를 부를 수 있는 것이다. 0002~0004는 작업 계정이 임시 PostgreSQL 16에서 0001 다음에 적용해 시험했다(`online/tests/`, 46개 통과) (2026-12-25).
+`--check`가 `적용할 파일:` 줄로 0002~0005를 보이면(먼저 넣은 것은 빠진다) 다음 줄로 간다. 적용하면 `적용함:` 줄이 같은 수만큼 나온다. `\d terms`의 칸 목록에 `changes | jsonb | not null | '[]'::jsonb`가 있고 `\d restrictions`, `\d blocked_accounts`, `\d stat_counts`, `\d visits`가 칸 목록을 보이면 된다. 정리를 한 번 돌려 로그에 오류가 없으면 새 정리 SQL이 0003의 함수와 0005의 표를 부를 수 있는 것이다. 0002~0005는 작업 계정이 임시 PostgreSQL 16에서 0001 다음에 적용해 시험했다(`online/tests/`, 54개 통과) (2026-12-25).
 
 백업 스크립트나 정리 SQL을 고쳤을 때는 3만 다시 한다. 정리 SQL이 새 마이그레이션에 기대면 4까지 한다. systemd 파일을 고쳤으면 6의 `install`과 `daemon-reload`도 다시 한다. 백업 보관을 15일로 늘린 것은 3을 다시 해 넣었다 (2026-12-24).
 
@@ -400,9 +400,17 @@ $M unblock 4                           # 탈퇴한 사람이 막은 번호 4로 
 $M appeal restriction 3                # accept, reject도 같다
 $M rename 메모리왕 "다른 사람을 흉내 낸 이름이에요"
 $M child 메모리왕                       # 만 14세 미만으로 확인한 계정과 그 게임 기록을 바로 지운다
+$M recheck                             # 지금 판의 기록을 모두 다시 검사한다
+$M recheck 4                           # 메모리 04의 기록만 다시 검사한다
 ```
 
-회원은 닉네임 대신 `#12`처럼 번호로도 고른다. 까닭은 본인에게 그대로 보이니 개인정보를 적지 않는다. 이의는 문의(GitHub 이슈)로 오고, 기한(숨기거나 제한한 날부터 15일)이 지난 것은 `appeal`이 받지 않는다. 기한이 지났고 이의가 없는 숨긴 기록은 하루 한 번 정리가 지운다. 서버에서는 아직 돌리지 않았고, 임시 DB에서 API 시험으로 확인했다 (2026-12-25).
+회원은 닉네임 대신 `#12`처럼 번호로도 고른다. 까닭은 본인에게 그대로 보이니 개인정보를 적지 않는다. 이의는 문의(GitHub 이슈)로 오고, 기한(숨기거나 제한한 날부터 15일)이 지난 것은 `appeal`이 받지 않는다. 기한이 지났고 이의가 없는 숨긴 기록은 하루 한 번 정리가 지운다. `recheck`는 통과하지 못한 기록을 보이고, `y`면 그 기록들을 숨긴다(까닭은 `다시 검사에서 통과하지 못했다`). 지금 판의 메모리가 아니거나 그 뒤로 메모리 파일이 바뀐 기록은 건너뛰고 수만 보인다([D185](ARCHITECTURE.md)). 서버에서는 아직 돌리지 않았고, 임시 DB에서 API 시험으로 확인했다 (2026-12-25).
+
+운영 숫자(요청과 오류, 응답 시간, 막은 요청, 로그인 실패, 가입하다 그만둔 수, 탈퇴, 운영자의 일, DB 크기)는 API로 내보내지 않고 이 명령으로만 본다. 뒤의 수는 며칠을 볼지(오늘 포함, 기본 7)다.
+
+```bash
+sudo -u postgres /opt/aipygame/venv/bin/python /opt/aipygame/online/stats.py 30
+```
 
 ## 로그인 판 공개하기
 
@@ -410,7 +418,7 @@ $M child 메모리왕                       # 만 14세 미만으로 확인한 �
 
 1. **약관 확인 — 사람.** `online/terms/terms.json`의 `content`(아홉 조항)를 읽고 고칠 곳을 작업 계정에 알린다. `off`(꺼 둔 유료 조항)는 DB에 들어가지 않으니 읽지 않아도 된다([D168](ARCHITECTURE.md)).
 2. **확정본 준비 — 작업 계정.** 고친 약관을 `"draft": false`로 바꿔 main에 합치고, 공개 판(`~/aipygame-ready/`)과 로그인 판(`~/aipygame-ready-login/`)을 **같은 커밋**에서 준비한다. API는 `/opt/aipygame/VERSION`과 페이지의 판이 같아야 기록을 받는다.
-3. **API 설치 — `ubuntu`.** 아직 하지 않았으면 [DB 만들기](#db-만들기)의 0002, 0003, 0004 넣기를 먼저 한다. 그다음 [API 서버 켜기](#api-서버-켜기)의 1~7번을 한다. 4번의 약관은 **공개** 쪽으로, 시행일은 오늘(`"$(TZ=Asia/Seoul date +%F)"`)이나 정한 날로 넣는다.
+3. **API 설치 — `ubuntu`.** 아직 하지 않았으면 [DB 만들기](#db-만들기)의 0002~0005 넣기를 먼저 한다. 그다음 [API 서버 켜기](#api-서버-켜기)의 1~7번을 한다. 4번의 약관은 **공개** 쪽으로, 시행일은 오늘(`"$(TZ=Asia/Seoul date +%F)"`)이나 정한 날로 넣는다.
 4. **로그인 판 올리기 — `ubuntu`.** 준비한 로그인 판을 배포 준비 폴더로 옮기고 배포한다. 바뀌는 파일에 `login.html`, `welcome.html`, `terms.html`, `privacy.html`, `login.js` 들이 `새로`로 보여야 한다. 로그인 판의 `.commit`도 함께 옮겨져, 배포 명령이 그 커밋으로 API의 파일과 메모리를 한 번 더 맞추고 다시 켠다([D174](ARCHITECTURE.md)).
 
 ```bash
@@ -418,7 +426,7 @@ sudo -u claude rsync -a --delete /home/claude/aipygame-ready-login/ /home/claude
 aipygame-publish
 ```
 
-5. **시험 — 사람.** 세 회사로 한 번씩 로그인해 가입하고(닉네임은 시험용), 메모리 하나를 클리어해 로직 아래에 `기록을 남겼어요`가 뜨는지, 다시 열면 그 로직이 들어 있는지 본다. 설정에서 닉네임 바꾸기는 가입하고 24시간 뒤에야 된다. 하나는 탈퇴한 뒤 다시 로그인해 `탈퇴 취소`를 눌러 본다. 순위는 `curl -s https://explain.unqbit.com/api/rankings/1; echo`로 본다. 이 동안 사이트는 이미 공개 상태라 다른 사람도 가입할 수 있다. 짧게 끝낸다.
+5. **시험 — 사람.** 세 회사로 한 번씩 로그인해 가입하고(닉네임은 시험용), 메모리 하나를 클리어해 로직 아래에 `기록을 남겼어요`가 뜨는지, 다시 열면 그 로직이 들어 있는지, 마이페이지와 시작 화면의 통계에 그 기록이 더해졌는지 본다. 마이페이지에서 닉네임 바꾸기는 가입하고 24시간 뒤에야 된다. 하나는 탈퇴한 뒤 다시 로그인해 `탈퇴 취소`를 눌러 본다. 이 동안 사이트는 이미 공개 상태라 다른 사람도 가입할 수 있다. 짧게 끝낸다.
 6. **공개 검사 — 작업 계정.** 공개 주소에 로그인 판 검사를 돌린다. 지금 검사는 가짜 API를 쓰므로, 진짜 서버에서는 화면이 뜨고 밖으로 가는 요청이 없는지를 본다.
 7. **시험 데이터 지우기 — `ubuntu`.** [API 서버 켜기](#api-서버-켜기)의 9번을 돌리면 약관 판도 지워지므로, 4번의 공개 약관 두 줄을 다시 넣는다. 이 뒤로 9번은 다시 돌리지 않는다.
 

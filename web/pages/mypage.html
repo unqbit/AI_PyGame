@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer">
+    <!--CSP-->
+    <title>마이페이지 · Explain It to Me</title>
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <link rel="stylesheet" href="css/design.css">
+    <link rel="stylesheet" href="css/base.css">
+    <link rel="stylesheet" href="css/pages.css">
+    <link rel="stylesheet" href="css/login.css">
+    <link rel="stylesheet" href="css/login-stats.css">
+</head>
+<!-- 마이페이지. 로그인 판에만 있고 로그인한 사람만 본다. 엔진은 없다.
+     내 기록(깬 메모리 수, 마지막으로 깬 날, 메모리마다 내 스텝과 평균과 최소)과 계정(닉네임, 로그아웃, 탈퇴). -->
+<body data-page="mypage">
+    <header id="top">
+        <a id="brand" href="index.html">Explain It to Me</a>
+        <div id="top-buttons">
+            <a class="button plain" href="board.html">보드</a>
+            <a class="button plain" href="settings.html">설정</a>
+        </div>
+    </header>
+    <main class="page">
+        <section class="group" aria-labelledby="records-title">
+            <h2 id="records-title">내 기록</h2>
+            <p id="my-error" class="note error" role="alert" hidden></p>
+            <dl id="my-summary">
+                <div><dt>깬 메모리</dt><dd id="my-cleared">-</dd></div>
+                <div><dt>마지막으로 깬 날</dt><dd id="my-last">-</dd></div>
+            </dl>
+            <table class="my-table">
+                <thead>
+                    <tr><th scope="col">메모리</th><th scope="col">내 스텝</th><th scope="col">평균</th><th scope="col">최소</th></tr>
+                </thead>
+                <tbody id="my-memories"></tbody>
+            </table>
+        </section>
+        <div id="account" hidden>
+            <section class="group" aria-labelledby="account-title">
+                <h2 id="account-title">계정</h2>
+                <div class="list">
+                    <button type="button" id="change-nickname" class="row">닉네임<span id="nickname" class="value"></span><span class="arrow" aria-hidden="true"></span></button>
+                    <button type="button" id="logout" class="row">로그아웃</button>
+                </div>
+            </section>
+            <section class="group" aria-label="탈퇴">
+                <div class="list">
+                    <button type="button" id="quit" class="row danger">탈퇴하기</button>
+                </div>
+            </section>
+        </div>
+    </main>
+    <dialog id="rename" class="ask" aria-labelledby="rename-title">
+        <form id="rename-form" autocomplete="off">
+            <h2 id="rename-title">닉네임 바꾸기</h2>
+            <input id="new-nickname" type="text" maxlength="24" autocapitalize="off" spellcheck="false" aria-label="새 닉네임" aria-describedby="rename-note">
+            <p id="rename-note" class="note">2~12자로 적어요.</p>
+            <div class="pair">
+                <button type="button" id="rename-no" class="plain">취소</button>
+                <button id="rename-yes">바꾸기</button>
+            </div>
+        </form>
+    </dialog>
+    <dialog id="quit-ask" class="ask" aria-labelledby="quit-title">
+        <h2 id="quit-title">탈퇴할까요?</h2>
+        <ul>
+            <li>온 날의 기록은 바로 지워지고, 15일 뒤에 닉네임과 계정 정보가 지워져요. 기록과 약관 동의 내용은 누구 것인지 알 수 없게 남고, 기록은 전체 통계에만 쓰여요.</li>
+            <li>15일 안에 다시 로그인하면 탈퇴를 취소할 수 있어요.</li>
+            <li>이 기기에 기억한 키는 그대로 남아요. 설정의 기억한 키에서 지울 수 있어요.</li>
+        </ul>
+        <label class="check"><input id="quit-sure" type="checkbox"><span>위 내용을 확인했어요</span></label>
+        <p id="quit-error" class="note error" role="alert" hidden></p>
+        <div class="pair">
+            <button type="button" id="quit-no" class="plain">취소</button>
+            <button type="button" id="quit-yes" class="danger">탈퇴하기</button>
+        </div>
+    </dialog>
+    <script type="module" src="mypage.js"></script>
+</body>
+</html>

@@ -10,8 +10,9 @@
 // 키와 모델은 "AI 바꾸기"로만 바뀐다. 바꾸면 Python이 메모리를 처음부터 한다.
 // 로그인 판은 로그인한 사람의 최고 기록 로직을 미리 넣고, 클리어하면 로직과 질문 수를 우리
 // 서버에 기록으로 낸다. 키와 AI 대화는 서버에 보내지 않는다. 로그인하지 않았으면 깬 메모리를
-// 이 브라우저에만 남기고, 로그인하면 순위에 남는다고 알린다. 로그인한 적이 있는데 서버에 닿지
-// 않으면 그대로 하게 두고, 그때 깬 것은 올리지 않고 이 브라우저에 따로 적는다.
+// 이 브라우저에만 남기고, 로그인하면 기록이 서버에 남는다고 알린다. 로그인한 적이 있는데 서버에
+// 닿지 않으면 그대로 하게 두고, 그때 깬 것은 올리지 않고 이 브라우저에 따로 적는다.
+// 로그인 판은 누른 동작을 세어 서버에 보낸다(ping.js). 로그인하지 않았으면 세지 않는다.
 
 import { errorText, me, myRecords, submitRecord } from "./account.js";
 import { apiFormatOf, askAI, describeError, errorKind } from "./ai.js";
@@ -19,6 +20,7 @@ import { clearLog, giveBack, lockChat, openChat, playerMessages, setBusy, show, 
 import { markCleared } from "./guest.js";
 import { addServerMark, forgetMarks, markOffline, offlineMarks } from "./marks.js";
 import { defaultPick, openKeyDialog, setupKeyDialog } from "./keydialog.js";
+import { startPing } from "./ping.js";
 import { blinkRun, drawScreen, leaveFull, setupScreen, startFollowing } from "./screen.js";
 import { $ } from "./util.js";
 
@@ -262,11 +264,8 @@ async function sendRecord(state) {
     return;
   }
   addServerMark(memoryInfo.id);
-  const rank = data.rank ? ` · ${data.rank}위` : "";
   recordNote(
-    data.new_best
-      ? `기록을 남겼어요. 스텝 ${data.steps}${rank}`
-      : `기록을 냈어요. 내 최고 기록은 스텝 ${data.best}이에요${rank}`,
+    data.new_best ? `기록을 남겼어요. 스텝 ${data.steps}` : `기록을 냈어요. 내 최고 기록은 스텝 ${data.best}이에요`,
   );
 }
 
@@ -291,7 +290,7 @@ function drawRecord(state) {
   if (!state.cleared || !memoryInfo) return;
   if (guest) {
     markCleared(memoryInfo.id);
-    recordNote("로그인하면 이런 기록이 순위에 남아요");
+    recordNote("로그인하면 이런 기록이 서버에 남아요");
     return;
   }
   if (offline) {
@@ -420,5 +419,6 @@ window.aipg = {
 
 const memoryReady = fetchMemory();
 if (LOGIN_EDITION) loadRecord(memoryReady);
+if (LOGIN_EDITION) startPing("memory");
 setupKeyDialog();
 begin();

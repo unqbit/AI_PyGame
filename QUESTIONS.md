@@ -249,7 +249,7 @@ AI는 플레이어의 말을 명령으로 옮기는 일을 뒤에서 한다([D12
 
 ## Q81. 개인정보 처리방침에 새로 적을 것
 
-운영자의 일([D177](docs/ARCHITECTURE.md), [D179](docs/ARCHITECTURE.md)~[D182](docs/ARCHITECTURE.md))과 로그인한 사람의 브라우저 표시([D178](docs/ARCHITECTURE.md))로 새로 생긴 정보다. 처리방침 초안(`online/terms/privacy.json`)은 고치지 않았다. 사용자가 문장을 정해 보내면 그대로 넣는다.
+운영자의 일([D177](docs/ARCHITECTURE.md), [D179](docs/ARCHITECTURE.md)~[D182](docs/ARCHITECTURE.md)), 로그인한 사람의 브라우저 표시([D178](docs/ARCHITECTURE.md)), 통계([D183](docs/ARCHITECTURE.md)~[D187](docs/ARCHITECTURE.md))로 새로 생긴 정보다. 처리방침 초안(`online/terms/privacy.json`)은 고치지 않았다. 사용자가 문장을 정해 보내면 그대로 넣는다.
 
 | 정보 | 어디에 | 지금 두는 기간 | 정할 것 |
 | :--- | :--- | :--- | :--- |
@@ -259,6 +259,12 @@ AI는 플레이어의 말을 명령으로 옮기는 일을 뒤에서 한다([D12
 | 닉네임 바꾸기 요구의 까닭 | DB `members`의 `rename_reason` | 새 닉네임을 정할 때까지 | 적을지 |
 | 규칙을 어긴 닉네임 | DB `reserved_names`(이름 키만, 누구 것인지는 남기지 않는다) | 운영자가 지울 때까지 | 개인정보로 보고 적을지 |
 | 로그인한 사람의 깬 메모리 id 목록, 서버에 닿지 않을 때 깬 메모리 id 목록 | 브라우저 `localStorage`의 `member-cleared`, `member-offline-cleared` | 로그아웃, 탈퇴 요청, 로그인이 끝날 때까지 | 지금의 `모으지 않는 정보`(비로그인의 브라우저 저장)에 함께 적을지 |
+| 온 날(회원 번호와 날짜) | DB `visits`([D183](docs/ARCHITECTURE.md)) | 31일. 탈퇴를 요청하면 바로 지운다 | 모으는 정보와 목적(오늘, 7일, 30일에 온 사람과 다시 온 사람 세기), 두는 기간 |
+| 회원 번호 없는 시간별 횟수(로그인, 가입, 동작, 요청 들) | DB `stat_counts` | 계속 | 누구 것인지 남지 않는 통계라는 것을 적을지 |
+| 열린 페이지의 신호와 누른 동작의 횟수(정한 이름만) | API 메모리(최근 2분, 회원 번호와 마지막 때), 숫자는 `stat_counts`([D184](docs/ARCHITECTURE.md)) | 메모리는 API가 다시 켜질 때까지, 숫자는 계속 | 로그인한 사람의 페이지가 1분마다 신호를 보낸다는 것, 세는 동작과 세지 않는 것(질문 수, AI와 모델, 대화, 토큰, IP, 지역, 기기) |
+| 떠날 때 보내지 못한 동작 횟수 | 브라우저 `sessionStorage`의 `ping-left` | 다음 페이지의 첫 신호까지, 탭을 닫으면 사라진다 | `모으지 않는 정보`의 브라우저 저장에 함께 적을지 |
+| 기록의 낸 판과 마지막으로 깬 때 | DB `records`의 `game_version`, `last_cleared_at` | 기록과 같다 | 기록 항목(42행)에 더할지 |
 | 14세 미만 계정을 지울 때의 약관 동의 | DB `agreements` | 탈퇴처럼 옛 번호로 남는다(게임 기록은 함께 지운다, [D181](docs/ARCHITECTURE.md)) | 동의도 함께 지울지. 지우려면 `moderate.py child`를 고친다 |
 
-- **영향**: `online/terms/privacy.json`(새 판), `online/moderate.py`(14세 미만에서 동의도 지우면), `online/cleanup.sql`(다시 가입 막기에 기간을 두면), [ONLINE](docs/ONLINE.md#운영자가-하는-일).
+- **초안에 남은 지난 글**: 순위를 미루고(D186) 안내 창을 늘 띄우며 계정을 마이페이지로 옮겨(D187), 두 초안에 지금과 다른 글이 있다. 초안은 고치지 않았다. `privacy.json` 23행(`로그인 없이 시작` 안내를 봤는지는 더 남기지 않는다), 29행(순위 만들기), 35행(순위에 보이는 것), 41행(순위에서 바로 빠진다), 71행(설정 → 마이페이지). `terms.json` 9행(순위에 오르는), 18행(닉네임은 순위에 보인다), 22~25행(순위에 올린 로직), 34행(순위에서 숨긴다), 40행(설정 → 마이페이지, 순위에서 빠진다), 48행(버전의 순위), 81행(순위에 오르는 데).
+- **영향**: `online/terms/privacy.json`(새 판), `online/terms/terms.json`(순위와 설정의 글), `online/moderate.py`(14세 미만에서 동의도 지우면), `online/cleanup.sql`(다시 가입 막기에 기간을 두면), [ONLINE](docs/ONLINE.md#운영자가-하는-일).

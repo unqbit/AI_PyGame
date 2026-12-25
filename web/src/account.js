@@ -1,6 +1,7 @@
 // 로그인 판의 페이지가 우리 서버의 /api/에 묻는 함수들이다. 화면은 이 함수들만 부른다.
 //
-// 서버에는 로그인, 닉네임, 약관 동의, 기록만 보낸다. API 키와 AI 대화는 보내지 않는다.
+// 서버에는 로그인, 닉네임, 약관 동의, 기록, 열린 페이지의 신호와 누른 동작의 횟수만 보낸다.
+// API 키와 AI 대화, 질문은 보내지 않는다.
 // 서버에 닿지 않아도 함수는 예외를 던지지 않고 { status: 0 }을 돌려준다. 그러면 화면은
 // 로그인 없이 하는 것처럼 게임을 그대로 돌린다.
 
@@ -60,6 +61,13 @@ export const leave = () => call("POST", "/api/me/leave");
 export const cancelLeave = () => call("DELETE", "/api/me/leave");
 export const submitRecord = (record) => call("POST", "/api/records", record);
 export const myRecords = () => call("GET", "/api/records/me");
+
+// 전체 통계와 내 스텝.
+export const publicStats = () => call("GET", "/api/stats");
+export const myStats = () => call("GET", "/api/stats/me");
+
+// 열린 페이지의 신호. actions는 그동안 누른 동작의 횟수 {이름: 횟수}다.
+export const sendPing = (actions) => call("POST", "/api/stats/ping", { actions });
 
 // 지금 보일 공지. 서버에 닿지 않으면 빈 목록이다.
 export async function notices() {

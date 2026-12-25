@@ -6,7 +6,7 @@ from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 from psycopg import errors
 
-from api import companies, db, members, nickname, settings, signing, terms
+from api import companies, counts, db, members, nickname, settings, signing, terms
 from api.me import me_body
 
 router = APIRouter()
@@ -44,7 +44,9 @@ def start_login(company: str):
     return response
 
 
-def failed():
+def failed(company):
+    with db.connect() as conn:
+        counts.add(conn, "login_failed", company)
     response = go("/login.html?error=login")
     response.delete_cookie(LOGIN_COOKIE, path="/api/auth/", secure=True, httponly=True)
     return response
@@ -57,13 +59,13 @@ def finish_login(company: str, request: Request):
     state = request.query_params.get("state", "")
     code = request.query_params.get("code", "")
     if not saved or saved["company"] != company or not code:
-        return failed()
+        return failed(company)
     if not secrets.compare_digest(saved["state"], state):
-        return failed()
+        return failed(company)
     try:
         user = companies.user_id(company, code, saved["verifier"])
     except Exception:  # noqa: BLE001 - 회사 쪽 어떤 오류든 로그인 실패로 알린다
-        return failed()
+        return failed(company)
 
     with db.connect() as conn:
         member = db.one(
@@ -75,9 +77,11 @@ def finish_login(company: str, request: Request):
         if member is None:
             blocked = blocked_number(conn, company, user)
             if blocked is not None:
+                counts.add(conn, "signup_blocked")
                 response = go(f"/login.html?blocked={blocked}")
                 response.delete_cookie(LOGIN_COOKIE, path="/api/auth/", secure=True, httponly=True)
                 return response
+            counts.add(conn, "signup_start", company)
             response = go("/welcome.html")
             values = {"company": company, "user": user}
             response.set_cookie(
@@ -91,6 +95,8 @@ def finish_login(company: str, request: Request):
             )
         else:
             token = members.new_session(conn, member["id"])
+            counts.add(conn, "login", company)
+            counts.visit(conn, member)
             if member["leave_at"] is None and terms.terms_ok(conn, member["id"]):
                 response = go("/board.html")
             else:
@@ -124,6 +130,8 @@ def signup(request: Request, body: dict = Body(...)):  # noqa: B008
     with db.connect() as conn:
         # 첫 로그인 쿠키를 받은 뒤 막았을 수도 있어 가입할 때도 본다
         if blocked_number(conn, saved["company"], saved["user"]) is not None:
+            counts.add(conn, "signup_blocked")
+            conn.commit()
             raise HTTPException(403, "blocked")
         result, now = terms.check_versions(conn, sent)
         if result == "missing":
@@ -143,6 +151,8 @@ def signup(request: Request, body: dict = Body(...)):  # noqa: B008
                 raise HTTPException(409, "already_member") from None
             raise HTTPException(409, "nickname_taken") from None
         terms.agree(conn, member["id"], now)
+        counts.add(conn, "signup", saved["company"])
+        counts.visit(conn, member)
         token = members.new_session(conn, member["id"])
         response = JSONResponse(me_body(conn, member), status_code=201)
     members.set_session_cookie(response, token)
@@ -157,6 +167,7 @@ def logout(request: Request):
             conn, request, leaving_ok=True, old_terms_ok=True, stopped_ok=True, rename_ok=True
         )
         members.delete_session(conn, request)
+        counts.add(conn, "action", "logout")
     response = Response(status_code=204)
     members.clear_session_cookie(response)
     return response

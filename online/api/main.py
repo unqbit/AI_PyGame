@@ -3,14 +3,17 @@
 uvicorn --app-dir online api.main:app --uds /run/aipygame-api/api.sock
 """
 
+import logging
+import time
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 
-from api import auth, companies, me, official, public, records, settings
+from api import auth, companies, counts, me, official, public, records, settings, stats
 
 WRITES = {"POST", "PATCH", "DELETE"}
 
@@ -34,9 +37,18 @@ async def lifespan(app):
     app.state.memories = official.load()
     app.state.game_version = official.game_version()
     yield
+    write_counts()
 
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+
+
+def write_counts():
+    """모은 요청 수와 응답 시간을 적는다. DB에 닿지 않아도 요청은 그대로 답한다."""
+    try:
+        counts.flush()
+    except Exception:  # noqa: BLE001 - 통계를 못 적어도 게임은 돈다
+        logging.getLogger("api").warning("writing request counts failed")
 
 
 @app.middleware("http")
@@ -54,6 +66,24 @@ async def guard(request: Request, call_next):
     return response
 
 
+@app.middleware("http")
+async def count(request: Request, call_next):
+    """요청마다 상태와 응답 시간을 세고, 1분마다 숫자 표에 적는다.
+
+    guard보다 뒤에 더해 바깥에서 돈다. 그래서 guard가 막은 요청도 센다.
+    """
+    started = time.monotonic()
+    try:
+        response = await call_next(request)
+    except Exception:
+        counts.note_request(500, round((time.monotonic() - started) * 1000))
+        raise
+    counts.note_request(response.status_code, round((time.monotonic() - started) * 1000))
+    if counts.flush_due():
+        await run_in_threadpool(write_counts)
+    return response
+
+
 @app.exception_handler(HTTPException)
 async def fail(request: Request, err: HTTPException):
     """오류는 HTTP 상태와 {"error": "<코드>"}로 알린다."""
@@ -66,5 +96,5 @@ async def bad_body(request: Request, err: RequestValidationError):
     return JSONResponse({"error": "body"}, status_code=400)
 
 
-for module in (auth, me, records, public):
+for module in (auth, me, records, public, stats):
     app.include_router(module.router)

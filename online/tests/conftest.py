@@ -138,15 +138,16 @@ def client(app, database):
     """시험 하나마다 표를 비운 DB와 새 클라이언트(쿠키 없음)."""
     from fastapi.testclient import TestClient
 
-    from api import ratelimit
+    from api import counts, ratelimit
 
     admin(
         database,
         "DELETE FROM records; DELETE FROM agreements; DELETE FROM members;"
-        " DELETE FROM blocked_accounts;"
+        " DELETE FROM blocked_accounts; DELETE FROM stat_counts;"
         " DELETE FROM reserved_names WHERE name_key NOT IN ('admin', '운영자');",
     )
     ratelimit.forget_all()
+    counts.forget_all()
     with TestClient(app, base_url=ORIGIN, headers={"Origin": ORIGIN}) as test_client:
         yield test_client
 

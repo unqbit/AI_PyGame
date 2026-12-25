@@ -26,7 +26,7 @@ APPEAL_DAYS = 15  # 기록을 숨기거나 이용을 제한한 날부터 이의�
 
 MAX_BODY = 16 * 1024  # 요청 본문의 가장 큰 크기(byte). 가장 긴 허용 로직이 넉넉히 들어간다
 RECORDS_PER_MINUTE = 10  # 회원마다 1분에 받는 기록 제출
-RANKING_ROWS = 100  # 순위에 보이는 줄 수
+PINGS_PER_MINUTE = 6  # 회원마다 1분에 받는 페이지 신호. 탭 여럿과 떠날 때의 신호가 들어간다
 RANDOM_STARTS = 7  # 기준 시작값 말고 제출마다 새로 뽑는 시작값 벌 수
 
 

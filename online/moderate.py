@@ -1,11 +1,13 @@
-"""운영자가 하는 일: 기록 숨기기, 이의 처리, 이용제한, 다시 가입 막기, 닉네임 바꾸기 요구,
-14세 미만 계정 지우기.
+"""운영자가 하는 일: 기록 숨기기, 저장된 기록 다시 검사, 이의 처리, 이용제한, 다시 가입 막기,
+닉네임 바꾸기 요구, 14세 미만 계정 지우기.
 
 표의 주인인 postgres 계정으로 돌린다. 웹 화면도 API도 없다. 무엇을 바꿀지 먼저 보이고
 y를 받아야 바꾼다. 회원은 닉네임이나 #번호로 고른다.
 
     sudo -u postgres /opt/aipygame/venv/bin/python /opt/aipygame/online/moderate.py show 메모리왕
     ... moderate.py hide 12 "다른 사람의 로직을 그대로 냈다"
+    ... moderate.py recheck                  # 지금 판의 기록을 모두 다시 돌린다
+    ... moderate.py recheck 5                # 메모리 id 5의 기록만
     ... moderate.py appeal record 12
     ... moderate.py accept record 12        # 이의를 받아들여 되돌린다
     ... moderate.py reject record 12        # 이의를 받아들이지 않아 기록을 지운다
@@ -19,6 +21,10 @@ y를 받아야 바꾼다. 회원은 닉네임이나 #번호로 고른다.
     ... moderate.py child 메모리왕
 
 이의 기한은 숨기거나 제한한 날부터 15일이다. 기한이 지난 숨긴 기록은 하루 한 번 정리가 지운다.
+
+다시 검사는 지금 게임 판으로 낸 기록 가운데, 서버의 메모리 파일이 DB의 지금 버전과 같은 것만
+다시 돌린다. 통과하지 못하면 조작으로 보고, 그 목록을 보인 뒤 y를 받으면 숨긴다. 규칙이나
+메모리를 바꾸면 판이나 버전이 달라져 그 기록은 검사하지 않는다.
 """
 
 import argparse
@@ -26,6 +32,8 @@ import sys
 
 import psycopg
 from psycopg.rows import dict_row
+
+from api import official
 
 DATABASE = "dbname=aipygame"
 APPEAL_DAYS = 15
@@ -41,6 +49,16 @@ def ask(text):
 
 def stop(text):
     sys.exit(text)
+
+
+def count(conn, what):
+    """운영자의 일을 숫자 표에 하나 센다. 세션의 시간대가 한국 시간이다."""
+    conn.execute(
+        "INSERT INTO stat_counts (day, hour, what, count)"
+        " VALUES (now()::date, extract(hour FROM now()), %s, 1)"
+        " ON CONFLICT (day, hour, what, detail) DO UPDATE SET count = stat_counts.count + 1",
+        (what,),
+    )
 
 
 def find_member(conn, target):
@@ -155,6 +173,62 @@ def hide(conn, record_id, reason):
             " WHERE id = %s",
             (reason, record_id),
         )
+        count(conn, "hide")
+        print("숨겼어요.")
+
+
+RECHECK_REASON = "다시 검사에서 통과하지 못했다"
+
+
+def recheck_rows(conn, memory_id):
+    """다시 검사할 기록: 숨기지 않았고, 지금 게임 판으로 낸, 메모리의 지금 버전 기록."""
+    return conn.execute(
+        "SELECT r.*, m.nickname, x.hash, NULL::timestamptz AS appeal_by"
+        " FROM records r JOIN memories x ON x.id = r.memory_id AND x.version = r.memory_version"
+        " LEFT JOIN members m ON m.id = r.member_id"
+        " WHERE r.hidden_at IS NULL AND r.game_version = %s"
+        "   AND r.memory_version = (SELECT max(version) FROM memories WHERE id = r.memory_id)"
+        "   AND (%s::int IS NULL OR r.memory_id = %s)"
+        " ORDER BY r.memory_id, r.id",
+        (official.game_version(), memory_id, memory_id),
+    ).fetchall()
+
+
+def recheck(conn, memory_id=None):
+    """저장된 기록을 지금 판의 코드로 다시 돌린다. 통과하지 못한 것을 보이고 y를 받으면 숨긴다."""
+    here = official.load()
+    failed = []
+    skipped = 0
+    rows = recheck_rows(conn, memory_id)
+    for record in rows:
+        item = here.get(record["memory_id"])
+        # 서버의 메모리 파일이 DB의 버전과 다르면 우리가 바꾼 것이라 검사하지 않는다
+        if item is None or item["hash"] != record["hash"]:
+            skipped += 1
+            continue
+        if item["memory"]["version"] != record["memory_version"]:
+            skipped += 1
+            continue
+        steps = official.recheck(item["memory"], item["raw"], record["logic"])
+        if steps != record["steps"]:
+            failed.append((record, steps))
+    checked = len(rows) - skipped
+    print(f"다시 검사: {checked}개 돌림, 통과 못 함 {len(failed)}개, 건너뜀 {skipped}개")
+    if not failed:
+        return
+    lines = []
+    for record, steps in failed:
+        why = "클리어하지 못함" if steps is None else f"스텝이 {steps}로 다름"
+        lines.append(f"{record_line(record)} → {why}")
+    text = "\n".join(lines) + f"\n→ 위 {len(failed)}개를 숨긴다. 까닭: {RECHECK_REASON}."
+    if ask(text):
+        for record, _ in failed:
+            conn.execute(
+                "UPDATE records SET hidden_at = now(), hidden_reason = %s, appeal_at = NULL"
+                " WHERE id = %s",
+                (RECHECK_REASON, record["id"]),
+            )
+            count(conn, "hide")
         print("숨겼어요.")
 
 
@@ -215,6 +289,7 @@ def restrict(conn, target, kind, reason, days=None):
                     " VALUES (account_hash(%s, %s), %s, %s) ON CONFLICT DO NOTHING",
                     (link["company"], link["company_user_id"], reason, restriction["id"]),
                 )
+        count(conn, kind)
         print("적었어요.")
 
 
@@ -302,7 +377,7 @@ def rename(conn, target, reason):
         stop("이미 바꾸기를 요구했어요.")
     text = (
         f"{member_line(member)}\n→ 다음 접속 때 새 닉네임을 정하게 한다. 까닭: {reason}."
-        f"\n  그동안 순위에 닉네임이 보이지 않고, '{member['nickname']}'은 예약어로 막는다."
+        f"\n  그동안 기록을 낼 수 없고, '{member['nickname']}'은 예약어로 막는다."
     )
     if ask(text):
         conn.execute(
@@ -358,6 +433,7 @@ def parser():
     suspend_part.add_argument("member")
     suspend_part.add_argument("days", type=int)
     suspend_part.add_argument("reason")
+    parts.add_parser("recheck").add_argument("memory", type=int, nargs="?")
     parts.add_parser("child").add_argument("member")
     parts.add_parser("blocks")
     parts.add_parser("unblock").add_argument("id", type=int)
@@ -369,6 +445,8 @@ def run(conn, args):
         show(conn, args.member)
     elif args.what == "hide":
         hide(conn, args.record, args.reason)
+    elif args.what == "recheck":
+        recheck(conn, args.memory)
     elif args.what == "appeal":
         if args.kind == "record":
             appeal_record(conn, args.id)

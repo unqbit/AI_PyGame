@@ -31,5 +31,13 @@ def test_other_styles_use_color_names_and_every_name_is_used():
     names = re.findall(r"(--[\w-]+): #", DESIGN.read_text(encoding="utf-8"))
     assert [name for name in names if f"var({name})" not in text] == []
     known = set(re.findall(r"(--[\w-]+):", DESIGN.read_text(encoding="utf-8") + text))
-    known |= {"--view-top", "--view-height", "--screen-height", "--left", "--upper", "--at"}
+    known |= {
+        "--view-top",
+        "--view-height",
+        "--screen-height",
+        "--left",
+        "--upper",
+        "--at",
+        "--share",
+    }
     assert set(re.findall(r"var\((--[\w-]+)", text)) <= known

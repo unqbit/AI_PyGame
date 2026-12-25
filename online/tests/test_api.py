@@ -314,7 +314,6 @@ def test_record_clear_and_best(client):
         "steps": 5,
         "best": 5,
         "new_best": True,
-        "rank": 1,
         "fewest_questions": 3,
     }
     fast = client.post("/api/records", json=record(memory, memory["solution"], questions=5))
@@ -395,43 +394,6 @@ def test_record_needs_login(client):
     }
 
 
-# ---- 순위 ----
-
-
-def test_rankings(client, database):
-    memory = memory_file("01-copy/01-one-cell.json")
-    slow = ["커서 00", "읽기", "이동 01", "이동 01", "쓰기"]
-    sign_up(client, nickname="느림", user="1")
-    client.post("/api/records", json=record(memory, slow))
-    client.cookies.clear()
-    sign_up(client, nickname="빠름", user="2")
-    client.post("/api/records", json=record(memory, memory["solution"]))
-    client.cookies.clear()
-    sign_up(client, nickname="숨김", user="3")
-    client.post("/api/records", json=record(memory, memory["solution"]))
-    admin(
-        database,
-        "UPDATE records SET hidden_at = now(), hidden_reason = '시험'"
-        " WHERE member_id = (SELECT id FROM members WHERE nickname = '숨김');",
-    )
-
-    board = client.get(f"/api/rankings/{memory['id']}").json()
-    assert [row["nickname"] for row in board["rows"]] == ["빠름", "느림"]
-    assert board["rows"][0]["rank"] == 1 and board["current"] is True
-    assert board["me"] is None  # 숨긴 기록의 주인
-    hidden = client.get("/api/records/me").json()["records"][0]["hidden"]
-    assert hidden["reason"] == "시험"
-
-    client.cookies.clear()
-    log_in(client, user="1")
-    assert client.get(f"/api/rankings/{memory['id']}").json()["me"] == {"rank": 2, "steps": 5}
-    client.post("/api/me/leave")
-    board = client.get(f"/api/rankings/{memory['id']}").json()
-    assert [row["nickname"] for row in board["rows"]] == ["빠름"]
-    assert client.get("/api/rankings/9999").json() == {"error": "memory"}
-    assert client.get(f"/api/rankings/{memory['id']}?version=99").json() == {"error": "memory"}
-
-
 # ---- 운영자가 하는 일 ----
 
 ONE_CELL = "01-copy/01-one-cell.json"
@@ -453,7 +415,7 @@ def test_moderate_changes_nothing_without_y(client, database):
     assert moderate(database, "show", "없는이름")[0] != 0
 
 
-def test_hidden_record_leaves_ranking_and_is_deleted_after_15_days(client, database):
+def test_hidden_record_leaves_stats_and_is_deleted_after_15_days(client, database):
     sign_up(client)
     number = record_id(database, client)
     memory = memory_file(ONE_CELL)
@@ -461,7 +423,8 @@ def test_hidden_record_leaves_ranking_and_is_deleted_after_15_days(client, datab
     hidden = client.get("/api/records/me").json()["records"][0]["hidden"]
     assert hidden["reason"] == "남의 로직" and hidden["appeal"] is None
     assert hidden["appeal_by"] > hidden["at"]
-    assert client.get(f"/api/rankings/{memory['id']}").json()["rows"] == []
+    assert memory_stats(client, memory)["clearers"] == 0
+    assert my_steps(client, memory) is None
 
     # 이의를 다루는 동안에는 기한이 지나도 지우지 않는다
     assert moderate(database, "appeal", "record", number)[0] == 0
@@ -473,7 +436,8 @@ def test_hidden_record_leaves_ranking_and_is_deleted_after_15_days(client, datab
     # 받아들이면 되돌린다
     assert moderate(database, "accept", "record", number)[0] == 0
     assert client.get("/api/records/me").json()["records"][0]["hidden"] is None
-    assert client.get(f"/api/rankings/{memory['id']}").json()["me"]["rank"] == 1
+    assert memory_stats(client, memory)["clearers"] == 1
+    assert my_steps(client, memory) == 4
 
     # 이의가 없이 기한이 지나면 정리가 지운다
     moderate(database, "hide", number, "남의 로직")
@@ -564,15 +528,11 @@ def test_forced_rename(client, database):
     assert moderate(database, "rename", "나쁜이름", "욕설")[0] == 0
     assert client.get("/api/me").json()["rename"]["reason"] == "욕설"
     assert client.get("/api/records/me").json() == {"error": "rename"}
-    rows = client.get(f"/api/rankings/{memory['id']}").json()["rows"]
-    assert rows[0]["nickname"] is None
     # 같은 이름으로는 못 바꾸고, 가입한 지 24시간이 안 되었어도 바꾼다
     same = client.patch("/api/me", json={"nickname": "나쁜이름"})
     assert same.json() == {"error": "nickname_reserved"}
     me = client.patch("/api/me", json={"nickname": "좋은이름"}).json()
     assert me["nickname"] == "좋은이름" and me["rename"] is None
-    rows = client.get(f"/api/rankings/{memory['id']}").json()["rows"]
-    assert rows[0]["nickname"] == "좋은이름"
 
 
 def test_child_account_is_deleted_at_once(client, database):
@@ -678,3 +638,170 @@ def admin_value(database, sql):
         check=True,
     )
     return found.stdout.strip()
+
+
+# ---- 통계 ----
+
+
+def memory_stats(client, memory):
+    """전체 통계에서 이 메모리의 줄."""
+    found = client.get("/api/stats").json()["memories"]
+    return next(item for item in found if item["memory"] == memory["id"])
+
+
+def my_steps(client, memory):
+    found = client.get("/api/stats/me").json()["memories"]
+    return next(item for item in found if item["memory"] == memory["id"])["steps"]
+
+
+def stat(database, what, detail=""):
+    """숫자 표에서 무엇과 세부의 합."""
+    sql = f"SELECT coalesce(sum(count), 0) FROM stat_counts WHERE what = '{what}'"
+    if detail is not None:
+        sql += f" AND detail = '{detail}'"
+    return int(admin_value(database, sql))
+
+
+def test_stats_count_logins_signups_and_visits(client, database):
+    assert log_in(client, company="google", user="9") == "/welcome.html"
+    client.cookies.clear()
+    sign_up(client)
+    stats = client.get("/api/stats").json()
+    assert stats["members"] == 1 and stats["visitors"]["today"] == 1
+    assert sum(stats["visitors"]["hours"]) == 1 and stats["logins"]["today"] == {}
+    client.cookies.clear()
+    assert log_in(client) == "/board.html"
+    stats = client.get("/api/stats").json()
+    assert stats["logins"]["today"] == {"github": 1} == stats["logins"]["days30"]
+    assert stats["visitors"]["days7"] == 1  # 같은 날 다시 와도 한 번이다
+    assert stat(database, "signup_start", None) == 2 and stat(database, "signup", "github") == 1
+    # 운영 숫자와 로그인 실패, 가입과 탈퇴는 API로 내보내지 않는다
+    assert set(stats) == {
+        "online", "logins", "visitors", "members", "memories", "total", "actions"
+    }  # fmt: skip
+    client.get("/api/auth/github/callback", params={"code": "x", "state": "y"})
+    assert stat(database, "login_failed", "github") == 1
+
+
+def test_return_is_counted_on_day_1_7_30(client, database):
+    sign_up(client)
+    admin(database, "UPDATE members SET joined_at = now() - interval '7 days'; DELETE FROM visits;")
+    client.cookies.clear()
+    log_in(client)
+    assert stat(database, "return", "7") == 1
+
+
+def test_ping_counts_actions_and_online(client, database):
+    body = {"actions": {"play": 2, "board_enter": 1}}
+    assert client.post("/api/stats/ping", json=body).json() == {"error": "login"}
+    sign_up(client)
+    for bad in [{"actions": {"talk": 1}}, {"actions": {"play": 0}}, {"actions": {"play": "2"}},
+                {"actions": {"play": 1001}}, {"actions": []}]:  # fmt: skip
+        assert client.post("/api/stats/ping", json=bad).status_code == 400, bad
+    assert client.post("/api/stats/ping", json=body).status_code == 204
+    assert client.post("/api/stats/ping", json={}).status_code == 204
+    stats = client.get("/api/stats").json()
+    assert stats["actions"]["today"] == {"board_enter": 1, "play": 2}
+    assert stats["online"] == {"now": 1, "today_peak": 1}
+    codes = [client.post("/api/stats/ping", json={}).status_code for _ in range(5)]
+    assert codes[-1] == 429
+    # 탈퇴를 요청하면 세지 않고 온 날도 바로 지운다
+    client.post("/api/me/leave")
+    assert admin_value(database, "SELECT count(*) FROM visits") == "0"
+    assert stat(database, "leave") == 1
+
+
+def test_server_counts_rename_logout_and_terms(client, database):
+    client.get("/api/terms/terms")
+    sign_up(client)
+    unlock(database)
+    client.patch("/api/me", json={"nickname": "새이름"})
+    client.get("/api/terms/privacy")
+    client.get("/api/terms/nothing")
+    client.post("/api/logout")
+    actions = client.get("/api/stats").json()["actions"]["days7"]
+    assert actions == {"logout": 1, "rename": 1, "terms_view": 1}
+
+
+def test_game_stats(client, database):
+    memory = memory_file(ONE_CELL)
+    slow = ["커서 00", "읽기", "이동 01", "이동 01", "쓰기"]
+    sign_up(client, nickname="느림", user="1")
+    client.post("/api/records", json=record(memory, slow))
+    client.post("/api/records", json=record(memory, ["커서 00"]))
+    client.post("/api/records", json=record(memory, memory["solution"]))
+    client.cookies.clear()
+    sign_up(client, nickname="빠름", user="2")
+    client.post("/api/records", json=record(memory, memory["solution"]))
+    stats = client.get("/api/stats").json()
+    one = next(item for item in stats["memories"] if item["memory"] == memory["id"])
+    assert one["number"] == "00" and one["title"]
+    assert (one["clearers"], one["today"], one["fewest"], one["average"]) == (2, 2, 4, 4.0)
+    assert one["steps"] == {"4": 2}
+    assert one["checks"] == {"passed": 3, "failed": 1} and one["new_best"] == 1
+    total = stats["total"]
+    assert total["clearers"] == 2 and total["today"] == 2 and total["reached"] == {"1": 2}
+    assert total["days_to_first_clear"] == {"0": 2}
+    assert total["all_cleared"] == 0  # 열린 메모리가 여럿이다
+
+    mine = client.get("/api/stats/me").json()
+    assert mine["cleared"] == 1 and mine["total"] == len(stats["memories"]) > 1
+    assert mine["last_cleared"] == admin_value(
+        database, "SELECT (now() AT TIME ZONE 'Asia/Seoul')::date"
+    )
+    first, second = mine["memories"][0], mine["memories"][1]
+    assert (first["steps"], first["average"], first["fewest"]) == (4, 4.0, 4)
+    assert second["steps"] is None
+    client.cookies.clear()
+    assert client.get("/api/stats/me").json() == {"error": "login"}
+
+
+def test_request_counts(client, database):
+    from api import counts
+
+    client.get("/api/terms")
+    client.post("/api/logout", headers={"Origin": "https://example.com"})
+    counts.flush()
+    assert stat(database, "requests", "2xx") == 1 and stat(database, "requests", "4xx") == 1
+    assert stat(database, "refused", "403") == 1
+    assert stat(database, "response_ms_max") >= 0
+
+
+def test_cleanup_counts_leaves_and_forgets_old_visits(client, database):
+    sign_up(client)
+    admin(database, "INSERT INTO visits SELECT id, current_date - 40 FROM members;")
+    leave_for_good(client, database)
+    assert stat(database, "leave_done") == 1
+    sign_up(client)
+    admin(database, "INSERT INTO visits SELECT id, current_date - 40 FROM members;")
+    as_game(database, CLEANUP)
+    assert admin_value(database, "SELECT count(*) FROM visits") == "1"
+    assert stat(database, "db_bytes") > 0
+
+
+def test_moderation_is_counted(client, database):
+    sign_up(client)
+    moderate(database, "hide", record_id(database, client), "남의 로직")
+    moderate(database, "warn", "메모리왕", "도배")
+    assert stat(database, "hide") == 1 and stat(database, "warning") == 1
+
+
+def test_recheck(client, database):
+    sign_up(client)
+    number = record_id(database, client)
+    code, out = moderate(database, "recheck")
+    assert code == 0 and "1개 돌림, 통과 못 함 0개" in out
+    # 저장된 로직이 바뀌었으면 조작으로 본다. y를 받아야 숨긴다
+    admin(database, f"""UPDATE records SET logic = '["커서 00"]' WHERE id = {number};""")
+    code, out = moderate(database, "recheck", answer="n")
+    assert "통과 못 함 1개" in out and "클리어하지 못함" in out
+    assert my_steps(client, memory_file(ONE_CELL)) == 4
+    solution = json.dumps(memory_file(ONE_CELL)["solution"], ensure_ascii=False)
+    admin(database, f"UPDATE records SET logic = '{solution}', steps = 3 WHERE id = {number};")
+    code, out = moderate(database, "recheck", str(memory_file(ONE_CELL)["id"]))
+    assert "스텝이 4로 다름" in out and "숨겼어요" in out
+    hidden = client.get("/api/records/me").json()["records"][0]["hidden"]
+    assert hidden["reason"] == "다시 검사에서 통과하지 못했다"
+    # 다른 게임 판으로 낸 기록은 우리가 바꾼 것이라 검사하지 않는다
+    admin(database, "UPDATE records SET hidden_at = NULL, game_version = '0.0.1';")
+    assert "0개 돌림" in moderate(database, "recheck")[1]

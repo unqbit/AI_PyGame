@@ -12,10 +12,12 @@
 // 로그인한 적이 없어 어느 쪽인지 모르면 붙이지 않는다.
 // 로그인했으면 공지 아래에 내 알림을 띄운다: 이용제한, 숨긴 기록, 서버에 닿지 않을 때 깬 것.
 // 운영자가 닉네임을 바꾸라고 했으면 로그인 페이지로 보내 새 닉네임을 정하게 한다.
+// 로그인 판은 누른 동작을 세어 서버에 보낸다(ping.js). 로그인하지 않았으면 세지 않는다.
 
 import { me, myRecords, notices } from "./account.js";
 import { clearedIds } from "./guest.js";
 import { forgetMarks, keepServerMarks, offlineMarks } from "./marks.js";
+import { startPing } from "./ping.js";
 import { blinkRun, drawScreen, setupScreen } from "./screen.js";
 import { $, clamp, hex, longDay, longWhen } from "./util.js";
 
@@ -177,13 +179,13 @@ function hiddenNotice(record) {
     appeal === "pending"
       ? "이의를 살피고 있어요. 그동안 지우지 않아요."
       : `${longDay(by)}까지 이의가 없으면 기록과 로직이 지워져요.`;
-  return noticeItem("warning", `${name}의 기록을 숨겼어요`, `${reason} · 순위와 통계에서 빠졌어요. ${after}`, !appeal);
+  return noticeItem("warning", `${name}의 기록을 숨겼어요`, `${reason} · 통계에서 빠졌어요. ${after}`, !appeal);
 }
 
 // 서버에 닿지 않을 때 깬 것 가운데 서버에 없는 것.
 function lostNotice(ids) {
   const names = memories.filter((memory) => ids.includes(memory.id)).map((memory) => memory.number);
-  const body = `서버에 닿지 않을 때 깬 것은 기록되지 않았어요: 메모리 ${names.join(", ")}. 다시 깨야 순위에 남아요.`;
+  const body = `서버에 닿지 않을 때 깬 것은 기록되지 않았어요: 메모리 ${names.join(", ")}. 다시 깨야 기록에 남아요.`;
   return noticeItem("notice", "다시 깨 주세요", body);
 }
 
@@ -229,3 +231,4 @@ setupScreen({
 const listed = load();
 if (LOGIN_EDITION) showNotices();
 if (LOGIN_EDITION) loadCleared();
+if (LOGIN_EDITION) startPing("board");

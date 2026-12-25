@@ -1,34 +1,11 @@
-"""기록 제출과 서버 재검사, 내 기록, 순위."""
+"""기록 제출과 서버 재검사, 내 기록."""
 
 from fastapi import APIRouter, Body, HTTPException, Request
 from psycopg.types.json import Jsonb
 
-from api import db, members, official, ratelimit, settings, show
+from api import counts, db, members, official, ratelimit, settings, show
 
 router = APIRouter()
-
-# 순위 표에 드는 기록: 숨기지 않았고 탈퇴를 요청하지 않은 회원의 것. 스텝이 적고 먼저 낸 것이 위다.
-# 운영자가 닉네임을 바꾸라고 한 회원은 새 이름을 정할 때까지 이름 없이 보인다
-RANKED = """
-WITH ranked AS (
-    SELECT r.member_id, CASE WHEN m.rename_at IS NULL THEN m.nickname END AS nickname,
-           r.steps, r.best_at,
-           row_number() OVER (ORDER BY r.steps, r.best_at, r.id) AS rank
-    FROM records r JOIN members m ON m.id = r.member_id
-    WHERE r.memory_id = %s AND r.memory_version = %s
-      AND r.hidden_at IS NULL AND m.leave_at IS NULL
-)
-"""
-
-
-def my_rank(conn, member_id, memory_id, version):
-    row = db.one(
-        conn,
-        # 고정한 SQL 조각만 잇고 값은 모두 %s로 넘긴다
-        RANKED + "SELECT rank, steps FROM ranked WHERE member_id = %s",  # noqa: S608
-        (memory_id, version, member_id),
-    )
-    return row
 
 
 def check_body(body, official_memories):
@@ -88,45 +65,65 @@ def submit(request: Request, body: dict = Body(...)):  # noqa: B008
         # 4~7. 서버가 고른 시작값으로 다시 돌린다
         steps = official.recheck(memory, here["raw"], logic)
         if steps is None:
+            counts.add(conn, "check_fail", memory_id)
             return {"cleared": False}
+        counts.add(conn, "check_pass", memory_id)
 
         # 8. 더 나을 때만 기록을 바꾼다. 회원 줄을 잠가 같은 회원의 제출을 차례로 처리한다
         conn.execute("SELECT 1 FROM members WHERE id = %s FOR UPDATE", (member["id"],))
-        best = save_record(conn, member["id"], memory_id, version, logic, steps, questions)
-        rank = my_rank(conn, member["id"], memory_id, version)
+        game = request.app.state.game_version
+        if first_record(conn, member["id"]):
+            joined = member["joined_at"].astimezone(settings.KST).date()
+            counts.add(conn, "first_clear_days", (counts.now_hour()[0] - joined).days)
+        best = save_record(conn, member["id"], (memory_id, version, game), logic, steps, questions)
         return {
             "cleared": True,
             "steps": steps,
             "best": best["steps"],
             "new_best": best["new_best"],
-            "rank": rank["rank"] if rank else None,
             "fewest_questions": best["fewest_questions"],
         }
 
 
-def save_record(conn, member_id, memory_id, version, logic, steps, questions):
-    """기록을 넣거나, 이번 것이 더 나으면 바꾼다. 이 제출 뒤의 최고 기록을 돌려준다."""
+def first_record(conn, member_id):
+    """이 회원이 처음으로 기록을 내는가."""
+    return db.one(conn, "SELECT 1 FROM records WHERE member_id = %s LIMIT 1", (member_id,)) is None
+
+
+def save_record(conn, member_id, memory, logic, steps, questions):
+    """기록을 넣거나, 이번 것이 더 나으면 바꾼다. 이 제출 뒤의 최고 기록을 돌려준다.
+
+    memory는 (메모리 id, 메모리 버전, 게임 판)이다. 게임 판은 남긴 로직을 낸 판이다.
+    """
+    memory_id, version, game = memory
+    where = (member_id, memory_id, version)
     old = db.one(
         conn,
         "SELECT steps, fewest_questions FROM records"
         " WHERE member_id = %s AND memory_id = %s AND memory_version = %s",
-        (member_id, memory_id, version),
+        where,
     )
     if old is None:
         conn.execute(
             "INSERT INTO records (member_id, memory_id, memory_version, logic, steps,"
-            " first_cleared_at, best_at, fewest_questions, fewest_questions_at)"
-            " VALUES (%s, %s, %s, %s, %s, now(), now(), %s, now())",
-            (member_id, memory_id, version, Jsonb(logic), steps, questions),
+            " first_cleared_at, best_at, fewest_questions, fewest_questions_at,"
+            " game_version, last_cleared_at)"
+            " VALUES (%s, %s, %s, %s, %s, now(), now(), %s, now(), %s, now())",
+            (*where, Jsonb(logic), steps, questions, game),
         )
         return {"steps": steps, "new_best": True, "fewest_questions": questions}
-    where = (member_id, memory_id, version)
+    conn.execute(
+        "UPDATE records SET last_cleared_at = now()"
+        " WHERE member_id = %s AND memory_id = %s AND memory_version = %s",
+        where,
+    )
     new_best = steps < old["steps"]
     if new_best:
+        counts.add(conn, "new_best", memory_id)
         conn.execute(
-            "UPDATE records SET logic = %s, steps = %s, best_at = now()"
+            "UPDATE records SET logic = %s, steps = %s, best_at = now(), game_version = %s"
             " WHERE member_id = %s AND memory_id = %s AND memory_version = %s",
-            (Jsonb(logic), steps, *where),
+            (Jsonb(logic), steps, game, *where),
         )
     fewest = old["fewest_questions"]
     if questions < fewest:
@@ -184,48 +181,3 @@ def my_records(request: Request):
             }
         )
     return {"records": result}
-
-
-@router.get("/api/rankings/{memory_id}")
-def rankings(memory_id: int, request: Request, version: int | None = None):
-    with db.connect() as conn:
-        versions = [
-            row["version"]
-            for row in db.rows(
-                conn, "SELECT version FROM memories WHERE id = %s ORDER BY version", (memory_id,)
-            )
-        ]
-        if not versions:
-            raise HTTPException(404, "memory")
-        if version is None:
-            version = versions[-1]
-        if version not in versions:
-            raise HTTPException(404, "memory")
-        top = db.rows(
-            conn,
-            RANKED + "SELECT rank, nickname, steps, best_at FROM ranked"  # noqa: S608
-            " WHERE rank <= %s ORDER BY rank",
-            (memory_id, version, settings.RANKING_ROWS),
-        )
-        me = None
-        member = members.find_member(conn, request)
-        if member is not None:
-            mine = my_rank(conn, member["id"], memory_id, version)
-            if mine is not None:
-                me = {"rank": mine["rank"], "steps": mine["steps"]}
-    return {
-        "memory": memory_id,
-        "memory_version": version,
-        "current": version == versions[-1],
-        "versions": versions,
-        "rows": [
-            {
-                "rank": row["rank"],
-                "nickname": row["nickname"],
-                "steps": row["steps"],
-                "at": show.day(row["best_at"]),
-            }
-            for row in top
-        ],
-        "me": me,
-    }
