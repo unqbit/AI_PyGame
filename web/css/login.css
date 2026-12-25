@@ -1,5 +1,13 @@
 /* 로그인 판에만 있는 화면: 로그인, 첫 로그인, 약관, 설정의 계정과 약관 목록. */
 
+/* Google 버튼 글꼴. 라틴 글자만 있어 한글은 기본 글꼴로 그린다. */
+@font-face {
+    font-family: "Google Sans";
+    font-weight: 500;
+    font-display: swap;
+    src: url("../fonts/login-GoogleSans-Medium.woff2") format("woff2");
+}
+
 /* 로그인과 첫 로그인. 좁은 한 열이고, 약관 링크는 화면 맨 아래에 붙는다. */
 .narrow { width: min(320px, 100%); min-height: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
 .narrow::before { content: ""; flex: 1; }
@@ -16,9 +24,12 @@
 #providers { display: grid; gap: 10px; }
 #providers button { position: relative; padding: 0 44px; }
 #providers img { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); width: 22px; height: 22px; object-fit: contain; }
-#google { background: var(--white); border: 1px solid var(--google-line); color: var(--text); }
+#google { background: var(--white); border: 1px solid var(--google-line); color: var(--google-text); font-family: "Google Sans", var(--sans); font-weight: 500; }
 #github { background: var(--github); }
 #discord { background: var(--discord); }
+
+/* 서버가 알린 오류. */
+.note.error { color: var(--wrong); text-align: center; }
 
 /* 첫 로그인. */
 .field { margin-top: 12px; }
@@ -51,7 +62,7 @@ a.row:focus-visible, button.row:focus-visible { outline-offset: -3px; }
 .paper ol { margin: 24px 0 0; padding: 0; list-style: none; counter-reset: clause; display: grid; gap: 20px; }
 .paper li { counter-increment: clause; }
 .paper li h2::before { content: "제" counter(clause) "조 "; }
-.paper li p { margin-top: 4px; color: var(--muted); word-break: keep-all; }
+.paper li p { margin-top: 4px; color: var(--muted); word-break: keep-all; overflow-wrap: anywhere; }
 
 /* 묻거나 알리는 창. */
 .ask { width: min(340px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 24px 20px 20px; border: 1px solid var(--line); border-radius: var(--corner); color: var(--text); }
@@ -62,3 +73,10 @@ a.row:focus-visible, button.row:focus-visible { outline-offset: -3px; }
 .ask ul { margin: 0; padding: 12px 16px 12px 32px; background: var(--bg); border-radius: var(--corner); font-size: 14px; word-break: keep-all; }
 .ask .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
 .ask button.danger { background: var(--wrong); }
+
+/* 보드의 공지. 점검 안내는 붉은 줄로 구별한다. */
+#notices { display: grid; gap: 8px; margin: 0 18px 12px; }
+#notices[hidden] { display: none; }
+.notice { padding: 10px 12px; border-radius: var(--corner); background: var(--accent-soft); font-size: 14px; word-break: keep-all; }
+.notice.maintenance { border-left: 3px solid var(--wrong); }
+.notice p { margin: 4px 0 0; color: var(--muted); }

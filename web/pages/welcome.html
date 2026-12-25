@@ -14,28 +14,21 @@
     <link rel="stylesheet" href="css/pages.css">
     <link rel="stylesheet" href="css/login.css">
 </head>
-<!-- 첫 로그인 페이지. 처음 로그인한 사람에게 한 번만 보인다. 전문은 새 탭으로 열어 적던 것이 남는다. -->
+<!-- 첫 로그인 페이지. 처음 로그인한 사람에게 한 번만 보인다. 동의할 약관 줄은 서버의 지금 약관 목록으로 만든다. 전문은 새 탭으로 열어 적던 것이 남는다. -->
 <body data-page="welcome">
     <main class="page">
         <form id="welcome" class="narrow" autocomplete="off">
             <img class="mark" src="icons/icon.svg" alt="Explain It to Me">
             <h1>처음 오셨네요</h1>
             <label class="field">닉네임
-                <input id="nickname" type="text" maxlength="12" autocapitalize="off" spellcheck="false" aria-describedby="nickname-note">
+                <input id="nickname" type="text" maxlength="24" autocapitalize="off" spellcheck="false" aria-describedby="nickname-note">
             </label>
             <p id="nickname-note" class="note">순위에 보이는 이름이에요. 2~12자로 적어요.</p>
-            <div class="list">
+            <div id="agree-list" class="list">
                 <label class="row check"><input id="agree-all" type="checkbox"><b>전체 동의</b></label>
                 <label class="row check"><input class="required" type="checkbox"><span>(필수) 만 14세 이상이에요</span></label>
-                <div class="row">
-                    <label class="check"><input class="required" type="checkbox"><span>(필수) 이용약관</span></label>
-                    <a href="terms.html" target="_blank" rel="noopener" aria-label="이용약관 보기">보기</a>
-                </div>
-                <div class="row">
-                    <label class="check"><input class="required" type="checkbox"><span>(필수) 개인정보 수집·이용</span></label>
-                    <a href="privacy.html" target="_blank" rel="noopener" aria-label="개인정보 처리방침 보기">보기</a>
-                </div>
             </div>
+            <p id="join-error" class="note error" role="alert" hidden></p>
             <button id="join" disabled>가입하기</button>
             <a class="text-link" href="login.html">취소</a>
         </form>

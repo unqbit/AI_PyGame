@@ -156,6 +156,12 @@ rsync -rcn --delete --itemize-changes ~/aipygame-ready/ /var/www/aipygame/
 
 두 번째 줄은 무엇이 바뀌는지 보기만 한다. `dist/` 끝의 `/`를 빼면 폴더째 한 단계 아래로 들어가니 그대로 적는다.
 
+로그인 판(`dist-login/`)은 같은 커밋에서 [브라우저 검사](#브라우저-검사)의 `check_login.py`까지 통과시킨 뒤 다른 폴더에 준비한다. `~/aipygame-ready/`에는 넣지 않는다([D172](ARCHITECTURE.md)). 옮기는 것은 [로그인 판 공개하기](#로그인-판-공개하기)에서 사람이 한다.
+
+```bash
+rsync -a --delete --chmod=D755,F644 dist-login/ ~/aipygame-ready-login/
+```
+
 **2. 배포 — `ubuntu`.** `sudo`를 앞에 붙이지 않는다. 바뀌는 파일을 `바뀜`, `새로`, `지움`, `권한`으로 보여 주고, `y`를 넣어야 올라간다. 바뀐 것이 없으면 `바뀐 파일이 없어요.`로 끝난다. 준비 폴더에 꼭 있어야 할 파일이 없으면 멈춘다.
 
 ```bash
@@ -290,7 +296,7 @@ sudo -u postgres /opt/aipygame/venv/bin/python /opt/aipygame/online/seed.py memo
 sudo -u postgres psql -X -d aipygame -c "INSERT INTO reserved_names (name_key) VALUES ('운영자'), ('관리자'), ('admin'), ('administrator'), ('unqbit') ON CONFLICT DO NOTHING"
 ```
 
-약관은 공개 전의 시험이냐 공개냐에 따라 다르다. **시험**(로그인 시험을 하는 동안)에는 처리방침과 이용약관 초안을 오늘 날짜로 넣는다. 이용약관 초안은 `--draft`가 있어야 들어간다. 시험이 끝나면 8번으로 모두 지운다.
+약관은 공개 전의 시험이냐 공개냐에 따라 다르다. **시험**(로그인 시험을 하는 동안)에는 처리방침과 이용약관 초안을 오늘 날짜로 넣는다. 이용약관 초안은 `--draft`가 있어야 들어간다. 시험이 끝나면 9번으로 모두 지운다.
 
 ```bash
 sudo -u postgres /opt/aipygame/venv/bin/python /opt/aipygame/online/seed.py terms /opt/aipygame/online/terms/privacy.json "$(TZ=Asia/Seoul date +%F)"
@@ -354,7 +360,27 @@ curl -sI https://explain.unqbit.com/ | grep -iE '^(HTTP|cache-control)'
 sudo -u postgres psql -X -d aipygame -v ON_ERROR_STOP=1 --single-transaction -c "DELETE FROM records" -c "DELETE FROM agreements" -c "DELETE FROM members" -c "DELETE FROM terms"
 ```
 
-API 코드는 작업 계정이 임시 PostgreSQL 16과 가짜 로그인 회사로 시험했고(`online/tests/`, 28개 통과), 실제 uvicorn을 소켓 활성화로 띄워 약관 목록, 로그인 시작의 302와 쿠키, `bad_origin`을 확인했다. nginx 설정은 임시 폴더에서 `nginx -t`로 문법만 확인했다 (2026-12-25).
+API 코드는 작업 계정이 임시 PostgreSQL 16과 가짜 로그인 회사로 시험했고(`online/tests/`, 29개 통과), 실제 uvicorn을 소켓 활성화로 띄워 약관 목록, 로그인 시작의 302와 쿠키, `bad_origin`을 확인했다. nginx 설정은 임시 폴더에서 `nginx -t`로 문법만 확인했다 (2026-12-25).
+
+## 로그인 판 공개하기
+
+로그인과 기록을 공개하는 차례다. 위에서부터 하고, 한 단계가 끝나지 않으면 다음으로 가지 않는다. 작업 계정이 할 일은 사람이 알리면 한다.
+
+1. **약관 확인 — 사람.** `online/terms/terms.json`의 `content`(아홉 조항)를 읽고 고칠 곳을 작업 계정에 알린다. `off`(꺼 둔 유료 조항)는 DB에 들어가지 않으니 읽지 않아도 된다([D168](ARCHITECTURE.md)). 공개 전에 문의 창구를 메일로 바꿀지도 정한다([Q66](../QUESTIONS.md)).
+2. **확정본 준비 — 작업 계정.** 고친 약관을 `"draft": false`로 바꿔 main에 합치고, 공개 판(`~/aipygame-ready/`)과 로그인 판(`~/aipygame-ready-login/`)을 **같은 커밋**에서 준비한다. API는 `/opt/aipygame/VERSION`과 페이지의 판이 같아야 기록을 받는다.
+3. **API 설치 — `ubuntu`.** [API 서버 켜기](#api-서버-켜기)의 1~7번을 한다. 4번의 약관은 **공개** 쪽으로, 시행일은 오늘(`"$(TZ=Asia/Seoul date +%F)"`)이나 정한 날로 넣는다.
+4. **로그인 판 올리기 — `ubuntu`.** 준비한 로그인 판을 배포 준비 폴더로 옮기고 배포한다. 바뀌는 파일에 `login.html`, `welcome.html`, `terms.html`, `privacy.html`, `login.js` 들이 `새로`로 보여야 한다.
+
+```bash
+sudo -u claude rsync -a --delete /home/claude/aipygame-ready-login/ /home/claude/aipygame-ready/
+aipygame-publish
+```
+
+5. **시험 — 사람.** 세 회사로 한 번씩 로그인해 가입하고(닉네임은 시험용), 메모리 하나를 클리어해 로직 아래에 `기록을 남겼어요`가 뜨는지, 다시 열면 그 로직이 들어 있는지 본다. 설정에서 닉네임 바꾸기는 가입하고 24시간 뒤에야 된다. 하나는 탈퇴한 뒤 다시 로그인해 `탈퇴 취소`를 눌러 본다. 순위는 `curl -s https://explain.unqbit.com/api/rankings/1; echo`로 본다. 이 동안 사이트는 이미 공개 상태라 다른 사람도 가입할 수 있다. 짧게 끝낸다.
+6. **공개 검사 — 작업 계정.** 공개 주소에 로그인 판 검사를 돌린다. 지금 검사는 가짜 API를 쓰므로, 진짜 서버에서는 화면이 뜨고 밖으로 가는 요청이 없는지를 본다.
+7. **시험 데이터 지우기 — `ubuntu`.** [API 서버 켜기](#api-서버-켜기)의 9번을 돌리면 약관 판도 지워지므로, 4번의 공개 약관 두 줄을 다시 넣는다. 이 뒤로 9번은 다시 돌리지 않는다.
+
+**되돌리기 — `ubuntu`.** 로그인 판을 내리려면 [개발 서버에 배포](#개발-서버에-배포)의 되돌리기로 바로 전 사이트(공개 판)로 돌린다. API는 그대로 두어도 페이지가 부르지 않는다. 끄려면 `sudo systemctl disable --now aipygame-api.socket aipygame-api.service`다.
 
 ## nginx 설정
 

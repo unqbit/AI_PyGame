@@ -14,8 +14,8 @@
     <link rel="stylesheet" href="css/pages.css">
     <link rel="stylesheet" href="css/login.css">
 </head>
-<!-- 이용약관 페이지. 조항의 제목과 내용은 아직 자리만 있다. -->
-<body data-page="terms">
+<!-- 이용약관 페이지. 본문은 서버(/api/terms/terms)에서 받아 글로만 넣는다. 주소에 ?kind=가 있으면 그 종류를 보인다. -->
+<body data-page="terms" data-kind="terms">
     <header id="top">
         <a id="brand" href="index.html">Explain It to Me</a>
         <div id="top-buttons">
@@ -24,39 +24,11 @@
     </header>
     <main class="page">
         <article class="paper">
-            <h1>이용약관</h1>
-            <p class="note">시행일 0000년 0월 0일</p>
+            <h1 id="paper-title">이용약관</h1>
+            <p id="effective" class="note"></p>
             <p id="mine" hidden></p>
-            <ol>
-                <li>
-                    <h2>목적</h2>
-                    <p>내용이 들어갈 자리예요.</p>
-                </li>
-                <li>
-                    <h2>계정</h2>
-                    <p>내용이 들어갈 자리예요.</p>
-                </li>
-                <li>
-                    <h2>순위에 올린 로직</h2>
-                    <p>내용이 들어갈 자리예요.</p>
-                </li>
-                <li>
-                    <h2>하면 안 되는 일</h2>
-                    <p>내용이 들어갈 자리예요.</p>
-                </li>
-                <li>
-                    <h2>탈퇴</h2>
-                    <p>내용이 들어갈 자리예요.</p>
-                </li>
-                <li>
-                    <h2>책임</h2>
-                    <p>내용이 들어갈 자리예요.</p>
-                </li>
-                <li>
-                    <h2>문의</h2>
-                    <p>문의는 <a href="https://github.com/unqbit/AI_PyGame/issues" rel="noreferrer">GitHub 저장소의 이슈</a>로 받아요. 이슈는 누구나 볼 수 있으니 개인정보는 적지 말아 주세요.</p>
-                </li>
-            </ol>
+            <p id="paper-error" hidden></p>
+            <ol id="clauses"></ol>
         </article>
     </main>
     <script type="module" src="terms.js"></script>

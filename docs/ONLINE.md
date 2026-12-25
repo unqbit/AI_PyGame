@@ -534,6 +534,6 @@ erDiagram
 
 비밀값(회사마다의 OAuth 클라이언트 비밀, 쿠키의 서명 키)은 서버의 `/etc/aipygame/secrets/`에만 두고 systemd `LoadCredential`로 API에 넘긴다. 저장소와 페이지에는 들어가지 않는다. 클라이언트 ID는 비밀이 아니고 `/etc/aipygame/api.env`에 둔다. nginx 설정, DB 역할과 데이터는 사람이 다룬다. 구현의 세부는 [D166](ARCHITECTURE.md#결정-기록)이다.
 
-## 서버가 붙을 때 바뀌는 곳
+## 게임과 잇는 곳
 
-`web/src/account.js`(흉내에서 API로), `terms.html`과 `privacy.html`(본문을 `/api/terms/`에서 받기, 지금 페이지의 본문은 첫 판으로 `terms` 표에 넣는다), 로그인 판 페이지의 CSP(`connect-src`에 `'self'`), [WEB의 로그인 판](WEB.md#로그인-판), 메모리 페이지(클리어 뒤 기록 내기), 보드 페이지(`/api/notices`의 공지 띄우기), 가입 화면과 약관 창(동의할 종류를 `/api/terms`에서 받기), [COMMANDS의 nginx 설정](COMMANDS.md#nginx-설정), 서버 운영 문서.
+로그인 판의 페이지가 이 API를 부른다([D172](ARCHITECTURE.md#결정-기록)). 페이지마다 무엇을 부르는지는 [WEB의 로그인 판](WEB.md#로그인-판)에 있다. 기록을 낼 때 `memory_hash`는 빌드가 메모리 파일(`memories/NN.json`)에 적은 `hash`이고, 서버의 `memories.hash`와 같은 꼴(저장소 파일의 SHA-256)이다. `game_version`은 빌드가 넣은 `VERSION`의 글이고, `questions`는 그 로직으로 클리어할 때까지 쓴 메시지 수다. 약관의 첫 판은 `online/terms/`의 파일을 `seed.py`로 넣는다. 이용약관 파일의 `off`(꺼 둔 유료 조항)는 넣지 않는다([D168](ARCHITECTURE.md#결정-기록)).

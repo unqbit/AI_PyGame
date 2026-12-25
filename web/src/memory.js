@@ -8,7 +8,10 @@
 // 고른 키는 이 페이지의 메모리에만 있다. Python에 넘기지 않고, 제공사 말고는 어디에도
 // 보내지 않는다. 페이지를 떠나면 함께 사라진다.
 // 키와 모델은 "AI 바꾸기"로만 바뀐다. 바꾸면 Python이 메모리를 처음부터 한다.
+// 로그인 판은 로그인한 사람의 최고 기록 로직을 미리 넣고, 클리어하면 로직과 질문 수를 우리
+// 서버에 기록으로 낸다. 키와 AI 대화는 서버에 보내지 않는다.
 
+import { errorText, me, myRecords, submitRecord } from "./account.js";
 import { apiFormatOf, askAI, describeError, errorKind } from "./ai.js";
 import { clearLog, giveBack, lockChat, openChat, playerMessages, setBusy, show, showTrouble } from "./chat.js";
 import { defaultPick, openKeyDialog, setupKeyDialog } from "./keydialog.js";
@@ -29,6 +32,9 @@ let leaving = false; // 보드로 가는 중인가. 그 뒤로는 AI에 아무�
 let latest = null; // Python이 마지막으로 보낸 화면 상태
 let response = null; // AI의 답. Python이 가져가면 null로 돌아간다
 const actions = []; // Python이 아직 가져가지 않은 화면의 동작
+let memoryInfo = null; // 받아 온 메모리의 번호, 버전, 해시. 기록을 낼 때 쓴다
+let member = false; // 기록을 낼 수 있게 로그인했는가
+let lastSent = null; // 마지막으로 기록에 낸 로직(또는 받아 온 최고 기록). 같은 로직은 다시 내지 않는다
 
 // ASCII가 아닌 UTF-16 단위를 모두 \uXXXX로 적은 JSON을 만든다. surrogate pair는
 // escape 두 개로 남고, JSON decoder가 다시 한 글자로 합친다.
@@ -49,6 +55,7 @@ async function fetchMemory() {
     const answer = await fetch(`memories/${memoryNumber}.json`);
     if (!answer.ok) throw new Error(String(answer.status));
     const memory = await answer.json();
+    memoryInfo = { id: memory.id, version: memory.version, hash: memory.hash };
     memoryForPython = toPython({ ok: true, memory });
   } catch (err) {
     console.warn("loading the memory failed:", err?.message ?? "");
@@ -200,6 +207,67 @@ function drawMemory(state) {
   if (state.playing && !wasPlaying) showTab("logic");
   if (wasPlaying && !state.playing && state.verdict === "mismatch") showTab("chat");
   if (state.logic.length > 0 && logicText(state) !== logicText(before)) blinkRun();
+  if (LOGIN_EDITION) drawRecord(state);
+}
+
+function recordNote(text) {
+  $("record-note").textContent = text;
+  $("record-note").hidden = !text;
+}
+
+// 로그인했으면 이 메모리의 내 최고 기록을 받아 그 로직을 미리 넣는다(로직이 비어 있을 때만).
+async function loadRecord(memoryReady) {
+  const { status, data } = await me();
+  if (status !== 200 || data.leaving || !data.terms_ok) return;
+  member = true;
+  await memoryReady;
+  const records = await myRecords();
+  if (!memoryInfo || records.status !== 200) return;
+  const mine = records.data.records.find(
+    (record) => record.memory === memoryInfo.id && record.memory_version === memoryInfo.version,
+  );
+  if (!mine) return;
+  lastSent = mine.logic.join("\n");
+  actions.push({ do: "record", lines: mine.logic });
+  recordNote(`내 최고 기록은 스텝 ${mine.steps}이에요.`);
+}
+
+// 클리어한 로직을 기록으로 낸다. 서버가 다른 시작값으로 다시 돌려 보고 스텝을 센다.
+async function sendRecord(state) {
+  recordNote("기록을 내고 있어요.");
+  const { status, data } = await submitRecord({
+    memory: memoryInfo.id,
+    memory_version: memoryInfo.version,
+    memory_hash: memoryInfo.hash,
+    game_version: GAME_VERSION,
+    logic: state.logic.map((line) => line.text),
+    questions: state.used,
+  });
+  if (status !== 200) {
+    recordNote(`기록을 내지 못했어요. ${errorText(data)}`);
+    return;
+  }
+  if (!data.cleared) {
+    recordNote("서버가 다른 시작값으로 다시 돌려 보니 맞지 않아 기록하지 못했어요.");
+    return;
+  }
+  const rank = data.rank ? ` · ${data.rank}위` : "";
+  recordNote(
+    data.new_best
+      ? `기록을 남겼어요. 스텝 ${data.steps}${rank}`
+      : `기록을 냈어요. 내 최고 기록은 스텝 ${data.best}이에요${rank}`,
+  );
+}
+
+// 클리어하면 실제 코드로 돌려 보기를 보이고, 로그인했으면 새 로직일 때 한 번 기록을 낸다.
+function drawRecord(state) {
+  $("real-run-part").hidden = !state.cleared;
+  $("real-ms").textContent = state.real_ms === null ? "" : `${state.real_ms.toFixed(3)}ms`;
+  if (!state.cleared || !member || !memoryInfo) return;
+  const text = logicText(state);
+  if (text === lastSent) return;
+  lastSent = text;
+  sendRecord(state);
 }
 
 setupScreen({
@@ -219,6 +287,7 @@ setupScreen({
 $("tab-logic").onclick = () => showTab("logic");
 $("tab-chat").onclick = () => showTab("chat");
 $("retry").onclick = () => actions.push({ do: "retry" });
+if (LOGIN_EDITION) $("real-run").onclick = () => actions.push({ do: "real_run" });
 $("resend").onclick = () => {
   showTrouble([]);
   actions.push({ do: "resend" });
@@ -313,6 +382,7 @@ window.aipg = {
   },
 };
 
-fetchMemory();
+const memoryReady = fetchMemory();
+if (LOGIN_EDITION) loadRecord(memoryReady);
 setupKeyDialog();
 begin();

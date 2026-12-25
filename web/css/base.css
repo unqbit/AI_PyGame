@@ -42,14 +42,14 @@ h2 { font-size: 14px; font-weight: 700; margin: 0; }
 #memory-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 
-/* 메모리에서 나가거나 AI를 바꾸기 전에 묻는 창. */
-#leave, #change-ask { width: min(320px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 12px; padding: 20px; color: var(--text); }
-#leave::backdrop, #change-ask::backdrop { background: var(--shade); }
-#leave h2, #change-ask h2 { font-size: 16px; text-align: center; margin-bottom: 16px; }
-#leave .row, #change-ask .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-#leave button, #change-ask button { min-height: 44px; }
-#change-ask p { color: var(--muted); font-size: 14px; text-align: center; margin-bottom: 16px; }
-#leave-yes { background: var(--wrong); }
+/* 메모리에서 나가거나 AI를 바꾸기 전에, 설정에서 키를 지우기 전에 묻는 창. */
+#leave, #change-ask, #forget-ask { width: min(320px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 12px; padding: 20px; color: var(--text); }
+#leave::backdrop, #change-ask::backdrop, #forget-ask::backdrop { background: var(--shade); }
+#leave h2, #change-ask h2, #forget-ask h2 { font-size: 16px; text-align: center; margin-bottom: 16px; overflow-wrap: anywhere; }
+#leave .row, #change-ask .row, #forget-ask .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#leave button, #change-ask button, #forget-ask button { min-height: 44px; }
+#change-ask p, #forget-ask p { color: var(--muted); font-size: 14px; text-align: center; margin-bottom: 16px; }
+#leave-yes, #forget-yes { background: var(--wrong); }
 label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 
 /* 다른 페이지로 가는 링크. 버튼과 같은 모양이다. */

@@ -8,7 +8,7 @@
     python tools/build_web.py
     python tools/build_web.py --login
 
---login은 로그인 화면까지 넣은 판을 dist-login/에 만든다. 서버가 없어 공개하지 않는 판이다.
+--login은 로그인 화면까지 넣은 판을 dist-login/에 만든다. API 서버(/api/)가 있어야 도는 판이다.
 dist/에는 로그인 페이지도, 그 스크립트도, 그리로 가는 링크도 들어가지 않는다.
 
 페이지는 넷이고, 로그인 판에는 넷이 더 있다. 엔진(Python)을 싣는 것은
@@ -131,9 +131,11 @@ def run(*cmd: str, cwd: Path = ROOT) -> None:
 
 
 def bundle() -> None:
-    """페이지마다 시작 파일 하나를 SDK와 함께 묶는다. 모델 목록은 Python에서 가져온다."""
+    """페이지마다 시작 파일 하나를 SDK와 함께 묶는다. 모델 목록은 Python에서 가져온다.
+    LOGIN_EDITION이 false인 판에서는 서버에 묻는 코드가 묶음에서 빠진다."""
     esbuild = WEB / "node_modules" / ".bin" / "esbuild"
     models = json.dumps({anthropic_chat.PROVIDER: anthropic_chat.MODELS})
+    version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
     shutil.rmtree(WEB / "dist", ignore_errors=True)
     run(
         str(esbuild),
@@ -144,13 +146,16 @@ def bundle() -> None:
         "--target=es2022",
         "--outdir=dist",
         "--define:AI_MODELS=" + models,
+        "--define:LOGIN_EDITION=" + json.dumps(LOGIN),
+        "--define:GAME_VERSION=" + json.dumps(version),
         cwd=WEB,
     )
 
 
 def write_memories() -> None:
     """메모리 목록(board.json)과, 플레이할 수 있는 메모리의 파일(memories/NN.json)을 쓴다.
-    메모리 파일의 테스트는 검증에 쓸 시작값 여러 벌로 늘린다."""
+    메모리 파일의 테스트는 검증에 쓸 시작값 여러 벌로 늘린다. 저장소 파일의 해시를 함께 적어
+    기록을 낼 때 서버가 같은 파일인지 본다."""
     (DIST / "memories").mkdir()
     memories = []
     for memory, raw, path in zip(load_memories(), page_memories(), memory_files(), strict=True):
@@ -159,13 +164,14 @@ def write_memories() -> None:
         memories.append({"number": number, "title": memory["title"], "open": ready})
         if ready:
             raw["tests"] = page_tests(memory, read_json(path))
+            raw["hash"] = "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
             text = json.dumps(raw, ensure_ascii=False, indent=1)
             (DIST / "memories" / f"{number}.json").write_text(text + "\n")
     (DIST / "board.json").write_text(json.dumps(memories, ensure_ascii=False, indent=1) + "\n")
 
 
 def write_pages(build: Path) -> None:
-    game = with_screen((build / "index.html").read_text())
+    game = with_login(with_screen((build / "index.html").read_text()))
     memory_connect = "'self' " + " ".join(AI_HOSTS)
     (DIST / "memory.html").write_text(with_policy(game, engine_policy(game, memory_connect)))
 
@@ -175,7 +181,9 @@ def write_pages(build: Path) -> None:
         "board.html": plain_policy("'self'", "'self'"),
     }
     if LOGIN:
-        policies |= {name: plain_policy("'self'", "'none'") for name in LOGIN_PAGES}
+        # 로그인 판의 페이지는 우리 서버의 /api/에 묻는다.
+        policies["settings.html"] = plain_policy("'self'", "'self'")
+        policies |= {name: plain_policy("'self'", "'self'") for name in LOGIN_PAGES}
     for name, policy in policies.items():
         html = with_login((WEB / "pages" / name).read_text())
         if "<!--SCREEN-->" in html:

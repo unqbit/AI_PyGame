@@ -1,7 +1,8 @@
 """한 메모리의 디버거: 페이지와 상태를 잇고, 실행을 사이클마다 다시 보여 준다.
 
-로직은 AI만 대화로 적는다(chat.py). 키 없이 볼 때만 메모리 파일의 예시 로직을
-미리 넣는다. 로직이 바뀔 때마다 검증한다: 화면의 시작값 한 벌과 다른 시작값 일곱 벌로
+로직은 AI만 대화로 적는다(chat.py). 키 없이 볼 때는 메모리 파일의 예시 로직을,
+로그인 판에서 기록이 있으면 내 최고 기록의 로직을 비어 있을 때만 미리 넣는다.
+로직이 바뀔 때마다 검증한다: 화면의 시작값 한 벌과 다른 시작값 일곱 벌로
 돌려 보고, 모두 맞아야 일치다. 화면에는 화면 시작값의 실행만 보인다.
 
 명령 하나가 1스텝이고, 명령 하나는 몇 사이클로 나뉘어 보인다: 가져오기(그 줄이 지금 줄),
@@ -11,16 +12,20 @@
 판정을 보여 준다. 진행한 곳까지 커서가 거쳐 간 칸에 발자국(처음 거친 차례)이 남는다.
 빈 로직은 아무것도 돌리지 않고 판정하지도 않는다.
 
-깬 기록은 남기지 않는다. 판정은 이 메모리 안에서만 보인다.
+깬 기록은 여기서 남기지 않는다. 기록은 로그인 판의 페이지가 서버에 낸다.
+클리어한 로직은 화면 없이 한 번 돌려 걸린 시간(ms)을 잴 수 있다.
 """
 
 import random
+import time
 
 from aipygame import cpu
 
 FRAMES_PER_CYCLE = 9  # 속도 1에서 한 사이클이 화면에 머무는 프레임 수 (0.3초)
 SPEEDS = (0.5, 1, 2, 4)  # 고를 수 있는 재생 속도
 OTHERS = 7  # 화면의 시작값 말고 검증에 더 쓰는 시작값 수
+REAL_RUNS = 1000  # 실제 코드로 실행해 보기에서 많아야 이만큼 돌린다
+REAL_SECONDS = 0.2  # 이 시간이 지나면 그만 돌린다
 
 
 def cycle_frames(frames: list[dict]) -> list[dict]:
@@ -97,6 +102,7 @@ class Debugger:
         self.wait = 0  # 다음 사이클까지 남은 프레임 수
         self.ended = False  # 실행이 마지막 사이클에 한 번 닿았는가
         self.mismatch_unreported = False  # 불일치한 결과를 아직 AI에게 알리지 않았는가
+        self.real_ms = None  # 실제 코드로 한 번 돌린 시간(ms). 돌리기 전에는 None
 
     def last(self) -> int:
         """마지막 사이클의 번호."""
@@ -162,6 +168,22 @@ class Debugger:
             # 키 없이 보기: 로직이 비어 있을 때만 예시 로직을 넣는다.
             if not self.state["logic"] and self.memory["example"]:
                 self.state["logic"] = cpu.parse_logic(self.memory, self.memory["example"])
+        elif do == "record":
+            # 로그인한 사람의 최고 기록 로직: 로직이 비어 있을 때만 넣는다.
+            if not self.state["logic"]:
+                lines = [str(line) for line in action["lines"]]
+                self.state["logic"] = cpu.parse_logic(self.memory, lines)
+        elif do == "real_run":
+            # 클리어한 로직을 화면 없이 돌려 한 번에 걸린 시간을 잰다. 브라우저의 시계는
+            # 거칠어서 한 번만 재면 0이 나오므로, 여러 번 돌려 나눈다.
+            if not self.cleared():
+                raise ValueError("클리어한 뒤에 실제 코드로 실행해 볼 수 있어요.")
+            runs = 0
+            began = time.perf_counter()
+            while runs < REAL_RUNS and time.perf_counter() - began < REAL_SECONDS:
+                cpu.judge(self.memory, self.logic, self.start)
+                runs += 1
+            self.real_ms = (time.perf_counter() - began) * 1000 / runs
         elif do == "speed":
             if action["value"] in SPEEDS:
                 self.speed = action["value"]
@@ -296,5 +318,6 @@ class Debugger:
                 "verdict": verdict,
                 "other": verdict == "mismatch" and self.other_starts(),
                 "notice": self.notice,
+                "real_ms": self.real_ms,
             }
         )

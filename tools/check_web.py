@@ -423,8 +423,9 @@ async def page_policy(page) -> dict[str, list[str]]:
 
 
 async def check_start_layout(page, failures: list[str], width: int, height: int) -> None:
-    """시작 화면: 배경이 화면을 덮고, 칩이 가운데에서 아주 조금 위에 있고, 로고는 칩 한가운데,
-    제목과 버튼은 그 아래 화면 안에 있다. 버튼의 둥글기는 높이의 6/64다."""
+    """시작 화면: 칩은 긴 변의 108% × 3/16과 240px 가운데 작은 쪽이고 그림이 칩을 따라 커지며,
+    칩이 가운데에서 아주 조금 위에 있고, 로고는 칩 한가운데, 제목과 버튼은 그 아래 화면 안에
+    있다. 버튼의 둥글기는 높이의 6/64다."""
     where = f"start page {width}x{height}"
     found = await page.evaluate("""() => {
         const box = (s) => document.querySelector(s).getBoundingClientRect().toJSON();
@@ -442,8 +443,11 @@ async def check_start_layout(page, failures: list[str], width: int, height: int)
     logo, title, button = found["logo"], found["title"], found["button"]
     middle = logo["y"] + logo["height"] / 2
     raised = height / 2 - middle
-    if not found["picture"] or found["art"] < max(width, height) + 2 * raised:
-        failures.append(f"the background does not cover the screen ({where}): {found['art']}")
+    chip = min(max(width, height) * 1.08 * 3 / 16, 240)
+    if not found["picture"] or abs(found["art"] - chip * 16 / 3) > 1:
+        failures.append(f"the picture does not follow the chip ({where}): {found['art']}")
+    if abs(logo["width"] - chip * 0.94) > 1:
+        failures.append(f"the chip is not {chip:.0f}px ({where}): {logo['width']}")
     if abs(logo["x"] + logo["width"] / 2 - width / 2) > 1 or not 0 < raised < height * 0.03:
         failures.append(f"the chip is not in the middle, a little up ({where}): {logo}")
     if abs(found["mark"]["y"] + found["mark"]["height"] / 2 - middle) > 1:
@@ -507,17 +511,25 @@ async def check_pages(browser, base: str, failures: list[str]) -> None:
     await page.wait_for_url(lambda u: "/board.html" in u)
     if await page.get_attribute("#to-settings", "href") != "settings.html":
         failures.append("설정 does not go to the settings page")
-    # 로그인은 서버가 생길 때까지 공개하지 않는다. 페이지도, 그리로 가는 링크도 없다.
+    # 공개 판에는 로그인이 없다. 페이지도, 그리로 가는 링크도, 서버에 묻는 코드도 없다.
     for name in ("login.html", "welcome.html", "terms.html", "privacy.html", "login.js"):
         if (await page.request.get(base + name)).status != 404:
             failures.append(f"{name} is on the public site")
+    for name in ("memory.js", "board.js", "settings.js", "memory.html", "board.html"):
+        if "/api/" in await (await page.request.get(base + name)).text():
+            failures.append(f"{name} on the public site asks our server")
+    if (await page.request.get(base + "fonts/login-GoogleSans-Medium.woff2")).status != 404:
+        failures.append("the login font is on the public site")
     # 설정 페이지: 키가 없으면 그렇다고 하고, 열어 보는 것만으로 저장소를 만들지 않는다.
     await page.click("#to-settings")
     await page.wait_for_url(lambda u: "/settings.html" in u)
     await page.wait_for_selector("#no-saved:not([hidden])")
     if await page.is_visible("#forget-all"):
         failures.append("전부 지우기 shown with no saved key")
-    if await page.locator(".group, dialog").count() or await page.locator("a").count() != 2:
+    if (
+        await page.locator(".group, dialog:not(#forget-ask)").count()
+        or await page.locator("a").count() != 2
+    ):
         failures.append("the settings page shows the account parts")
     if await key_store_exists(page):
         failures.append("the settings page made a key store")
@@ -1821,11 +1833,26 @@ async def check_saved_keys(browser, base: str, failures: list[str]) -> None:
     await page.wait_for_selector("#saved-list li")
     if await saved_names(page) != both or not await page.is_visible("#forget-all"):
         failures.append(f"settings does not list the saved keys: {await saved_names(page)}")
+    # 지우기는 먼저 묻는다. 취소하면 아무것도 지우지 않는다.
     await page.click("button[aria-label='연습용 지우기']")
+    await page.wait_for_selector("#forget-ask[open]")
+    question = await page.text_content("#forget-question")
+    note = await page.text_content("#forget-ask p")
+    if question != "'연습용' 키를 지울까요?" or note != "이 기기에서 지워지고 되돌릴 수 없어요.":
+        failures.append(f"the forget question is wrong: {question!r} {note!r}")
+    if [await page.text_content(b) for b in ("#forget-no", "#forget-yes")] != ["취소", "지우기"]:
+        failures.append("the forget dialog buttons are not 취소 / 지우기")
+    await page.click("#forget-no")
+    await page.wait_for_selector("#forget-ask", state="hidden")
+    if await saved_names(page) != both:
+        failures.append("취소 removed a key")
+    await page.click("button[aria-label='연습용 지우기']")
+    await page.click("#forget-yes")
     await page.wait_for_function("() => document.querySelectorAll('#saved-list li').length === 1")
     if (await page.evaluate(READ_KEY_STORE))["crypto_keys"] != 1:
         failures.append("the crypto key went away while a key is left")
     await page.click("#saved-list li button")
+    await page.click("#forget-yes")
     await page.wait_for_selector("#no-saved:not([hidden])", timeout=5_000)
     if await key_store_exists(page):
         failures.append("the crypto key was left after the last key was removed")
@@ -1836,6 +1863,14 @@ async def check_saved_keys(browser, base: str, failures: list[str]) -> None:
     await page.goto(base + "settings.html")
     await page.wait_for_selector("#saved-list li")
     await page.click("#forget-all")
+    await page.wait_for_selector("#forget-ask[open]")
+    if await page.text_content("#forget-question") != "기억한 키를 전부 지울까요?":
+        failures.append("전부 지우기 does not ask first")
+    await page.click("#forget-no")
+    if await page.locator("#saved-list li").count() != 2:
+        failures.append("취소 on 전부 지우기 removed keys")
+    await page.click("#forget-all")
+    await page.click("#forget-yes")
     await page.wait_for_selector("#no-saved:not([hidden])", timeout=5_000)
     if await key_store_exists(page) or await page.is_visible("#forget-all"):
         failures.append("전부 지우기 left the key store or its button")
@@ -2054,6 +2089,7 @@ async def check_default_and_change(browser, base: str, failures: list[str]) -> N
     await page.check("input[aria-label='기본용을 기본으로']")
     await page.wait_for_selector("#saved-list li:first-child .saved-default")
     await page.click("button[aria-label='기본용 지우기']")
+    await page.click("#forget-yes")
     await page.wait_for_function("() => document.querySelectorAll('#saved-list li').length === 1")
     if await stored() != {} or await page.locator(".saved-default").count():
         failures.append(f"removing the default key left the default: {await stored()}")

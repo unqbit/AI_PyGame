@@ -1,10 +1,11 @@
 /* 시작 화면. 배경 그림(images/start.svg) 위에 로고, 제목, 버튼을 따로 얹는다.
-   그림은 정사각형이고 화면의 긴 변보다 조금 커서, 어느 비율이든 화면을 덮고 남는 곳은 잘린다.
-   로고와 글자의 자리는 그림 속 칩의 크기(--chip)에서 나온다. */
+   칩은 화면의 긴 변의 108% × 3/16과 240px 가운데 작은 쪽이고, 그림(정사각형, 칩은 그 3/16)은
+   칩을 따라 커진다. 큰 화면에서는 그림이 화면을 다 덮지 않고 남는 곳은 페이지 바탕색이다.
+   로고와 글자의 자리는 칩의 크기(--chip)에서 나온다. */
 #start { flex: 1; min-height: 0; overflow: hidden auto; }
 #stage {
-    --art: 108vmax;
-    --chip: calc(var(--art) * 3 / 16);
+    --chip: min(calc(108vmax * 3 / 16), 240px);
+    --art: calc(var(--chip) * 16 / 3);
     --middle: calc(50% - 1.5vh);    /* 한가운데보다 아주 조금 위여야 가운데로 보인다 */
     position: relative; height: 100%; min-height: calc(var(--chip) + 208px);
     background: url("../images/start.svg") 50% var(--middle) / var(--art) var(--art) no-repeat;

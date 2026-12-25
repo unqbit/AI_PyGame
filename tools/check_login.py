@@ -1,26 +1,40 @@
-"""로그인 화면을 headless Chromium에서 PC와 휴대폰 크기로 검사한다.
+"""로그인 판을 headless Chromium에서 PC와 휴대폰 크기로 검사한다.
 
-로그인 판(python tools/build_web.py --login)만 검사한다. 서버가 없으므로 화면과 흐름만 본다.
+로그인 판(python tools/build_web.py --login)만 검사한다. 진짜 서버와 로그인 회사 대신
+이 파일의 가짜 API(FakeServer)가 /api/를 받는다. 가짜 API는 ONLINE의 API 목록과 같은
+모양으로 답하고, 쓰기 요청에 Origin이 있는지 본다.
 
-- 시작 → 로그인 → 첫 로그인 → 보드. 로그인한 사람은 로그인 화면을 건너뛴다.
-- 첫 로그인은 한 번만 나오고, 닉네임과 필수 셋이 다 있어야 가입하기가 켜진다.
-- 약관이 바뀌면 동의 창이 뜨고, Esc로는 닫히지 않는다. 동의하면 알리고 보드로 간다.
-- 약관 페이지, 설정의 닉네임, 로그아웃, 내가 동의한 내용, 탈퇴하기.
-- 어느 회사에도 연결하지 않고, 옆으로 넘치는 화면이 없고, 버튼의 둥글기는 높이의 6/64다.
+- 서버에 닿지 않으면 로그인 버튼이 꺼지고 로그인 없이 시작은 그대로다. 보드와 설정도 돈다.
+- 시작 → 로그인 → 첫 로그인 → 보드. 로그인한 사람은 로그인 화면을 건너뛴다. 회사에서
+  실패하고 돌아오면 알린다. 보드에 공지가 글로 보인다.
+- 첫 로그인의 동의 줄은 서버의 약관 목록으로 만들고, 닉네임과 필수가 다 있어야 가입하기가
+  켜진다. 서버가 거절하면 까닭을 보인다.
+- 약관 페이지는 본문을 서버에서 받는다. 설정에서 오면 내가 동의한 때를 보인다.
+- 설정의 닉네임(바꾼 뒤 24시간 잠김), 로그아웃, 바뀐 약관 동의, 탈퇴와 탈퇴 취소.
+- 메모리 페이지: 클리어하면 기록을 내고 결과를 보이며, 실제 코드로 돌려 볼 수 있다.
+  다시 열면 내 최고 기록의 로직이 들어 있다.
+- 우리 주소 밖으로 연결하지 않고, 옆으로 넘치는 화면이 없고, 버튼의 둥글기는 높이의 6/64다.
 
     python tools/check_login.py http://127.0.0.1:8091/ [화면을 저장할 폴더]
 """
 
 import asyncio
 import contextlib
+import hashlib
+import json
 import re
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import async_playwright, expect
 
+ROOT = Path(__file__).resolve().parent.parent
 SIZES = {"pc": (1280, 800), "phone": (390, 844), "small": (320, 568)}
+VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+# 보드 번호 04의 메모리: 예시 로직이 클리어한다.
+MEMORY_04 = sorted((ROOT / "memories").glob("*/*.json"))[4]
 
 
 def need(right: bool, problem: str) -> None:
@@ -28,8 +42,178 @@ def need(right: bool, problem: str) -> None:
         raise AssertionError(problem)
 
 
-# 약관의 옛 판이나 이력을 가리키는 말. "국외 이전"이나 "메모리 버전"은 약관의 판이 아니다.
-OLD_EDITION = re.compile(r"(이전|지난|옛) ?(판|버전|약관|처리방침)|이력|버전 ?\d")
+# 약관의 옛 판이나 이력을 가리키는 말. "국외 이전"이나 메모리의 "옛 버전"은 약관의 판이 아니다.
+OLD_EDITION = re.compile(r"(이전|지난|옛) ?(판|약관|처리방침)|이력|버전 ?\d")
+
+
+def terms_content(kind: str) -> list:
+    return json.loads((ROOT / "online" / "terms" / f"{kind}.json").read_text())["content"]
+
+
+class FakeServer:
+    """가짜 API. 회원 하나와 그 세션 하나만 기억한다."""
+
+    def __init__(self, base: str):
+        self.base = base
+        self.origin = base.rstrip("/")
+        self.terms = {"terms": 1, "privacy": 1}  # 종류마다 지금 판
+        self.member = None  # 가입한 회원의 정보
+        self.session = False
+        self.joining = False
+        self.records = []  # 받은 기록
+        self.problems = []
+
+    def me(self) -> dict:
+        member = self.member
+        return {
+            "nickname": member["nickname"],
+            "company": member["company"],
+            "joined": "2026-12-25",
+            "nickname_change": member["change"],
+            "agreed": {
+                kind: {
+                    "version": version,
+                    "effective": "2027-01-01",
+                    "at": "2026-12-25T10:00:00+09:00",
+                }
+                for kind, version in member["agreed"].items()
+            },
+            "terms_ok": member["agreed"] == self.terms,
+            "leaving": "2027-01-09" if member["leaving"] else None,
+        }
+
+    def terms_list(self) -> list:
+        names = {"terms": "이용약관", "privacy": "개인정보 처리방침"}
+        return [
+            {"kind": kind, "name": names[kind], "version": version, "effective": "2027-01-01"}
+            for kind, version in self.terms.items()
+        ]
+
+    async def handle(self, route) -> None:
+        request = route.request
+        path = urlsplit(request.url).path
+        method = request.method
+        if method != "GET":
+            headers = await request.all_headers()
+            if headers.get("origin") != self.origin:
+                self.problems.append(f"{method} {path} without our Origin")
+        body = json.loads(request.post_data or "{}") if method in ("POST", "PATCH") else {}
+        status, answer, go = self.answer(method, path, body)
+        if go:
+            await route.fulfill(status=302, headers={"Location": self.base + go})
+        elif status == 204:
+            await route.fulfill(status=204)
+        else:
+            await route.fulfill(
+                status=status, content_type="application/json", body=json.dumps(answer)
+            )
+
+    def answer(self, method: str, path: str, body: dict):  # noqa: C901, PLR0911, PLR0912 - API 하나에 갈래 하나
+        """(상태, 답, 보낼 페이지)."""
+        login = (401, {"error": "login"}, None)
+        if method == "GET" and path.startswith("/api/auth/"):
+            company = path.split("/")[3]
+            if company not in ("google", "github", "discord"):
+                return 404, {"error": "company"}, None
+            if self.member is None:
+                self.joining = True
+                return 302, None, "welcome.html"
+            self.session = True
+            ok = not self.member["leaving"] and self.member["agreed"] == self.terms
+            return 302, None, "board.html" if ok else "login.html"
+        if method == "GET" and path == "/api/terms":
+            return 200, {"terms": self.terms_list()}, None
+        if method == "GET" and path.startswith("/api/terms/"):
+            kind = path.split("/")[3]
+            if kind not in self.terms:
+                return 404, {"error": "terms"}, None
+            text = {"kind": kind, "version": self.terms[kind], "effective": "2027-01-01"}
+            return 200, text | {"content": terms_content(kind)}, None
+        if method == "GET" and path == "/api/notices":
+            notices = [
+                {
+                    "id": 2,
+                    "kind": "maintenance",
+                    "title": "점검 안내",
+                    "body": "<b>새벽</b>에 잠시 멈춰요.",
+                },
+                {"id": 1, "kind": "notice", "title": "새 메모리", "body": "메모리가 늘었어요."},
+            ]
+            return 200, {"notices": notices}, None
+        if method == "POST" and path == "/api/signup":
+            if not self.joining:
+                return 401, {"error": "signup"}, None
+            if body.get("nickname") == "운영자":
+                return 400, {"error": "nickname_reserved"}, None
+            agree = body.get("agree", {})
+            if agree.get("age") is not True:
+                return 400, {"error": "agree"}, None
+            if {kind: agree.get(kind) for kind in self.terms} != self.terms:
+                return 409, {"error": "terms_old"}, None
+            change = {"after": "2099-01-01T00:00:00+09:00", "tries_left": 3}
+            agreed = dict(self.terms)
+            self.member = {"nickname": body["nickname"], "company": "google", "change": change,
+                           "agreed": agreed, "leaving": False}  # fmt: skip
+            self.joining = False
+            self.session = True
+            return 201, self.me(), None
+        if method == "POST" and path == "/api/logout":
+            self.session = False
+            return 204, None, None
+        if not self.session:
+            return login
+        return self.member_answer(method, path, body)
+
+    def member_answer(self, method: str, path: str, body: dict):  # noqa: PLR0911 - API 하나에 갈래 하나
+        if method == "GET" and path == "/api/me":
+            return 200, self.me(), None
+        if method == "POST" and path == "/api/me/agree":
+            if body != self.terms:
+                return 409, {"error": "terms_old"}, None
+            self.member["agreed"] = dict(self.terms)
+            return 200, self.me(), None
+        if method == "PATCH" and path == "/api/me":
+            if body.get("nickname") == "남의이름":
+                self.member["change"]["tries_left"] -= 1
+                return 409, {"error": "nickname_taken"}, None
+            self.member["nickname"] = body["nickname"]
+            self.member["change"] = {"after": "2099-01-01T00:00:00+09:00", "tries_left": 2}
+            return 200, self.me(), None
+        if method == "POST" and path == "/api/me/leave":
+            self.member["leaving"] = True
+            self.session = False
+            return 200, {"leaving": "2027-01-09"}, None
+        if method == "DELETE" and path == "/api/me/leave":
+            self.member["leaving"] = False
+            return 200, self.me(), None
+        if method == "GET" and path == "/api/records/me":
+            return 200, {"records": self.records}, None
+        if method == "POST" and path == "/api/records":
+            return self.take_record(body)
+        return 404, {"error": "Not Found"}, None
+
+    def take_record(self, body: dict):
+        hash_04 = "sha256:" + hashlib.sha256(MEMORY_04.read_bytes()).hexdigest()
+        sent = (
+            body.get("memory"),
+            body.get("memory_version"),
+            body.get("memory_hash"),
+            body.get("game_version"),
+        )
+        if sent != (5, 1, hash_04, VERSION) or body.get("questions") != 0:
+            self.problems.append(f"record sent with wrong memory or version: {sent}")
+        logic = body.get("logic")
+        record = {"memory": 5, "memory_version": 1, "current": True, "steps": 5, "logic": logic}
+        self.records = [record]
+        answer = {
+            "cleared": True,
+            "steps": 5,
+            "best": 5,
+            "new_best": True,
+            "rank": 1,
+            "fewest_questions": 0,
+        }
+        return 200, answer, None
 
 
 async def look(page, name: str, shots: Path | None) -> None:
@@ -47,30 +231,85 @@ async def look(page, name: str, shots: Path | None) -> None:
         await page.screenshot(path=shots / f"{name}.png")
 
 
+async def check_google_button(page) -> None:
+    """Google 버튼은 Google이 정한 색과 글꼴이다."""
+    style = await page.eval_on_selector(
+        "#google",
+        """(e) => { const s = getComputedStyle(e); return [s.backgroundColor, s.borderTopColor,
+            s.borderTopWidth, s.color, s.fontFamily, s.fontWeight]; }""",
+    )
+    want = ["rgb(255, 255, 255)", "rgb(116, 119, 117)", "1px", "rgb(31, 31, 31)"]
+    need(style[:4] == want, f"Google button colors are {style[:4]}")
+    need(
+        style[4].startswith('"Google Sans"') and style[5] == "500",
+        f"Google button font is {style[4:]}",
+    )
+    loaded = await page.evaluate("document.fonts.check('500 14px \"Google Sans\"', 'Google')")
+    need(loaded, "Google Sans is not loaded")
+
+
+async def check_offline(context, base: str, size: str, shots: Path | None) -> None:
+    """서버에 닿지 않을 때: 로그인만 꺼지고 나머지는 로그인 없이 돈다."""
+    await context.route("**/api/**", lambda route: route.abort())
+    page = await context.new_page()
+    await page.goto(base + "login.html")
+    await expect(page.locator("#login-error")).to_contain_text("서버에 닿지 않아")
+    for company in ("google", "github", "discord"):
+        await expect(page.locator(f"#{company}")).to_be_disabled()
+    await look(page, f"{size}-offline", shots)
+    await page.click("#as-guest")
+    await page.wait_for_url("**/board.html*")
+    await expect(page.locator("#logic li").first).to_be_visible()
+    await expect(page.locator("#notices")).to_be_hidden()
+    await page.goto(base + "settings.html")
+    await expect(page.locator(".guest")).to_be_visible()
+    await page.goto(base + "terms.html")
+    await expect(page.locator("#paper-error")).to_contain_text("서버에 닿지 않아")
+    await page.close()
+    await context.unroute("**/api/**")
+
+
 async def check_first_login(page, base: str, size: str, shots: Path | None) -> None:
     await page.goto(base)
     await page.click("#start-game")
     await page.wait_for_url("**/login.html")
     await expect(page.locator("h1")).to_have_text("로그인")
     await expect(page.locator("#providers button")).to_have_count(3)
+    await expect(page.locator("#google")).to_be_enabled()
+    await check_google_button(page)
     await look(page, f"{size}-login", shots)
 
-    # 로그인 없이 시작하면 보드로 간다.
+    # 회사에서 실패하고 돌아오면 알린다.
+    await page.goto(base + "login.html?error=login")
+    await expect(page.locator("#login-error")).to_have_text("로그인하지 못했어요. 다시 해 주세요.")
+
+    # 로그인 없이 시작하면 보드로 가고, 공지가 글로만 보인다.
     await page.click("#as-guest")
     await page.wait_for_url("**/board.html*")
-    # 회사를 고르지 않고 첫 로그인 주소를 열면 로그인으로 돌아온다.
-    await page.goto(base + "welcome.html")
-    await page.wait_for_url("**/login.html")
+    await expect(page.locator("#notices .notice")).to_have_count(2)
+    await expect(page.locator("#notices .maintenance p")).to_have_text("<b>새벽</b>에 잠시 멈춰요.")
+    await look(page, f"{size}-board-notices", shots)
 
+    # 회사를 고르지 않고 첫 로그인 주소를 열면 서버가 가입을 받지 않는다.
+    await page.goto(base + "welcome.html")
+    await page.fill("#nickname", "포인터")
+    await page.check("#agree-all")
+    await page.click("#join")
+    await expect(page.locator("#join-error")).to_contain_text("가입할 시간이 지났어요")
+
+    await page.goto(base + "login.html")
     await page.click("#google")
     await page.wait_for_url("**/welcome.html")
     join, required = page.locator("#join"), page.locator(".required")
+    await expect(required).to_have_count(3)
+    await expect(page.locator("#agree-list")).to_contain_text("(필수) 개인정보 수집·이용")
     await look(page, f"{size}-welcome", shots)
     await page.check("#agree-all")
     await expect(page.locator(".required:checked")).to_have_count(3)
     await expect(join).to_be_disabled()  # 닉네임이 없다
-    await page.fill("#nickname", " 가 ")
-    await expect(join).to_be_disabled()  # 한 글자다
+    for bad in [" 가 ", "포 인터", "포인터!", "😀😀", "가" * 13]:
+        await page.fill("#nickname", bad)
+        await expect(join).to_be_disabled()
     await page.fill("#nickname", "포인터")
     await expect(join).to_be_enabled()
     for number in range(3):
@@ -81,11 +320,18 @@ async def check_first_login(page, base: str, size: str, shots: Path | None) -> N
     await expect(page.locator("#agree-all")).to_be_checked()
     await look(page, f"{size}-welcome-ready", shots)
 
+    # 서버가 거절하면 까닭을 보이고 그대로 머문다.
+    await page.fill("#nickname", "운영자")
+    await join.click()
+    await expect(page.locator("#join-error")).to_contain_text("쓸 수 없는 닉네임")
+    await page.fill("#nickname", "포인터")
+
     # 전문은 새 탭으로 열리고, 뒤로를 누르면 그 탭이 닫힌다. 적던 것은 그대로다.
     async with page.context.expect_page() as opened:
         await page.click("text=보기 >> nth=0")
     terms = await opened.value
     await expect(terms.locator("h1")).to_have_text("이용약관")
+    await expect(terms.locator("#clauses li").first).to_be_visible()
     # 탭이 닫히면서 누르기가 끝나기 전에 페이지가 사라질 수 있다. 닫히기만 하면 된다.
     async with terms.expect_event("close"):
         with contextlib.suppress(PlaywrightError):
@@ -103,19 +349,35 @@ async def check_settings(page, base: str, size: str, shots: Path | None) -> None
     await expect(page.locator("#nickname")).to_have_text("포인터")
     await expect(page.locator(".guest")).to_be_hidden()
     await look(page, f"{size}-settings", shots)
+
+    # 가입한 뒤 24시간은 바꿀 수 없다고 알린다. 가짜 서버가 잠금을 풀어 준다.
     await page.click("#change-nickname")
+    await expect(page.locator("#rename-note")).to_contain_text("부터 바꿀 수 있어요")
+    await expect(page.locator("#new-nickname")).to_be_disabled()
+    await page.click("#rename-no")
+
+
+async def check_rename(page, server: FakeServer, base: str, size: str, shots: Path | None) -> None:
+    server.member["change"] = {"after": "2000-01-01T00:00:00+09:00", "tries_left": 3}
+    await page.goto(base + "settings.html")
+    await page.click("#change-nickname")
+    await expect(page.locator("#rename-note")).to_contain_text("3번 남았어요")
     await page.fill("#new-nickname", "x")
     await expect(page.locator("#rename-yes")).to_be_disabled()
-    await page.fill("#new-nickname", "새 포인터")
+    await page.fill("#new-nickname", "남의이름")
+    await page.click("#rename-yes")
+    await expect(page.locator("#rename-note")).to_have_text("다른 사람이 쓰는 닉네임이에요.")
+    await page.fill("#new-nickname", "새포인터")
     await look(page, f"{size}-rename", shots)
     await page.click("#rename-yes")
-    await expect(page.locator("#nickname")).to_have_text("새 포인터")
+    await expect(page.locator("#nickname")).to_have_text("새포인터")
 
     for link, title in [("#to-terms", "이용약관"), ("#to-privacy", "개인정보 처리방침")]:
         await page.click(link)
         await expect(page.locator("h1")).to_have_text(title)
-        await expect(page.locator("#mine")).to_contain_text("내가 동의한 내용이에요")
-        await expect(page.locator(".note")).to_contain_text("시행일")
+        await expect(page.locator("#mine")).to_have_text("2026년 12월 25일에 동의했어요.")
+        await expect(page.locator("#effective")).to_have_text("시행일 2027년 1월 1일")
+        await expect(page.locator("#clauses li").first).to_be_visible()
         await expect(page.locator("main")).not_to_contain_text(OLD_EDITION)
         await look(page, f"{size}-{link[4:]}", shots)
         await page.click("#back")
@@ -131,11 +393,19 @@ async def check_settings(page, base: str, size: str, shots: Path | None) -> None
     await page.wait_for_url("**/board.html*")
 
 
-async def check_changed_terms(page, base: str, size: str, shots: Path | None) -> None:
-    await page.goto(base + "login.html?try=changed")
+async def check_changed_terms(
+    page, server: FakeServer, base: str, size: str, shots: Path | None
+) -> None:
+    server.terms["terms"] = 2
     changed = page.locator("#changed")
-    await page.click("#discord")
+    # 바뀐 약관에 동의하기 전에는 다른 페이지도 로그인 페이지로 보낸다.
+    await page.goto(base + "settings.html")
+    await page.wait_for_url("**/login.html")
     await expect(changed).to_be_visible()
+    await expect(page.locator("#changed-list li")).to_have_count(1)
+    await expect(page.locator("#changed-list li")).to_contain_text(
+        "이용약관 · 시행일 2027년 1월 1일"
+    )
     await look(page, f"{size}-changed", shots)
     await page.keyboard.press("Escape")
     await expect(changed).to_be_visible()
@@ -145,30 +415,94 @@ async def check_changed_terms(page, base: str, size: str, shots: Path | None) ->
     await page.goto(base + "settings.html")
     await expect(page.locator(".guest")).to_be_visible()
 
-    await page.goto(base + "login.html?try=changed")
+    await page.goto(base + "login.html")
     await page.click("#discord")
+    await page.wait_for_url("**/login.html")
     await page.click("#changed-yes")
     await expect(page.locator("#agreed")).to_be_visible()
     await look(page, f"{size}-agreed", shots)
     await page.click("#agreed-close")
     await page.wait_for_url("**/board.html*")
+    need(server.member["agreed"]["terms"] == 2, "agreeing did not reach the server")
 
 
-async def check_quit(page, base: str, size: str, shots: Path | None) -> None:
+async def check_quit(page, server: FakeServer, base: str, size: str, shots: Path | None) -> None:
     await page.goto(base + "settings.html")
     await page.click("#quit")
     await look(page, f"{size}-quit", shots)
     await page.click("#quit-no")
-    await expect(page.locator("#nickname")).to_have_text("새 포인터")
+    await expect(page.locator("#nickname")).to_have_text("새포인터")
     await page.click("#quit")
     await expect(page.locator("#quit-yes")).to_be_disabled()
     await page.check("#quit-sure")
     await page.click("#quit-yes")
     await page.wait_for_url("**/index.html")
-    # 탈퇴한 사람은 다시 처음 온 사람이다.
+    need(server.member["leaving"] and not server.session, "leaving did not reach the server")
+
+    # 15일 안에 다시 로그인하면 탈퇴 취소와 그대로 나가기만 묻는다.
+    leaving = page.locator("#leaving")
     await page.goto(base + "login.html")
     await page.click("#google")
-    await page.wait_for_url("**/welcome.html")
+    await page.wait_for_url("**/login.html")
+    await expect(leaving).to_be_visible()
+    await expect(page.locator("#leaving-note")).to_contain_text("2027년 1월 9일")
+    await look(page, f"{size}-leaving", shots)
+    await page.keyboard.press("Escape")
+    await expect(leaving).to_be_visible()
+    await page.click("#leaving-out")
+    await expect(leaving).to_be_hidden()
+    await expect(page.locator("#google")).to_be_enabled()
+    need(server.member["leaving"] and not server.session, "going out cancelled the leave")
+
+    await page.click("#google")
+    await page.wait_for_url("**/login.html")
+    await page.click("#leaving-cancel")
+    await page.wait_for_url("**/board.html*")
+    need(not server.member["leaving"], "cancelling the leave did not reach the server")
+
+
+async def check_record(page, server: FakeServer, base: str, shots: Path | None) -> None:
+    """메모리 04를 키 없이 예시 로직으로 클리어하면 기록을 낸다."""
+    await page.goto(base + "memory.html?memory=04")
+    await page.wait_for_selector("#login[open]")
+    await page.click("#no-key")
+    await page.wait_for_selector("#logic li", state="attached", timeout=60_000)
+    need(not await page.is_visible("#real-run"), "the real run shows before a clear")
+    while await page.eval_on_selector("#speed", "e => e.textContent") != "4×":
+        await page.eval_on_selector("#speed", "e => e.click()")
+        await page.wait_for_timeout(100)
+    await page.click("#run")
+    await page.wait_for_selector("#verdict.match", timeout=15_000)
+    await expect(page.locator("#record-note")).to_have_text("기록을 남겼어요. 스텝 5 · 1위")
+    need(len(server.records) == 1, f"records sent: {len(server.records)}")
+    need(
+        server.records[0]["logic"] == ["커서 00", "읽기", "더하기 01", "이동 02", "쓰기"],
+        "record logic",
+    )
+    await page.click("#real-run")
+    await expect(page.locator("#real-ms")).to_have_text(re.compile(r"^\d+\.\d{3}ms$"))
+    need(await page.inner_text("#real-ms") != "0.000ms", "the real run time is zero")
+    await look(page, "pc-record", shots)
+
+    # 다시 열면 키를 고르기 전에도 내 최고 기록의 로직이 들어 있다.
+    await page.goto(base + "memory.html?memory=04")
+    await page.wait_for_selector("#logic li", state="attached", timeout=60_000)
+    await expect(page.locator("#record-note")).to_have_text("내 최고 기록은 스텝 5이에요.")
+    need(
+        await page.locator("#logic li").count() == 5,
+        "the best record logic is not on the logic tab",
+    )
+
+
+def watch_console(message, problems: list[str]) -> None:
+    """우리 페이지의 콘솔 오류를 모은다. 401 같은 답은 브라우저가 적지만 페이지가 다루는
+    답이라 넘어가고, 메모리 페이지는 Python 런타임이 적는 글이 섞여 보지 않는다."""
+    if message.type != "error" or message.text.startswith("Failed to load resource"):
+        return
+    url = message.location.get("url", "")
+    if "memory.html" in url or "/cdn/" in url:
+        return
+    problems.append(f"console: {message.text}")
 
 
 async def main(base: str, shots: Path | None) -> int:
@@ -187,16 +521,20 @@ async def main(base: str, shots: Path | None) -> int:
                     problems.append(f"request to {request.url}")
 
             context.on("request", watch)
+            await check_offline(context, base, size, shots)
+            server = FakeServer(base)
+            await context.route("**/api/**", server.handle)
             page = await context.new_page()
             page.on("pageerror", lambda e: problems.append(f"page error: {e}"))
-            page.on(
-                "console",
-                lambda m: problems.append(f"console: {m.text}") if m.type == "error" else None,
-            )
+            page.on("console", lambda m: watch_console(m, problems))
             await check_first_login(page, base, size, shots)
             await check_settings(page, base, size, shots)
-            await check_changed_terms(page, base, size, shots)
-            await check_quit(page, base, size, shots)
+            await check_rename(page, server, base, size, shots)
+            await check_changed_terms(page, server, base, size, shots)
+            await check_quit(page, server, base, size, shots)
+            if size == "pc":
+                await check_record(page, server, base, shots)
+            problems.extend(server.problems)
             await context.close()
         await browser.close()
     print("\n".join(problems) or "ok")

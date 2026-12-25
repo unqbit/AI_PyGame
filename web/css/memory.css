@@ -5,3 +5,9 @@
 @media (max-width: 900px) {
     #chat { flex: 1 1 0; min-height: 0; }
 }
+
+/* 로그인 판: 기록을 낸 결과와, 클리어한 로직을 실제 코드로 한 번 돌려 보는 줄. */
+#record-note { margin: 8px 18px 0; font-size: 13px; color: var(--muted); word-break: keep-all; }
+#record-note[hidden], #real-run-part[hidden] { display: none; }
+#real-run-part { display: flex; align-items: center; gap: 10px; margin: 8px 18px 12px; font-size: 13px; }
+#real-ms { font-family: var(--mono); color: var(--muted); }

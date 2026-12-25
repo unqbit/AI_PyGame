@@ -6,8 +6,9 @@
 // 메모리는 읽기 전용 칸처럼 회색이다. 칸, 줄, 재생 막대는 커서만 옮기고, ▶는 커서 아래
 // 메모리가 열려 있으면 그 메모리 페이지로 간다. 챕터 바는 메모리 하나가 한 구간이다.
 // 메모리를 고르면 ▶가 한 번 반짝인다.
-// 깬 기록은 남기지 않는다.
+// 로그인 판은 서버의 공지를 목록 위에 글로만 띄운다. 서버에 닿지 않으면 공지 없이 돈다.
 
+import { notices } from "./account.js";
 import { blinkRun, drawScreen, setupScreen } from "./screen.js";
 import { $, clamp, hex } from "./util.js";
 
@@ -92,6 +93,23 @@ async function load() {
   choose(Math.max(0, memories.findIndex((memory) => memory.number === back)));
 }
 
+// 공지와 점검 안내. 제목과 본문을 글로만 넣는다.
+async function showNotices() {
+  const found = await notices();
+  const items = found.map((notice) => {
+    const item = document.createElement("section");
+    item.className = `notice ${notice.kind}`;
+    const title = document.createElement("b");
+    title.textContent = notice.title;
+    const body = document.createElement("p");
+    body.textContent = notice.body;
+    item.append(title, body);
+    return item;
+  });
+  $("notices").replaceChildren(...items);
+  $("notices").hidden = items.length === 0;
+}
+
 setupScreen({
   runLabel: "들어가기",
   run: enter,
@@ -101,3 +119,4 @@ setupScreen({
   cell: choose,
 });
 load();
+if (LOGIN_EDITION) showNotices();

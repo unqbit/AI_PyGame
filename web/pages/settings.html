@@ -17,7 +17,7 @@
     <link rel="stylesheet" href="css/login.css">
     <!--/LOGIN-->
 </head>
-<!-- 설정 페이지. 이 기기에 기억한 키를 보고 지우며, 하나를 기본으로 정한다. 엔진은 없다. -->
+<!-- 설정 페이지. 이 기기에 기억한 키를 보고 지우며(지우기 전에 묻는다), 하나를 기본으로 정한다. 엔진은 없다. -->
 <body data-page="settings">
     <header id="top">
         <a id="brand" href="index.html">Explain It to Me</a>
@@ -68,11 +68,19 @@
         </section>
         <!--/LOGIN-->
     </main>
+    <dialog id="forget-ask" aria-labelledby="forget-question">
+        <h2 id="forget-question"></h2>
+        <p>이 기기에서 지워지고 되돌릴 수 없어요.</p>
+        <div class="buttons">
+            <button type="button" id="forget-no" class="plain">취소</button>
+            <button type="button" id="forget-yes">지우기</button>
+        </div>
+    </dialog>
     <!--LOGIN-->
     <dialog id="rename" class="ask" aria-labelledby="rename-title">
         <form id="rename-form" autocomplete="off">
             <h2 id="rename-title">닉네임 바꾸기</h2>
-            <input id="new-nickname" type="text" maxlength="12" autocapitalize="off" spellcheck="false" aria-label="새 닉네임" aria-describedby="rename-note">
+            <input id="new-nickname" type="text" maxlength="24" autocapitalize="off" spellcheck="false" aria-label="새 닉네임" aria-describedby="rename-note">
             <p id="rename-note" class="note">2~12자로 적어요.</p>
             <div class="pair">
                 <button type="button" id="rename-no" class="plain">취소</button>
@@ -88,6 +96,7 @@
             <li>이 기기에 기억한 키는 그대로 남아요. 위의 기억한 키에서 지울 수 있어요.</li>
         </ul>
         <label class="check"><input id="quit-sure" type="checkbox"><span>위 내용을 확인했어요</span></label>
+        <p id="quit-error" class="note error" role="alert" hidden></p>
         <div class="pair">
             <button type="button" id="quit-no" class="plain">취소</button>
             <button type="button" id="quit-yes" class="danger">탈퇴하기</button>

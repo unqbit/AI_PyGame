@@ -300,3 +300,30 @@ def test_the_screen_shows_how_many_messages_were_used():
     debugger.state["messages_used"] = 2
     debugger.show()
     assert page.shown["used"] == 2
+
+
+def test_the_best_record_fills_only_an_empty_logic():
+    _, page = debugger_after([], {"do": "record", "lines": SOLUTION})
+    assert [line["text"] for line in page.shown["logic"]] == SOLUTION
+    _, kept = debugger_after(WRONG, {"do": "record", "lines": SOLUTION})
+    assert [line["text"] for line in kept.shown["logic"]] == WRONG
+
+
+def test_the_real_run_is_timed_only_after_a_clear():
+    debugger, page = debugger_after(SOLUTION, {"do": "real_run"})
+    assert page.shown["real_ms"] is None
+    assert page.shown["notice"]
+    debugger.handle({"do": "run"})
+    play_to_the_end(debugger)
+    assert page.shown["cleared"]
+    debugger.handle({"do": "real_run"})
+    assert page.shown["real_ms"] >= 0
+    assert page.shown["notice"] == ""
+
+
+def test_new_logic_forgets_the_real_run_time():
+    debugger, page = debugger_after(SOLUTION, {"do": "run"})
+    play_to_the_end(debugger)
+    debugger.handle({"do": "real_run"})
+    debugger.handle({"do": "retry"})
+    assert page.shown["real_ms"] is None
