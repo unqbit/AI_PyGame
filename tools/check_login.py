@@ -739,7 +739,7 @@ async def check_pings(page, server: FakeServer, base: str) -> None:
     await page.locator("#logic button.line").nth(1).click()
     await page.locator("#memory g.choosable").nth(2).click()
     await page.click("#run")
-    await page.wait_for_url("**/memory.html*")
+    await page.wait_for_url(re.compile(r"/memory\.html\?"))
     for _ in range(50):
         if "board_enter" in server.actions():
             break
