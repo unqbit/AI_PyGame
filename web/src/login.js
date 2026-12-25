@@ -24,7 +24,7 @@ function setProviders(on) {
   for (const button of document.querySelectorAll("#providers button")) button.disabled = !on;
 }
 
-// 바뀐 약관 줄: 이름, 시행일, 전문 보기.
+// 바뀐 약관 줄: 이름, 시행일, 전문 보기, 그 아래 바뀐 점 요약. 요약이 비어 있으면 줄만 있다.
 function changedRow(item) {
   const row = document.createElement("li");
   row.append(`${item.name} · 시행일 ${longDay(item.effective)} `);
@@ -34,6 +34,16 @@ function changedRow(item) {
   link.rel = "noopener";
   link.textContent = "전문 보기";
   row.append(link);
+  if (item.changes.length > 0) {
+    const changes = document.createElement("ul");
+    changes.className = "changes";
+    for (const text of item.changes) {
+      const change = document.createElement("li");
+      change.textContent = text;
+      changes.append(change);
+    }
+    row.append(changes);
+  }
   return row;
 }
 

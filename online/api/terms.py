@@ -7,7 +7,7 @@
 from api import db
 
 CURRENT_TERMS = """
-SELECT DISTINCT ON (t.kind) t.id, t.kind, k.name, t.version, t.effective_on, t.content
+SELECT DISTINCT ON (t.kind) t.id, t.kind, k.name, t.version, t.effective_on, t.content, t.changes
 FROM terms t JOIN terms_kinds k ON k.kind = t.kind
 WHERE t.effective_on <= (now() AT TIME ZONE 'Asia/Seoul')::date
 ORDER BY t.kind, t.version DESC

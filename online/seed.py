@@ -9,6 +9,7 @@
 memories: 저장소의 메모리 파일마다 아직 없는 (번호, 버전)만 더한다. 이미 있는 줄의 해시가
 파일과 다르면(버전을 올리지 않고 고쳤으면) 아무것도 넣지 않고 멈춘다.
 terms: 약관 파일 하나를 다음 판으로 더한다. 초안(draft)은 --draft를 붙여야 넣는다.
+파일의 changes(바뀐 점 요약, 글 목록)도 그 판에 함께 넣는다. 첫 판은 빈 목록이다.
 """
 
 import argparse
@@ -68,9 +69,16 @@ def seed_terms(conn, path, effective, draft):
     if row[1]:
         sys.exit("the new version must take effect on or after the newest one")
     version = row[0] + 1
+    # 바뀐 약관 창이 글로 보이는 목록이다. 글이 아닌 것이 섞이면 창이 깨진다.
+    changes = data["changes"]
+    if not isinstance(changes, list) or not all(isinstance(t, str) and t for t in changes):
+        sys.exit(f"{path}: changes must be a list of texts")
+    if version > 1 and not changes:
+        print(f"note: {kind} version {version} has no changes to show")
     conn.execute(
-        "INSERT INTO terms (kind, version, effective_on, content) VALUES (%s, %s, %s, %s)",
-        (kind, version, effective, Jsonb(data["content"])),
+        "INSERT INTO terms (kind, version, effective_on, content, changes)"
+        " VALUES (%s, %s, %s, %s, %s)",
+        (kind, version, effective, Jsonb(data["content"]), Jsonb(changes)),
     )
     print(f"added {kind} version {version}, effective {effective}")
 

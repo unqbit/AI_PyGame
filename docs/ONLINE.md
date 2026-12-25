@@ -61,6 +61,7 @@ erDiagram
         int version
         date effective_on
         jsonb content
+        jsonb changes
     }
     agreements {
         bigint id PK
@@ -169,6 +170,7 @@ erDiagram
 | `version` | `int` | 종류마다 1부터 세는 판 |
 | `effective_on` | `date` | 시행일(한국 시간) |
 | `content` | `jsonb` | 본문. 조항 목록 `[{"title": "모으는 정보", "paragraphs": ["…", "…"]}]` |
+| `changes` | `jsonb` | 바뀐 점 요약. 글 목록 `["제3조의 문의 창구를 고쳤어요."]`. 첫 판은 `[]`다. 목록이 아니면 DB가 거절한다([D176](ARCHITECTURE.md#결정-기록)) |
 
 - (`kind`, `version`)은 한 줄뿐이다. 판이 높을수록 시행일도 늦거나 같아야 한다.
 - **지금 판**은 종류마다 시행일이 오늘이거나 지난 판 가운데 `version`이 가장 큰 것이다. 시행일을 앞으로 잡은 새 판은 그날부터 지금 판이 된다.
@@ -429,7 +431,7 @@ erDiagram
 
 `GET /api/terms` — 가입 화면과 약관 창이 무엇에 동의를 받을지 안다.
 
-- 받는 것: `{"terms": [{"kind": "terms", "name": "이용약관", "version": 2, "effective": "2027-03-01"}, {"kind": "privacy", "name": "개인정보 처리방침", "version": 1, "effective": "2027-01-01"}]}`. 지금 판이 있는 종류만 준다.
+- 받는 것: `{"terms": [{"kind": "terms", "name": "이용약관", "version": 2, "effective": "2027-03-01", "changes": ["제3조의 문의 창구를 고쳤어요."]}, {"kind": "privacy", "name": "개인정보 처리방침", "version": 1, "effective": "2027-01-01", "changes": []}]}`. 지금 판이 있는 종류만 준다. `changes`는 그 판의 바뀐 점 요약이고, 바뀐 약관 창이 비어 있지 않을 때만 보인다.
 
 ### 지금 약관 읽기
 

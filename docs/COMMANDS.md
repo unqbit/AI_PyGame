@@ -225,7 +225,19 @@ sudo -u postgres python3 /opt/aipygame/online/migrate.py
 sudo -u aipygame psql -X -d aipygame -c '\dt'
 ```
 
-나중에 마이그레이션 파일이 늘면 3과 4만 다시 한다. 적용한 파일이 바뀌었으면 `migrate.py`는 아무것도 적용하지 않고 멈춘다.
+나중에 마이그레이션 파일이 늘면 3과 4만 다시 한다. 적용한 파일이 바뀌었으면 `migrate.py`는 아무것도 적용하지 않고 멈춘다. API를 설치한 뒤에도 마이그레이션은 이 차례로 사람이 적용한다. `aipygame-publish`는 적용하지 않은 파일이 있으면 API를 고치기 전에 멈춘다([D176](ARCHITECTURE.md)).
+
+**0002 넣기 — `ubuntu`.** 서버의 DB에는 0001까지 적용돼 있다. 약관의 바뀐 점 요약 칸(`0002_terms_changes.sql`)을 [API 서버 켜기](#api-서버-켜기)의 4번(약관 넣기) 전에 넣는다. PC에서 터널로 서버에 들어가 아래를 차례로 돌린다. 첫 줄과 둘째 줄이 3번, 나머지가 4번이다.
+
+```bash
+cd /
+sudo -u claude git -C /home/claude/workspace/AI_PyGame -c tar.umask=022 archive main online deploy/aipygame-backup deploy/systemd | sudo tar -x -C /opt/aipygame --no-same-owner
+sudo -u postgres python3 /opt/aipygame/online/migrate.py --check
+sudo -u postgres python3 /opt/aipygame/online/migrate.py
+sudo -u postgres psql -X -d aipygame -c '\d terms'
+```
+
+`--check`가 `적용할 파일: 0002_terms_changes.sql` 하나만 보이면 다음 줄로 간다. 적용하면 `적용함: 0002_terms_changes.sql`이 나오고, 마지막 줄의 칸 목록에 `changes | jsonb | not null | '[]'::jsonb`가 있으면 된다. 0002는 작업 계정이 임시 PostgreSQL 16에서 0001 다음에 적용해 시험했다(`online/tests/`, 31개 통과) (2026-12-25).
 
 백업 스크립트나 정리 SQL을 고쳤을 때는 3만 다시 한다. systemd 파일을 고쳤으면 6의 `install`과 `daemon-reload`도 다시 한다. 백업 보관을 15일로 늘린 것은 3을 다시 해 넣었다 (2026-12-24).
 
@@ -362,15 +374,15 @@ curl -sI https://explain.unqbit.com/ | grep -iE '^(HTTP|cache-control)'
 sudo -u postgres psql -X -d aipygame -v ON_ERROR_STOP=1 --single-transaction -c "DELETE FROM records" -c "DELETE FROM agreements" -c "DELETE FROM members" -c "DELETE FROM terms"
 ```
 
-API 코드는 작업 계정이 임시 PostgreSQL 16과 가짜 로그인 회사로 시험했고(`online/tests/`, 29개 통과), 실제 uvicorn을 소켓 활성화로 띄워 약관 목록, 로그인 시작의 302와 쿠키, `bad_origin`을 확인했다. nginx 설정은 임시 폴더에서 `nginx -t`로 문법만 확인했다 (2026-12-25).
+API 코드는 작업 계정이 임시 PostgreSQL 16과 가짜 로그인 회사로 시험했고(`online/tests/`, 31개 통과), 실제 uvicorn을 소켓 활성화로 띄워 약관 목록, 로그인 시작의 302와 쿠키, `bad_origin`을 확인했다. nginx 설정은 임시 폴더에서 `nginx -t`로 문법만 확인했다 (2026-12-25).
 
 ## 로그인 판 공개하기
 
 로그인과 기록을 공개하는 차례다. 위에서부터 하고, 한 단계가 끝나지 않으면 다음으로 가지 않는다. 작업 계정이 할 일은 사람이 알리면 한다.
 
-1. **약관 확인 — 사람.** `online/terms/terms.json`의 `content`(아홉 조항)를 읽고 고칠 곳을 작업 계정에 알린다. `off`(꺼 둔 유료 조항)는 DB에 들어가지 않으니 읽지 않아도 된다([D168](ARCHITECTURE.md)). 공개 전에 문의 창구를 메일로 바꿀지도 정한다([Q66](../QUESTIONS.md)).
+1. **약관 확인 — 사람.** `online/terms/terms.json`의 `content`(아홉 조항)를 읽고 고칠 곳을 작업 계정에 알린다. `off`(꺼 둔 유료 조항)는 DB에 들어가지 않으니 읽지 않아도 된다([D168](ARCHITECTURE.md)).
 2. **확정본 준비 — 작업 계정.** 고친 약관을 `"draft": false`로 바꿔 main에 합치고, 공개 판(`~/aipygame-ready/`)과 로그인 판(`~/aipygame-ready-login/`)을 **같은 커밋**에서 준비한다. API는 `/opt/aipygame/VERSION`과 페이지의 판이 같아야 기록을 받는다.
-3. **API 설치 — `ubuntu`.** [API 서버 켜기](#api-서버-켜기)의 1~7번을 한다. 4번의 약관은 **공개** 쪽으로, 시행일은 오늘(`"$(TZ=Asia/Seoul date +%F)"`)이나 정한 날로 넣는다.
+3. **API 설치 — `ubuntu`.** 아직 하지 않았으면 [DB 만들기](#db-만들기)의 0002 넣기를 먼저 한다. 그다음 [API 서버 켜기](#api-서버-켜기)의 1~7번을 한다. 4번의 약관은 **공개** 쪽으로, 시행일은 오늘(`"$(TZ=Asia/Seoul date +%F)"`)이나 정한 날로 넣는다.
 4. **로그인 판 올리기 — `ubuntu`.** 준비한 로그인 판을 배포 준비 폴더로 옮기고 배포한다. 바뀌는 파일에 `login.html`, `welcome.html`, `terms.html`, `privacy.html`, `login.js` 들이 `새로`로 보여야 한다. 로그인 판의 `.commit`도 함께 옮겨져, 배포 명령이 그 커밋으로 API의 파일과 메모리를 한 번 더 맞추고 다시 켠다([D174](ARCHITECTURE.md)).
 
 ```bash

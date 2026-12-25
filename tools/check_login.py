@@ -57,6 +57,7 @@ class FakeServer:
         self.base = base
         self.origin = base.rstrip("/")
         self.terms = {"terms": 1, "privacy": 1}  # 종류마다 지금 판
+        self.changes = {"terms": [], "privacy": []}  # 종류마다 지금 판의 바뀐 점 요약
         self.member = None  # 가입한 회원의 정보
         self.session = False
         self.joining = False
@@ -85,7 +86,13 @@ class FakeServer:
     def terms_list(self) -> list:
         names = {"terms": "이용약관", "privacy": "개인정보 처리방침"}
         return [
-            {"kind": kind, "name": names[kind], "version": version, "effective": "2027-01-01"}
+            {
+                "kind": kind,
+                "name": names[kind],
+                "version": version,
+                "effective": "2027-01-01",
+                "changes": self.changes[kind],
+            }
             for kind, version in self.terms.items()
         ]
 
@@ -467,11 +474,12 @@ async def check_changed_terms(
     await page.goto(base + "settings.html")
     await page.wait_for_url("**/login.html")
     await expect(changed).to_be_visible()
-    await expect(page.locator("#changed-list li")).to_have_count(1)
-    await expect(page.locator("#changed-list li")).to_contain_text(
+    await expect(page.locator("#changed-list > li")).to_have_count(1)
+    await expect(page.locator("#changed-list > li")).to_contain_text(
         "이용약관 · 시행일 2027년 1월 1일"
     )
-    await look(page, f"{size}-changed", shots)
+    # 바뀐 점 요약이 비어 있으면 아무것도 보이지 않는다.
+    need(await page.locator("#changed-list .changes").count() == 0, "empty changes are shown")
     await page.keyboard.press("Escape")
     await expect(changed).to_be_visible()
     await page.click("#changed-no")
@@ -480,9 +488,12 @@ async def check_changed_terms(
     await page.goto(base + "settings.html")
     await expect(page.locator(".guest")).to_be_visible()
 
+    server.changes["terms"] = ["제3조의 문의 창구를 고쳤어요.", "제9조를 더했어요."]
     await page.goto(base + "login.html")
     await page.click("#discord")
     await page.wait_for_url("**/login.html")
+    await expect(page.locator("#changed-list .changes li")).to_have_text(server.changes["terms"])
+    await look(page, f"{size}-changed", shots)
     await page.click("#changed-yes")
     await expect(page.locator("#agreed")).to_be_visible()
     await look(page, f"{size}-agreed", shots)

@@ -58,10 +58,21 @@ if [ "$answer" != y ]; then echo "배포하지 않았어요."; exit 0; fi
 if [ "$api_changes" = yes ]; then
     step="서버 파일 꺼내기"
     stage=$(sudo mktemp -d "$opt/.new.XXXXXX")
+    # postgres reads the new migration files from here before they are put in place.
+    sudo chmod 755 "$stage"
     trap 'rm -rf "$new"; sudo rm -rf "$stage"' EXIT
     # Only files committed to main come out, read with claude's rights.
     sudo -u claude git -C "$repo" -c tar.umask=022 archive "$commit" online game/aipygame memories VERSION deploy/aipygame-backup deploy/systemd \
         | sudo tar -x -C "$stage" --no-same-owner
+
+    step="DB 확인"
+    # A table change the new code needs must already be in the DB, or the API breaks after restart.
+    pending=$(sudo -u postgres python3 "$stage/online/migrate.py" --check)
+    if [ "$pending" != "적용할 파일이 없어요." ]; then
+        echo "$pending"
+        echo "멈췄어요. DB에 아직 적용하지 않은 마이그레이션이 있어요. COMMANDS의 DB 고치기를 먼저 해 주세요."
+        exit 1
+    fi
 
     step="패키지"
     # A changed requirements file would leave the API without the packages its code needs.

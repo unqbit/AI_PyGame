@@ -1,4 +1,4 @@
-"""로그인 없이 보는 것: 지금 약관 목록과 본문, 공지와 점검 안내."""
+"""로그인 없이 보는 것: 지금 약관 목록(바뀐 점 요약과 함께)과 본문, 공지와 점검 안내."""
 
 from fastapi import APIRouter, HTTPException
 
@@ -18,6 +18,7 @@ def terms_list():
                 "name": row["name"],
                 "version": row["version"],
                 "effective": show.day(row["effective_on"]),
+                "changes": row["changes"],
             }
             for row in now
         ]
