@@ -17,8 +17,6 @@
 
 from aipygame import memories
 
-# 이 파일이 실행할 줄 아는 명령. commands.json에는 이것만 올 수 있다.
-COMMANDS = ("커서", "읽기", "이동", "쓰기", "더하기", "빼기", "비교")
 BYTE = 256  # 한 칸과 레지스터에 담기는 값의 수. 더해서 이것을 넘으면 0부터 다시 센다
 MOST_SKIPPED = 99  # 비교가 한 번에 건너뛸 수 있는 가장 많은 줄
 
@@ -103,14 +101,39 @@ def parse_command(memory: dict, text: str) -> dict:
     }
 
 
+def crossing_compare(logic: list[dict]):
+    """건너뛰는 구간이 앞 비교의 구간과 엇갈리는 비교의 줄 번호(0부터). 없으면 None이다.
+
+    한 구간은 다른 구간 안에 다 들어가거나 따로 떨어져 있어야 한다. 그래야 비교마다
+    if 블록 하나로, 블록 안에 블록으로 옮길 수 있다.
+    """
+    ends = []  # 아직 열려 있는 구간의 마지막 줄 번호. 안쪽 구간이 뒤에 온다
+    for index, line in enumerate(logic):
+        while ends and ends[-1] < index:
+            ends.pop()
+        if line["name"] == "비교":
+            end = min(index + line["count"], len(logic) - 1)
+            if ends and end > ends[-1]:
+                return index
+            ends.append(end)
+    return None
+
+
 def parse_logic(memory: dict, lines: list[str]) -> list[dict]:
-    """모든 명령을 읽는다. 하나라도 틀리면 줄 번호와 함께 모두 거절한다."""
+    """모든 명령을 읽는다. 하나라도 틀리면 줄 번호와 함께 모두 거절한다.
+    비교들이 건너뛰는 구간이 서로 엇갈려도 거절한다."""
     logic = []
     for number, text in enumerate(lines, start=1):
         try:
             logic.append(parse_command(memory, text))
         except ValueError as err:
             raise ValueError(f"{number}줄: {err}") from None
+    index = crossing_compare(logic)
+    if index is not None:
+        raise ValueError(
+            f"{index + 1}줄: 이 비교가 건너뛰는 줄이 앞 비교가 건너뛰는 구간 밖까지 가요. "
+            "뒤 비교가 건너뛰는 줄은 앞 비교가 건너뛰는 줄 안에서 끝나야 해요."
+        )
     return logic
 
 
@@ -273,11 +296,6 @@ def judge(memory: dict, logic: list[dict], test: dict) -> dict:
             mismatched.append(address)
     matched = not mismatched and not last["error"]
     return {"matched": matched, "mismatched": mismatched, "frames": frames}
-
-
-def judge_all(memory: dict, logic: list[dict]) -> list[dict]:
-    """메모리의 모든 테스트를 판정한다."""
-    return [judge(memory, logic, test) for test in memory["tests"]]
 
 
 # ---- 메시지 제한 ----

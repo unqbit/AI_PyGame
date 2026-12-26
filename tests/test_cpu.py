@@ -2,10 +2,9 @@ import json
 
 import pytest
 
-from aipygame import cpu
 from aipygame.cpu import (
     check_message,
-    judge_all,
+    judge,
     messages_left,
     new_state,
     parse_command,
@@ -38,12 +37,21 @@ def test_the_first_memory_is_read_from_its_file():
     ]
 
 
+def judge_all(memory: dict, logic: list[dict]) -> list[dict]:
+    """메모리의 모든 테스트를 판정한다."""
+    return [judge(memory, logic, test) for test in memory["tests"]]
+
+
 def test_every_command_has_its_keys_and_can_be_run():
+    wide = {**COUNT, "commands": [command["name"] for command in COMMANDS]}
     for command in COMMANDS:
         assert set(command) == {"name", "line", "cycles", "tip"}
         assert command["cycles"] in (2, 3)
-        assert command["name"] in cpu.COMMANDS
         assert command["line"].split()[0] == command["name"]
+        # 주소와 수 자리에 1을 넣어 실제로 실행한다. do_command에 갈래가 없으면 멈춘다.
+        line = command["line"].replace("주소", "01").replace("수", "1")
+        frames = run(wide, parse_logic(wide, ["커서 00", "읽기", line]), [1] + [0] * 7)
+        assert not frames[-1]["error"], frames[-1]["stop"]
 
 
 def test_a_memory_with_a_bad_address_or_value_is_refused(tmp_path):
@@ -130,6 +138,20 @@ def test_compare_skips_lines_only_when_the_register_is_0():
     kept = run(COUNT, logic, [4] + [0] * 7)
     assert [frame["line"] for frame in kept] == [None, 0, 1, 2, 3, 4, 5]
     assert kept[-1]["cells"][7] == 4
+
+
+def test_crossing_compares_are_refused_with_the_line():
+    # 3줄의 비교는 4~5줄을, 4줄의 비교는 5~6줄을 건너뛴다. 6줄이 바깥 구간 밖이다.
+    crossing = ["커서 00", "읽기", "비교 2", "비교 2", "쓰기", "이동 02"]
+    with pytest.raises(ValueError, match="^4줄: 이 비교가 건너뛰는 줄이"):
+        parse_logic(COUNT, crossing)
+
+
+def test_a_compare_inside_another_or_both_past_the_end_is_kept():
+    inside = ["커서 00", "읽기", "비교 3", "비교 1", "쓰기", "이동 02", "쓰기"]
+    assert len(parse_logic(COUNT, inside)) == 7
+    past_the_end = ["커서 00", "읽기", "비교 9", "비교 9", "쓰기"]
+    assert len(parse_logic(COUNT, past_the_end)) == 5
 
 
 def test_compare_without_a_value_stops_the_run():

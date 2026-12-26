@@ -100,7 +100,7 @@ online/.venv/bin/python -m pytest -q -p no:cacheprovider online/tests
 
 ## 웹 빌드
 
-Node.js(npm)가 있는 기계. CI는 Node 24를 쓰고, 개발 서버에는 Ubuntu 패키지의 Node v18.19.1이 있다. 서버에서도 아래 빌드가 통과한다 (2026-12-12). 판을 맞출지는 [Q12](../QUESTIONS.md)에 있다. 처음 한 번은 SDK와 esbuild를 `web/node_modules/`에 설치한다.
+Node.js(npm)가 있는 기계. CI와 개발 서버 모두 Node 24를 쓴다. 개발 서버는 작업 계정에만 nodejs.org의 공식 바이너리 v24.24.0을 `~/.local/lib/`에 풀고 `~/.local/bin/`에 `node`, `npm`, `npx`를 이어 두었다. 받을 때 같은 곳의 `SHASUMS256.txt`로 체크섬을 확인했고, 시스템의 Node v18.19.1은 그대로다 (2026-12-26, [D192](ARCHITECTURE.md#결정-기록)). 로그인 셸은 `~/.profile`이 `~/.local/bin`을 PATH 앞에 둔다. 그렇지 않은 셸에서는 `export PATH=$HOME/.local/bin:$PATH`를 먼저 한다. 처음 한 번은 SDK와 esbuild를 `web/node_modules/`에 설치한다.
 
 ```bash
 npm ci --prefix web

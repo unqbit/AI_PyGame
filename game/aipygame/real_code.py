@@ -2,7 +2,7 @@
 
 명령 한 줄이 코드 한 줄이 된다. 코드 줄 끝의 주석에 그 명령의 줄 번호와 글을 적는다.
 비교는 `if register != 0:` 블록이 되고, 건너뛰는 줄은 그 블록 안으로 들어간다.
-비교들이 건너뛰는 구간이 서로 엇갈리면 블록으로 옮길 수 없어 거절한다.
+건너뛰는 구간이 엇갈리는 로직은 cpu.parse_logic이 먼저 거절하므로 늘 블록으로 옮길 수 있다.
 
 코드는 parse_command를 지난 명령으로만 만든다. 그래서 코드에 들어가는 글은 정해진 꼴과
 16진수 주소뿐이고, 플레이어나 AI가 적은 글이 그대로 들어가지 않는다.
@@ -30,20 +30,6 @@ HELPERS = {
 START = ["cursor = None", "register = None", "carry = False"]
 
 
-def blocks_cross(logic: list[dict]) -> bool:
-    """비교들이 건너뛰는 구간이 서로 엇갈리는가. 엇갈리면 if 블록으로 옮길 수 없다."""
-    ends = []  # 아직 열려 있는 구간의 마지막 줄 번호. 안쪽 구간이 뒤에 온다
-    for index, line in enumerate(logic):
-        while ends and ends[-1] < index:
-            ends.pop()
-        if line["name"] == "비교":
-            end = min(index + line["count"], len(logic) - 1)
-            if ends and end > ends[-1]:
-                return True
-            ends.append(end)
-    return False
-
-
 def command_code(line: dict) -> str:
     """명령 하나의 코드. 비교는 따로 만든다."""
     name = line["name"]
@@ -67,8 +53,6 @@ def to_python(logic: list[dict]) -> list[str]:
 
     앞에 쓰는 함수와 처음 값이 오고, 그 뒤로 명령마다 한 줄이다.
     """
-    if blocks_cross(logic):
-        raise ValueError("비교가 건너뛰는 줄이 서로 엇갈려서 if 블록으로 옮길 수 없어요.")
     code = []
     for name, helper in HELPERS.items():
         if any(line["name"] == name for line in logic):

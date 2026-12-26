@@ -84,6 +84,8 @@
 
 ## Python과 페이지 사이
 
+플레이, 재생, 판정, `실제 코드로 실행해 보기`의 Python은 모두 플레이어의 브라우저에서만 돈다. 서버는 기록을 저장할 때와 운영자가 다시 검사할 때 같은 규칙 코드로 로직을 읽고 판정할 뿐, 옮긴 Python 코드를 돌리지 않는다([D195](ARCHITECTURE.md#결정-기록)).
+
 Python은 `platform.window.aipg`로 `memory.js`의 함수를 부른다. 오가는 값은 양쪽 모두 **ASCII 글자만 쓴 JSON 문자열**이다. ASCII가 아닌 글자는 `\uXXXX`로 이스케이프한다(Python은 `json.dumps(..., ensure_ascii=True)`, 페이지는 `memory.js`의 `toPython`). 값이 경계를 넘을 때 어떻게 바뀌는지에 기대지 않기 위해서다. 자세한 까닭은 [글자 인코딩](#글자-인코딩)에 있다.
 
 | 함수 | 방향 | 하는 일 |

@@ -1,13 +1,13 @@
 import pytest
 
-from aipygame import cpu, real_code
+from aipygame import real_code
 from aipygame.cpu import parse_logic, run, start_cells
-from aipygame.memories import load_memories, memory_files, read_json
+from aipygame.memories import COMMANDS, load_memories, memory_files, read_json
 
 MEMORIES = load_memories()
 RAWS = [read_json(path) for path in memory_files()]
 # 모든 명령을 쓸 수 있는 넓은 메모리. 빼기는 아직 어느 메모리에도 나오지 않는다
-COUNT = {**MEMORIES[-1], "commands": list(cpu.COMMANDS), "size": 32}
+COUNT = {**MEMORIES[-1], "commands": [command["name"] for command in COMMANDS], "size": 32}
 
 
 def code_of(lines: list[str], memory: dict = COUNT) -> list[str]:
@@ -87,12 +87,6 @@ def test_nested_and_far_skips_give_the_same_result_as_the_cpu(first):
     last_line = ["커서 00", "읽기", "비교 1"]
     same_as_cpu(COUNT, last_line, cells)
     assert code_of(last_line)[-1] == "pass  # 3 비교 1"
-
-
-def test_crossing_skips_are_refused():
-    crossing = ["커서 00", "읽기", "비교 2", "이동 01", "비교 2", "쓰기", "이동 02"]
-    with pytest.raises(ValueError, match="엇갈려"):
-        code_of(crossing)
 
 
 def test_the_time_is_for_one_run():

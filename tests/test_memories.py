@@ -9,7 +9,7 @@ import re
 
 import pytest
 
-from aipygame.cpu import is_ready, judge_all, parse_logic
+from aipygame.cpu import is_ready, judge, parse_logic
 from aipygame.memories import (
     BIGGEST_VALUE,
     COMMANDS,
@@ -184,7 +184,8 @@ def test_the_page_tests_start_with_the_file_tests_and_stay_inside_the_ranges(nam
 @every_ready_memory
 def test_the_solution_makes_the_expected_in_every_test(name):
     logic = parse_logic(memory_of(name), raw_of(name)["solution"])
-    for result in judge_all(memory_of(name), logic):
+    for test in memory_of(name)["tests"]:
+        result = judge(memory_of(name), logic, test)
         assert result["matched"], f"{result['mismatched']} {result['frames'][-1]['stop']}"
 
 
@@ -197,7 +198,8 @@ def test_an_example_is_open_and_reads_as_logic(name):
 
 @every_ready_memory
 def test_doing_nothing_does_not_pass(name):
-    assert not any(result["matched"] for result in judge_all(memory_of(name), []))
+    memory = memory_of(name)
+    assert not any(judge(memory, [], test)["matched"] for test in memory["tests"])
 
 
 @pytest.mark.parametrize("name", [name for name in NAMES if name not in READY])

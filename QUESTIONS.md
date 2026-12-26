@@ -6,19 +6,6 @@
 
 ---
 
-## Q12. 개발 서버의 Node 판을 CI와 맞추는가
-
-웹 빌드(`npm ci`, esbuild)에 쓰는 Node가 개발 서버는 Ubuntu 패키지의 v18.19.1이고, CI는 24다(`.github/workflows/ci.yml`). 서버에서도 빌드와 브라우저 검사는 통과한다 (2026-12-12). 다만 Node 18은 지원이 끝난 판이고, 두 곳의 판이 다르면 한쪽에서만 깨지는 일이 생길 수 있다.
-
-- **고를 것**
-  - **그대로 둔다**: 서버 빌드가 통과하는 동안은 손대지 않는다.
-  - **작업 계정에 Node 24를 둔다**: nodejs.org의 공식 바이너리를 작업 계정 홈 아래에 풀거나 nvm을 쓴다. sudo가 필요 없고 시스템 Node는 그대로다.
-  - **관리 계정이 시스템 Node를 올린다**: 서버의 모든 계정이 영향을 받는다.
-- **추천**: 작업 계정에 Node 24를 둔다. CI와 같은 판이 되고 다른 계정을 건드리지 않는다.
-- **영향**: [COMMANDS](docs/COMMANDS.md)의 웹 빌드 절.
-
----
-
 ## Q13. 플레이 중에 무엇을 더 보여 주는가
 
 이 게임은 플레이보다 공부가 목적이다. 플레이 자체가 공부가 되게 더할지 남은 것은 둘이다.
@@ -114,19 +101,6 @@ AI 연결 설계([D16](docs/ARCHITECTURE.md), [D97](docs/ARCHITECTURE.md), [D99]
 
 - **영향**: `web/template.html`, `web/src/`, `web/providers.json`, `tools/build_web.py`, `tools/check_web.py`, `game/main.py`, `game/aipygame/`, [WEB](docs/WEB.md), [PLAY](docs/PLAY.md).
 
-## Q49. 웹 묶음에서 egg-info를 빼는가
-
-웹 빌드가 `game/`을 통째로 `game.tar.gz`에 묶어, 개발 설치가 만든 `game/aipygame.egg-info/`(README 사본 포함)도 플레이어에게 함께 내려간다. 공개 사이트에 올라가 있는 `game.tar.gz`에는 `assets/aipygame.egg-info/`가 있다 (2026-12-18). 지금 개발 서버의 `game/`에는 egg-info가 없어, 0.6.22로 새로 만든 `dist/game.tar.gz`에는 들어 있지 않다 (2026-12-18). `pip install -e .`를 다시 하면 `game/` 안에 다시 생긴다. 비밀은 없고 크기는 몇 KB다. `game/build/`도 `game/` 안에 생긴다.
-
-| | 길 | 무엇이 걸리나 |
-| :--- | :--- | :--- |
-| 1 | 그대로 둔다 | 플레이어에게 쓸모없는 파일이 함께 간다 |
-| 2 | 빌드가 묶기 전에 빼거나, pygbag에 뺄 것을 알린다 | 빌드 코드가 길어질 수 있다. 쉬운 코드 원칙([D43](docs/ARCHITECTURE.md))과 견준다 |
-
-- **영향**: `tools/build_web.py`, [COMMANDS의 웹 빌드](docs/COMMANDS.md#웹-빌드).
-
----
-
 ## Q51. 내 컴퓨터에서 Python만으로 하는 판을 두는가
 
 지금은 자기 AI로 메모리 하나를 하려면 Python, pygbag, Node.js, JavaScript를 모두 지난다. 12-17 단순화 안은 같은 규칙 코드(`memories.py`, `cpu.py`, `ai_prompt.py`)를 불러 쓰는 `play.py`(터미널에서 AI와 플레이)와 `window.py`(pygame 창에 메모리 그리기)를 저장소 맨 위에 두자고 했다. 당시 저장소 밖에서 만든 시험판은 각각 66줄, 31줄이었고 가짜 AI로 거절, 불일치, 성공까지 됐다. 실제 AI로는 해 보지 않았다. 저장소에는 없다.
@@ -161,7 +135,7 @@ AI 연결 설계([D16](docs/ARCHITECTURE.md), [D97](docs/ARCHITECTURE.md), [D99]
 OpenAI 호환 형식은 이미 브라우저 기본 `fetch`로 보내고, Anthropic 형식만 공식 JavaScript SDK를 쓴다([D9](docs/ARCHITECTURE.md)). SDK를 묶은 `dist/memory.js`는 약 435KB다 (2026-12-18). SDK를 빼면 esbuild와 Node.js도 빌드에서 뺄 수 있는지 함께 본다.
 
 - **고를 것**: SDK를 그대로 둔다(공식 방식, 다시 시도와 오류 나누기를 SDK가 한다) / `fetch`로 바꾼다(내려받기가 줄고 두 형식이 같은 방식이 된다. D9를 바꾸고 다시 시도와 오류 나누기를 직접 적는다).
-- **영향**: `web/src/ai.js`, `web/package.json`, `tools/build_web.py`, [WEB](docs/WEB.md), [Q12](#q12-개발-서버의-node-판을-ci와-맞추는가).
+- **영향**: `web/src/ai.js`, `web/package.json`, `tools/build_web.py`, [WEB](docs/WEB.md).
 
 ## Q54. pygame을 무엇에 쓰는가
 
@@ -169,18 +143,6 @@ OpenAI 호환 형식은 이미 브라우저 기본 `fetch`로 보내고, Anthrop
 
 - **고를 것**: 지금처럼 둔다 / 내 컴퓨터용 pygame 창([Q51](#q51-내-컴퓨터에서-python만으로-하는-판을-두는가)의 `window.py`)에서 제대로 쓴다 / 웹에서 빼고 순수 Python으로 돌린다(pygame-ce 휠 약 1.5MB와 켜는 시간 일부가 준다. CSP의 `'unsafe-eval'`을 뺄 수 있는지는 해 보지 않았다).
 - **영향**: `game/main.py`, `requirements*.txt`, `tools/build_web.py`, [README](README.md), [D2](docs/ARCHITECTURE.md), [D7](docs/ARCHITECTURE.md).
-
-## Q55. 테스트만 쓰는 코드를 두는가
-
-게임은 쓰지 않고 테스트만 쓰는 이름이 있다.
-
-| | 무엇 | 무엇이 걸리나 |
-| :--- | :--- | :--- |
-| 1 | `cpu.COMMANDS`(명령 이름 넷) | `tests/test_cpu.py`만 쓴다. 새 명령마다 이름을 `commands.json`, `cpu.do_command`, 여기 세 곳에 적게 한다. 빼면 그 테스트를 "명령마다 실제로 실행해 보기"로 바꾼다 |
-| 2 | `cpu.judge_all` | `tests/test_memories.py`만 쓴다. 게임의 검증은 고른 여덟 벌마다 `judge`를 부른다([D127](docs/ARCHITECTURE.md)) |
-| 3 | 주소 검사 둘: `memories.address_in`과 `cpu.parse_address` | 거의 같은 일을 한다. 오류 문구가 달라 하나로 합쳐도 줄어드는 것이 작다 |
-
-- **영향**: `game/aipygame/cpu.py`, `game/aipygame/memories.py`, `tests/`.
 
 ## Q56. 브라우저 검사를 줄이는가
 
@@ -236,16 +198,6 @@ AI는 플레이어의 말을 명령으로 옮기는 일을 뒤에서 한다([D12
 
 - **추천**: 이 값으로 공개하고, `429`가 실제 플레이어에게 나오는지 nginx 오류 기록으로 몇 주 본 뒤 고친다. 한 집이나 학교처럼 IP 하나를 여럿이 쓰면 IP마다 60번이 모자랄 수 있다.
 - **영향**: `online/api/settings.py`, `deploy/nginx-aipygame-public.conf`, [ONLINE의 제한](docs/ONLINE.md#제한).
-
-## Q80. 비교가 엇갈린 로직을 실제 코드로 어떻게 보이는가
-
-`실제 코드로 실행해 보기`는 `비교`마다 건너뛰는 줄을 `if register != 0:` 블록 안에 넣는다([D173](docs/ARCHITECTURE.md)). 두 `비교`가 건너뛰는 구간이 서로 엇갈리면(앞 구간이 끝나기 전에 시작한 뒷 구간이 앞 구간 밖까지 간다) 블록 안에 블록으로 옮길 수 없어, 지금은 `비교가 건너뛰는 줄이 서로 엇갈려서 if 블록으로 옮길 수 없어요.`라고 알리고 코드를 보이지 않는다. 지금 메모리들의 답은 엇갈리지 않는다(`tests/test_real_code.py`가 모든 답을 돌린다) (2026-12-25). 플레이어나 AI가 엇갈리게 짜서 클리어할 수는 있다.
-
-- **고를 것**: 지금처럼 알리고 보이지 않는다 / 줄마다 `skip` 같은 변수를 두어 한 줄씩 옮긴다(명령 한 줄과 코드 한 줄의 짝은 남지만 if가 깊어지지 않는 대신 코드가 덜 읽힌다).
-- **추천**: 지금처럼 둔다. 엇갈린 로직은 드물고, 줄과 블록이 그대로 짝이 맞는 코드가 공부에 더 쉽다.
-- **영향**: `game/aipygame/real_code.py`, `tests/test_real_code.py`.
-
----
 
 ## Q81. 개인정보 처리방침에 새로 적을 것
 
