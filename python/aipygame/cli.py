@@ -202,8 +202,7 @@ def step_forward(play: Play) -> None:
     if debugger.at_end():
         print("끝까지 왔어요. 3을 누르면 처음부터 봐요.")
         return
-    step = debugger.step_at(debugger.position)
-    debugger.seek(debugger.marks[step + 1])
+    debugger.next_step()
 
 
 def write_logic(play: Play) -> None:

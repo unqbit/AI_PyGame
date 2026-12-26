@@ -114,6 +114,12 @@ class Debugger:
         self.position = max(0, min(position, self.last()))
         self.reach()
 
+    def next_step(self) -> None:
+        """명령 하나만큼 앞으로 간다. 끝이면 그대로다."""
+        step = self.step_at(self.position)
+        if step < self.steps():
+            self.seek(self.marks[step + 1])
+
     def reach(self) -> None:
         """진행한 곳을 늘린다. 명령이 하나라도 있으면 마지막 사이클에 닿은 것을 기억한다."""
         self.reached = max(self.reached, self.position)
