@@ -128,6 +128,17 @@ npm ci --prefix web
 
 내 PC에서 받기, 설치, 테스트, 띄우기를 처음부터 하는 순서는 Windows와 macOS·Linux로 나눠 [내 PC에서 따라 하기](SETUP.md)에 있다. 개발 서버에서는 [웹 빌드](#웹-빌드)를 한 뒤 같은 방법으로 `dist/`를 띄워 브라우저 검사가 통과한다 (2026-12-17).
 
+## 터미널 판 켜기
+
+터미널에서 하는 판은 표준 라이브러리만 쓴다. 저장소의 `python/` 폴더에서 켠다([D204](ARCHITECTURE.md#결정-기록)).
+
+```bash
+cd python
+python -m aipygame.cli
+```
+
+끝내려면 Ctrl+C를 누른다.
+
 ## 개발 서버에 배포
 
 준비는 작업 계정이, 배포는 관리 계정 `ubuntu`가 한다([D100](ARCHITECTURE.md)).
