@@ -11,7 +11,10 @@ anthropic_chat.py의 AnthropicChat과 하는 일과 쓰는 법이 같다. 보낼
 import json
 
 from aipygame.ai_prompt import (
+    CUT_BY_COMPANY,
     MAX_TOOL_CALLS,
+    REFUSED,
+    TOO_MANY_TOOLS,
     TOOLS,
     cut_note_for_ai,
     cut_notice,
@@ -87,7 +90,7 @@ class OpenAIChat:
         if message.get("refusal") or finish == "content_filter":
             # 거절된 차례는 다시 보내면 안 된다. 차례를 통째로 지워 플레이어가 이어 갈 수 있게 한다.
             del self.messages[self.turn_start :]
-            return {"say": [("system", "AI가 이 부탁을 거절했어요.")], "request": None}
+            return {"say": [("system", REFUSED)], "request": None}
 
         # 보낸 대로 되돌려 보낸다. 제공사가 더한 다른 칸은 다른 제공사가 거절할 수 있어 뺀다.
         kept = {"role": "assistant", "content": message.get("content")}
@@ -106,7 +109,7 @@ class OpenAIChat:
             if self.was_cut:
                 say.append(("system", cut_notice(self.state["memory"])))
         if finish == "length":
-            say.append(("system", "답이 길어 잘렸어요."))
+            say.append(("system", CUT_BY_COMPANY))
         return {"say": say, "request": None}
 
     def run_tools(self, calls: list[dict]) -> dict:
@@ -126,6 +129,6 @@ class OpenAIChat:
                 {"role": "tool", "tool_call_id": call.get("id", ""), "content": text}
             )
         if self.tool_calls >= MAX_TOOL_CALLS:
-            say = [("system", "한 차례에 도구를 너무 많이 불러서 멈췄어요.")]
+            say = [("system", TOO_MANY_TOOLS)]
             return {"say": say, "request": None}
         return {"say": [], "request": self.request()}

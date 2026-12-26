@@ -37,7 +37,8 @@ def memory_rows():
 
 def seed_memories(conn):
     added = 0
-    for memory_id, version, digest, name in memory_rows():
+    rows = memory_rows()
+    for memory_id, version, digest, name in rows:
         row = conn.execute(
             "SELECT hash FROM memories WHERE id = %s AND version = %s", (memory_id, version)
         ).fetchone()
@@ -50,7 +51,7 @@ def seed_memories(conn):
             added += 1
         elif row[0] != digest:
             sys.exit(f"memory {memory_id} version {version} ({name}) changed: raise its version")
-    in_files = {row[0] for row in memory_rows()}
+    in_files = {row[0] for row in rows}
     for (memory_id,) in conn.execute("SELECT DISTINCT id FROM memories WHERE retired_at IS NULL"):
         if memory_id not in in_files:
             print(f"memory {memory_id} is no longer in the repository: retire it by hand")

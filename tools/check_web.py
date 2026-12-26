@@ -54,6 +54,8 @@ from playwright.async_api import TimeoutError as PlaywrightTimeout
 from playwright.async_api import async_playwright
 
 NAME = "Explain It to Me"
+PC = {"width": 1280, "height": 800}  # PC 크기 화면
+PHONE = {"width": 390, "height": 844}  # 폰 크기 화면
 GREEN = "rgb(31, 143, 90)"
 FAKE_KEY = "sk-ant-fake-key-for-checking-0000"
 OTHER_KEY = "sk-ant-other-fake-key-for-checking-1111"
@@ -466,7 +468,7 @@ async def check_start_layout(page, failures: list[str], width: int, height: int)
 
 async def check_pages(browser, base: str, failures: list[str]) -> None:
     """엔진이 없는 세 페이지: 정책, 링크, 받는 파일."""
-    page = await browser.new_page(viewport={"width": 1280, "height": 800})
+    page = await browser.new_page(viewport=PC)
     page.on("pageerror", lambda e: failures.append(f"page error (pages): {e}"))
     fetched = []
     page.on("request", lambda r: fetched.append(path_of(r.url)))
@@ -507,7 +509,7 @@ async def check_pages(browser, base: str, failures: list[str]) -> None:
     for width, height in [(390, 844), (320, 568), (844, 390), (1280, 800), (2560, 1080)]:
         await page.set_viewport_size({"width": width, "height": height})
         await check_start_layout(page, failures, width, height)
-    await page.set_viewport_size({"width": 1280, "height": 800})
+    await page.set_viewport_size(PC)
     await page.click("#start-game")
     await page.wait_for_url(lambda u: "/board.html" in u)
     if await page.get_attribute("#to-settings", "href") != "settings.html":
@@ -741,7 +743,7 @@ async def say(page, text: str) -> None:
 
 async def check_without_key(browser, base: str, failures: list[str]) -> None:
     """키 없이 보기만 한다. 예시 로직이 없는 메모리는 실행을 눌러도 아무것도 돌지 않는다."""
-    page = await browser.new_page(viewport={"width": 1280, "height": 800})
+    page = await browser.new_page(viewport=PC)
     page.on("pageerror", lambda e: failures.append(f"page error (no key): {e}"))
     asked_ai = []
     page.on("request", lambda r: asked_ai.append(r.url) if r.url.startswith(API) else None)
@@ -807,7 +809,7 @@ async def check_without_key(browser, base: str, failures: list[str]) -> None:
 
 async def keyless_memory(browser, base: str, number: str, failures: list[str]):
     """메모리 하나를 키 없이 연다. 예시 로직이 들어올 때까지 기다린다."""
-    page = await browser.new_page(viewport={"width": 1280, "height": 800})
+    page = await browser.new_page(viewport=PC)
     page.on("pageerror", lambda e: failures.append(f"page error (example {number}): {e}"))
     await page.goto(base + f"memory.html?memory={number}")
     await page.wait_for_selector("#login[open]")
@@ -856,7 +858,7 @@ async def check_examples(browser, base: str, failures: list[str]) -> None:
 
     # 00의 예시는 맞는 로직이다. 페이지가 받는 메모리 파일에서 첫 테스트 말고는 기대값을
     # 틀리게 바꾸면, 화면의 값은 맞아도 다른 시작값에서 틀려 그 한 줄만 보인다.
-    page = await browser.new_page(viewport={"width": 1280, "height": 800})
+    page = await browser.new_page(viewport=PC)
     page.on("pageerror", lambda e: failures.append(f"page error (other starts): {e}"))
 
     async def wrong_others(route):
@@ -987,7 +989,7 @@ async def check_examples(browser, base: str, failures: list[str]) -> None:
     await page.close()
 
     # 07은 비교를 쓰는 메모리다. 예시는 없지만 열려서 플레이할 수 있다.
-    page = await browser.new_page(viewport={"width": 1280, "height": 800})
+    page = await browser.new_page(viewport=PC)
     page.on("pageerror", lambda e: failures.append(f"page error (memory 07): {e}"))
     await page.goto(base + "memory.html?memory=07")
     await page.wait_for_selector("#login[open]")
@@ -1092,7 +1094,7 @@ async def check_connections(page, failures: list[str], connect: list[str]) -> No
 
 async def check_key(browser, base: str, failures: list[str]) -> None:
     """키로 AI와 이야기한 뒤 키가 주소, 저장소, 페이지 어디에도 글자로 없는지 본다."""
-    context = await browser.new_context(viewport={"width": 1280, "height": 800})
+    context = await browser.new_context(viewport=PC)
     page = await context.new_page()
     page.on("pageerror", lambda e: failures.append(f"page error (key): {e}"))
 
@@ -1379,8 +1381,8 @@ async def check_rows(browser, base: str, failures: list[str]) -> None:
     따라가기가 켜져 있으면 커서 줄이 보이게 스크롤한다. 메모리 목록을 늘려 보드로 본다."""
     many = [{"number": f"{n:02X}", "title": f"m{n}", "open": True} for n in range(256)]
     sizes = [
-        ({"width": 1280, "height": 800}, [f"{n:X}" for n in range(16)], ["00", "10", "20"]),
-        ({"width": 390, "height": 844}, [f"{n}" for n in range(8)], ["00", "08", "10"]),
+        (PC, [f"{n:X}" for n in range(16)], ["00", "10", "20"]),
+        (PHONE, [f"{n}" for n in range(8)], ["00", "08", "10"]),
     ]
     body = json.dumps(many)
     for viewport, columns, rows in sizes:
@@ -1507,7 +1509,7 @@ async def hover_seek(page, ratio: float) -> str:
 async def check_phone(browser, base: str, failures: list[str]) -> None:
     """휴대폰 화면: 위에서부터 메모리, 레지스터 줄, 재생 막대, 탭, 목록 순서다."""
     page = await browser.new_page(
-        viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True
+        viewport=PHONE, is_mobile=True, has_touch=True
     )
     page.on("pageerror", lambda e: failures.append(f"page error (phone): {e}"))
     await page.route(API + "**", fake_phone_api)
@@ -1735,7 +1737,7 @@ READ_MOVED_KEY = """async () => {
 
 async def check_old_key_store(browser, base: str, failures: list[str]) -> None:
     """예전 판에 저장한 키도 그대로 풀린다. 암호화 키는 새 칸으로 옮겨지고 옛 칸은 지워진다."""
-    context = await browser.new_context(viewport={"width": 1280, "height": 800})
+    context = await browser.new_context(viewport=PC)
     page = await context.new_page()
     page.on("pageerror", lambda e: failures.append(f"page error (old key store): {e}"))
     await page.goto(base)
@@ -1753,7 +1755,7 @@ async def check_old_key_store(browser, base: str, failures: list[str]) -> None:
 async def check_saved_keys(browser, base: str, failures: list[str]) -> None:
     """기억한 키: 잠가 저장하고, 이름표로 고르고, 고른 키와 모델은 메모리 안에서 그대로다.
     설정에서 하나씩, 또는 전부 지운다. 마지막 키가 지워지면 암호화 키도 지운다."""
-    context = await browser.new_context(viewport={"width": 1280, "height": 800})
+    context = await browser.new_context(viewport=PC)
     page = await context.new_page()
     page.on("pageerror", lambda e: failures.append(f"page error (saved keys): {e}"))
     used = []  # (키, 모델)
@@ -1918,7 +1920,7 @@ async def check_default_and_change(browser, base: str, failures: list[str]) -> N
     AI 바꾸기를 보이며, 다시 보내면 이어 간다. 키 오류(401)는 AI 바꾸기만 보인다.
     AI를 바꾸면 메모리를 처음부터 하고 새 키와 모델만 쓴다. 기본 키를 지우면 기본도 풀린다.
     """
-    context = await browser.new_context(viewport={"width": 1280, "height": 800})
+    context = await browser.new_context(viewport=PC)
     page = await context.new_page()
     page.on("pageerror", lambda e: failures.append(f"page error (default): {e}"))
     used = []  # (키, 모델)
@@ -2150,7 +2152,7 @@ def fake_chat(sent: list, models: list[str]):
 
 async def check_openai(browser, base: str, failures: list[str]) -> None:
     """OpenAI: 키로 모델 목록을 불러오고, Chat Completions로 보내 도구 호출로 로직을 적는다."""
-    context = await browser.new_context(viewport={"width": 1280, "height": 800})
+    context = await browser.new_context(viewport=PC)
     page = await context.new_page()
     page.on("pageerror", lambda e: failures.append(f"page error (openai): {e}"))
     sent = []
@@ -2197,7 +2199,7 @@ async def check_openai(browser, base: str, failures: list[str]) -> None:
 async def check_local(browser, base: str, failures: list[str]) -> None:
     """내 컴퓨터의 AI: 키 없이 포트로 저장하고, 모델을 불러오고, 기본으로 정한다.
     게임을 싣고 난 뒤로는 우리 서버에 묻지 않고 메모리를 깬다."""
-    context = await browser.new_context(viewport={"width": 1280, "height": 800})
+    context = await browser.new_context(viewport=PC)
     page = await context.new_page()
     page.on("pageerror", lambda e: failures.append(f"page error (local): {e}"))
     sent = []
@@ -2266,7 +2268,7 @@ async def check_local(browser, base: str, failures: list[str]) -> None:
 
 async def check_leave(browser, base: str, failures: list[str]) -> None:
     """메모리를 나가면 AI에 더 보내지 않는다. 실행 중의 결과 알림도, 답을 기다리던 대화도."""
-    context = await browser.new_context(viewport={"width": 1280, "height": 800})
+    context = await browser.new_context(viewport=PC)
     page = await context.new_page()
     page.on("pageerror", lambda e: failures.append(f"page error (leave): {e}"))
     sent = []
@@ -2336,7 +2338,7 @@ async def check_python_start(browser, base: str, failures: list[str]) -> None:
         await page.wait_for_selector("#python-note:not([hidden])", timeout=30_000)
         return await page.inner_text("#python-text")
 
-    context = await browser.new_context(viewport={"width": 1280, "height": 800})
+    context = await browser.new_context(viewport=PC)
     page = await context.new_page()
     await page.add_init_script("delete globalThis.WebAssembly")
     await page.goto(memory)
@@ -2346,7 +2348,7 @@ async def check_python_start(browser, base: str, failures: list[str]) -> None:
         failures.append("no WebAssembly: the key dialog hides the note, or no 다시 해 보기")
     await context.close()
 
-    context = await browser.new_context(viewport={"width": 1280, "height": 800})
+    context = await browser.new_context(viewport=PC)
     page = await context.new_page()
     await page.route("**/cdn/**", lambda route: route.abort())
     await page.goto(memory)
@@ -2362,7 +2364,7 @@ async def check_python_start(browser, base: str, failures: list[str]) -> None:
         failures.append("the starting mark stayed after Python started")
     await context.close()
 
-    context = await browser.new_context(viewport={"width": 390, "height": 844})
+    context = await browser.new_context(viewport=PHONE)
     page = await context.new_page()
     await page.add_init_script("localStorage.setItem('python-starting', '1')")
 
@@ -2400,7 +2402,7 @@ async def main(base: str, shot: str | None) -> int:
         async with async_playwright() as p:
             browser = await p.chromium.launch()
             await check_pages(browser, base, failures)
-            context = await browser.new_context(viewport={"width": 1280, "height": 800})
+            context = await browser.new_context(viewport=PC)
             await context.grant_permissions(["clipboard-read", "clipboard-write"])
             page = await context.new_page()
             page.on("pageerror", lambda e: failures.append(f"page error: {e}"))

@@ -1,6 +1,7 @@
 """API 시험. 가짜 로그인 회사와 임시 DB로 ONLINE.md의 API 목록을 차례로 확인한다."""
 
 import datetime
+import hashlib
 import json
 import subprocess
 from pathlib import Path
@@ -15,8 +16,6 @@ CLEANUP = (ROOT / "online" / "cleanup.sql").read_text(encoding="utf-8")
 
 
 def memory_file(name):
-    import hashlib
-
     path = ROOT / "memories" / name
     raw = json.loads(path.read_text(encoding="utf-8"))
     raw["hash"] = "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()

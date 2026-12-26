@@ -33,10 +33,11 @@ import sys
 import psycopg
 from psycopg.rows import dict_row
 
-from api import official
+from api import official, settings
+
+APPEAL_DAYS = settings.APPEAL_DAYS  # 숨긴 날부터 이의를 받는 날
 
 DATABASE = "dbname=aipygame"
-APPEAL_DAYS = 30
 
 
 def ask(text):
@@ -177,7 +178,10 @@ def hide(conn, record_id, reason):
     record = find_record(conn, record_id)
     if record["hidden_at"] is not None:
         stop("이미 숨긴 기록이에요.")
-    text = f"{record_line(record)}\n→ 숨긴다. 까닭: {reason}. 30일 안에 이의가 없으면 지워진다."
+    text = (
+        f"{record_line(record)}\n→ 숨긴다. 까닭: {reason}. "
+        f"{APPEAL_DAYS}일 안에 이의가 없으면 지워진다."
+    )
     if ask(text):
         conn.execute(HIDE, (reason, record_id))
         count(conn, "hide")

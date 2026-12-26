@@ -8,11 +8,12 @@
 import random
 
 from aipygame import cpu
+from aipygame.memories import BIGGEST_VALUE
 
 POOL = 32  # 메모리마다 만드는 테스트 수
 TRIES = 1000  # 같은 시작값만 나올 때 그만 고르는 횟수
 LOWEST = 0  # ranges에 없는 시작값 칸의 가장 작은 값
-HIGHEST = 255  # ranges에 없는 시작값 칸의 가장 큰 값
+HIGHEST = BIGGEST_VALUE  # ranges에 없는 시작값 칸의 가장 큰 값
 
 
 def start_addresses(memory: dict) -> list[int]:

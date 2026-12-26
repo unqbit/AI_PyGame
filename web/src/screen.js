@@ -292,15 +292,19 @@ function fitZoom() {
   return Math.min(view.clientWidth / width, view.clientHeight / height);
 }
 
+const MIN_ZOOM = 0.4; // 휠과 두 손가락으로 줄일 수 있는 가장 작은 배율
+const MAX_ZOOM = 3; // 키울 수 있는 가장 큰 배율
+const PHONE_MAX_ZOOM = 2.2; // 휴대폰의 기본 크기가 넘지 않는 배율
+
 // 기본 크기. 칸이 크게 보이도록 보기 영역의 너비를 채운다. 전체 화면에서는 다 들어가게 한다.
 function defaultZoom() {
   if (inFull()) return 0.94 * fitZoom();
   const across = $("view").clientWidth / boardSize().width;
-  return phone.matches ? clamp(across, 0.7, 2.2) : clamp(across, 0.5, 1.6);
+  return phone.matches ? clamp(across, 0.7, PHONE_MAX_ZOOM) : clamp(across, 0.5, 1.6);
 }
 
 function currentZoom() {
-  return userZoom === null ? defaultZoom() : clamp(userZoom, 0.4, 3);
+  return userZoom === null ? defaultZoom() : clamp(userZoom, MIN_ZOOM, MAX_ZOOM);
 }
 
 const MIN_MEMORY = 90; // 휴대폰의 메모리는 이보다 작아지지 않는다
@@ -318,7 +322,7 @@ function besideMemory() {
 function placeScreen() {
   if (!phone.matches || !board) return;
   const { width, height } = boardSize();
-  const fill = height * Math.min($("view").clientWidth / width, 2.2);
+  const fill = height * Math.min($("view").clientWidth / width, PHONE_MAX_ZOOM);
   // 짧은 화면(가로로 든 휴대폰)에서는 메모리를 줄여, 목록이 들어가게 한다.
   const share = window.innerHeight < 520 ? 0.3 : 0.42;
   const wanted = screenHeight ?? Math.min(fill, window.innerHeight * share);
@@ -429,7 +433,7 @@ export function startFollowing() {
 function setZoom(next, x, y) {
   const before = currentZoom();
   const now = boardPlace();
-  userZoom = clamp(next, 0.4, 3);
+  userZoom = clamp(next, MIN_ZOOM, MAX_ZOOM);
   const scale = currentZoom() / before;
   pan = { x: x - (x - now.x) * scale, y: y - (y - now.y) * scale };
   sizeBoard();

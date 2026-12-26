@@ -15,12 +15,12 @@ def nickname_change(member):
     now = datetime.now(settings.KST)
     after = member["nickname_set_at"] + timedelta(hours=settings.NICKNAME_LOCK_HOURS)
     since = member["nickname_tries_since"]
-    counting = since is not None and since + timedelta(hours=24) > now
+    counting = since is not None and since + timedelta(hours=settings.NICKNAME_TRIES_HOURS) > now
     tries_left = (
         settings.NICKNAME_TRIES - member["nickname_tries"] if counting else settings.NICKNAME_TRIES
     )
     if counting and tries_left <= 0:
-        after = max(after, since + timedelta(hours=24))
+        after = max(after, since + timedelta(hours=settings.NICKNAME_TRIES_HOURS))
     return {"after": show.when(after), "tries_left": max(tries_left, 0)}
 
 
@@ -81,21 +81,22 @@ def read_me(request: Request):
 
 
 def count_try(conn, member_id):
-    """닉네임 바꾸기 시도를 하나 센다. 24시간 안에 이미 3번이면 False다."""
+    """닉네임 바꾸기 시도를 하나 센다. 시도를 세는 시간 안에 이미 다 썼으면 False다."""
+    hours = settings.NICKNAME_TRIES_HOURS
     counted = db.one(
         conn,
         "UPDATE members SET"
         " nickname_tries = CASE WHEN nickname_tries_since IS NULL"
-        "   OR nickname_tries_since <= now() - interval '24 hours'"
+        "   OR nickname_tries_since <= now() - make_interval(hours => %s)"
         "   THEN 1 ELSE nickname_tries + 1 END,"
         " nickname_tries_since = CASE WHEN nickname_tries_since IS NULL"
-        "   OR nickname_tries_since <= now() - interval '24 hours'"
+        "   OR nickname_tries_since <= now() - make_interval(hours => %s)"
         "   THEN now() ELSE nickname_tries_since END"
         " WHERE id = %s AND (nickname_tries_since IS NULL"
-        "   OR nickname_tries_since <= now() - interval '24 hours'"
+        "   OR nickname_tries_since <= now() - make_interval(hours => %s)"
         "   OR nickname_tries < %s)"
         " RETURNING nickname_tries",
-        (member_id, settings.NICKNAME_TRIES),
+        (hours, hours, member_id, hours, settings.NICKNAME_TRIES),
     )
     return counted is not None
 

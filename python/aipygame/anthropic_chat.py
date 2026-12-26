@@ -9,7 +9,10 @@ AI가 보낸 내용(생각 블록까지)은 고치지 않고 그대로 다시 �
 """
 
 from aipygame.ai_prompt import (
+    CUT_BY_COMPANY,
     MAX_TOOL_CALLS,
+    REFUSED,
+    TOO_MANY_TOOLS,
     TOOLS,
     cut_note_for_ai,
     cut_notice,
@@ -97,9 +100,9 @@ class AnthropicChat:
         if stop == "refusal":
             # 거절된 차례는 다시 보내면 안 된다. 차례를 통째로 지워 플레이어가 이어 갈 수 있게 한다.
             del self.messages[self.turn_start :]
-            say.append(("system", "AI가 이 부탁을 거절했어요."))
+            say.append(("system", REFUSED))
         if stop == "max_tokens":
-            say.append(("system", "답이 길어 잘렸어요."))
+            say.append(("system", CUT_BY_COMPANY))
         return {"say": say, "request": None}
 
     def run_tools(self, calls: list[dict]) -> dict:
@@ -124,6 +127,6 @@ class AnthropicChat:
             )
         self.messages.append({"role": "user", "content": results})
         if self.tool_calls >= MAX_TOOL_CALLS:
-            say = [("system", "한 차례에 도구를 너무 많이 불러서 멈췄어요.")]
+            say = [("system", TOO_MANY_TOOLS)]
             return {"say": say, "request": None}
         return {"say": [], "request": self.request()}

@@ -1,16 +1,10 @@
 """공식 메모리와 기록의 재검사. 게임과 같은 python/aipygame 코드로 다시 돌린다."""
 
-import hashlib
 import secrets
 
 from aipygame import cpu, starts
-from aipygame.memories import load_memories, memory_files, read_json
+from aipygame.memories import file_hash, load_memories, memory_files, read_json
 from api import settings
-
-
-def file_hash(path):
-    """메모리 파일 내용의 SHA-256. 빌드가 페이지에 적는 값, DB의 memories.hash와 같은 꼴이다."""
-    return "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def load():

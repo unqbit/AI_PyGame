@@ -20,7 +20,8 @@ SESSION_DAYS = 15  # 로그인 쿠키가 사는 날
 LOGIN_MINUTES = 10  # 소셜 로그인과 첫 로그인 쿠키가 사는 분
 LEAVE_DAYS = 15  # 탈퇴를 요청하고 회원 줄을 지울 때까지
 NICKNAME_LOCK_HOURS = 24  # 닉네임을 정한 뒤 바꿀 수 없는 시간
-NICKNAME_TRIES = 3  # 첫 시도부터 24시간 안에 할 수 있는 바꾸기 시도
+NICKNAME_TRIES = 3  # 첫 시도부터 NICKNAME_TRIES_HOURS 안에 할 수 있는 바꾸기 시도
+NICKNAME_TRIES_HOURS = 24  # 바꾸기 시도를 세는 시간
 NICKNAME_HOLD_DAYS = 7  # 바꾸기 전 닉네임을 다른 회원이 못 쓰는 날
 APPEAL_DAYS = 30  # 기록을 숨긴 날부터 이의를 받는 날
 

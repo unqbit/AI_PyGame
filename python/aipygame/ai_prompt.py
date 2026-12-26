@@ -10,6 +10,7 @@ AI는 같은 명령 목록을 시스템 프롬프트에서 읽는다.
 
 from aipygame import cpu
 from aipygame.cpu import commands_for, hex_address, new_commands
+from aipygame.memories import BIGGEST_VALUE
 
 HELP = "/help"  # 이 메시지는 AI에게 가지 않고 설명서를 다시 보여 준다
 # 대화 맨 위 알림의 하는 법. 모든 메모리에 같다.
@@ -17,6 +18,10 @@ HOW_TO = "하는 법: AI에게 어떻게 풀지 말해 주세요. AI가 로직�
 
 # AI가 한 차례에 도구를 끝없이 부르면 이만큼에서 멈춘다. 두 대화 파일이 함께 쓴다.
 MAX_TOOL_CALLS = 16
+# 두 대화 파일이 대화창에 같은 말로 알리는 것
+TOO_MANY_TOOLS = "한 차례에 도구를 너무 많이 불러서 멈췄어요."
+REFUSED = "AI가 이 부탁을 거절했어요."
+CUT_BY_COMPANY = "답이 길어 잘렸어요."
 # AI 회사는 답을 토큰으로만 자른다. 요청마다 보이는 말의 바이트 상한에 이만큼을 더해
 # 토큰 상한으로 보낸다. 도구 호출과 생각에 쓰는 몫이다. 토큰 하나는 1바이트 이상이라
 # 보이는 말이 바이트 상한보다 먼저 잘리지 않는다.
@@ -120,17 +125,18 @@ def system_prompt(memory: dict) -> str:
     목적지 칸은 넣지 않는다. 할 일은 플레이어가 대화로 말한다.
     """
     last = hex_address(memory["size"] - 1)
+    top = BIGGEST_VALUE
     return f"""\
 You turn the player's words into logic for a tiny memory machine in a learning game,
 only by calling set_logic. The machine has a cursor and one register, r0.
-Addresses are 2-digit hexadecimal, 00 to {last}. Each cell holds one byte, 0 to 255.
+Addresses are 2-digit hexadecimal, 00 to {last}. Each cell holds one byte, 0 to {top}.
 
 The logic is a list of commands, one per line. Write each command exactly like
 its form below, with a real 2-digit hex address in place of 주소
 and a decimal number in place of 수:
 {commands_for_ai(memory)}
 Every command uses r0: 읽기 sets it and 쓰기 writes it at the cursor.
-Values wrap like a real byte: above 255 they start again from 0, below 0 from 255.
+Values wrap like a real byte: above {top} they start again from 0, below 0 from {top}.
 
 You do not know the cell values or what the player has to make. The player tells you.
 The player presses 재생 to run the logic.

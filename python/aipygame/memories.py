@@ -41,6 +41,7 @@
 값은 0~255의 정수(1바이트)다.
 """
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -82,6 +83,11 @@ def readonly_cells(area, size: int, where: str) -> list[int]:
     if first > last or last != size - 1:
         raise ValueError(f"{where}: read-only cells must run from {area['from']} to the last cell")
     return list(range(first, last + 1))
+
+
+def file_hash(path: Path) -> str:
+    """메모리 파일 내용 그대로의 SHA-256. 빌드가 페이지에 적고, 서버가 DB의 해시와 맞춰 본다."""
+    return "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def read_memory(path: Path) -> dict:

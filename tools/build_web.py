@@ -15,7 +15,6 @@ dist/에는 로그인 페이지도, 그 스크립트도, 그리로 가는 링크
 메모리 페이지(memory.html) 하나다.
 """
 
-import hashlib
 import json
 import re
 import shutil
@@ -30,8 +29,14 @@ sys.path.insert(0, str(ROOT / "python"))
 from fetch_runtime import read_lock, runtime_dir  # noqa: E402 - 같은 tools/ 폴더의 파일
 
 from aipygame import anthropic_chat  # noqa: E402 - 위의 경로를 더한 뒤에 읽는다
-from aipygame.cpu import is_ready  # noqa: E402
-from aipygame.memories import load_memories, memory_files, page_memories, read_json  # noqa: E402
+from aipygame.cpu import hex_address, is_ready  # noqa: E402
+from aipygame.memories import (  # noqa: E402
+    file_hash,
+    load_memories,
+    memory_files,
+    page_memories,
+    read_json,
+)
 from aipygame.starts import page_tests  # noqa: E402
 
 WEB = ROOT / "web"
@@ -58,27 +63,13 @@ PROVIDERS = json.loads((WEB / "providers.json").read_text(encoding="utf-8"))
 AI_HOSTS = [host for provider in PROVIDERS.values() for host in provider["connect"]]
 
 
-def engine_policy(connect: str) -> str:
-    """Python을 싣는 메모리 페이지의 CSP. WebAssembly를 컴파일하려면 'wasm-unsafe-eval'이,
-    그것을 모르는 Safari 15에서는 'unsafe-eval'이 있어야 한다. 페이지 안의 스크립트는 없다."""
-    return "; ".join(
-        [
-            "default-src 'none'",
-            "script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'",
-            "connect-src " + connect,
-            "style-src 'self'",
-            "img-src 'self' data:",
-            "font-src 'self'",
-            "manifest-src 'self'",
-            "base-uri 'none'",
-            "form-action 'none'",
-            "object-src 'none'",
-        ]
-    )
+# Python을 싣는 메모리 페이지의 스크립트. WebAssembly를 컴파일하려면 'wasm-unsafe-eval'이,
+# 그것을 모르는 Safari 15에서는 'unsafe-eval'이 있어야 한다.
+ENGINE_SCRIPTS = "'self' 'unsafe-eval' 'wasm-unsafe-eval'"
 
 
-def plain_policy(scripts: str, connect: str) -> str:
-    """엔진이 없는 페이지의 CSP. eval도, 페이지 안의 스크립트도 허락하지 않는다."""
+def page_policy(scripts: str, connect: str) -> str:
+    """페이지의 CSP. 스크립트와 연결할 곳만 페이지마다 다르고, 페이지 안의 스크립트는 없다."""
     return "; ".join(
         [
             "default-src 'none'",
@@ -152,14 +143,14 @@ def write_memories() -> None:
     (DIST / "memories").mkdir()
     memories = []
     for memory, raw, path in zip(load_memories(), page_memories(), memory_files(), strict=True):
-        number = f"{memory['number']:02X}"
+        number = hex_address(memory["number"])
         ready = is_ready(memory)
         memories.append(
             {"number": number, "id": memory["id"], "title": memory["title"], "open": ready}
         )
         if ready:
             raw["tests"] = page_tests(memory, read_json(path))
-            raw["hash"] = "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
+            raw["hash"] = file_hash(path)
             text = json.dumps(raw, ensure_ascii=False, indent=1)
             (DIST / "memories" / f"{number}.json").write_text(text + "\n")
     (DIST / "board.json").write_text(json.dumps(memories, ensure_ascii=False, indent=1) + "\n")
@@ -177,19 +168,20 @@ def write_python() -> None:
 def write_pages() -> None:
     memory = with_login(with_screen((WEB / "pages" / "memory.html").read_text()))
     memory_connect = "'self' " + " ".join(AI_HOSTS)
-    (DIST / "memory.html").write_text(with_policy(memory, engine_policy(memory_connect)))
+    memory_policy = page_policy(ENGINE_SCRIPTS, memory_connect)
+    (DIST / "memory.html").write_text(with_policy(memory, memory_policy))
 
     policies = {
-        "index.html": plain_policy("'none'", "'none'"),
-        "settings.html": plain_policy("'self'", "'none'"),
-        "board.html": plain_policy("'self'", "'self'"),
+        "index.html": page_policy("'none'", "'none'"),
+        "settings.html": page_policy("'self'", "'none'"),
+        "board.html": page_policy("'self'", "'self'"),
     }
     if LOGIN:
         # 로그인 판의 페이지는 우리 서버의 /api/에 묻는다.
-        policies["settings.html"] = plain_policy("'self'", "'self'")
+        policies["settings.html"] = page_policy("'self'", "'self'")
         # 로그인 판의 첫 페이지는 로그인했는지와 전체 통계를 묻는다.
-        policies["index.html"] = plain_policy("'self'", "'self'")
-        policies |= {name: plain_policy("'self'", "'self'") for name in LOGIN_PAGES}
+        policies["index.html"] = page_policy("'self'", "'self'")
+        policies |= {name: page_policy("'self'", "'self'") for name in LOGIN_PAGES}
     for name, policy in policies.items():
         html = with_login((WEB / "pages" / name).read_text())
         if "<!--SCREEN-->" in html:
@@ -220,7 +212,8 @@ def main() -> int:
     # 휴대폰이 게임을 홈 화면에 더할 때 필요한 파일이다.
     shutil.copy2(WEB / "manifest.json", DIST / "manifest.json")
     shutil.copytree(WEB / "icons", DIST / "icons")
-    shutil.copytree(runtime_dir(), DIST / "cdn" / runtime_dir().name)
+    runtime = runtime_dir()
+    shutil.copytree(runtime, DIST / "cdn" / runtime.name)
 
     size = sum(f.stat().st_size for f in DIST.rglob("*") if f.is_file())
     print(f"{DIST.name}/ ready: {size / 1_000_000:.1f} MB")

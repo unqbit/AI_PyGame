@@ -180,7 +180,7 @@ aipygame-publish
 rsync -rpc --delete --chmod=D755,F644 ~/aipygame-prev/ /var/www/aipygame/
 ```
 
-**배포 명령 설치 — `ubuntu`.** `deploy/aipygame-publish`를 고쳤을 때만 한다. API까지 고치게 바뀌었으므로([D174](ARCHITECTURE.md)) 지금 한 번 다시 넣는다. 배포 명령은 준비 폴더에 꼭 있어야 할 파일(페이지 넷, 페이지 스크립트 셋, `board.json`, `memories/00.json`, `css/base.css`, `manifest.json`, 엔진 묶음, 런타임)이 있는지 먼저 본다. 관리 계정은 작업 계정의 홈을 바로 읽지 못하므로, 작업 계정의 권한으로 읽어 넣는다. 넣기 전에 내용을 읽어 본다.
+**배포 명령 설치 — `ubuntu`.** `deploy/aipygame-publish`를 고쳤을 때만 한다. Python 런타임을 Pyodide로 바꾸며 고쳤으므로 다음 배포 전에 한 번 다시 넣는다. 옛 배포 명령은 새 준비 폴더를 받지 않는다. 배포 명령은 준비 폴더에 꼭 있어야 할 파일(페이지 넷, 페이지 스크립트 셋, `board.json`, `memories/00.json`, `css/base.css`, `manifest.json`, `python.tar.gz`)과 Python 런타임 폴더(`cdn/pyodide-<판>/`, 하나뿐이어야 한다)의 다섯 파일이 있는지 먼저 본다. 판 번호는 폴더 이름에서 읽어, 런타임을 바꿔도 배포 명령은 고치지 않는다. 관리 계정은 작업 계정의 홈을 바로 읽지 못하므로, 작업 계정의 권한으로 읽어 넣는다. 넣기 전에 내용을 읽어 본다.
 
 ```bash
 sudo -u claude cat /home/claude/workspace/AI_PyGame/deploy/aipygame-publish

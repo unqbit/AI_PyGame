@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import Response
 
-from aipygame.cpu import is_ready
+from aipygame.cpu import hex_address, is_ready
 from api import counts, db, members, ratelimit, settings, show
 
 router = APIRouter()
@@ -144,7 +144,7 @@ def game_numbers(conn, request):
         key = str(memory_id)
         numbers |= {
             "memory": memory_id,
-            "number": f"{here['number']:02X}",
+            "number": hex_address(here["number"]),
             "title": here["memory"]["title"],
             "checks": {"passed": passed.get(key, 0), "failed": failed.get(key, 0)},
             "new_best": bests.get(key, 0),
@@ -249,7 +249,7 @@ def my_stats(request: Request):
             result.append(
                 {
                     "memory": memory_id,
-                    "number": f"{here['number']:02X}",
+                    "number": hex_address(here["number"]),
                     "title": here["memory"]["title"],
                     "steps": mine["steps"] if mine else None,
                     "average": numbers["average"],
