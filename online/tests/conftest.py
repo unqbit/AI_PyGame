@@ -18,7 +18,6 @@ import httpx2 as httpx
 import pytest
 
 ONLINE = Path(__file__).resolve().parents[1]
-ROOT = ONLINE.parent
 PG_BIN = Path(os.environ.get("AIPYGAME_PG_BIN", "/usr/lib/postgresql/16/bin"))
 PORT = "5439"
 ORIGIN = "https://explain.unqbit.com"

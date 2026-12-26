@@ -64,7 +64,7 @@ def finish_login(company: str, request: Request):
         return failed(company)
     try:
         user = companies.user_id(company, code, saved["verifier"])
-    except Exception:  # noqa: BLE001 - 회사 쪽 어떤 오류든 로그인 실패로 알린다
+    except Exception:  # 회사 쪽 어떤 오류든 로그인 실패로 알린다
         return failed(company)
 
     with db.connect() as conn:

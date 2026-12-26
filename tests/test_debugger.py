@@ -7,7 +7,7 @@ from aipygame.memories import load_memories
 SOLUTION = ["커서 00", "읽기", "이동 01", "쓰기"]
 WRONG = ["커서 00", "읽기", "이동 02", "쓰기"]
 COPY = load_memories()[0]
-COPY_EXAMPLE = ["커서 00", "읽기", "이동 01", "쓰기"]
+COPY_EXAMPLE = COPY["example"]
 
 
 class FakePage:
@@ -48,11 +48,10 @@ def test_the_screen_starts_with_the_first_test_and_no_logic():
     _, page = debugger_after([])
     state = page.shown
     assert "memories" not in state
-    assert state["title"] == "00 복사하기"
-    assert "requirement" not in state and not state["carry"]
+    assert "title" not in state and "requirement" not in state and not state["carry"]
     assert state["cells"] == [3, 0, 0, 0, 0, 0, 0, 0]
     assert state["readonly"] == []
-    assert state["expected_addresses"] == [1] and state["expected"] == [3]
+    assert state["expected_addresses"] == [1]
     assert state["logic"] == [] and state["total"] == 0 and state["verdict"] is None
     assert state["left"] == 3 and state["speed"] == 1
 
@@ -254,7 +253,7 @@ def test_stop_ends_the_playback_and_forgets_an_unreported_failure():
 
 def test_an_unknown_action_is_ignored():
     debugger, page = debugger_after(SOLUTION, {"do": "jump", "index": 1})
-    assert page.shown["title"] == "00 복사하기" and page.shown["notice"] == ""
+    assert page.shown["cells"][0] == 3 and page.shown["notice"] == ""
 
 
 def test_the_example_fills_only_an_empty_logic():

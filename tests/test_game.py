@@ -22,11 +22,11 @@ class FakeBrowserPage:
     def ready(self):
         self.is_ready = True
 
-    def takeMemory(self):  # noqa: N802 - 페이지의 함수 이름 그대로다
+    def takeMemory(self):  # 페이지의 함수 이름 그대로다
         sent, self.memory = self.memory, None
         return sent
 
-    def showError(self, text):  # noqa: N802
+    def showError(self, text):
         self.errors.append(json.loads(text))
 
     def leave(self):
@@ -38,16 +38,16 @@ class FakeBrowserPage:
     def offer(self, choices):
         pass
 
-    def takePlayerMessage(self):  # noqa: N802
+    def takePlayerMessage(self):
         return None
 
     def say(self, text):
         pass
 
-    def clearLog(self):  # noqa: N802
+    def clearLog(self):
         pass
 
-    def takeAction(self):  # noqa: N802
+    def takeAction(self):
         return json.dumps(self.actions.pop(0)) if self.actions else None
 
     def show(self, text):
@@ -64,7 +64,7 @@ def test_a_memory_from_the_page_opens_and_plays():
     assert page.is_ready and game.screen == "loading"
     game.update()
     assert game.screen == "state"
-    assert page.shown[-1]["title"] == "00 복사하기"
+    assert page.shown[-1]["expected_addresses"] == [1]
     page.actions.append({"do": "without_key"})
     game.update()
     assert [line["text"] for line in page.shown[-1]["logic"]]

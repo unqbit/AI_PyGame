@@ -2,7 +2,7 @@
 
 로직은 AI만 대화로 적는다(chat.py). 키 없이 볼 때는 메모리 파일의 예시 로직을,
 로그인 판에서 기록이 있으면 내 최고 기록의 로직을 비어 있을 때만 미리 넣는다.
-로직이 바뀔 때마다 검증한다: 화면의 시작값 한 벌과 다른 시작값 일곱 벌로
+로직이 바뀔 때마다 검증한다: 화면의 시작값 한 벌과 다른 시작값 OTHERS벌로
 돌려 보고, 모두 맞아야 일치다. 화면에는 화면 시작값의 실행만 보인다.
 
 명령 하나가 1스텝이고, 명령 하나는 몇 사이클로 나뉘어 보인다: 가져오기(그 줄이 지금 줄),
@@ -20,7 +20,7 @@ import random
 
 from aipygame import cpu, real_code
 
-FRAMES_PER_CYCLE = 9  # 속도 1에서 한 사이클이 화면에 머무는 프레임 수 (0.3초)
+FRAMES_PER_CYCLE = 9  # 속도 1에서 한 사이클이 화면에 머무는 프레임 수
 SPEEDS = (0.5, 1, 2, 4)  # 고를 수 있는 재생 속도
 OTHERS = 7  # 화면의 시작값 말고 검증에 더 쓰는 시작값 수
 REAL_RUNS = 1000  # 실제 코드로 실행해 보기에서 많아야 이만큼 돌린다
@@ -291,10 +291,8 @@ class Debugger:
             verdict = "match" if self.matched else "mismatch"
         self.page.show(
             {
-                "title": f"{cpu.hex_address(self.memory['number'])} {self.memory['title']}",
                 "readonly": self.memory["readonly"],
                 "expected_addresses": sorted(expected),
-                "expected": [expected[address] for address in sorted(expected)],
                 "limits": self.memory["limits"],
                 "left": cpu.messages_left(self.state),
                 "logic": self.lines(),
@@ -312,7 +310,6 @@ class Debugger:
                 "footprints": self.footprints(),
                 "used": self.state["messages_used"],
                 "line": frame["line"],
-                "error": frame["error"],
                 "limit": self.limit(),
                 "cleared": self.cleared(),
                 "playing": self.playing,

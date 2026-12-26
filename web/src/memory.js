@@ -27,8 +27,6 @@ import { $ } from "./util.js";
 
 const asked = new URLSearchParams(location.search).get("memory") ?? "";
 const memoryNumber = /^[0-9A-F]{2}$/.test(asked) ? asked : null;
-// 맨 윗줄에는 게임 이름만 있다. 메모리 번호는 대화 맨 위의 알림이 보인다.
-// 요구사항은 AI에게만 가는 글이라 화면에 없다.
 
 let picked = null; // 고른 키, 제공사, 모델, 이름표, (내 컴퓨터면) 포트. 고르기 전에는 null
 let nextPicked = null; // AI 바꾸기로 고른 것. Python이 메모리를 처음부터 할 때 picked가 된다

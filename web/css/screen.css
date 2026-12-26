@@ -15,7 +15,6 @@ body[data-page="board"] #app {
     grid-template-rows: minmax(0, 1fr);
     grid-template-areas: "play split-x panel";
 }
-#tabs { display: none; }
 .panel-title { margin: 0; padding: 10px 18px 4px; font-size: 14px; font-weight: 700; }
 #chat-head .panel-title { padding: 0; margin-right: auto; }
 /* 탭이 숨긴 쪽도 넓은 화면에서는 보인다. 탭은 좁은 화면만의 것이다. */
@@ -31,15 +30,12 @@ body[data-page="board"] #app {
 .split:hover, .split.held, .split:focus-visible { background: var(--accent); }
 
 .board .choosable { cursor: pointer; }
-.board .cleared .value { fill: var(--accent); font-weight: 700; }
 
 #play { grid-area: play; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 #screen { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 #frame { position: relative; flex: 1; min-height: 0; display: flex; padding: 14px 18px 0; }
-/* 칸이 많아 보기 영역보다 길면 메모리만 위아래로 스크롤한다. */
-#view { flex: 1; min-width: 0; }
 /* 메모리는 보기 영역 안에서 움직인다. 마우스나 손가락으로 어디로든 끈다. */
-#view { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+#view { flex: 1; min-width: 0; position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
 #view.dragging { cursor: grabbing; }
 #memory { position: absolute; left: 0; top: 0; display: block; }
 #memory.glide { transition: transform 0.2s ease-out; }
@@ -152,7 +148,7 @@ body[data-page="board"] #app {
 body.in-full { overflow: hidden; }
 
 /* 탭(좁은 화면만). 옅은 초록 바탕이고, 고른 탭은 진한 초록 글씨에 밑줄이다. */
-#tabs { grid-area: tabs; background: var(--accent-soft); }
+#tabs { display: none; grid-area: tabs; background: var(--accent-soft); }
 #tabs button {
     flex: 1; background: transparent; color: var(--muted); font-weight: 600; border-radius: 0;
     padding: 10px 12px; border-bottom: 2px solid transparent;

@@ -10,6 +10,3 @@ export function longDay(text) {
   const [year, month, day] = text.slice(0, 10).split("-").map(Number);
   return `${year}년 ${month}월 ${day}일`;
 }
-// 때 글(2026-12-25T09:00:00+09:00)을 "2026년 12월 25일 오전 9:00"로 쓴다.
-export const longWhen = (text) =>
-  new Date(text).toLocaleString("ko-KR", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Seoul" });

@@ -174,7 +174,7 @@ class FakeServer:
                 status=status, content_type="application/json", body=json.dumps(answer)
             )
 
-    def answer(self, method: str, path: str, body: dict):  # noqa: C901, PLR0911, PLR0912 - API 하나에 갈래 하나
+    def answer(self, method: str, path: str, body: dict):  # API 하나에 갈래 하나
         """(상태, 답, 보낼 페이지)."""
         login = (401, {"error": "login"}, None)
         if method == "GET" and path.startswith("/api/auth/"):
@@ -237,7 +237,7 @@ class FakeServer:
             return login
         return self.member_answer(method, path, body)
 
-    def member_answer(self, method: str, path: str, body: dict):  # noqa: C901, PLR0911 - API 하나에 갈래 하나
+    def member_answer(self, method: str, path: str, body: dict):  # API 하나에 갈래 하나
         allowed = (method, path) in STOPPED_OK
         if self.stopped and not allowed:
             return 403, {"error": "stopped"}, None

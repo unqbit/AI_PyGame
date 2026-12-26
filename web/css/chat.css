@@ -1,13 +1,11 @@
 /* 메모리 페이지의 대화창. 흔한 AI 채팅처럼 생겼다. */
 #chat { display: flex; flex-direction: column; min-height: 0; margin: 0; }
-#chat[hidden] { display: none; }
-/* 대화창의 머리. 고른 AI, 남은 메시지와 토큰 제한, 다시 하기가 있다. */
+/* 대화창의 머리. 고른 AI와 남은 메시지, 보낸 바이트가 있다. */
 #chat-head { display: flex; align-items: center; gap: 12px; padding: 6px 12px 6px 16px; border-bottom: 1px solid var(--line); }
 #ai-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 13px; }
 #limits { margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap; }
 /* AI에게 닿지 못했을 때 고칠 길. */
 #trouble { display: flex; justify-content: center; gap: 8px; padding: 8px 16px; border-top: 1px solid var(--line); }
-#trouble[hidden] { display: none; }
 #trouble button { min-height: 40px; padding: 0 16px; }
 #retry { flex: none; white-space: nowrap; padding: 4px 10px; }
 #retry svg { display: none; }

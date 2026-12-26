@@ -47,7 +47,7 @@ def write_counts():
     """모은 요청 수와 응답 시간을 적는다. DB에 닿지 않아도 요청은 그대로 답한다."""
     try:
         counts.flush()
-    except Exception:  # noqa: BLE001 - 통계를 못 적어도 게임은 돈다
+    except Exception:  # 통계를 못 적어도 게임은 돈다
         logging.getLogger("api").warning("writing request counts failed")
 
 

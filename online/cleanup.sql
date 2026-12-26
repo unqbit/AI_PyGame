@@ -27,5 +27,5 @@ VALUES ((now() AT TIME ZONE 'Asia/Seoul')::date,
 ON CONFLICT (day, hour, what, detail)
 DO UPDATE SET count = GREATEST(stat_counts.count, excluded.count);
 
--- 이의 기한(숨긴 날부터 15일)이 지났고 이의가 없는 숨긴 기록: 기록과 로직을 지운다
+-- 이의 기한(숨긴 날부터 30일)이 지났고 이의가 없는 숨긴 기록: 기록과 로직을 지운다
 SELECT delete_expired_hidden_records();

@@ -36,7 +36,6 @@
 /* 새 키를 넣는 칸들. 새 키 추가를 눌렀을 때만 보인다. */
 #new-key { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
 #key-part, #port-part, #local-advice, #model-type { display: grid; gap: 8px; }
-#key-part[hidden], #port-part[hidden], #model-type[hidden], #model-pick[hidden] { display: none; }
 #local-advice code { font-size: 12px; overflow-wrap: anywhere; }
 #model-row { display: flex; gap: 8px; }
 #model-name { flex: 1; min-width: 0; }

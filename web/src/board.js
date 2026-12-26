@@ -43,6 +43,7 @@ function memoriesState() {
   // 챕터 바의 위치는 1부터 센다. 메모리 하나가 한 스텝짜리 구간이다.
   const chapters = memories.map((memory, index) => ({ name: `메모리 ${memory.number}`, from: index + 1, to: index + 1 }));
   const now = memories[chosen];
+  const note = noteOf(now);
   return {
     cells,
     readonly: gray,
@@ -56,12 +57,11 @@ function memoriesState() {
     total: memories.length,
     first: 1,
     chapters,
-    error: false,
     playing: false,
     verdict: null,
     notice: "",
     count: `${chosen + 1} / ${memories.length}`,
-    status: `${now.number} ${now.title}${noteOf(now) ? ` · ${noteOf(now)}` : ""}`,
+    status: `${now.number} ${now.title}${note ? ` · ${note}` : ""}`,
     canRun: now.open,
   };
 }

@@ -172,7 +172,7 @@ function showCurrentLine() {
 
 // ---- 레지스터 줄 ----
 // 재생 막대 바로 위. 레지스터마다 칸 하나이고 칸 위에 이름(r0, r1, …)이 있다. 넘치면 옆으로 민다.
-// 올림은 생긴 때만 보인다. 왼쪽 버튼으로 접고 편다. 오른쪽에는 보드의 고른 메모리나
+// 올림은 생긴 때만 보인다. 오른쪽에는 보드의 고른 메모리나
 // 메모리 페이지의 판정이 온다.
 
 function drawRegisters(state) {
@@ -327,7 +327,7 @@ function placeScreen() {
   document.documentElement.style.setProperty("--screen-height", `${Math.round(memory)}px`);
 }
 
-export function sizeBoard() {
+function sizeBoard() {
   if (!board) return;
   placeScreen();
   const { width, height } = boardSize();
@@ -375,7 +375,7 @@ function moveBoard(x, y) {
 }
 
 // 원래 크기와 자리로 되돌린다.
-export function resetView() {
+function resetView() {
   userZoom = null;
   pan = null;
   following = true;
@@ -400,7 +400,7 @@ function centered(cell, size, view, usual) {
 
 // 커서 칸이 보기 영역 가운데에 보이게 메모리를 옮긴다. `always`면 칸이 이미 보여도
 // 메모리 자리를 다시 맞춘다.
-export function followCursor(smooth, always = false) {
+function followCursor(smooth, always = false) {
   if (!following || !$("cursor")) return;
   const z = currentZoom();
   const { width, height, viewWidth, viewHeight } = sizes();
@@ -928,7 +928,7 @@ export function setupScreen(given) {
 
 // 화면 상태 하나를 그린다. 상태에 있는 것:
 //   cells, readonly, expected_addresses, cursor, register, carry, footprints, logic, line, position, total,
-//   error, playing, verdict, notice, speed  — 메모리와 레지스터와 목록과 재생
+//   playing, verdict, notice  — 메모리와 레지스터와 목록과 재생
 //   aim, move  — 지금 사이클에 명령이 건드리는 칸, 값이 옮겨 가는 쪽("read", "write")
 //   marks  — 명령의 경계(스텝마다 끝나는 자리). 없으면 한 칸씩이다(보드)
 //   count  — 재생 막대에 보일 진행 글("스텝 1 / 8", "1 / 8")

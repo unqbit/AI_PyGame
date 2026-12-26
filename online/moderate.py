@@ -382,7 +382,7 @@ def parser():
     return found
 
 
-def run(conn, args):  # noqa: C901 - 명령 하나에 갈래 하나
+def run(conn, args):  # 명령 하나에 갈래 하나
     if args.what == "show":
         show(conn, args.member)
     elif args.what == "find":

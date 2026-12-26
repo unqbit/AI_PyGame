@@ -23,7 +23,7 @@ input, select, button, textarea {
 button { background: var(--accent); color: var(--white); font-weight: 600; cursor: pointer; border: 0; }
 button:disabled { opacity: 0.45; cursor: default; }
 /* 글자 버튼. 테두리와 바탕 없이 글자만 있다. 맨 윗줄, 재생 막대, 창의 덜 중요한 버튼이 쓴다. */
-button.plain { background: transparent; color: var(--text); border: 0; font-weight: 500; padding: 6px 8px; }
+button.plain, a.button.plain { background: transparent; color: var(--text); border: 0; font-weight: 500; padding: 6px 8px; }
 button.plain:not(:disabled):hover, a.button.plain:hover { background: var(--bg); }
 button.icon { background: transparent; border: 0; width: 40px; height: 40px; padding: 0; display: grid; place-items: center; }
 button.icon svg { width: 18px; height: 18px; fill: var(--text); }
@@ -31,7 +31,6 @@ h2 { font-size: 14px; font-weight: 700; margin: 0; }
 /* minmax(0, 1fr)로 카드가 화면에 맞게 줄어든다. 없으면 휴대폰에서 메모리가 페이지를 넓힌다. */
 .card { background: var(--white); border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: grid; gap: 10px; align-content: start; grid-template-columns: minmax(0, 1fr); }
 .note { margin: 0; color: var(--muted); font-size: 12px; }
-.pill { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 2px 10px; font-size: 14px; white-space: nowrap; }
 
 /* 위쪽 막대. 왼쪽에 이름 하나, 오른쪽 끝에 버튼이나 링크가 온다. 따로 색을 두지 않고 아래 선 하나로 나눈다. */
 #top { display: flex; align-items: center; gap: 14px; padding: 10px 24px; min-height: 61px; background: var(--white); border-bottom: 1px solid var(--line); }
@@ -53,7 +52,6 @@ label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 
 /* 다른 페이지로 가는 링크. 버튼과 같은 모양이다. */
 a.button { display: inline-block; text-decoration: none; border-radius: 8px; padding: 8px 14px; font-weight: 600; background: var(--accent); color: var(--white); }
-a.button.plain { background: transparent; color: var(--text); border: 0; font-weight: 500; padding: 6px 8px; }
 #brand { color: var(--text); text-decoration: none; font-weight: 700; }
 
 @media (max-width: 900px) {

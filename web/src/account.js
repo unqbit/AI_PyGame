@@ -46,7 +46,7 @@ export async function termsList() {
 export const termsText = (kind) => call("GET", `/api/terms/${kind}`);
 
 // 약관 목록을 동의할 때 보내는 꼴({종류: 판})로 바꾼다.
-export function versionsOf(terms) {
+function versionsOf(terms) {
   const versions = {};
   for (const item of terms) versions[item.kind] = item.version;
   return versions;

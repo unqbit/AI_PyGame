@@ -33,13 +33,13 @@ def hex_address(address: int) -> str:
 
 def parse_address(text: str, size: int) -> int:
     """16진수 두 자리로 쓴 주소("1A")를 읽는다. 메모리 안이어야 한다."""
-    last = hex_address(size - 1)
+    wrong = f"주소는 00~{hex_address(size - 1)} 같은 16진수 두 자리로 써요."
     try:
         address = int(text, 16)
     except ValueError:
-        raise ValueError(f"주소는 00~{last} 같은 16진수 두 자리로 써요.") from None
+        raise ValueError(wrong) from None
     if len(text) != 2 or address >= size:
-        raise ValueError(f"주소는 00~{last} 같은 16진수 두 자리로 써요.")
+        raise ValueError(wrong)
     return address
 
 
@@ -81,6 +81,7 @@ def parse_command(memory: dict, text: str) -> dict:
     for candidate in commands_for(memory):
         if candidate["name"] == words[0]:
             command = candidate
+            break
     if command is None:
         raise ValueError(f"이 메모리에서 쓸 수 없는 명령이에요: {words[0]}")
     form = command["line"].split()

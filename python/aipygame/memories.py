@@ -45,7 +45,7 @@ import json
 from pathlib import Path
 
 HERE = Path(__file__).parent  # 이 파일이 있는 폴더
-MEMORIES_DIR = HERE.parent.parent / "memories"  # 저장소의 memories/. 검사와 빌드만 읽는다
+MEMORIES_DIR = HERE.parent.parent / "memories"  # 저장소의 memories/. 검사, 빌드, 서버가 읽는다
 BIGGEST_VALUE = 255  # 한 칸에 들어가는 가장 큰 값
 
 
@@ -85,7 +85,10 @@ def readonly_cells(area, size: int, where: str) -> list[int]:
 
 
 def read_memory(path: Path) -> dict:
-    """메모리 파일 하나를 읽는다. 메모(memo)와 답(solution)은 남겨 두어 AI가 보지 못하게 한다."""
+    """메모리 파일 하나를 읽는다.
+
+    메모(memo), 답(solution), 시작값 범위(ranges)는 빼서 AI가 보지 못하게 한다.
+    """
     return memory_from_raw(read_json(path), path.name)
 
 

@@ -9,27 +9,21 @@
 // 켜는 동안 탭이 죽을 수 있으므로, 켜기 전에 이 브라우저에 표시를 남기고 켜지면 지운다.
 // 다음에 들어왔을 때 표시가 남아 있으면 알리고, 그래도 다시 켜 본다.
 
+import { read, remove, write } from "./storage.js";
+
 const RUNTIME = new URL(`cdn/pyodide-${PYODIDE_VERSION}/`, location.href).href;
 const CODE_DIR = "/home/pyodide/game"; // Python 코드 묶음을 푸는 곳
 const STARTING = "python-starting"; // 켜는 중이라는 표시의 localStorage 이름
 const SLOW_MS = 20000; // 이만큼 지나도 켜지지 않으면 오래 걸린다고 알린다
 
-// localStorage를 쓸 수 없는 브라우저도 있다. 그때는 표시 없이 켠다.
+// localStorage를 쓸 수 없는 브라우저에서는 표시 없이 켠다.
 function mark(on) {
-  try {
-    if (on) localStorage.setItem(STARTING, "1");
-    else localStorage.removeItem(STARTING);
-  } catch {
-    // 표시를 남기지 못해도 게임은 켤 수 있다.
-  }
+  if (on) write(STARTING, "1");
+  else remove(STARTING);
 }
 
 function marked() {
-  try {
-    return localStorage.getItem(STARTING) !== null;
-  } catch {
-    return false;
-  }
+  return read(STARTING) !== null;
 }
 
 // 우리 서버에 닿는가. 켜지 못했을 때 네트워크 문제인지 가른다.

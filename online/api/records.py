@@ -8,7 +8,7 @@ from api import counts, db, members, official, ratelimit, settings, show
 router = APIRouter()
 
 
-def check_body(body, official_memories):
+def check_body(body):
     """보낸 내용의 꼴을 본다. 메모리 정보와 로직, 질문 수를 돌려준다."""
     memory_id = body.get("memory")
     if not isinstance(memory_id, int) or isinstance(memory_id, bool):
@@ -32,7 +32,7 @@ def submit(request: Request, body: dict = Body(...)):  # noqa: B008
             raise HTTPException(429, "slow")
 
         # 2. 내용: 있는 메모리 버전인지, 쓰는 중인지, 로직 길이, 질문 수
-        memory_id, logic, questions = check_body(body, official_memories)
+        memory_id, logic, questions = check_body(body)
         version = body.get("memory_version")
         rows = db.rows(
             conn,

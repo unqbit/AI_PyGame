@@ -117,7 +117,7 @@ def flush_due():
 
 def flush():
     """모은 요청 수와 응답 시간을 숫자 표에 적고 비운다."""
-    global _flushed  # noqa: PLW0603 - 마지막으로 적은 때 하나만 둔다
+    global _flushed  # 마지막으로 적은 때 하나만 둔다
     with _lock:
         waiting = dict(_waiting)
         _waiting.clear()

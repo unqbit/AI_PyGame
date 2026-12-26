@@ -37,7 +37,7 @@ def main(base: str, name: str) -> int:
         for size in SIZES:
             try:
                 failures += check(browser, base, size)
-            except Exception as err:  # noqa: BLE001 - 멈춘 크기도 실패로 보인다
+            except Exception as err:  # 멈춘 크기도 실패로 보인다
                 failures.append(f"{size}: the check stopped: {err}")
         browser.close()
     for failure in failures:

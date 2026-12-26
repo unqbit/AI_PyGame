@@ -38,7 +38,7 @@ AI 제공사(Anthropic, OpenAI, 내 컴퓨터)로 가는 요청은 이 스크립
 
     python tools/check_web.py http://127.0.0.1:8090/ [screenshot.png]
 
-Playwright와 Chromium이 있어야 한다(프로젝트 의존성은 아니다).
+Playwright와 Chromium이 있어야 한다(requirements-check.txt).
 """
 
 import asyncio
@@ -54,7 +54,6 @@ from playwright.async_api import TimeoutError as PlaywrightTimeout
 from playwright.async_api import async_playwright
 
 NAME = "Explain It to Me"
-BOARD_TITLE = NAME  # 모든 페이지의 맨 윗줄은 게임 이름뿐이다
 GREEN = "rgb(31, 143, 90)"
 FAKE_KEY = "sk-ant-fake-key-for-checking-0000"
 OTHER_KEY = "sk-ant-other-fake-key-for-checking-1111"
@@ -559,8 +558,8 @@ async def check_chosen(
     page, failures: list[str], index: int, name: str, can_play: bool, where: str
 ) -> None:
     """고르기 커서, 전체 화면의 세 줄, 목록, 재생 버튼이 같은 메모리를 가리키는지 본다."""
-    if await page.text_content("#brand") != BOARD_TITLE or await page.title() != NAME:
-        failures.append(f"the board title is not {BOARD_TITLE!r} ({where})")
+    if await page.text_content("#brand") != NAME or await page.title() != NAME:
+        failures.append(f"the board title is not {NAME!r} ({where})")
     pointed = await page.eval_on_selector_all("#memory g.pointed", "cells => cells.length")
     if pointed != 1:
         failures.append(f"{pointed} cells are marked under the cursor ({where})")
@@ -624,7 +623,7 @@ async def check_memories(page, failures: list[str], where: str) -> None:
     await check_top_line(page, failures, where)
     await check_choose_blinks(page, failures, where)
     if wide(page):
-        await check_columns(page, failures, BOARD_LEFT, ["#logic-card"], where)
+        await check_columns(page, failures, LEFT_PARTS, ["#logic-card"], where)
         titles = await page.eval_on_selector_all(".panel-title", "ts => ts.map(t => t.textContent)")
         if titles != ["메모리"]:
             failures.append(f"the board panel is not 메모리 ({where}): {titles}")
@@ -1327,8 +1326,7 @@ async def check_stack(page, failures: list[str], parts: list[str], where: str) -
 
 MEMORY_STACK = ["#view", "#regline", "#player", "#tabs", "#chat"]
 BOARD_STACK = ["#view", "#regline", "#player", "#tabs", "#logic-card"]
-MEMORY_LEFT = ["#view", "#regline", "#player"]
-BOARD_LEFT = ["#view", "#regline", "#player"]
+LEFT_PARTS = ["#view", "#regline", "#player"]  # 보드와 메모리 페이지의 왼쪽 열
 
 
 async def check_columns(
@@ -2516,7 +2514,7 @@ async def main(base: str, shot: str | None) -> int:
             # 넓은 화면은 두 열이다. 왼쪽은 칸, 레지스터 줄, 재생 막대이고, 오른쪽은 위에 로직,
             # 아래에 AI 대화가 함께 보인다. 경계선을 끌면 크기가 바뀐다.
             right = ["#logic-card", "#split-y", "#chat"]
-            await check_columns(page, failures, MEMORY_LEFT, right, "memory page")
+            await check_columns(page, failures, LEFT_PARTS, right, "memory page")
             titles = await page.eval_on_selector_all(
                 ".panel-title", "ts => ts.map(t => t.textContent)"
             )
@@ -2757,7 +2755,7 @@ async def main(base: str, shot: str | None) -> int:
             await check_rows(browser, base, failures)
             await check_python_start(browser, base, failures)
             await browser.close()
-    except Exception as err:  # noqa: BLE001 - 멈춘 곳까지의 실패도 보인다
+    except Exception as err:  # 멈춘 곳까지의 실패도 보인다
         traceback.print_exc()
         failures.append(f"the check stopped: {err}")
 
