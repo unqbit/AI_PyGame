@@ -163,6 +163,7 @@ def my_records(request: Request):
             hidden = {
                 "at": show.day(row["hidden_at"]),
                 "reason": row["hidden_reason"],
+                "inquiry": row["inquiry"],
                 "appeal_by": show.day(row["appeal_by"]),
                 "appeal": "pending" if row["appeal_at"] is not None else None,
             }

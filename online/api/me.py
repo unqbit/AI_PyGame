@@ -44,6 +44,7 @@ def me_body(conn, member):
     leaving = None
     if member["leave_at"] is not None:
         leaving = show.day(member["leave_at"] + timedelta(days=settings.LEAVE_DAYS))
+    ban = ban_of(conn, member["id"])
     return {
         "nickname": member["nickname"],
         "company": link["company"] if link else None,
@@ -52,40 +53,18 @@ def me_body(conn, member):
         "agreed": agreed,
         "terms_ok": terms.terms_ok(conn, member["id"]),
         "leaving": leaving,
-        "stopped": members.is_stopped(conn, member["id"]),
-        "restrictions": restrictions_of(conn, member["id"]),
+        "stopped": ban is not None,
+        "ban": ban,
         "rename": rename,
     }
 
 
-def appeal_state(row):
-    """이의가 없으면 None, 다루는 중이면 pending, 받아들이지 않았으면 rejected다."""
-    if row["appeal_at"] is None:
+def ban_of(conn, member_id):
+    """영구 정지되었으면 문의 번호, 까닭, 날짜. 아니면 None이다."""
+    row = db.one(conn, "SELECT * FROM bans WHERE member_id = %s", (member_id,))
+    if row is None:
         return None
-    return row["appeal_result"] or "pending"
-
-
-def restrictions_of(conn, member_id):
-    """본인에게 보일 이용제한. 풀린 것은 빼고, 효력이 있거나 이의 기한이 남은 것만 보인다."""
-    found = db.rows(
-        conn,
-        "SELECT *, starts_at + make_interval(days => %s) AS appeal_by FROM restrictions"
-        " WHERE member_id = %s AND lifted_at IS NULL AND (kind = 'ban' OR ends_at > now()"
-        "   OR starts_at > now() - make_interval(days => %s))"
-        " ORDER BY starts_at, id",
-        (settings.APPEAL_DAYS, member_id, settings.APPEAL_DAYS),
-    )
-    return [
-        {
-            "kind": row["kind"],
-            "reason": row["reason"],
-            "from": show.when(row["starts_at"]),
-            "until": show.when(row["ends_at"]),
-            "appeal_by": show.day(row["appeal_by"]),
-            "appeal": appeal_state(row),
-        }
-        for row in found
-    ]
+    return {"inquiry": row["inquiry"], "reason": row["reason"], "at": show.day(row["banned_at"])}
 
 
 def reload(conn, member_id):

@@ -1,5 +1,6 @@
 """API 시험. 가짜 로그인 회사와 임시 DB로 ONLINE.md의 API 목록을 차례로 확인한다."""
 
+import datetime
 import json
 import subprocess
 from pathlib import Path
@@ -415,34 +416,49 @@ def test_moderate_changes_nothing_without_y(client, database):
     assert moderate(database, "show", "없는이름")[0] != 0
 
 
-def test_hidden_record_leaves_stats_and_is_deleted_after_15_days(client, database):
+def hidden_of(client):
+    return client.get("/api/records/me").json()["records"][0]["hidden"]
+
+
+def test_hidden_record_leaves_stats_and_is_deleted_after_30_days(client, database):
     sign_up(client)
     number = record_id(database, client)
     memory = memory_file(ONE_CELL)
     assert moderate(database, "hide", number, "남의 로직")[0] == 0
-    hidden = client.get("/api/records/me").json()["records"][0]["hidden"]
+    hidden = hidden_of(client)
     assert hidden["reason"] == "남의 로직" and hidden["appeal"] is None
-    assert hidden["appeal_by"] > hidden["at"]
+    assert isinstance(hidden["inquiry"], int)
+    at = datetime.date.fromisoformat(hidden["at"])
+    assert datetime.date.fromisoformat(hidden["appeal_by"]) - at == datetime.timedelta(days=30)
     assert memory_stats(client, memory)["clearers"] == 0
     assert my_steps(client, memory) is None
 
+    # 운영자는 문의 번호로 그 기록을 찾는다
+    code, out = moderate(database, "find", hidden["inquiry"])
+    assert code == 0 and f"기록 {number}:" in out and "메모리왕" in out
+
     # 이의를 다루는 동안에는 기한이 지나도 지우지 않는다
-    assert moderate(database, "appeal", "record", number)[0] == 0
-    assert client.get("/api/records/me").json()["records"][0]["hidden"]["appeal"] == "pending"
-    admin(database, "UPDATE records SET hidden_at = now() - interval '16 days';")
+    assert moderate(database, "appeal", hidden["inquiry"])[0] == 0
+    assert hidden_of(client)["appeal"] == "pending"
+    admin(database, "UPDATE records SET hidden_at = now() - interval '31 days';")
     as_game(database, CLEANUP)
     assert len(client.get("/api/records/me").json()["records"]) == 1
 
     # 받아들이면 되돌린다
-    assert moderate(database, "accept", "record", number)[0] == 0
-    assert client.get("/api/records/me").json()["records"][0]["hidden"] is None
+    assert moderate(database, "accept", hidden["inquiry"])[0] == 0
+    assert hidden_of(client) is None
     assert memory_stats(client, memory)["clearers"] == 1
     assert my_steps(client, memory) == 4
 
-    # 이의가 없이 기한이 지나면 정리가 지운다
+    # 다시 숨기면 새 문의 번호다. 이의가 없이 30일이 지나면 정리가 지운다
     moderate(database, "hide", number, "남의 로직")
-    admin(database, "UPDATE records SET hidden_at = now() - interval '16 days';")
-    assert moderate(database, "appeal", "record", number)[1].strip().endswith("기한이 지났어요.")
+    again = hidden_of(client)["inquiry"]
+    assert again != hidden["inquiry"]
+    admin(database, "UPDATE records SET hidden_at = now() - interval '29 days';")
+    as_game(database, CLEANUP)
+    assert len(client.get("/api/records/me").json()["records"]) == 1
+    admin(database, "UPDATE records SET hidden_at = now() - interval '31 days';")
+    assert moderate(database, "appeal", again)[1].strip().endswith("기한이 지났어요.")
     as_game(database, CLEANUP)
     assert client.get("/api/records/me").json()["records"] == []
 
@@ -451,10 +467,12 @@ def test_rejected_appeal_deletes_record(client, database):
     sign_up(client)
     number = record_id(database, client)
     moderate(database, "hide", number, "남의 로직")
-    assert "먼저 appeal" in moderate(database, "reject", "record", number)[1]
-    moderate(database, "appeal", "record", number)
-    assert moderate(database, "reject", "record", number)[0] == 0
+    inquiry = hidden_of(client)["inquiry"]
+    assert "먼저 appeal" in moderate(database, "reject", inquiry)[1]
+    moderate(database, "appeal", inquiry)
+    assert moderate(database, "reject", inquiry)[0] == 0
     assert client.get("/api/records/me").json()["records"] == []
+    assert moderate(database, "find", inquiry)[0] != 0
 
 
 def test_game_role_cannot_delete_records(client, database):
@@ -466,58 +484,29 @@ def test_game_role_cannot_delete_records(client, database):
         as_game(database, "UPDATE records SET hidden_at = NULL;")
 
 
-def test_warning_is_shown_but_does_not_stop(client, database):
-    sign_up(client)
-    assert moderate(database, "warn", "메모리왕", "도배")[0] == 0
-    me = client.get("/api/me").json()
-    assert me["stopped"] is False
-    [warning] = me["restrictions"]
-    assert warning["kind"] == "warning" and warning["reason"] == "도배"
-    assert warning["until"] is None and warning["appeal"] is None
-    assert warning["appeal_by"] > warning["from"][:10]
-    assert client.get("/api/records/me").status_code == 200
-
-
-def test_suspension_allows_only_reason_terms_and_leaving(client, database):
+def test_ban_allows_only_reason_terms_and_leaving(client, database):
     sign_up(client)
     memory = memory_file(ONE_CELL)
-    assert moderate(database, "suspend", "#0", "1", "까닭")[0] != 0  # 없는 회원
-    assert moderate(database, "suspend", "메모리왕", "7", "부정한 기록")[0] == 0
+    assert moderate(database, "ban", "#0", "까닭")[0] != 0  # 없는 회원
+    assert moderate(database, "ban", "메모리왕", "부정한 기록")[0] == 0
     me = client.get("/api/me").json()
-    assert me["stopped"] is True and me["restrictions"][0]["until"] is not None
+    assert me["stopped"] is True and me["ban"]["reason"] == "부정한 기록"
     stopped = {"error": "stopped"}
     assert client.post("/api/records", json=record(memory, memory["solution"])).json() == stopped
     assert client.get("/api/records/me").json() == stopped
     assert client.patch("/api/me", json={"nickname": "새이름"}).json() == stopped
     assert client.get("/api/terms/terms").status_code == 200
 
-    # 이의를 받아들이면 풀린다
-    number = admin_value(database, "SELECT max(id) FROM restrictions")
-    moderate(database, "appeal", "restriction", number)
-    assert client.get("/api/me").json()["restrictions"][0]["appeal"] == "pending"
-    assert moderate(database, "accept", "restriction", number)[0] == 0
+    # 운영자는 문의 번호로 찾고, 다시 판단해 풀 수 있다
+    inquiry = me["ban"]["inquiry"]
+    code, out = moderate(database, "find", inquiry)
+    assert code == 0 and "메모리왕" in out and "영구 정지" in out
+    assert moderate(database, "unban", inquiry)[0] == 0
     me = client.get("/api/me").json()
-    assert me["stopped"] is False and me["restrictions"] == []
-
-    # 끝난 기간 정지는 기록을 막지 않는다
-    moderate(database, "suspend", "메모리왕", "1", "부정한 기록")
-    admin(
-        database,
-        "UPDATE restrictions SET starts_at = now() - interval '2 days',"
-        " ends_at = now() - interval '1 day' WHERE lifted_at IS NULL;",
-    )
-    assert client.get("/api/me").json()["stopped"] is False
+    assert me["stopped"] is False and me["ban"] is None
     assert client.get("/api/records/me").status_code == 200
 
-
-def test_ban_keeps_leaving_possible(client, database):
-    sign_up(client)
-    moderate(database, "ban", "메모리왕", "반복된 부정")
-    number = admin_value(database, "SELECT max(id) FROM restrictions")
-    moderate(database, "appeal", "restriction", number)
-    assert moderate(database, "reject", "restriction", number)[0] == 0
-    me = client.get("/api/me").json()
-    assert me["stopped"] is True and me["restrictions"][0]["appeal"] == "rejected"
+    moderate(database, "ban", "메모리왕", "부정한 기록")
     assert client.post("/api/me/leave").status_code == 200
 
 
@@ -573,49 +562,32 @@ def leave_for_good(client, database):
 def test_ban_blocks_signing_up_again(client, database):
     sign_up(client)
     assert moderate(database, "ban", "메모리왕", "반복된 부정")[0] == 0
-    number = admin_value(database, "SELECT max(id) FROM blocked_accounts")
+    number = client.get("/api/me").json()["ban"]["inquiry"]
     leave_for_good(client, database)
+    # 막힌 사람은 정지 때와 같은 문의 번호를 본다
     assert log_in(client) == f"/login.html?blocked={number}"
     assert "signup" not in client.cookies
     # 다른 회사의 계정이나 다른 사람은 막지 않는다
     assert log_in(client, company="google") == "/welcome.html"
-    code, out = moderate(database, "blocks")
-    assert code == 0 and f"막은 번호 {number}" in out and "탈퇴한 회원" in out
-    assert moderate(database, "unblock", number, answer="n")[0] == 0
+    code, out = moderate(database, "bans")
+    assert code == 0 and f"문의 번호 {number}" in out and "탈퇴한 사람" in out
+    # 탈퇴한 뒤에도 같은 명령으로 푼다
+    assert moderate(database, "unban", number, answer="n")[0] == 0
     assert log_in(client) == f"/login.html?blocked={number}"
-    assert moderate(database, "unblock", number)[0] == 0
+    assert moderate(database, "unban", number)[0] == 0
     assert log_in(client) == "/welcome.html"
+    assert moderate(database, "unban", number)[0] != 0
 
 
 def test_signup_checks_block_again(client, database):
     assert log_in(client) == "/welcome.html"
     admin(
         database,
-        "INSERT INTO blocked_accounts (account_hash, reason)"
-        " VALUES (account_hash('github', '1001'), '시험');",
+        "INSERT INTO blocked_accounts (account_hash, inquiry, reason)"
+        " VALUES (account_hash('github', '1001'), nextval('inquiry_numbers'), '시험');",
     )
     body = {"nickname": "메모리왕", "agree": {"age": True, "terms": 1, "privacy": 1}}
     assert client.post("/api/signup", json=body).json() == {"error": "blocked"}
-
-
-def test_warning_and_suspension_do_not_block(client, database):
-    sign_up(client)
-    moderate(database, "warn", "메모리왕", "도배")
-    moderate(database, "suspend", "메모리왕", "7", "부정한 기록")
-    leave_for_good(client, database)
-    assert log_in(client) == "/welcome.html"
-
-
-def test_accepted_ban_appeal_lifts_block(client, database):
-    sign_up(client)
-    moderate(database, "ban", "메모리왕", "반복된 부정")
-    number = admin_value(database, "SELECT max(id) FROM restrictions")
-    moderate(database, "appeal", "restriction", number)
-    code, out = moderate(database, "accept", "restriction", number)
-    assert code == 0 and "다시 가입 막기 1개도 함께 푼다" in out
-    assert admin_value(database, "SELECT count(*) FROM blocked_accounts") == "0"
-    leave_for_good(client, database)
-    assert log_in(client) == "/welcome.html"
 
 
 def test_game_role_only_asks_one_account(client, database):
@@ -782,8 +754,8 @@ def test_cleanup_counts_leaves_and_forgets_old_visits(client, database):
 def test_moderation_is_counted(client, database):
     sign_up(client)
     moderate(database, "hide", record_id(database, client), "남의 로직")
-    moderate(database, "warn", "메모리왕", "도배")
-    assert stat(database, "hide") == 1 and stat(database, "warning") == 1
+    moderate(database, "ban", "메모리왕", "도배")
+    assert stat(database, "hide") == 1 and stat(database, "ban") == 1
 
 
 def test_recheck(client, database):

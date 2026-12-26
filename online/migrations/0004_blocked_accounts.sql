@@ -9,15 +9,15 @@ CREATE TABLE block_key (
 );
 INSERT INTO block_key (key) VALUES (gen_random_uuid()::text || gen_random_uuid()::text);
 
--- 막은 소셜 계정. id는 막힌 사람이 문의할 때 알려 주는 번호다
+-- 막은 소셜 계정. inquiry는 막게 한 영구 정지의 문의 번호이고, 막힌 사람이 문의할 때 알려 준다.
+-- 운영자가 그 번호를 풀면 함께 지운다
 CREATE TABLE blocked_accounts (
-    id             bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    account_hash   bytea NOT NULL UNIQUE,
-    reason         text NOT NULL CHECK (reason <> ''),
-    blocked_at     timestamptz NOT NULL DEFAULT now(),
-    -- 막게 한 영구 정지. 이의를 받아들여 풀면 함께 푼다. 회원 줄이 지워지면 비워진다
-    restriction_id bigint REFERENCES restrictions (id) ON DELETE SET NULL
+    account_hash bytea PRIMARY KEY,
+    inquiry      bigint NOT NULL,
+    reason       text NOT NULL CHECK (reason <> ''),
+    blocked_at   timestamptz NOT NULL DEFAULT now()
 );
+CREATE INDEX blocked_accounts_inquiry_idx ON blocked_accounts (inquiry);
 
 -- 회사와 사용자 번호를 알아볼 수 없는 값으로 바꾼다. 운영자(postgres)만 부른다
 CREATE FUNCTION account_hash(company text, company_user_id text) RETURNS bytea
@@ -28,12 +28,12 @@ AS $$
 $$;
 REVOKE ALL ON FUNCTION account_hash(text, text) FROM PUBLIC;
 
--- 이 소셜 계정을 막았으면 막은 번호, 아니면 NULL. API가 가입 전에 부른다.
+-- 이 소셜 계정을 막았으면 문의 번호, 아니면 NULL. API가 가입 전에 부른다.
 -- aipygame은 표와 비밀 값을 읽지 못하고 이 함수로 한 계정씩만 묻는다
 CREATE FUNCTION blocked_number(company text, company_user_id text) RETURNS bigint
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public
 AS $$
-    SELECT id FROM public.blocked_accounts
+    SELECT inquiry FROM public.blocked_accounts
     WHERE account_hash = public.account_hash(company, company_user_id);
 $$;
 REVOKE ALL ON FUNCTION blocked_number(text, text) FROM PUBLIC;

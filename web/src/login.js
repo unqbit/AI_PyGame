@@ -8,6 +8,7 @@
 // 영구 정지로 다시 가입을 막은 계정이면 서버가 막은 번호를 붙여 이 페이지로 보낸다.
 
 import { agree, cancelLeave, errorText, goodNickname, logout, me, rename, startLogin, termsList } from "./account.js";
+import { fillContact } from "./contact.js";
 import { forgetMarks } from "./marks.js";
 import { $, longDay } from "./util.js";
 
@@ -84,6 +85,7 @@ async function start() {
   const blocked = query.get("blocked") ?? "";
   if (/^[0-9]{1,18}$/.test(blocked)) {
     $("blocked-number").textContent = blocked;
+    fillContact($("blocked-contact"));
     $("blocked").hidden = false;
   }
   setProviders(false);

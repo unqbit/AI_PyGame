@@ -74,7 +74,7 @@ def as_game(database, sql):
 def moderate(database, *args, answer="y"):
     """운영자처럼 postgres로 moderate.py를 돌리고 (끝난 코드, 출력)을 돌려준다."""
     done = subprocess.run(  # noqa: S603
-        [sys.executable, ONLINE / "moderate.py", *args],
+        [sys.executable, ONLINE / "moderate.py", *map(str, args)],
         env=database["env"],
         input=answer + "\n",
         text=True,

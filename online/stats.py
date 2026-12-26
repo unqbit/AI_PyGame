@@ -33,8 +33,6 @@ NAMES = {
     "first_clear_days": "가입 뒤 처음 깨기까지(날 수별)",
     "action": "누른 동작",
     "hide": "숨긴 기록",
-    "warning": "경고",
-    "suspension": "기간 정지",
     "ban": "영구 정지",
     "requests": "요청(상태별)",
     "refused": "막은 요청(상태별)",

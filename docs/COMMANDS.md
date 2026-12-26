@@ -234,14 +234,14 @@ cd /
 sudo -u claude git -C /home/claude/workspace/AI_PyGame -c tar.umask=022 archive main online deploy/aipygame-backup deploy/systemd | sudo tar -x -C /opt/aipygame --no-same-owner
 sudo -u postgres python3 /opt/aipygame/online/migrate.py --check
 sudo -u postgres python3 /opt/aipygame/online/migrate.py
-sudo -u postgres psql -X -d aipygame -c '\d terms' -c '\d restrictions' -c '\d blocked_accounts' -c '\d stat_counts' -c '\d visits'
+sudo -u postgres psql -X -d aipygame -c '\d terms' -c '\d bans' -c '\d blocked_accounts' -c '\d stat_counts' -c '\d visits'
 sudo install -o root -g root -m 644 /opt/aipygame/deploy/systemd/aipygame-cleanup.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl start aipygame-cleanup.service
 sudo journalctl -u aipygame-cleanup -n 5 --no-pager
 ```
 
-`--check`가 `적용할 파일:` 줄로 0002~0005를 보이면(먼저 넣은 것은 빠진다) 다음 줄로 간다. 적용하면 `적용함:` 줄이 같은 수만큼 나온다. `\d terms`의 칸 목록에 `changes | jsonb | not null | '[]'::jsonb`가 있고 `\d restrictions`, `\d blocked_accounts`, `\d stat_counts`, `\d visits`가 칸 목록을 보이면 된다. 정리를 한 번 돌려 로그에 오류가 없으면 새 정리 SQL이 0003의 함수와 0005의 표를 부를 수 있는 것이다. 0002~0005는 작업 계정이 임시 PostgreSQL 16에서 0001 다음에 적용해 시험했다(`online/tests/`, 54개 통과) (2026-12-25).
+`--check`가 `적용할 파일:` 줄로 0002~0005를 보이면(먼저 넣은 것은 빠진다) 다음 줄로 간다. 적용하면 `적용함:` 줄이 같은 수만큼 나온다. `\d terms`의 칸 목록에 `changes | jsonb | not null | '[]'::jsonb`가 있고 `\d bans`, `\d blocked_accounts`, `\d stat_counts`, `\d visits`가 칸 목록을 보이면 된다. 정리를 한 번 돌려 로그에 오류가 없으면 새 정리 SQL이 0003의 함수와 0005의 표를 부를 수 있는 것이다. 0002~0005는 작업 계정이 임시 PostgreSQL 16에서 0001 다음에 적용해 시험했다(`online/tests/`, 50개 통과) (2026-12-26).
 
 백업 스크립트나 정리 SQL을 고쳤을 때는 3만 다시 한다. 정리 SQL이 새 마이그레이션에 기대면 4까지 한다. systemd 파일을 고쳤으면 6의 `install`과 `daemon-reload`도 다시 한다. 백업 보관을 15일로 늘린 것은 3을 다시 해 넣었다 (2026-12-24).
 
@@ -382,29 +382,27 @@ API 코드는 작업 계정이 임시 PostgreSQL 16과 가짜 로그인 회사�
 
 ## 운영자가 하는 일
 
-부정한 기록 숨기기와 이의, 이용제한, 닉네임 바꾸기 요구, 만 14세 미만 계정 지우기다. 하는 일과 까닭은 [ONLINE의 운영자가 하는 일](ONLINE.md#운영자가-하는-일)에 있다. 모두 `ubuntu`가 PC에서 터널로 서버에 들어가 돌린다. 명령마다 무엇을 바꿀지 먼저 보이고 `y`를 적어야 바꾼다. 다른 답이면 아무것도 바꾸지 않는다.
+부정한 기록 숨기기와 이의, 영구 정지, 닉네임 바꾸기 요구, 만 14세 미만 계정 지우기다. 하는 일과 까닭은 [ONLINE의 운영자가 하는 일](ONLINE.md#운영자가-하는-일)에 있다. 모두 `ubuntu`가 PC에서 터널로 서버에 들어가 돌린다. 명령마다 무엇을 바꿀지 먼저 보이고 `y`를 적어야 바꾼다. 다른 답이면 아무것도 바꾸지 않는다.
 
 ```bash
 cd /
 M="sudo -u postgres /opt/aipygame/venv/bin/python /opt/aipygame/online/moderate.py"
-$M show 메모리왕                       # 회원, 이용제한, 기록 번호를 본다
-$M hide 12 "다른 사람의 로직을 그대로 냈어요"
-$M appeal record 12                    # 이의를 받으면 먼저 적는다
-$M accept record 12                    # 받아들여 되돌린다
-$M reject record 12                    # 받아들이지 않아 기록을 지운다
-$M warn 메모리왕 "같은 글을 되풀이했어요"
-$M suspend 메모리왕 7 "부정한 기록을 냈어요"
+$M show 메모리왕                       # 회원, 영구 정지, 기록 번호와 문의 번호를 본다
+$M find 7                              # 문의에 적힌 문의 번호 7이 무엇인지 본다
+$M hide 12 "다른 사람의 로직을 그대로 냈어요"   # 12는 기록 번호
+$M appeal 7                            # 숨긴 기록에 이의를 받으면 먼저 적는다
+$M accept 7                            # 받아들여 되돌린다
+$M reject 7                            # 받아들이지 않아 기록을 지운다
 $M ban 메모리왕 "부정한 기록을 되풀이했어요"   # 그 소셜 계정의 다시 가입도 막는다
-$M blocks                              # 막은 소셜 계정의 번호, 날짜, 까닭
-$M unblock 4                           # 탈퇴한 사람이 막은 번호 4로 문의하면 푼다
-$M appeal restriction 3                # accept, reject도 같다
+$M bans                                # 영구 정지와 막은 소셜 계정을 문의 번호마다 본다
+$M unban 8                             # 문의 번호 8의 정지와 다시 가입 막기를 푼다(탈퇴한 뒤에도)
 $M rename 메모리왕 "다른 사람을 흉내 낸 이름이에요"
 $M child 메모리왕                       # 만 14세 미만으로 확인한 계정과 그 게임 기록을 바로 지운다
 $M recheck                             # 지금 판의 기록을 모두 다시 검사한다
 $M recheck 4                           # 메모리 04의 기록만 다시 검사한다
 ```
 
-회원은 닉네임 대신 `#12`처럼 번호로도 고른다. 까닭은 본인에게 그대로 보이니 개인정보를 적지 않는다. 이의는 문의(GitHub 이슈)로 오고, 기한(숨기거나 제한한 날부터 15일)이 지난 것은 `appeal`이 받지 않는다. 기한이 지났고 이의가 없는 숨긴 기록은 하루 한 번 정리가 지운다. `recheck`는 통과하지 못한 기록을 보이고, `y`면 그 기록들을 숨긴다(까닭은 `다시 검사에서 통과하지 못했다`). 지금 판의 메모리가 아니거나 그 뒤로 메모리 파일이 바뀐 기록은 건너뛰고 수만 보인다([D185](ARCHITECTURE.md)). 서버에서는 아직 돌리지 않았고, 임시 DB에서 API 시험으로 확인했다 (2026-12-25).
+회원은 닉네임 대신 `#12`처럼 번호로도 고른다. 까닭은 본인에게 그대로 보이니 개인정보를 적지 않는다. 문의는 지금 GitHub 이슈로 오고, 본인은 닉네임 대신 화면에 보인 문의 번호를 적는다([D190](ARCHITECTURE.md)). 숨긴 기록의 이의는 숨긴 날부터 30일까지 받고, 지난 것은 `appeal`이 받지 않는다. 기한이 지났고 이의가 없는 숨긴 기록은 하루 한 번 정리가 지운다. 영구 정지에는 기한이 없다. 문의가 오면 다시 보고 `unban`하거나 그대로 둔다([D191](ARCHITECTURE.md)). `recheck`는 통과하지 못한 기록을 보이고, `y`면 그 기록들을 숨긴다(까닭은 `다시 검사에서 통과하지 못했다`). 지금 판의 메모리가 아니거나 그 뒤로 메모리 파일이 바뀐 기록은 건너뛰고 수만 보인다([D185](ARCHITECTURE.md)). 서버에서는 아직 돌리지 않았고, 임시 DB에서 API 시험으로 확인했다 (2026-12-25).
 
 운영 숫자(요청과 오류, 응답 시간, 막은 요청, 로그인 실패, 가입하다 그만둔 수, 탈퇴, 운영자의 일, DB 크기)는 API로 내보내지 않고 이 명령으로만 본다. 뒤의 수는 며칠을 볼지(오늘 포함, 기본 7)다.
 

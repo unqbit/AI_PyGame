@@ -81,18 +81,9 @@ def need_member(
     return member
 
 
-# 지금 효력이 있는 정지: 풀리지 않은 영구 정지, 끝나지 않은 기간 정지
-STOPPING = "lifted_at IS NULL AND (kind = 'ban' OR (kind = 'suspension' AND ends_at > now()))"
-
-
 def is_stopped(conn, member_id):
-    """이용이 정지되었는가. 정지 중에는 내 정보 보기, 약관, 로그아웃, 탈퇴만 된다."""
-    found = db.one(
-        conn,
-        "SELECT 1 FROM restrictions WHERE member_id = %s AND " + STOPPING,  # noqa: S608
-        (member_id,),
-    )
-    return found is not None
+    """영구 정지되었는가. 정지 중에는 내 정보 보기, 약관, 로그아웃, 탈퇴만 된다."""
+    return db.one(conn, "SELECT 1 FROM bans WHERE member_id = %s", (member_id,)) is not None
 
 
 def delete_session(conn, request):

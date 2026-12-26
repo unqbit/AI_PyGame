@@ -91,7 +91,7 @@ class FakeServer:
         self.session = False
         self.joining = False
         self.records = []  # 받은 기록
-        self.restrictions = []  # 본인에게 보이는 이용제한
+        self.ban = None  # 본인의 영구 정지
         self.stopped = False  # 이용이 정지되었는가
         self.rename = None  # 운영자의 닉네임 바꾸기 요구
         self.down = False  # 서버에 닿지 않는 흉내
@@ -116,7 +116,7 @@ class FakeServer:
             "terms_ok": member["agreed"] == self.terms,
             "leaving": "2027-01-09" if member["leaving"] else None,
             "stopped": self.stopped,
-            "restrictions": self.restrictions,
+            "ban": self.ban,
             "rename": self.rename,
         }
 
@@ -454,6 +454,8 @@ async def check_blocked(page, base: str, size: str, shots: Path | None) -> None:
     await expect(page.locator("#blocked")).to_be_visible()
     await expect(page.locator("#blocked")).to_contain_text("다시 가입할 수 없어요")
     await expect(page.locator("#blocked-number")).to_have_text("12")
+    await expect(page.locator("#blocked")).to_contain_text("닉네임 대신 문의 번호")
+    await expect(page.locator("#blocked a")).to_have_text("GitHub 이슈")
     need(
         await page.get_attribute("#blocked a", "href")
         == "https://github.com/unqbit/AI_PyGame/issues",
@@ -753,20 +755,16 @@ async def check_moderation(
     page, server: FakeServer, base: str, size: str, shots: Path | None
 ) -> None:
     """운영자의 일이 본인에게 보이는 곳: 보드의 내 알림, 정지 중의 설정, 닉네임 바꾸기 요구."""
-    server.restrictions = [
-        {"kind": "warning", "reason": "같은 글을 되풀이했어요", "from": "2026-12-25T10:00:00+09:00",
-         "until": None, "appeal_by": "2027-01-09", "appeal": None},
-    ]  # fmt: skip
-    hidden = {"at": "2026-12-25", "reason": "남의 로직을 그대로 냈어요",
-              "appeal_by": "2027-01-09", "appeal": None}  # fmt: skip
+    hidden = {"at": "2026-12-25", "reason": "남의 로직을 그대로 냈어요", "inquiry": 7,
+              "appeal_by": "2027-01-24", "appeal": None}  # fmt: skip
     server.records = [{"memory": 5, "memory_version": 1, "current": True, "steps": 5,
                        "logic": ["커서 00"], "hidden": hidden}]  # fmt: skip
     await page.goto(base + "board.html")
     notices = page.locator("#notices")
-    await expect(notices).to_contain_text("경고를 받았어요")
-    await expect(notices).to_contain_text("이의는 2027년 1월 9일까지 받아요.")
     await expect(notices).to_contain_text("메모리 04의 기록을 숨겼어요")
     await expect(notices).to_contain_text("통계에서 빠졌어요")
+    await expect(notices).to_contain_text("2027년 1월 24일까지 이의가 없으면")
+    await expect(notices).to_contain_text("문의 번호 7 · 문의할 때 닉네임 대신 이 번호를")
     link = notices.locator("a").first
     need(
         await link.get_attribute("href") == "https://github.com/unqbit/AI_PyGame/issues",
@@ -774,25 +772,22 @@ async def check_moderation(
     )
     await look(page, f"{size}-my-notices", shots)
 
-    # 정지 중에는 보드가 까닭을 보이고, 마이페이지에 머물러 탈퇴를 쓸 수 있다.
+    # 영구 정지 중에는 보드가 까닭과 문의 번호를 보이고, 마이페이지에 머물러 탈퇴를 쓸 수 있다.
     server.stopped = True
-    server.restrictions = [
-        {"kind": "suspension", "reason": "부정한 기록을 냈어요",
-         "from": "2026-12-25T10:00:00+09:00", "until": "2099-01-01T10:00:00+09:00",
-         "appeal_by": "2027-01-09", "appeal": "pending"},
-    ]  # fmt: skip
+    server.ban = {"inquiry": 8, "reason": "부정한 기록을 냈어요", "at": "2026-12-25"}
     await page.goto(base + "board.html")
-    await expect(notices).to_contain_text("이용이 정지되었어요")
-    await expect(notices).to_contain_text("2099년 1월 1일")
-    await expect(notices).to_contain_text("이의를 살피고 있어요.")
+    await expect(notices).to_contain_text("이용이 영구 정지되었어요")
+    await expect(notices).to_contain_text("부정한 기록을 냈어요")
     await expect(notices).to_contain_text("탈퇴는 할 수 있어요")
+    await expect(notices).to_contain_text("문의 번호 8")
+    need(await notices.locator(".stop a").count() == 1, "the ban notice has no contact link")
     await look(page, f"{size}-stopped", shots)
     await page.goto(base + "mypage.html")
     await expect(page.locator("#quit")).to_be_visible()
     await page.wait_for_timeout(300)
     need(page.url.endswith("mypage.html"), "a stopped member is sent away from the my page")
     server.stopped = False
-    server.restrictions = []
+    server.ban = None
     server.records = []
 
     # 닉네임 바꾸기 요구는 새 닉네임을 정해야 보드로 간다.
