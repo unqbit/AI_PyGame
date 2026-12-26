@@ -214,6 +214,7 @@ function drawMemory(state) {
   if (state.playing && !wasPlaying) showTab("logic");
   if (wasPlaying && !state.playing && state.verdict === "mismatch") showTab("chat");
   if (state.logic.length > 0 && logicText(state) !== logicText(before)) blinkRun();
+  drawRealRun(state);
   if (LOGIN_EDITION) drawRecord(state);
 }
 
@@ -273,10 +274,8 @@ function realTime(ns) {
   return `${(ns / 1e6).toFixed(5)}ms (${Math.round(ns)}ns)`;
 }
 
-// 클리어하면 실제 코드로 돌려 보기를 보이고, 로그인했으면 새 로직일 때 한 번 기록을 낸다.
-// 로그인하지 않았으면 깬 메모리를 이 브라우저에 남기고 로그인을 권하는 한 줄을 보인다.
-// 서버에 닿지 않으면 깬 메모리를 따로 적고 기록되지 않는다고 알린다.
-function drawRecord(state) {
+// 클리어하면 실제 코드로 돌려 보기를 보인다. 누르면 Python 코드와 한 번 돌린 시간이 보인다.
+function drawRealRun(state) {
   $("real-run-part").hidden = !state.cleared;
   $("real-time").textContent = state.real_ns === null ? "" : realTime(state.real_ns);
   const code = state.real_code === null ? "" : state.real_code.join("\n");
@@ -285,6 +284,12 @@ function drawRecord(state) {
   $("real-code").textContent = code;
   // 코드가 로직 아래에 새로 나오면 코드의 첫 줄까지 내려 보인다. 없으면 로직이 길 때 코드가 가려진다.
   if (shownNow) $("real-code").scrollIntoView({ block: "start" });
+}
+
+// 로그인했으면 새 로직을 클리어했을 때 한 번 기록을 낸다.
+// 로그인하지 않았으면 깬 메모리를 이 브라우저에 남기고 로그인을 권하는 한 줄을 보인다.
+// 서버에 닿지 않으면 깬 메모리를 따로 적고 기록되지 않는다고 알린다.
+function drawRecord(state) {
   if ((guest || offline) && !state.cleared) recordNote("");
   if (!state.cleared || !memoryInfo) return;
   if (guest) {
@@ -321,7 +326,7 @@ setupScreen({
 $("tab-logic").onclick = () => showTab("logic");
 $("tab-chat").onclick = () => showTab("chat");
 $("retry").onclick = () => actions.push({ do: "retry" });
-if (LOGIN_EDITION) $("real-run").onclick = () => actions.push({ do: "real_run" });
+$("real-run").onclick = () => actions.push({ do: "real_run" });
 $("resend").onclick = () => {
   showTrouble([]);
   actions.push({ do: "resend" });

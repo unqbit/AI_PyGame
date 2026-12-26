@@ -706,6 +706,30 @@ async def check_memories(page, failures: list[str], where: str) -> None:
         failures.append(f"the board loaded memories or the engine ({where}): {loaded}")
 
 
+async def check_real_run(page, failures: list[str]) -> None:
+    """클리어하면 실제 코드로 실행해 보기가 보이고, 누르면 Python 코드와 실행 시간이 보인다.
+    브라우저 안에서만 돌므로 서버에 아무것도 묻지 않는다."""
+    if not await page.is_visible("#real-run"):
+        failures.append("the real run is not shown after a clear")
+        return
+    await page.click("#real-run")
+    await page.wait_for_function(
+        "() => /^\\d+\\.\\d{5}ms \\((\\d+)ns\\)$/.test("
+        "document.querySelector('#real-time').textContent)",
+        timeout=10_000,
+    )
+    ns = re.search(r"\((\d+)ns\)", await page.inner_text("#real-time")).group(1)
+    if int(ns) <= 0:
+        failures.append("the real run time is zero")
+    code = await page.inner_text("#real-code")
+    if "cursor = 0x00  # 1 이동 00" not in code or "register = memory[cursor]" not in code:
+        failures.append(f"the real code does not show the logic: {code!r}")
+    if not await page.is_visible("#real-code"):
+        failures.append("the real code is not shown")
+    if await page.locator("#record-note").count():
+        failures.append("the public edition has the record note")
+
+
 async def enter_memory(page, failures: list[str], where: str, memory: str = "00") -> None:
     """보드에서 커서 아래의 메모리로 들어간다. 키 고르기 창이 먼저 뜬다."""
     brand = await page.locator("#brand").bounding_box()
@@ -2523,6 +2547,8 @@ async def main(base: str, shot: str | None) -> int:
                 failures.append(f"the goal cell is not painted apart: {fills}")
             if await page.locator("#memory .wish, #verdict.match, #verdict.mismatch").count():
                 failures.append("cells judged before any run")
+            if await page.is_visible("#real-run"):
+                failures.append("the real run shows before a clear")
             if await page.inner_text("#limits") != "남은 메시지 3 / 3 · 한 번에 90바이트":
                 failures.append(f"limits wrong: {await page.inner_text('#limits')}")
             # 요구사항은 AI에게만 가고 화면에는 없다. 판정 줄은 아직 없다. 대화 탭이 열려 있다.
@@ -2655,6 +2681,7 @@ async def main(base: str, shot: str | None) -> int:
             # 로직이 바뀌면 발자국은 새로 시작한다.
             if await footprints(page) != {"00": "1", "01": "2"}:
                 failures.append(f"footprints wrong after a clear: {await footprints(page)}")
+            await check_real_run(page, failures)
             # 일치하면 로직 탭에 남는다. 대화는 탭으로 오가도 그대로다.
             await check_tab(page, failures, "logic", "after a match")
             talk = await page.text_content("#log")
