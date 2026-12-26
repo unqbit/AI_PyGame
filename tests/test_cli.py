@@ -172,3 +172,8 @@ def test_memories_are_chosen_by_their_hex_number(monkeypatch, capsys):
     assert cli.choose_memory(memories)["title"] == "열"
     out = capsys.readouterr().out
     assert "  03 셋\n  0A 열" in out and "목록에 있는 번호를 넣어 주세요." in out
+
+
+def test_the_how_to_speaks_of_the_terminal(monkeypatch, capsys):
+    out = run_cli(monkeypatch, capsys, ["1", "0"])
+    assert cli.HOW_TO_HERE in out and "▶" not in out

@@ -12,6 +12,7 @@ import getpass
 
 from aipygame import rules, terminal_ai
 from aipygame.ai_chat import MODELS
+from aipygame.ai_prompt import HOW_TO
 from aipygame.chat import Chat
 from aipygame.memlang.parse import hex_address
 from aipygame.memories import load_memories
@@ -25,6 +26,7 @@ AIS = [
 ]
 LOCAL_PORT = 11434  # 내 컴퓨터의 AI가 흔히 쓰는 포트(Ollama)
 SPEAKERS = {"ai": "AI", "system": "알림", "hint": "도움말"}
+HOW_TO_HERE = "하는 법: 명령을 쓰거나 AI에게 어떻게 풀지 말해요. Enter마다 명령 하나씩 실행돼요."
 MENU = (
     "[Enter] 한 단계  1 명령 쓰기  2 AI에게 말하기  3 처음부터 보기  4 다시 하기  0 메모리 고르기"
 )
@@ -127,8 +129,10 @@ class TerminalPage:
         return self.chosen
 
     def say(self, speaker: str, text: str) -> None:
+        """대화창 대신 터미널에 쓴다. 웹의 하는 법은 터미널의 하는 법으로 바꾼다.
+        플레이어의 말은 이미 화면에 있어 다시 쓰지 않는다."""
         if speaker in SPEAKERS:
-            print(f"\n[{SPEAKERS[speaker]}] {text}")
+            print(f"\n[{SPEAKERS[speaker]}] {text.replace(HOW_TO, HOW_TO_HERE)}")
 
     def clear(self) -> None:
         print()
