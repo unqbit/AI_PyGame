@@ -16,7 +16,8 @@ PROVIDERS = json.loads((HERE.parent.parent / "web" / "providers.json").read_text
 ANTHROPIC_VERSION = "2023-06-01"  # Anthropic API가 요청마다 받는 판 이름
 WAIT_SECONDS = 120  # 답을 이만큼 기다린다
 
-FAKE = "연습용 AI"
+KEY_WRONG = "키가 맞지 않아요."
+KEY_DENIED = "이 키로는 쓸 수 없어요."
 FAKE_HELP = "연습용 AI는 명령만 알아들어요. 예: 이동 00, 읽기"
 FAKE_DONE = "말한 명령을 로직에 적었어요."
 
@@ -81,9 +82,9 @@ def fetch(url: str, head: dict, body=None) -> dict:
 
 def http_problem(code: int) -> str:
     if code == 401:
-        return "키가 맞지 않아요."
+        return KEY_WRONG
     if code == 403:
-        return "이 키로는 쓸 수 없어요."
+        return KEY_DENIED
     if code == 429:
         return "요청이 너무 많아요. 잠시 뒤에 다시 해 보세요."
     if code >= 500:
@@ -116,5 +117,6 @@ def send(chosen: dict, key: str, body: dict) -> dict:
     try:
         return {"ok": True, "message": fetch(url, head, body)}
     except ValueError as err:
-        kind = "change" if "키" in str(err) else "retry"
+        # 키의 문제면 AI를 바꿔야 하고, 그 밖에는 다시 보내 볼 수 있다.
+        kind = "change" if str(err) in (KEY_WRONG, KEY_DENIED) else "retry"
         return {"ok": False, "error": str(err), "kind": kind}
