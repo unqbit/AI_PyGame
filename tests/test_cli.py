@@ -163,3 +163,12 @@ def test_the_local_ai_needs_no_key_and_stays_on_this_computer(monkeypatch, capsy
     run_cli(monkeypatch, capsys, ["4", "", "1"])
     assert sent[0].full_url == "http://127.0.0.1:11434/v1/models?limit=1000"
     assert sent[0].get_header("Authorization") is None
+
+
+def test_memories_are_chosen_by_their_hex_number(monkeypatch, capsys):
+    memories = [{"number": 3, "title": "셋"}, {"number": 10, "title": "열"}]
+    answers = ["0", "0a"]
+    monkeypatch.setattr("builtins.input", lambda prompt="": answers.pop(0))
+    assert cli.choose_memory(memories)["title"] == "열"
+    out = capsys.readouterr().out
+    assert "  03 셋\n  0A 열" in out and "목록에 있는 번호를 넣어 주세요." in out

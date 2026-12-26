@@ -59,7 +59,11 @@ def choose_ai() -> tuple[dict, str]:
     if chosen["provider"] == "fake":
         return chosen, ""
     while True:
-        key = ask_key(chosen)
+        key = ""
+        if chosen["provider"] == "local":
+            ask_port(chosen)
+        else:
+            key = ask_key()
         try:
             models = terminal_ai.list_models(chosen, key)
         except ValueError as err:
@@ -72,12 +76,14 @@ def choose_ai() -> tuple[dict, str]:
         return chosen, key
 
 
-def ask_key(chosen: dict) -> str:
-    """키를 화면에 보이지 않게 받는다. 내 컴퓨터의 AI는 키 대신 포트를 묻는다."""
-    if chosen["provider"] == "local":
-        text = input(f"내 컴퓨터의 AI 포트 (Enter면 {LOCAL_PORT}): ").strip()
-        chosen["port"] = int(text) if text.isdigit() else LOCAL_PORT
-        return ""
+def ask_port(chosen: dict) -> None:
+    """내 컴퓨터의 AI가 듣는 포트를 묻는다. 주소는 늘 이 컴퓨터(127.0.0.1)다."""
+    text = input(f"내 컴퓨터의 AI 포트 (Enter면 {LOCAL_PORT}): ").strip()
+    chosen["port"] = int(text) if text.isdigit() else LOCAL_PORT
+
+
+def ask_key() -> str:
+    """키를 화면에 보이지 않게 받는다. 키는 이 변수에만 있고 어디에도 적지 않는다."""
     while True:
         key = getpass.getpass("API 키 (입력해도 보이지 않아요): ").strip()
         if key:
@@ -86,12 +92,19 @@ def ask_key(chosen: dict) -> str:
 
 
 def choose_memory(memories: list[dict]) -> dict:
+    """메모리를 번호(16진수 두 자리)로 고른다. 00은 0으로 넣어도 된다."""
     print()
     print("메모리를 골라 주세요.")
+    by_number = {}
     for memory in memories:
-        print(f"  {hex_address(memory['number'])} {memory['title']}")
-    number = ask_number("번호: ", [memory["number"] for memory in memories])
-    return memories[number]
+        number = hex_address(memory["number"])
+        by_number[number] = memory
+        print(f"  {number} {memory['title']}")
+    while True:
+        text = input("번호: ").strip().upper().zfill(2)
+        if text in by_number:
+            return by_number[text]
+        print("목록에 있는 번호를 넣어 주세요.")
 
 
 # ---- 대화창 ----
