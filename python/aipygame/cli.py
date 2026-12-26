@@ -175,7 +175,7 @@ def talk(chat: Chat) -> None:
 def cell_row(name: str, values: list[str]) -> str:
     """이름과 칸마다의 값 한 줄. 한글은 터미널에서 두 칸을 차지해 이름 뒤를 그만큼 덜 띄운다."""
     gap = " " * (8 - 2 * len(name))
-    return name + gap + " ".join(f"{value:>2}" for value in values)
+    return name + gap + " ".join(f"{value:>3}" for value in values)
 
 
 def draw_machine(machine: dict, expected: dict) -> None:
