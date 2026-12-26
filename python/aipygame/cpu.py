@@ -8,7 +8,8 @@
     replayed       메시지를 다 쓴 뒤 실행을 처음부터 다시 보여 줬는가
 
 명령 하나는 commands.json의 "line"처럼 쓰고, "주소" 자리에 진짜 주소를, "수" 자리에
-10진수를 넣는다: "커서 00", "읽기", "비교 4". 명령 하나가 1스텝이다.
+10진수를 넣는다: "이동 00", "읽기", "0이면 건너뛰기 4". 명령 이름은 "0이면 건너뛰기"처럼
+여러 낱말일 수 있다. 명령 하나가 1스텝이다.
 
 로직을 돌리면 프레임 목록이 나온다. 프레임 0은 첫 스텝 전의 메모리이고,
 프레임 n은 스텝 n(n번째로 실행한 명령) 뒤의 메모리다. 규칙에 어긋난 명령은 플레이어에게 보일
@@ -18,7 +19,8 @@
 from aipygame import memories
 
 BYTE = 256  # 한 칸과 레지스터에 담기는 값의 수. 더해서 이것을 넘으면 0부터 다시 센다
-MOST_SKIPPED = 99  # 비교가 한 번에 건너뛸 수 있는 가장 많은 줄
+SKIP = "0이면 건너뛰기"  # 레지스터가 0이면 뒤의 줄을 건너뛰는 명령의 이름
+MOST_SKIPPED = 99  # 0이면 건너뛰기가 한 번에 건너뛸 수 있는 가장 많은 줄
 
 
 def new_state(memory: dict) -> dict:
@@ -44,7 +46,7 @@ def parse_address(text: str, size: int) -> int:
 
 
 def parse_count(text: str) -> int:
-    """비교가 건너뛸 줄 수("4")를 읽는다. 1부터 MOST_SKIPPED까지의 10진수다."""
+    """0이면 건너뛰기가 건너뛸 줄 수("4")를 읽는다. 1부터 MOST_SKIPPED까지의 10진수다."""
     if not text.isdigit() or not 1 <= int(text) <= MOST_SKIPPED:
         raise ValueError(f"수는 1~{MOST_SKIPPED} 사이의 10진수로 써요.")
     return int(text)
@@ -79,11 +81,12 @@ def parse_command(memory: dict, text: str) -> dict:
         raise ValueError("빈 줄이에요.")
     command = None
     for candidate in commands_for(memory):
-        if candidate["name"] == words[0]:
+        name = candidate["name"].split()
+        if words[: len(name)] == name:
             command = candidate
             break
     if command is None:
-        raise ValueError(f"이 메모리에서 쓸 수 없는 명령이에요: {words[0]}")
+        raise ValueError(f"이 메모리에서 쓸 수 없는 명령이에요: {' '.join(words)}")
     form = command["line"].split()
     if len(words) != len(form):
         raise ValueError(f"'{command['line']}' 꼴로 써요.")
@@ -102,17 +105,18 @@ def parse_command(memory: dict, text: str) -> dict:
     }
 
 
-def crossing_compare(logic: list[dict]):
-    """건너뛰는 구간이 앞 비교의 구간과 엇갈리는 비교의 줄 번호(0부터). 없으면 None이다.
+def crossing_skip(logic: list[dict]):
+    """건너뛰는 구간이 앞 0이면 건너뛰기의 구간과 엇갈리는 0이면 건너뛰기의 줄 번호(0부터).
+    없으면 None이다.
 
-    한 구간은 다른 구간 안에 다 들어가거나 따로 떨어져 있어야 한다. 그래야 비교마다
+    한 구간은 다른 구간 안에 다 들어가거나 따로 떨어져 있어야 한다. 그래야 0이면 건너뛰기마다
     if 블록 하나로, 블록 안에 블록으로 옮길 수 있다.
     """
     ends = []  # 아직 열려 있는 구간의 마지막 줄 번호. 안쪽 구간이 뒤에 온다
     for index, line in enumerate(logic):
         while ends and ends[-1] < index:
             ends.pop()
-        if line["name"] == "비교":
+        if line["name"] == SKIP:
             end = min(index + line["count"], len(logic) - 1)
             if ends and end > ends[-1]:
                 return index
@@ -122,18 +126,19 @@ def crossing_compare(logic: list[dict]):
 
 def parse_logic(memory: dict, lines: list[str]) -> list[dict]:
     """모든 명령을 읽는다. 하나라도 틀리면 줄 번호와 함께 모두 거절한다.
-    비교들이 건너뛰는 구간이 서로 엇갈려도 거절한다."""
+    0이면 건너뛰기들이 건너뛰는 구간이 서로 엇갈려도 거절한다."""
     logic = []
     for number, text in enumerate(lines, start=1):
         try:
             logic.append(parse_command(memory, text))
         except ValueError as err:
             raise ValueError(f"{number}줄: {err}") from None
-    index = crossing_compare(logic)
+    index = crossing_skip(logic)
     if index is not None:
         raise ValueError(
-            f"{index + 1}줄: 이 비교가 건너뛰는 줄이 앞 비교가 건너뛰는 구간 밖까지 가요. "
-            "뒤 비교가 건너뛰는 줄은 앞 비교가 건너뛰는 줄 안에서 끝나야 해요."
+            f"{index + 1}줄: 이 줄이 건너뛰는 줄이 앞의 0이면 건너뛰기가 "
+            "건너뛰는 구간 밖까지 가요. "
+            "안쪽 0이면 건너뛰기가 건너뛰는 줄은 바깥 것이 건너뛰는 줄 안에서 끝나야 해요."
         )
     return logic
 
@@ -171,10 +176,7 @@ def do_command(memory: dict, cpu: dict, line: dict) -> int:
     로직을 읽는 것은 플레이어와 AI의 몫이다.
     """
     name = line["name"]
-    if name == "커서":
-        cpu["cursor"] = line["address"]
-    elif name == "이동":
-        need_cursor(cpu)
+    if name == "이동":
         cpu["cursor"] = line["address"]
     elif name == "읽기":
         cursor = need_cursor(cpu)
@@ -187,15 +189,11 @@ def do_command(memory: dict, cpu: dict, line: dict) -> int:
         cpu["cells"][cursor] = value
     elif name == "더하기":
         # 실제 1바이트 CPU처럼 255를 넘으면 0부터 다시 세고, 넘었다는 것을 올림으로 남긴다.
-        total = need_register(cpu) + cpu["cells"][line["address"]]
+        cursor = need_cursor(cpu)
+        total = need_register(cpu) + cpu["cells"][cursor]
         cpu["register"] = total % BYTE
         cpu["carry"] = total >= BYTE
-    elif name == "빼기":
-        # 0보다 작아지면 255 쪽으로 돌아가고(0 - 1 = 255), 빌렸다는 것을 올림으로 남긴다.
-        total = need_register(cpu) - cpu["cells"][line["address"]]
-        cpu["register"] = total % BYTE
-        cpu["carry"] = total < 0
-    elif name == "비교":
+    elif name == SKIP:
         if need_register(cpu) == 0:
             return line["count"]
     else:
@@ -204,18 +202,16 @@ def do_command(memory: dict, cpu: dict, line: dict) -> int:
 
 
 def aim_of(cpu: dict, line: dict):
-    """명령이 건드리는 칸의 주소. 읽기와 쓰기는 커서 칸, 더하기와 빼기는 그 주소 칸이다.
+    """명령이 건드리는 칸의 주소. 읽기, 쓰기, 더하기는 커서 칸이다.
     칸을 건드리지 않는 명령은 None이다."""
-    if line["name"] in ("읽기", "쓰기"):
+    if line["name"] in ("읽기", "쓰기", "더하기"):
         return cpu["cursor"]
-    if line["name"] in ("더하기", "빼기"):
-        return line["address"]
     return None
 
 
 def move_of(line: dict):
     """값이 옮겨 가는 쪽. 칸에서 레지스터로는 "read", 레지스터에서 칸으로는 "write"다."""
-    if line["name"] in ("읽기", "더하기", "빼기"):
+    if line["name"] in ("읽기", "더하기"):
         return "read"
     if line["name"] == "쓰기":
         return "write"
@@ -251,7 +247,7 @@ def frame(cpu: dict, index, line=None, stop: str = "") -> dict:
 def run(memory: dict, logic: list[dict], cells: list[int]) -> list[dict]:
     """칸의 복사본에 로직을 돌려 모든 프레임을 돌려준다.
 
-    실행한 명령마다 프레임을 하나 더한다. 비교가 건너뛴 줄은 프레임이 없다.
+    실행한 명령마다 프레임을 하나 더한다. 0이면 건너뛰기가 건너뛴 줄은 프레임이 없다.
     거절된 명령은 이유를 담은 프레임 하나를 더하고 실행을 중단한다.
     메모리의 스텝 상한(limits.steps)만큼 실행하고도 끝나지 않으면 거기서 멈춘다.
     """

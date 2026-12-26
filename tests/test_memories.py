@@ -9,7 +9,7 @@ import re
 
 import pytest
 
-from aipygame.cpu import is_ready, judge, parse_logic
+from aipygame.cpu import is_ready, judge, parse_command, parse_logic
 from aipygame.memories import (
     BIGGEST_VALUE,
     COMMANDS,
@@ -110,7 +110,8 @@ def test_numbers_are_in_range(name):
         limits = raw["limits"]
         assert set(limits) == {"messages", "steps", "lines", "message_bytes", "reply_bytes"}
         assert all(is_count(value, 1, 1000) for value in limits.values())
-        # 비교는 앞으로만 건너뛰어 스텝이 줄 수를 넘지 않는다. 스텝 상한이 줄 수보다 작으면 못 푼다.
+        # 0이면 건너뛰기는 앞으로만 건너뛰어 스텝이 줄 수를 넘지 않는다.
+        # 스텝 상한이 줄 수보다 작으면 못 푼다.
         assert limits["steps"] >= limits["lines"]
         if "solution" in raw:
             assert len(raw["solution"]) <= limits["lines"]
@@ -219,7 +220,8 @@ def commands_used(name):
     """답 로직이 쓰는 명령. 잠긴 메모리는 답이 없으므로 메모리에 필요한 명령이다."""
     raw = raw_of(name)
     lines = raw.get("solution", [])
-    return {line.split()[0] for line in lines} | set(raw.get("needs", []))
+    memory = memory_of(name)
+    return {parse_command(memory, line)["name"] for line in lines} | set(raw.get("needs", []))
 
 
 @every_memory
@@ -233,7 +235,6 @@ def test_a_new_command_is_used_on_the_memory_that_introduces_it(name):
 
 
 def test_every_command_is_introduced_at_most_once():
-    # 준비만 한 명령(빼기)은 아직 어느 메모리도 들이지 않는다.
     introduced = MEMORIES[-1]["commands"]
     assert len(set(introduced)) == len(introduced)
     assert set(introduced) <= {command["name"] for command in COMMANDS}

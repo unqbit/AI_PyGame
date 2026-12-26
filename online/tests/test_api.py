@@ -307,7 +307,7 @@ def test_cleanup_deletes_member_after_15_days(client, database):
 def test_record_clear_and_best(client):
     sign_up(client)
     memory = memory_file("01-copy/01-one-cell.json")
-    slow = ["커서 00", "읽기", "이동 01", "이동 01", "쓰기"]
+    slow = ["이동 00", "읽기", "이동 01", "이동 01", "쓰기"]
     first = client.post("/api/records", json=record(memory, slow, questions=3)).json()
     assert first == {
         "cleared": True,
@@ -329,7 +329,7 @@ def test_record_clear_and_best(client):
 def test_record_wrong_logic_is_not_clear(client):
     sign_up(client)
     memory = memory_file("01-copy/01-one-cell.json")
-    assert client.post("/api/records", json=record(memory, ["커서 00"])).json() == {
+    assert client.post("/api/records", json=record(memory, ["이동 00"])).json() == {
         "cleared": False
     }
     assert client.post("/api/records", json=record(memory, ["날기 00"])).json() == {
@@ -345,7 +345,7 @@ def test_record_checks(client, database):
     cases = [
         (record(memory, logic, memory=9999), 404, "memory"),
         (record(memory, logic, memory_version=99), 404, "memory"),
-        (record(memory, "커서 00"), 400, "logic"),
+        (record(memory, "이동 00"), 400, "logic"),
         (record(memory, logic * 50), 400, "logic"),
         (record(memory, logic, questions=-1), 400, "questions"),
         (record(memory, logic, questions="3"), 400, "questions"),
@@ -382,14 +382,14 @@ def test_record_rate_limit(client):
     sign_up(client)
     memory = memory_file("01-copy/01-one-cell.json")
     codes = [
-        client.post("/api/records", json=record(memory, ["커서 00"])).status_code for _ in range(11)
+        client.post("/api/records", json=record(memory, ["이동 00"])).status_code for _ in range(11)
     ]
     assert codes[:10] == [200] * 10 and codes[10] == 429
 
 
 def test_record_needs_login(client):
     memory = memory_file("01-copy/01-one-cell.json")
-    assert client.post("/api/records", json=record(memory, ["커서 00"])).json() == {
+    assert client.post("/api/records", json=record(memory, ["이동 00"])).json() == {
         "error": "login"
     }
 
@@ -696,10 +696,10 @@ def test_server_counts_rename_logout_and_terms(client, database):
 
 def test_game_stats(client, database):
     memory = memory_file(ONE_CELL)
-    slow = ["커서 00", "읽기", "이동 01", "이동 01", "쓰기"]
+    slow = ["이동 00", "읽기", "이동 01", "이동 01", "쓰기"]
     sign_up(client, nickname="느림", user="1")
     client.post("/api/records", json=record(memory, slow))
-    client.post("/api/records", json=record(memory, ["커서 00"]))
+    client.post("/api/records", json=record(memory, ["이동 00"]))
     client.post("/api/records", json=record(memory, memory["solution"]))
     client.cookies.clear()
     sign_up(client, nickname="빠름", user="2")
@@ -763,7 +763,7 @@ def test_recheck(client, database):
     code, out = moderate(database, "recheck")
     assert code == 0 and "1개 돌림, 통과 못 함 0개" in out
     # 저장된 로직이 바뀌었으면 조작으로 본다. y를 받아야 숨긴다
-    admin(database, f"""UPDATE records SET logic = '["커서 00"]' WHERE id = {number};""")
+    admin(database, f"""UPDATE records SET logic = '["이동 00"]' WHERE id = {number};""")
     code, out = moderate(database, "recheck", answer="n")
     assert "통과 못 함 1개" in out and "클리어하지 못함" in out
     assert my_steps(client, memory_file(ONE_CELL)) == 4

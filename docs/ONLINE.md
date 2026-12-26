@@ -406,10 +406,10 @@ erDiagram
 4. `cpu.parse_logic`으로 로직을 읽는다. 그 메모리에서 열린 명령만 읽힌다. 읽지 못하면 클리어가 아니다.
 5. 서버가 고른 시작값 여덟 벌로 `cpu.judge`를 돌린다. 한 번 돌릴 때 그 메모리의 스텝 제한(`limits.steps`)을 넘으면 멈춘다. 첫 벌은 **기준 시작값**(그 메모리 파일의 첫 테스트, 처음 들어갈 때 화면에 보이는 값)이고, 나머지 일곱 벌은 제출마다 새로 뽑는다. 새 벌의 기대값은 서버가 메모리의 답(`solution`)으로 셈한다(`starts.expected_for`). 뽑는 범위는 메모리 파일의 `ranges`다.
 6. 여덟 벌이 모두 맞아야 클리어다. 틀리면 클리어가 아니라는 것만 알리고, 어느 값에서 어디서 틀렸는지는 알리지 않는다.
-7. 스텝은 기준 시작값으로 돌릴 때 실행한 명령 수다. `비교`가 건너뛴 줄은 세지 않는다.
+7. 스텝은 기준 시작값으로 돌릴 때 실행한 명령 수다. `0이면 건너뛰기`가 건너뛴 줄은 세지 않는다.
 8. 그 메모리 버전에 내 기록이 없거나, 이번 스텝이 내 최고 기록보다 적을 때만 스텝 기록(로직, 스텝, 때)을 바꾼다. 질문 수는 따로, 이번 질문 수가 내 가장 적은 질문 수보다 적을 때만 바꾼다.
 
-지금 `비교`는 앞으로만 건너뛰므로 로직은 줄 수보다 많이 돌지 않는다. 스텝 제한은 앞으로 되돌아가는 명령이 생겨도 무한히 돌지 않게 하는 울타리다.
+지금 `0이면 건너뛰기`는 앞으로만 건너뛰므로 로직은 줄 수보다 많이 돌지 않는다. 스텝 제한은 앞으로 되돌아가는 명령이 생겨도 무한히 돌지 않게 하는 울타리다.
 
 ## 제한
 
@@ -576,7 +576,7 @@ erDiagram
 - 보내는 것:
 
 ```json
-{"memory": 3, "memory_version": 2, "memory_hash": "sha256:9f2c…", "game_version": "0.7.0", "logic": ["커서 00", "읽기", "커서 01", "더하기", "커서 02", "쓰기"], "questions": 3}
+{"memory": 3, "memory_version": 2, "memory_hash": "sha256:9f2c…", "game_version": "0.7.0", "logic": ["이동 00", "읽기", "이동 01", "더하기", "이동 02", "쓰기"], "questions": 3}
 ```
 
   `memory`는 메모리 번호다. 메모리 JSON에 적힌 바뀌지 않는 수(`id`)이고, 화면의 `메모리 00`과 다를 수 있다([D145](ARCHITECTURE.md#결정-기록)). `memory_version`은 메모리 JSON에 적힌 그 메모리의 버전, `game_version`은 게임 판 번호, `memory_hash`는 빌드가 페이지용 메모리 파일에 적어 둔 그 메모리 파일의 SHA-256이다. `logic`은 로직 탭에 보이는 명령 줄 그대로다. `questions`는 이 클리어까지 AI에게 보낸 질문 수이고, AI 없이 풀었으면 0이다.
@@ -599,7 +599,7 @@ erDiagram
 - 받는 것:
 
 ```json
-{"records": [{"memory": 3, "memory_version": 2, "current": true, "steps": 6, "logic": ["커서 00", "…"], "first_cleared": "2027-01-05", "best_at": "2027-01-07", "fewest_questions": 3, "fewest_questions_at": "2027-01-05", "hidden": null}]}
+{"records": [{"memory": 3, "memory_version": 2, "current": true, "steps": 6, "logic": ["이동 00", "…"], "first_cleared": "2027-01-05", "best_at": "2027-01-07", "fewest_questions": 3, "fewest_questions_at": "2027-01-05", "hidden": null}]}
 ```
 
   깬 메모리 버전마다 한 줄이고 보드의 차례로 준다. `current`는 그 버전이 지금 버전인지다. 수정 전에 깬 기록은 `current`가 `false`다. `hidden`은 운영자가 숨겼으면 `{"at": "2027-01-09", "reason": "…", "inquiry": 7, "appeal_by": "2027-02-08", "appeal": null}`, 아니면 `null`이다. `inquiry`는 [문의 번호](#문의-번호), `appeal_by`는 이의 기한(숨긴 날부터 30일)의 마지막 날이고, `appeal`은 이의를 다루는 중이면 `pending`, 아니면 `null`이다. 숨긴 기록은 통계에 들지 않는다. 숨긴 뒤 더 나은 기록을 내도 숨김은 그대로다.

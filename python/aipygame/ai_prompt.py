@@ -135,8 +135,9 @@ The logic is a list of commands, one per line. Write each command exactly like
 its form below, with a real 2-digit hex address in place of 주소
 and a decimal number in place of 수:
 {commands_for_ai(memory)}
-Every command uses r0: 읽기 sets it and 쓰기 writes it at the cursor.
-Values wrap like a real byte: above {top} they start again from 0, below 0 from {top}.
+There is no cursor until 이동 puts it on a cell. 읽기 copies the cell under
+the cursor into r0, and 쓰기 copies r0 into that cell.
+Values wrap like a real byte: above {top} they start again from 0.
 
 You do not know the cell values or what the player has to make. The player tells you.
 The player presses 재생 to run the logic.
@@ -153,7 +154,7 @@ Rules:
 # set_logic이 받는 줄 목록의 모양 (JSON Schema)
 LINES = {
     "type": "array",
-    "items": {"type": "string", "description": 'One command, like "커서 00".'},
+    "items": {"type": "string", "description": 'One command, like "이동 00".'},
     "description": "Every command, top to bottom. An empty list clears the logic.",
 }
 

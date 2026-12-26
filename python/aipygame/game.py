@@ -172,7 +172,7 @@ class Game:
 def self_check() -> bool:
     """이 기기에서 Python이 규칙대로 도는지 아주 작은 로직 하나로 본다.
 
-    00 칸의 3을 읽어 01 칸에 쓰고 1을 더해 02 칸에 쓴다. 결과가 맞으면 True다.
+    00 칸의 3을 읽어 01 칸에 쓰고, 01 칸의 값을 더해 02 칸에 쓴다. 결과가 맞으면 True다.
     """
     memory = {
         "size": 4,
@@ -180,6 +180,6 @@ def self_check() -> bool:
         "commands": [command["name"] for command in COMMANDS],
         "limits": None,
     }
-    lines = ["커서 00", "읽기", "이동 01", "쓰기", "더하기 01", "이동 02", "쓰기"]
+    lines = ["이동 00", "읽기", "이동 01", "쓰기", "더하기", "이동 02", "쓰기"]
     test = {"start": {0: 3}, "expected": {1: 3, 2: 6}}
     return cpu.judge(memory, cpu.parse_logic(memory, lines), test)["matched"]

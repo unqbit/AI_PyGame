@@ -16,14 +16,14 @@ from aipygame.memories import COMMANDS, load_memories, memory_files, read_memory
 
 MEMORIES = load_memories()
 COPY = MEMORIES[0]
-COUNT = MEMORIES[-1]  # 더하기와 비교를 모두 쓸 수 있는 메모리
-SOLUTION = ["커서 00", "읽기", "이동 01", "쓰기"]
+COUNT = MEMORIES[-1]  # 더하기와 0이면 건너뛰기를 모두 쓸 수 있는 메모리
+SOLUTION = ["이동 00", "읽기", "이동 01", "쓰기"]
 
 
 def test_the_first_memory_is_read_from_its_file():
     assert COPY["number"] == 0 and COPY["title"] == "복사하기"
     assert COPY["size"] == 8 and COPY["readonly"] == []
-    assert COPY["id"] == 1 and COPY["version"] == 1
+    assert COPY["id"] == 1 and COPY["version"] == 2
     assert COPY["limits"] == {
         "messages": 3,
         "steps": 16,
@@ -47,10 +47,10 @@ def test_every_command_has_its_keys_and_can_be_run():
     for command in COMMANDS:
         assert set(command) == {"name", "line", "cycles", "tip"}
         assert command["cycles"] in (2, 3)
-        assert command["line"].split()[0] == command["name"]
+        assert command["line"].startswith(command["name"])
         # 주소와 수 자리에 1을 넣어 실제로 실행한다. do_command에 갈래가 없으면 멈춘다.
-        line = command["line"].replace("주소", "01").replace("수", "1")
-        frames = run(wide, parse_logic(wide, ["커서 00", "읽기", line]), [1] + [0] * 7)
+        line = command["line"].replace("주소", "01").replace(" 수", " 1")
+        frames = run(wide, parse_logic(wide, ["이동 00", "읽기", line]), [1] + [0] * 7)
         assert not frames[-1]["error"], frames[-1]["stop"]
 
 
@@ -67,23 +67,27 @@ def test_a_memory_with_a_bad_address_or_value_is_refused(tmp_path):
 
 
 def test_a_line_is_read_by_its_command():
-    line = parse_command(COPY, "커서 07")
-    assert line == {"text": "커서 07", "name": "커서", "address": 7, "count": None, "cycles": 2}
+    line = parse_command(COPY, "이동 07")
+    assert line == {"text": "이동 07", "name": "이동", "address": 7, "count": None, "cycles": 2}
     assert parse_command(COPY, "읽기")["address"] is None
-    assert parse_command(COUNT, "비교 12")["count"] == 12
-    assert parse_command(COUNT, "더하기 06")["cycles"] == 3
+    skip = parse_command(COUNT, "0이면  건너뛰기 12")
+    assert skip["name"] == "0이면 건너뛰기" and skip["count"] == 12
+    assert skip["text"] == "0이면 건너뛰기 12"
+    assert parse_command(COUNT, "더하기")["cycles"] == 3
 
 
 @pytest.mark.parametrize(
     ("text", "error"),
     [
         ("", "빈 줄이에요."),
-        ("더하기 00", "이 메모리에서 쓸 수 없는 명령이에요: 더하기"),
-        ("커서", "'커서 주소' 꼴로 써요."),
+        ("더하기", "이 메모리에서 쓸 수 없는 명령이에요: 더하기"),
+        ("0이면 건너뛰기 2", "이 메모리에서 쓸 수 없는 명령이에요: 0이면 건너뛰기 2"),
+        ("커서 00", "이 메모리에서 쓸 수 없는 명령이에요: 커서 00"),
+        ("이동", "'이동 주소' 꼴로 써요."),
         ("읽기 00", "'읽기' 꼴로 써요."),
-        ("커서 08", "주소는 00~07 같은 16진수 두 자리로 써요."),
-        ("커서 7", "주소는 00~07 같은 16진수 두 자리로 써요."),
-        ("커서 zz", "주소는 00~07 같은 16진수 두 자리로 써요."),
+        ("이동 08", "주소는 00~07 같은 16진수 두 자리로 써요."),
+        ("이동 7", "주소는 00~07 같은 16진수 두 자리로 써요."),
+        ("이동 zz", "주소는 00~07 같은 16진수 두 자리로 써요."),
     ],
 )
 def test_bad_lines_are_refused(text, error):
@@ -92,47 +96,40 @@ def test_bad_lines_are_refused(text, error):
     assert str(caught.value) == error
 
 
-@pytest.mark.parametrize("text", ["비교 0", "비교 100", "비교 -1", "비교 a"])
-def test_a_bad_count_is_refused(text):
+@pytest.mark.parametrize("count", ["0", "100", "-1", "a"])
+def test_a_bad_count_is_refused(count):
     with pytest.raises(ValueError, match="^수는 1~99 사이의 10진수로 써요."):
-        parse_command(COUNT, text)
+        parse_command(COUNT, f"0이면 건너뛰기 {count}")
+
+
+def test_adding_takes_an_address_no_more():
+    with pytest.raises(ValueError, match="^'더하기' 꼴로 써요."):
+        parse_command(COUNT, "더하기 01")
 
 
 def test_adding_past_255_starts_again_from_0_and_sets_the_carry():
-    logic = parse_logic(COUNT, ["커서 00", "읽기", "더하기 01", "이동 07", "쓰기"])
+    logic = parse_logic(COUNT, ["이동 00", "읽기", "이동 01", "더하기", "이동 07", "쓰기"])
     frames = run(COUNT, logic, [200, 100] + [0] * 6)
     assert frames[-1]["cells"][7] == 44 and frames[-1]["register"] == 44
-    assert frames[-1]["carry"] and not frames[2]["carry"]
+    assert frames[-1]["carry"] and not frames[3]["carry"]
     frames = run(COUNT, logic, [2, 3] + [0] * 6)
     assert frames[-1]["cells"][7] == 5 and not frames[-1]["carry"]
 
 
-def test_subtracting_below_0_goes_back_from_255_and_sets_the_carry():
-    ready = {**COUNT, "commands": [*COUNT["commands"], "빼기"]}
-    logic = parse_logic(ready, ["커서 00", "읽기", "빼기 01", "이동 07", "쓰기"])
-    frames = run(ready, logic, [0, 1] + [0] * 6)
-    assert frames[-1]["cells"][7] == 255 and frames[-1]["carry"]
-    frames = run(ready, logic, [9, 4] + [0] * 6)
-    assert frames[-1]["cells"][7] == 5 and not frames[-1]["carry"]
-    # 더하기와 같이 3사이클이고, 값이 그 칸에서 레지스터로 간다.
-    assert frames[3]["cycles"] == 3 and frames[3]["aim"] == 1 and frames[3]["move"] == "read"
+def test_adding_needs_the_cursor_and_a_value():
+    frames = run(COUNT, parse_logic(COUNT, ["더하기"]), [0] * 8)
+    assert frames[-1]["stop"] == "커서가 없어요."
+    frames = run(COUNT, parse_logic(COUNT, ["이동 00", "더하기"]), [0] * 8)
+    assert frames[-1]["stop"] == "레지스터에 값이 없어요."
 
 
-def test_subtracting_without_a_value_stops_the_run():
-    ready = {**COUNT, "commands": [*COUNT["commands"], "빼기"]}
-    frames = run(ready, parse_logic(ready, ["빼기 00"]), [0] * 8)
-    assert frames[-1]["error"]
+def test_subtracting_is_not_a_command():
+    assert "빼기" not in [command["name"] for command in COMMANDS]
 
 
-def test_subtracting_is_ready_but_no_memory_uses_it_yet():
-    for memory in MEMORIES:
-        assert "빼기" not in memory["commands"]
-    with pytest.raises(ValueError, match="빼기"):
-        parse_logic(COUNT, ["빼기 00"])
-
-
-def test_compare_skips_lines_only_when_the_register_is_0():
-    logic = parse_logic(COUNT, ["커서 00", "읽기", "비교 2", "이동 07", "쓰기", "커서 01"])
+def test_skip_jumps_over_lines_only_when_the_register_is_0():
+    lines = ["이동 00", "읽기", "0이면 건너뛰기 2", "이동 07", "쓰기", "이동 01"]
+    logic = parse_logic(COUNT, lines)
     skipped = run(COUNT, logic, [0] * 8)
     assert [frame["line"] for frame in skipped] == [None, 0, 1, 2, 5]
     kept = run(COUNT, logic, [4] + [0] * 7)
@@ -140,34 +137,34 @@ def test_compare_skips_lines_only_when_the_register_is_0():
     assert kept[-1]["cells"][7] == 4
 
 
-def test_crossing_compares_are_refused_with_the_line():
-    # 3줄의 비교는 4~5줄을, 4줄의 비교는 5~6줄을 건너뛴다. 6줄이 바깥 구간 밖이다.
-    crossing = ["커서 00", "읽기", "비교 2", "비교 2", "쓰기", "이동 02"]
-    with pytest.raises(ValueError, match="^4줄: 이 비교가 건너뛰는 줄이"):
+def test_crossing_skips_are_refused_with_the_line():
+    # 3줄은 4~5줄을, 4줄은 5~6줄을 건너뛴다. 6줄이 바깥 구간 밖이다.
+    crossing = ["이동 00", "읽기", "0이면 건너뛰기 2", "0이면 건너뛰기 2", "쓰기", "이동 02"]
+    with pytest.raises(ValueError, match="^4줄: 이 줄이 건너뛰는 줄이 앞의 0이면 건너뛰기가"):
         parse_logic(COUNT, crossing)
 
 
-def test_a_compare_inside_another_or_both_past_the_end_is_kept():
-    inside = ["커서 00", "읽기", "비교 3", "비교 1", "쓰기", "이동 02", "쓰기"]
+def test_a_skip_inside_another_or_both_past_the_end_is_kept():
+    inside = ["이동 00", "읽기", "0이면 건너뛰기 3", "0이면 건너뛰기 1", "쓰기", "이동 02", "쓰기"]
     assert len(parse_logic(COUNT, inside)) == 7
-    past_the_end = ["커서 00", "읽기", "비교 9", "비교 9", "쓰기"]
+    past_the_end = ["이동 00", "읽기", "0이면 건너뛰기 9", "0이면 건너뛰기 9", "쓰기"]
     assert len(parse_logic(COUNT, past_the_end)) == 5
 
 
-def test_compare_without_a_value_stops_the_run():
-    frames = run(COUNT, parse_logic(COUNT, ["커서 03", "비교 1"]), [0] * 8)
+def test_skip_without_a_value_stops_the_run():
+    frames = run(COUNT, parse_logic(COUNT, ["이동 03", "0이면 건너뛰기 1"]), [0] * 8)
     assert frames[-1]["stop"] == "레지스터에 값이 없어요."
 
 
-def test_compare_may_skip_past_the_last_line():
-    logic = parse_logic(COUNT, ["커서 00", "읽기", "비교 9", "쓰기"])
+def test_skip_may_go_past_the_last_line():
+    logic = parse_logic(COUNT, ["이동 00", "읽기", "0이면 건너뛰기 9", "쓰기"])
     frames = run(COUNT, logic, [0] * 8)
     assert [frame["line"] for frame in frames] == [None, 0, 1, 2] and not frames[-1]["error"]
 
 
 def test_one_bad_line_refuses_the_logic_and_names_the_line():
     with pytest.raises(ValueError, match="^2줄: "):
-        parse_logic(COPY, ["커서 00", "날기"])
+        parse_logic(COPY, ["이동 00", "날기"])
 
 
 def test_every_line_of_one_step_is_one_frame():
@@ -181,12 +178,13 @@ def test_every_line_of_one_step_is_one_frame():
 
 
 def test_every_command_is_one_step_and_names_the_cell_it_touches():
-    logic = parse_logic(COUNT, ["커서 00", "읽기", "더하기 06", "이동 07", "쓰기", "비교 1"])
-    frames = run(COUNT, logic, [2, 0, 0, 0, 0, 0, 1, 0])
-    assert len(frames) == 7
-    assert [frame["cycles"] for frame in frames] == [0, 2, 3, 3, 2, 3, 2]
-    assert [frame["aim"] for frame in frames] == [None, None, 0, 6, None, 7, None]
-    assert [frame["move"] for frame in frames] == [None, None, "read", "read", None, "write", None]
+    lines = ["이동 00", "읽기", "이동 06", "더하기", "이동 07", "쓰기", "0이면 건너뛰기 1"]
+    frames = run(COUNT, parse_logic(COUNT, lines), [2, 0, 0, 0, 0, 0, 1, 0])
+    assert len(frames) == 8
+    assert [frame["cycles"] for frame in frames] == [0, 2, 3, 2, 3, 2, 3, 2]
+    assert [frame["aim"] for frame in frames] == [None, None, 0, None, 6, None, 7, None]
+    moves = [frame["move"] for frame in frames]
+    assert moves == [None, None, "read", None, "read", None, "write", None]
 
 
 def test_a_stopped_command_takes_one_cycle_and_touches_nothing():
@@ -198,8 +196,8 @@ def test_a_stopped_command_takes_one_cycle_and_touches_nothing():
     ("lines", "error"),
     [
         (["읽기"], "커서가 없어요."),
-        (["이동 01"], "커서가 없어요."),
-        (["커서 01", "쓰기"], "레지스터에 값이 없어요."),
+        (["쓰기"], "커서가 없어요."),
+        (["이동 01", "쓰기"], "레지스터에 값이 없어요."),
     ],
 )
 def test_a_refused_line_stops_the_run(lines, error):
@@ -210,7 +208,7 @@ def test_a_refused_line_stops_the_run(lines, error):
 
 def test_writing_into_the_read_only_block_stops_the_run():
     rom = {**COPY, "readonly": [6, 7]}
-    frames = run(rom, parse_logic(rom, ["커서 00", "읽기", "이동 07", "쓰기"]), [3] + [0] * 7)
+    frames = run(rom, parse_logic(rom, ["이동 00", "읽기", "이동 07", "쓰기"]), [3] + [0] * 7)
     assert frames[-1]["error"] and frames[-1]["stop"] == "읽기 전용 칸이에요."
     assert frames[-1]["cells"][7] == 0
 
@@ -223,13 +221,13 @@ def test_the_solution_passes_every_test():
 
 def test_only_the_expected_cells_are_graded():
     # 3을 쓰면 첫 테스트만 통과한다. 다른 칸을 건드려도 상관없다.
-    results = judge_all(COPY, parse_logic(COPY, ["커서 00", "읽기", "이동 02", "쓰기"]))
+    results = judge_all(COPY, parse_logic(COPY, ["이동 00", "읽기", "이동 02", "쓰기"]))
     assert [result["mismatched"] for result in results] == [[1], [1]]
     assert judge_all(COPY, [])[0]["frames"][-1]["cells"] == [3, 0, 0, 0, 0, 0, 0, 0]
 
 
 def test_a_stopped_run_never_passes():
-    results = judge_all(COPY, parse_logic(COPY, ["커서 00", "읽기", "쓰기"]))
+    results = judge_all(COPY, parse_logic(COPY, ["이동 00", "읽기", "쓰기"]))
     assert [result["matched"] for result in results] == [False, False]
 
 

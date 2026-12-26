@@ -4,8 +4,8 @@ from aipygame.cpu import parse_logic
 from aipygame.debugger import FRAMES_PER_CYCLE, OTHERS, Debugger
 from aipygame.memories import load_memories
 
-SOLUTION = ["커서 00", "읽기", "이동 01", "쓰기"]
-WRONG = ["커서 00", "읽기", "이동 02", "쓰기"]
+SOLUTION = ["이동 00", "읽기", "이동 01", "쓰기"]
+WRONG = ["이동 00", "읽기", "이동 02", "쓰기"]
 COPY = load_memories()[0]
 COPY_EXAMPLE = COPY["example"]
 
@@ -106,19 +106,19 @@ def test_a_command_shows_its_cycles_one_by_one():
     assert page.shown["position"] == 10 and page.shown["step"] == 4
 
 
-def test_add_takes_one_step_and_its_value_comes_from_the_added_cell():
+def test_add_takes_one_step_and_its_value_comes_from_the_cursor_cell():
     add = load_memories()[4]
     page = FakePage()
     debugger = Debugger(page, add)
-    debugger.state["logic"] = parse_logic(add, ["커서 00", "읽기", "더하기 01"])
+    debugger.state["logic"] = parse_logic(add, ["이동 00", "읽기", "이동 01", "더하기"])
     debugger.check_logic()
     debugger.show()
-    assert page.shown["steps"] == 3 and page.shown["marks"] == [0, 2, 5, 8]
+    assert page.shown["steps"] == 4 and page.shown["marks"] == [0, 2, 5, 7, 10]
     debugger.handle({"do": "run"})
     play_to_the_end(debugger)
-    debugger.handle({"do": "seek", "to": 7})
+    debugger.handle({"do": "seek", "to": 9})
     assert page.shown["aim"] == 1 and page.shown["move"] is None and page.shown["register"] == 3
-    debugger.handle({"do": "seek", "to": 8})
+    debugger.handle({"do": "seek", "to": 10})
     assert page.shown["move"] == "read" and page.shown["register"] == 7
 
 
@@ -265,7 +265,7 @@ def test_the_example_fills_only_an_empty_logic():
 
 def test_footprints_stay_up_to_the_furthest_cycle_reached():
     # 00, 01, 02로 가는 로직: 커서 00 → 읽기 → 이동 02 → 이동 01 → 쓰기. 이동 02는 사이클 7에 끝난다
-    footsteps = ["커서 00", "읽기", "이동 02", "이동 01", "쓰기"]
+    footsteps = ["이동 00", "읽기", "이동 02", "이동 01", "쓰기"]
     _, fresh = debugger_after(footsteps)
     assert fresh.shown["footprints"] == []
     debugger, page = played_to(footsteps, 7)

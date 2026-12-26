@@ -42,15 +42,15 @@ def test_the_manual_lists_commands_tips_and_limits():
     text = manual(COPY)
     assert text.startswith("복사하기\n\n쓸 수 있는 명령")
     assert "00에 있는 값을" not in text
-    assert "한 줄이 1스텝" in text and "- 커서 주소\n" in text and "- 쓰기\n" in text
-    assert "새 명령 팁\n- 커서: 커서를 그 주소 칸에 불러요. 예: 커서 00" in text
+    assert "한 줄이 1스텝" in text and "- 이동 주소\n" in text and "- 쓰기\n" in text
+    assert "새 명령 팁\n- 이동: 커서를 그 주소 칸에 둬요. 커서가 아직 없을 때도 써요." in text
     assert "제한: 메시지 3번, 메시지 하나 90바이트, AI 답 하나 150바이트" in text
     assert "/help" in text
 
 
 def test_the_memory_notice_carries_the_number_the_intro_and_how_to_play():
     text = memory_notice(COPY)
-    assert text.startswith("메모리 00\n\n기본 명령 넷")
+    assert text.startswith("메모리 00\n\n기본 명령 셋")
     assert text.endswith(HOW_TO)
 
 
@@ -101,7 +101,8 @@ def test_the_prompt_carries_only_the_commands_and_one_register():
     prompt = system_prompt(COPY)
     assert "00 to 07" in prompt and "one register, r0" in prompt
     assert "빼기" not in prompt
-    assert '- "이동 주소": 커서를 그 주소 칸으로 옮겨요. 예: 이동 01' in prompt
+    assert '- "이동 주소": 커서를 그 주소 칸에 둬요.' in prompt
+    assert "더하기" not in prompt and "There is no cursor until 이동" in prompt
     # 메모리 이름, 할 일, 읽기 전용 칸, 목적지, 값은 AI에게 가지 않는다.
     assert COPY["title"] not in prompt and "Read-only" not in prompt
     assert "expected" not in prompt and "start values" not in prompt
@@ -109,9 +110,9 @@ def test_the_prompt_carries_only_the_commands_and_one_register():
 
 def test_set_logic_replaces_the_logic():
     state = new_state(MEMORIES[0])
-    result = use(state, "set_logic", lines=["커서 00", "읽기", "이동 01", "쓰기"])
+    result = use(state, "set_logic", lines=["이동 00", "읽기", "이동 01", "쓰기"])
     assert result == (False, "로직을 4줄로 바꿨어요.")
-    assert [line["text"] for line in state["logic"]] == ["커서 00", "읽기", "이동 01", "쓰기"]
+    assert [line["text"] for line in state["logic"]] == ["이동 00", "읽기", "이동 01", "쓰기"]
     assert use(state, "set_logic", lines=[]) == (False, "로직을 0줄로 바꿨어요.")
     assert state["logic"] == []
 
@@ -121,17 +122,17 @@ def test_set_logic_replaces_the_logic():
     [
         (
             "set_logic",
-            {"lines": ["커서 00", "날기"]},
+            {"lines": ["이동 00", "날기"]},
             "2줄: 이 메모리에서 쓸 수 없는 명령이에요: 날기",
         ),
-        ("set_logic", {"lines": "커서 00"}, "lines는 글줄의 목록이어야 해요."),
+        ("set_logic", {"lines": "이동 00"}, "lines는 글줄의 목록이어야 해요."),
         ("set_logic", {"lines": [1]}, "lines는 글줄의 목록이어야 해요."),
         ("write_value", {}, "쓸 수 없는 도구예요: write_value"),
     ],
 )
 def test_bad_calls_are_refused_and_change_nothing(name, arguments, error):
     state = new_state(MEMORIES[0])
-    use(state, "set_logic", lines=["커서 00"])
+    use(state, "set_logic", lines=["이동 00"])
     before = state["logic"]
     assert use(state, name, **arguments) == (True, error)
     assert state["logic"] is before
@@ -154,11 +155,11 @@ def test_session_runs_tools_and_shows_only_the_final_reply():
     assert body["max_tokens"] == 150 + TOOL_ROOM_TOKENS == output_tokens(MEMORIES[0])
     content = [
         {"type": "text", "text": "Working note."},
-        {"type": "tool_use", "id": "t1", "name": "set_logic", "input": {"lines": ["커서 00"]}},
+        {"type": "tool_use", "id": "t1", "name": "set_logic", "input": {"lines": ["이동 00"]}},
     ]
     step = session.on_response({"stop_reason": "tool_use", "content": content})
     assert step["say"] == []
-    assert [line["text"] for line in state["logic"]] == ["커서 00"]
+    assert [line["text"] for line in state["logic"]] == ["이동 00"]
     done = {"stop_reason": "end_turn", "content": [{"type": "text", "text": "적었어요."}]}
     step = session.on_response(done)
     assert step["request"] is None and step["say"] == [("ai", "적었어요.")]

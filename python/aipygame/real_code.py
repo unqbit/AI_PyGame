@@ -1,7 +1,7 @@
 """클리어한 로직을 같은 일을 하는 Python 코드로 옮기고, 그 코드를 돌린다.
 
 명령 한 줄이 코드 한 줄이 된다. 코드 줄 끝의 주석에 그 명령의 줄 번호와 글을 적는다.
-비교는 `if register != 0:` 블록이 되고, 건너뛰는 줄은 그 블록 안으로 들어간다.
+0이면 건너뛰기는 `if register != 0:` 블록이 되고, 건너뛰는 줄은 그 블록 안으로 들어간다.
 건너뛰는 구간이 엇갈리는 로직은 cpu.parse_logic이 먼저 거절하므로 늘 블록으로 옮길 수 있다.
 
 코드는 parse_command를 지난 명령으로만 만든다. 그래서 코드에 들어가는 글은 정해진 꼴과
@@ -12,39 +12,28 @@ import time
 
 from aipygame import cpu
 
-# 더하기와 빼기가 규칙(cpu.do_command)과 똑같이 256에서 돌아가고 올림을 켜게 하는 함수
-HELPERS = {
-    "더하기": [
-        "def add(register, value):",
-        "    total = register + value",
-        f"    return total % {cpu.BYTE}, total >= {cpu.BYTE}",
-    ],
-    "빼기": [
-        "def subtract(register, value):",
-        "    total = register - value",
-        f"    return total % {cpu.BYTE}, total < 0",
-    ],
-}
+# 더하기가 규칙(cpu.do_command)과 똑같이 256에서 돌아가고 올림을 켜게 하는 함수
+ADD = [
+    "def add(register, value):",
+    "    total = register + value",
+    f"    return total % {cpu.BYTE}, total >= {cpu.BYTE}",
+]
 
 # 코드를 돌리기 전에 정하는 것. memory는 시작값이 든 칸의 목록으로 받는다.
 START = ["cursor = None", "register = None", "carry = False"]
 
 
 def command_code(line: dict) -> str:
-    """명령 하나의 코드. 비교는 따로 만든다."""
+    """명령 하나의 코드. 0이면 건너뛰기는 따로 만든다."""
     name = line["name"]
-    if line["address"] is not None:
-        address = f"0x{line['address']:02X}"
-    if name in ("커서", "이동"):
-        return f"cursor = {address}"
+    if name == "이동":
+        return f"cursor = 0x{line['address']:02X}"
     if name == "읽기":
         return "register = memory[cursor]"
     if name == "쓰기":
         return "memory[cursor] = register"
     if name == "더하기":
-        return f"register, carry = add(register, memory[{address}])"
-    if name == "빼기":
-        return f"register, carry = subtract(register, memory[{address}])"
+        return "register, carry = add(register, memory[cursor])"
     raise ValueError(f"모르는 명령이에요: {name}")
 
 
@@ -54,16 +43,15 @@ def to_python(logic: list[dict]) -> list[str]:
     앞에 쓰는 함수와 처음 값이 오고, 그 뒤로 명령마다 한 줄이다.
     """
     code = []
-    for name, helper in HELPERS.items():
-        if any(line["name"] == name for line in logic):
-            code += helper + [""]
+    if any(line["name"] == "더하기" for line in logic):
+        code += ADD + [""]
     code += START
     ends = []
     for index, line in enumerate(logic):
         while ends and ends[-1] < index:
             ends.pop()
         indent = "    " * len(ends)
-        if line["name"] != "비교":
+        if line["name"] != cpu.SKIP:
             text = command_code(line)
         elif index == len(logic) - 1:
             text = "pass"  # 건너뛸 줄이 없다

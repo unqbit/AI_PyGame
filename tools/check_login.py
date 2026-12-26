@@ -281,15 +281,15 @@ class FakeServer:
             body.get("memory_hash"),
             body.get("game_version"),
         )
-        if sent != (5, 1, hash_04, VERSION) or body.get("questions") != 0:
+        if sent != (5, 2, hash_04, VERSION) or body.get("questions") != 0:
             self.problems.append(f"record sent with wrong memory or version: {sent}")
         logic = body.get("logic")
-        record = {"memory": 5, "memory_version": 1, "current": True, "steps": 5, "logic": logic}
+        record = {"memory": 5, "memory_version": 2, "current": True, "steps": 6, "logic": logic}
         self.records = [record]
         answer = {
             "cleared": True,
-            "steps": 5,
-            "best": 5,
+            "steps": 6,
+            "best": 6,
             "new_best": True,
             "fewest_questions": 0,
         }
@@ -690,10 +690,10 @@ async def check_record(page, server: FakeServer, base: str, shots: Path | None) 
     기록만 붙고, 로그인하기 전에 이 브라우저에 남긴 깬 표시는 쓰지 않는다."""
     need(await cleared_lines(page, base) == [], "the board shows guest clears while logged in")
     await clear_memory_04(page, base)
-    await expect(page.locator("#record-note")).to_have_text("기록을 남겼어요. 스텝 5")
+    await expect(page.locator("#record-note")).to_have_text("기록을 남겼어요. 스텝 6")
     need(len(server.records) == 1, f"records sent: {len(server.records)}")
     need(
-        server.records[0]["logic"] == ["커서 00", "읽기", "더하기 01", "이동 02", "쓰기"],
+        server.records[0]["logic"] == ["이동 00", "읽기", "이동 01", "더하기", "이동 02", "쓰기"],
         "record logic",
     )
     await page.click("#real-run")
@@ -702,7 +702,7 @@ async def check_record(page, server: FakeServer, base: str, shots: Path | None) 
     ns = real_time.match(await page.inner_text("#real-time")).group(1)
     need(int(ns) > 0, "the real run time is zero")
     code = await page.inner_text("#real-code")
-    need("cursor = 0x00  # 1 커서 00" in code, "the real code does not show the logic")
+    need("cursor = 0x00  # 1 이동 00" in code, "the real code does not show the logic")
     need("register = memory[cursor]" in code, "the real code has no read line")
     need(await page.is_visible("#real-code"), "the real code is not shown")
     await page.wait_for_timeout(800)
@@ -715,9 +715,9 @@ async def check_record(page, server: FakeServer, base: str, shots: Path | None) 
     # 다시 열면 키를 고르기 전에도 내 최고 기록의 로직이 들어 있다.
     await page.goto(base + "memory.html?memory=04")
     await page.wait_for_selector("#logic li", state="attached", timeout=60_000)
-    await expect(page.locator("#record-note")).to_have_text("내 최고 기록은 스텝 5이에요.")
+    await expect(page.locator("#record-note")).to_have_text("내 최고 기록은 스텝 6이에요.")
     need(
-        await page.locator("#logic li").count() == 5,
+        await page.locator("#logic li").count() == 6,
         "the best record logic is not on the logic tab",
     )
     need(await cleared_lines(page, base) == [4], "the board does not mark the server record")
@@ -757,8 +757,8 @@ async def check_moderation(
     """운영자의 일이 본인에게 보이는 곳: 보드의 내 알림, 정지 중의 설정, 닉네임 바꾸기 요구."""
     hidden = {"at": "2026-12-25", "reason": "남의 로직을 그대로 냈어요", "inquiry": 7,
               "appeal_by": "2027-01-24", "appeal": None}  # fmt: skip
-    server.records = [{"memory": 5, "memory_version": 1, "current": True, "steps": 5,
-                       "logic": ["커서 00"], "hidden": hidden}]  # fmt: skip
+    server.records = [{"memory": 5, "memory_version": 2, "current": True, "steps": 6,
+                       "logic": ["이동 00"], "hidden": hidden}]  # fmt: skip
     await page.goto(base + "board.html")
     notices = page.locator("#notices")
     await expect(notices).to_contain_text("메모리 04의 기록을 숨겼어요")

@@ -22,7 +22,7 @@ AI 제공사(Anthropic, OpenAI, 내 컴퓨터)로 가는 요청은 이 스크립
   다시 하기, 나가기, 전체 화면의 세 줄 로직,
   휠과 마우스로 보드 움직이기. 넓은 화면은 한 열이다.
 - 키 없이 보기: 로직을 쓸 수 없고 AI에 아무것도 보내지 않는다. 예시 로직이 있는 메모리는
-  그것을 재생해 레지스터 칸과 발자국, 판정이 보인다. 더하기와 비교를 쓰는 메모리도 열린다.
+  그것을 재생해 레지스터 칸과 발자국, 판정이 보인다. 더하기와 0이면 건너뛰기를 쓰는 메모리도 열린다.
 - 휴대폰(390px, 터치): 화면 순서와 겹치지 않음, 탭, 손잡이, 손가락으로 확대와 이동,
   페이지가 움직이지 않음, 전체 화면의 막대, 홈 화면용 manifest와 아이콘.
 - API 키는 AI 제공자에게 보내는 Authorization 헤더 말고는 어디에도 없다.
@@ -80,8 +80,8 @@ EXPLAIN_TEXT = "02로 옮겨서 01이 그대로 0이에요."
 # AI가 도구 호출 옆에 쓰는 글이다. 대화창에 나오면 안 된다.
 WORKING_NOTE = "Copy 00 to 01. One call."
 REQUIREMENT = "00에 있는 값을 01에도 똑같이 만들어라"  # AI에게만 가고 화면에는 없다
-WRONG = ["커서 00", "읽기", "이동 02", "쓰기"]
-RIGHT = ["커서 00", "읽기", "이동 01", "쓰기"]
+WRONG = ["이동 00", "읽기", "이동 02", "쓰기"]
+RIGHT = ["이동 00", "읽기", "이동 01", "쓰기"]
 
 
 def call(n, name, **arguments):
@@ -884,17 +884,17 @@ async def check_examples(browser, base: str, failures: list[str]) -> None:
     await page.close()
 
     # 04의 예시는 더하기를 쓴다. 구간은 사이클 수에 비례한다
-    # (커서 2, 읽기 3, 더하기 3, 이동 2, 쓰기 3).
+    # (이동 2, 읽기 3, 이동 2, 더하기 3, 이동 2, 쓰기 3).
     page = await keyless_memory(browser, base, "04", failures)
-    await check_bar(page, failures, 5, "example 04")
+    await check_bar(page, failures, 6, "example 04")
     widths = await page.eval_on_selector_all(
         "#seek .chapters span", "ss => ss.map(s => s.getBoundingClientRect().width)"
     )
     if (
-        len(widths) != 5
-        or abs(widths[2] - 1.5 * widths[0]) > 2
-        or abs(widths[1] - widths[2]) > 1
-        or abs(widths[3] - widths[0]) > 1
+        len(widths) != 6
+        or abs(widths[1] - 1.5 * widths[0]) > 2
+        or abs(widths[3] - widths[1]) > 1
+        or abs(widths[2] - widths[0]) > 1
     ):
         failures.append(f"the play bar is not cut into the commands by cycles: {widths}")
     # 클리어 전: 진행한 스텝이 없어 ◀와 ▶가 꺼져 있고, 챕터 바 끝을 눌러도 처음에 머문다.
@@ -902,13 +902,13 @@ async def check_examples(browser, base: str, failures: list[str]) -> None:
     if await page.is_enabled("#back") or await page.is_enabled("#forward"):
         failures.append("before any run the step buttons are not both off")
     await click_seek(page, 1)
-    await wait_where(page, "스텝 0 / 5")
+    await wait_where(page, "스텝 0 / 6")
     if not await page.locator("#seek.pending").count():
         failures.append("the play bar is not gray before a clear")
-    # 재생은 진행을 늘린다. 셋째 명령(더하기)에서 멈추면 끝난 명령 안에서만 앞뒤로 간다.
-    await set_speed(page, "0.5×")  # 느리게 해서 스텝 3에서 멈출 틈을 둔다
+    # 재생은 진행을 늘린다. 넷째 명령(더하기)에서 멈추면 끝난 명령 안에서만 앞뒤로 간다.
+    await set_speed(page, "0.5×")  # 느리게 해서 스텝 4에서 멈출 틈을 둔다
     await page.click("#run")
-    await wait_where(page, "스텝 3 / 5")
+    await wait_where(page, "스텝 4 / 6")
     await page.click("#run")
     await page.wait_for_selector("#run:not(.playing)")
     stopped_at = await page.inner_text("#count")
@@ -918,19 +918,19 @@ async def check_examples(browser, base: str, failures: list[str]) -> None:
     if await page.inner_text("#count") != stopped_at:
         failures.append(f"the play bar went past the progress: {await page.inner_text('#count')}")
     await click_seek(page, 0)
-    await wait_where(page, "스텝 0 / 5")
+    await wait_where(page, "스텝 0 / 6")
     if await page.is_enabled("#back") or not await page.is_enabled("#forward"):
         failures.append("at step 0 inside the progress ◀ should be off and ▶ on")
     # ▶는 한 명령씩 간다. 읽기에서는 값이 칸에서 레지스터로 날아간다.
     await page.click("#forward")
-    await wait_where(page, "스텝 1 / 5")
+    await wait_where(page, "스텝 1 / 6")
     await page.click("#forward")
     try:
         await page.wait_for_selector(".flying", state="attached", timeout=3000)
     except PlaywrightTimeout:
         failures.append("the value did not move from the cell to the register on 읽기")
     await page.wait_for_selector(".flying", state="detached", timeout=3000)
-    await wait_where(page, "스텝 2 / 5")
+    await wait_where(page, "스텝 2 / 6")
     # 끝까지 재생해 클리어한다. 그 뒤에는 바가 초록이고 어디로든 간다.
     await set_speed(page, "4×")
     await page.click("#run")
@@ -941,15 +941,15 @@ async def check_examples(browser, base: str, failures: list[str]) -> None:
         failures.append("after the clear the bar is not green or ▶ is on at the end")
     # 클리어: 큰 체크, 일치, 쓴 스텝 수와 메시지 수. 발자국은 거쳐 간 차례대로 남는다.
     verdict = " ".join((await page.inner_text("#verdict")).split())
-    if verdict != "일치 스텝 5 · 메시지 0" or not await page.is_visible("#verdict .check"):
+    if verdict != "일치 스텝 6 · 메시지 0" or not await page.is_visible("#verdict .check"):
         failures.append(f"example 04 clear display wrong: {verdict!r}")
     check = await page.locator("#verdict .check").bounding_box()
     if check["height"] < 28:
         failures.append(f"the clear check is not big: {check}")
-    if await footprints(page) != {"00": "1", "02": "2"}:
+    if await footprints(page) != {"00": "1", "01": "2", "02": "3"}:
         failures.append(f"example 04 footprints wrong: {await footprints(page)}")
     # 챕터 바는 사이클 단위로 간다. 읽기와 더하기의 주소 사이클에는 건드릴 칸이 드러난다.
-    for ratio, address in [(3.5 / 13, "00"), (6.5 / 13, "01")]:
+    for ratio, address in [(3.5 / 15, "00"), (8.5 / 15, "01")]:
         await click_seek(page, ratio)
         aimed = await page.eval_on_selector_all(
             "#memory .aimed", "gs => gs.map(g => g.dataset.address)"
@@ -957,16 +957,16 @@ async def check_examples(browser, base: str, failures: list[str]) -> None:
         if aimed != [address]:
             failures.append(f"the address cycle did not show cell {address}: {aimed}")
     await click_seek(page, 0)
-    await wait_where(page, "스텝 0 / 5")
-    for _ in range(3):
+    await wait_where(page, "스텝 0 / 6")
+    for _ in range(4):
         await page.click("#forward")
-    await wait_where(page, "스텝 3 / 5")
+    await wait_where(page, "스텝 4 / 6")
     if await registers(page) != ["r0:7"]:
         failures.append(f"adding did not change the register: {await registers(page)}")
     # 로직 목록: 모든 줄이 같은 모양이고 지금 줄만 굵다. 바탕, ▶, 흐린 줄은 없다.
     await pick_tab(page, "logic")
     marks = await page.eval_on_selector_all("#logic li", "ls => ls.map(l => l.className)")
-    if marks != ["", "", "current", "", ""]:
+    if marks != ["", "", "", "current", "", ""]:
         failures.append(f"only the current logic line should be marked: {marks}")
     looks = await page.eval_on_selector_all(
         "#logic li .line",
@@ -974,21 +974,21 @@ async def check_examples(browser, base: str, failures: list[str]) -> None:
             getComputedStyle(b).backgroundColor, getComputedStyle(b, '::before').content])""",
     )
     weights = [look[0] for look in looks]
-    if weights != ["400", "400", "700", "400", "400"]:
+    if weights != ["400", "400", "400", "700", "400", "400"]:
         failures.append(f"only the current line should be bold: {weights}")
     if len({(look[1], look[2]) for look in looks}) != 1 or "▶" in str(looks):
         failures.append(f"logic lines differ in more than boldness: {looks}")
     shown = await hover_seek(page, 0.55)
-    if shown != "3 더하기 01":
+    if shown != "4 더하기":
         failures.append(f"hovering the play bar did not show the command: {shown!r}")
     if await page.is_visible("#seek .chapter-tip"):
         failures.append("the command stayed over the play bar after the mouse left")
     # 클리어 뒤에는 바 맨 끝을 누르면 끝으로 간다.
     await click_seek(page, 1)
-    await wait_where(page, "스텝 5 / 5")
+    await wait_where(page, "스텝 6 / 6")
     await page.close()
 
-    # 07은 비교를 쓰는 메모리다. 예시는 없지만 열려서 플레이할 수 있다.
+    # 07은 0이면 건너뛰기를 쓰는 메모리다. 예시는 없지만 열려서 플레이할 수 있다.
     page = await browser.new_page(viewport=PC)
     page.on("pageerror", lambda e: failures.append(f"page error (memory 07): {e}"))
     await page.goto(base + "memory.html?memory=07")
@@ -996,8 +996,8 @@ async def check_examples(browser, base: str, failures: list[str]) -> None:
     await page.click("#no-key")
     await page.wait_for_selector(".msg.ai >> nth=1", timeout=60_000)
     manual = await page.inner_text(".msg.ai >> nth=1")
-    if "- 비교 수" not in manual or "- 더하기 주소" not in manual:
-        failures.append(f"memory 07 does not offer 더하기 and 비교: {manual!r}")
+    if "- 0이면 건너뛰기 수\n" not in manual or "- 더하기\n" not in manual:
+        failures.append(f"memory 07 does not offer 더하기 and 0이면 건너뛰기: {manual!r}")
     await page.close()
 
 
@@ -2489,7 +2489,7 @@ async def main(base: str, shot: str | None) -> int:
             if not first[-1].startswith("하는 법:"):
                 failures.append(f"the memory notice lacks how to play: {said[:1]!r}")
             manual = said[1] if len(said) > 1 else ""
-            if not manual.startswith("복사하기") or "- 커서 주소\n" not in manual:
+            if not manual.startswith("복사하기") or "- 이동 주소\n" not in manual:
                 failures.append(f"manual not shown after the notice: {manual!r}")
             if await cell_values(page) != ["3"] + ["0"] * 7:
                 failures.append(f"memory not drawn from the first test: {await cell_values(page)}")
