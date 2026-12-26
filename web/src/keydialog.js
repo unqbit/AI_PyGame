@@ -55,13 +55,18 @@ async function drawSavedKeys() {
 }
 
 // 고른 키에 맞는 모델 칸을 보인다. 다른 키로 바뀌면 넣던 모델 이름은 비운다.
+// 명단에 모델 목록이 있는 제공사의 모델 고르기 칸을 채운다.
+function fillModels(provider) {
+  $("model").replaceChildren(...MODELS[provider].map((model) => new Option(model, model)));
+}
+
 function showModels(saved) {
   const listed = apiFormatOf(saved.provider) === "anthropic";
   $("model-pick").hidden = !listed;
   $("model-type").hidden = listed;
   if (listed) {
     const before = $("model").value;
-    $("model").replaceChildren(...MODELS[saved.provider].map((model) => new Option(model, model)));
+    fillModels(saved.provider);
     if (MODELS[saved.provider].includes(before)) $("model").value = before;
   } else if (modelsFor !== saved.id) {
     $("model-name").value = "";
@@ -211,7 +216,7 @@ async function chooseDefault() {
   chosenId = choice.id;
   modelsFor = choice.id;
   if (apiFormatOf(choice.provider) === "anthropic") {
-    $("model").replaceChildren(...MODELS[choice.provider].map((model) => new Option(model, model)));
+    fillModels(choice.provider);
     $("model").value = choice.model;
   } else {
     $("model-name").value = choice.model;

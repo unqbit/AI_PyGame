@@ -42,7 +42,7 @@ function barRow(name, value, most) {
   bar.className = "bar";
   bar.style.setProperty("--share", most > 0 ? String(value / most) : "0");
   const number = document.createElement("b");
-  number.textContent = value.toLocaleString("ko-KR");
+  number.textContent = shown(value);
   item.append(label, bar, number);
   return item;
 }

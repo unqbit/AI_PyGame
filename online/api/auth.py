@@ -13,6 +13,7 @@ router = APIRouter()
 
 LOGIN_COOKIE = "login"
 SIGNUP_COOKIE = "signup"
+LOGIN_PATH = "/api/auth/"  # 로그인 쿠키는 이 아래 주소에만 간다
 
 
 def go(path):
@@ -36,7 +37,7 @@ def start_login(company: str):
         LOGIN_COOKIE,
         signing.sign(LOGIN_COOKIE, values, settings.LOGIN_MINUTES),
         max_age=settings.LOGIN_MINUTES * 60,
-        path="/api/auth/",
+        path=LOGIN_PATH,
         secure=True,
         httponly=True,
         samesite="lax",
@@ -44,11 +45,16 @@ def start_login(company: str):
     return response
 
 
+def forget_login(response):
+    """로그인 도중에 쓴 쿠키를 지운다."""
+    response.delete_cookie(LOGIN_COOKIE, path=LOGIN_PATH, secure=True, httponly=True)
+
+
 def failed(company):
     with db.connect() as conn:
         counts.add(conn, "login_failed", company)
     response = go("/login.html?error=login")
-    response.delete_cookie(LOGIN_COOKIE, path="/api/auth/", secure=True, httponly=True)
+    forget_login(response)
     return response
 
 
@@ -79,7 +85,7 @@ def finish_login(company: str, request: Request):
             if blocked is not None:
                 counts.add(conn, "signup_blocked")
                 response = go(f"/login.html?blocked={blocked}")
-                response.delete_cookie(LOGIN_COOKIE, path="/api/auth/", secure=True, httponly=True)
+                forget_login(response)
                 return response
             counts.add(conn, "signup_start", company)
             response = go("/welcome.html")
@@ -102,7 +108,7 @@ def finish_login(company: str, request: Request):
             else:
                 response = go("/login.html")  # 페이지가 내 정보를 보고 물을 것을 띄운다
             members.set_session_cookie(response, token)
-    response.delete_cookie(LOGIN_COOKIE, path="/api/auth/", secure=True, httponly=True)
+    forget_login(response)
     return response
 
 
