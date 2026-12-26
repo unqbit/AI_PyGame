@@ -12,7 +12,7 @@
 | 2 | 뼈대 — 테스트, CI, 웹 빌드 | ✅ |
 | 3 | 공개 — HTTPS와 배포 | ✅ `https://explain.unqbit.com/`에 공개했다([D115](ARCHITECTURE.md#결정-기록)) |
 | 4 | 메모리 게임 | **지금 하는 것** — 아래 표의 남은 것 |
-| 5 | 학습 자료 | 게임이 어느 정도 갖춰지면 만든다([D6](ARCHITECTURE.md#결정-기록)) |
+| 5 | 학습 자료 | ✅ 터미널 판을 단계마다 만드는 [게임 직접 만들어보기](MAKE.md)와 터미널 판(`python -m aipygame.cli`)을 만들었다([D204](ARCHITECTURE.md#결정-기록), [D205](ARCHITECTURE.md#결정-기록)). 진짜 키로 하는 터미널 판 시험은 사용자가 한다 |
 
 영역별로 무엇이 돌아가는지:
 
@@ -40,7 +40,6 @@
 | — | 잠금 없이 추천 순서만 둘지 정한다 | [Q46](../QUESTIONS.md) |
 | — | 플레이어가 만든 메모리를 나누게 할지 정한다 | [Q47](../QUESTIONS.md) |
 | — | 다시 하기 횟수를 제한할지 정한다 | [Q43](../QUESTIONS.md) |
-| — | 학습 자료를 만든다. 게임이 어느 정도 갖춰진 뒤에 한다 | [D6](ARCHITECTURE.md#결정-기록) |
 | — | 플레이 중에 들여다보기 창이나 프롬프트 바꿔 보기를 둘지 정한다 | [Q13](../QUESTIONS.md) |
 | — | 내 컴퓨터에서 Python만으로 하는 판(`play.py`)을 둘지 정한다 | [Q51](../QUESTIONS.md) |
 | — | 웹 화면, SDK, 브라우저 검사를 어디까지 줄일지 정한다 | [Q52](../QUESTIONS.md), [Q53](../QUESTIONS.md), [Q56](../QUESTIONS.md) |
