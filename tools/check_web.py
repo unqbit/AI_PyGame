@@ -1508,9 +1508,7 @@ async def hover_seek(page, ratio: float) -> str:
 
 async def check_phone(browser, base: str, failures: list[str]) -> None:
     """휴대폰 화면: 위에서부터 메모리, 레지스터 줄, 재생 막대, 탭, 목록 순서다."""
-    page = await browser.new_page(
-        viewport=PHONE, is_mobile=True, has_touch=True
-    )
+    page = await browser.new_page(viewport=PHONE, is_mobile=True, has_touch=True)
     page.on("pageerror", lambda e: failures.append(f"page error (phone): {e}"))
     await page.route(API + "**", fake_phone_api)
     await page.goto(base + "board.html")
