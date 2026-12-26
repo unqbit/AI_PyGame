@@ -3,29 +3,30 @@
 파이썬으로 만들고, 메모리를 배우는 게임
 
 <p align="center">
-  <a href="https://explain.unqbit.com/"><img src="docs/images/readme-play.svg" width="400" alt="게임 하기: 말로 설명하며 메모리를 배워요"></a>
-  <a href="#파이썬-코드-배우기"><img src="docs/images/readme-code.svg" width="400" alt="파이썬 코드 배우기: 게임을 만든 코드를 읽어요"></a>
+  <a href="https://explain.unqbit.com/"><img src="docs/images/button-play.svg" width="220" alt="게임 하기"></a>
+  <a href="docs/MAKE.md"><img src="docs/images/button-make.svg" width="220" alt="게임 직접 만들어보기"></a>
 </p>
+
+## 게임 진행 순서
+
+<img src="docs/images/make-flow.svg" alt="게임 진행 순서. 1 대화로 설명, 2 AI가 로직 작성, 3 한 단계씩 실행, 4 기대값과 같으면 클리어. 다르면 AI에게 다시 말해 로직을 고친다.">
+
+AI에게 할 일을 말로 설명하면 AI가 로직을 적고, 실행한 칸이 기대값과 같으면 클리어다.
+
+## 게임 구조
+
+<img src="docs/images/make-structure.svg" alt="게임 구조. 맨 위 점선 상자는 화면 연결인 game.py(웹)와 cli.py(터미널)이다. 그 아래 게임 진행 층에 play.py(판정, 클리어, 다시 하기)와 chat.py(대화 진행)가, 게임 기능 층에 ai_prompt와 ai_chat(AI 안내문, 대화), rules.py(판정, 제한), debugger.py(재생), memories.py(메모리 불러오기)가, 맨 아래 memlang 층에 language.py(명령이 하는 일), parse.py(읽기와 검사), run.py(실행과 기록), to_python.py(파이썬으로 변환)가 있다. 화살표는 위층에서 아래층으로 간다. 점선 상자 memories/*.json(문제 파일)은 memories.py가 읽는다.">
+
+웹과 터미널이 같은 파이썬 코드를 쓴다. 위층만 아래층을 쓴다.
 
 ## 게임 하기
 
-| 번호 | 할 일 | 설명 |
-| :--- | :--- | :--- |
-| 1 | 게임 열기 | PC나 폰의 브라우저로 **https://explain.unqbit.com/** 을 연다. 설치할 것은 없다 |
-| 2 | 내 AI 준비하기 | Claude API 키, OpenAI API 키, 내 컴퓨터의 AI 가운데 하나를 고른다([준비물](docs/PLAY.md#준비물)). 키는 내 브라우저에만 잠가 두고 우리 서버로 보내지 않는다 |
-| 3 | 메모리 고르기 | 메모리 여덟 개 가운데 하나를 고르고, AI에게 할 일을 말로 설명한다. AI가 그 말을 로직으로 적고, 재생해 기대값과 맞으면 클리어다. 조작법은 [게임하기](docs/PLAY.md)에 있다 |
+PC나 폰의 브라우저로 **https://explain.unqbit.com/** 을 연다. 내 AI 키를 넣는 법과 조작법은 [게임하기](docs/PLAY.md)에 있다.
 
-## 파이썬 코드 배우기
+## 게임 직접 만들어보기
 
-| 번호 | 할 일 | 설명 |
-| :--- | :--- | :--- |
-| 1 | 내 컴퓨터에 받기 | 받기, 설치, 테스트, 띄우기를 차례로 한다. Windows와 macOS·Linux의 명령이 따로 있다([내 PC에서 따라 하기](docs/SETUP.md)) |
-| 2 | 메모리 언어 읽기 | [memlang/](python/aipygame/memlang/)은 명령이 하는 일, 명령 읽기, 실행, 파이썬 코드로 변환을 맡는다. 게임 코드를 모른다 |
-| 3 | 게임 읽기 | [rules.py](python/aipygame/rules.py)는 판정을, [debugger.py](python/aipygame/debugger.py)는 재생을, [ai_chat.py](python/aipygame/ai_chat.py)는 AI와의 대화를, [play.py](python/aipygame/play.py)와 [chat.py](python/aipygame/chat.py)는 게임 진행을, [game.py](python/aipygame/game.py)는 웹 화면 연결을 맡는다 |
-| 4 | 직접 고쳐 보기 | 메모리 하나를 JSON 파일로 만들어 `memories/`에 넣고 테스트로 검사한다([메모리](docs/PRACTICE.md#메모리)) |
-
-게임 규칙은 표준 라이브러리만 쓰는 평소의 Python이라, 화면 없이 내 컴퓨터의 Python과 pytest로 그대로 돌려 볼 수 있다.
+터미널에서 하는 판을 단계마다 화면을 보며 만든다. 파이썬 3.12만 있으면 되고 AI 키는 없어도 된다([게임 직접 만들어보기](docs/MAKE.md)).
 
 ## 더 볼 문서
 
-[게임 설계](docs/GAME_DESIGN.md) · [메모리 게임 구조](docs/PRACTICE.md) · [아키텍처](docs/ARCHITECTURE.md) · [웹](docs/WEB.md) · [현재 상태](docs/STATUS.md) · [로그인과 기록](docs/ONLINE.md) · [아직 정하지 않은 것](QUESTIONS.md)
+[게임 설계](docs/GAME_DESIGN.md) · [메모리 게임 구조](docs/PRACTICE.md) · [내 PC에서 따라 하기](docs/SETUP.md) · [아키텍처](docs/ARCHITECTURE.md) · [웹](docs/WEB.md) · [현재 상태](docs/STATUS.md) · [로그인과 기록](docs/ONLINE.md) · [아직 정하지 않은 것](QUESTIONS.md)
