@@ -42,7 +42,6 @@ let member = false; // 기록을 낼 수 있게 로그인했는가
 let guest = false; // 로그인하지 않았다고 서버가 답했는가. 서버에 닿지 않으면 어느 쪽도 아니다
 let offline = false; // 로그인한 적이 있는데 서버에 닿지 않는가. 그동안 깬 것은 올리지 않는다
 let lastSent = null; // 마지막으로 기록에 낸 로직(또는 받아 온 최고 기록). 같은 로직은 다시 내지 않는다
-let cannotRun = false; // 이 브라우저에서 Python을 켜지 못했는가. 그러면 키 고르기 창을 닫아 둔다
 
 // ASCII가 아닌 UTF-16 단위를 모두 \uXXXX로 적은 JSON을 만든다. surrogate pair는
 // escape 두 개로 남고, JSON decoder가 다시 한 글자로 합친다.
@@ -136,8 +135,6 @@ async function begin() {
   const pick = await defaultPick();
   if (pick) enter(pick);
   else await openKeyDialog(enter, withoutKey, "키 없이 보기");
-  // 창이 열리는 동안 Python을 켜지 못했다고 알았으면 안내가 보이게 다시 닫는다.
-  if (cannotRun) $("login").close();
 }
 
 // 로직 탭이나 AI 대화 탭 하나만 보인다. 대화는 지우지 않아서 언제든 오갈 수 있다.
@@ -438,7 +435,6 @@ function tellPython(kind) {
   $("python-text").textContent = PYTHON_NOTES[kind];
   $("python-note").hidden = false;
   if (kind === "network" || kind === "unsupported") {
-    cannotRun = true;
     $("transfer").hidden = true;
     $("login").close();
   }
@@ -449,5 +445,6 @@ const memoryReady = fetchMemory();
 if (LOGIN_EDITION) loadRecord(memoryReady);
 if (LOGIN_EDITION) startPing("memory");
 setupKeyDialog();
-begin();
-startPython(page, tellPython);
+// 키 고르기 창을 띄우거나 기본 키로 들어간 뒤에 Python을 켠다. Python을 켜는 동안은 페이지가 바빠서,
+// 함께 시작하면 창이 Python보다 늦게 뜨고 그동안 화면이 비어 있을 수 있다.
+begin().finally(() => startPython(page, tellPython));

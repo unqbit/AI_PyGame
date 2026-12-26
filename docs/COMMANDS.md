@@ -126,19 +126,7 @@ npm ci --prefix web
 
 ## 내 컴퓨터에 띄우기
 
-Python 3.12 이상과 Node.js가 있는 기계. 저장소는 공개라 키 없이 받는다.
-
-```bash
-git clone https://github.com/unqbit/AI_PyGame.git
-```
-
-받은 폴더에서 [개발 환경 만들기](#개발-환경-만들기)와 [웹 빌드](#웹-빌드)를 한 뒤 `dist/`를 띄운다.
-
-```bash
-.venv/bin/python -m http.server 8090 --bind 127.0.0.1 --directory dist
-```
-
-브라우저에서 `http://localhost:8090/`을 연다. AI 요청이 가는 길은 공개 사이트와 같다([D33](ARCHITECTURE.md)). 개발 서버에서는 이렇게 띄운 페이지로 브라우저 검사가 통과한다 (2026-12-17). 다른 컴퓨터에서는 해 보지 않았다.
+내 PC에서 받기, 설치, 테스트, 띄우기를 처음부터 하는 순서는 Windows와 macOS·Linux로 나눠 [내 PC에서 따라 하기](SETUP.md)에 있다. 개발 서버에서는 [웹 빌드](#웹-빌드)를 한 뒤 같은 방법으로 `dist/`를 띄워 브라우저 검사가 통과한다 (2026-12-17).
 
 ## 개발 서버에 배포
 
@@ -504,7 +492,7 @@ for p in / /memory.html /memory.js /board.json /memories/00.json /python.tar.gz 
 .venv/bin/python tools/check_login.py http://127.0.0.1:8091/ .cache/login-shots
 ```
 
-배포한 뒤에는 공개 주소 `https://explain.unqbit.com/`을 같은 방법으로 검사한다. 작업 계정에서 두 방법 모두 통과한다 (2026-12-19). 모두 통과하면 `ok`, 아니면 `FAIL`과 까닭을 찍고 종료 코드 1로 끝난다. 두 번째 인자를 주면 마지막 화면을 PNG로 남긴다.
+배포한 뒤에는 공개 주소 `https://explain.unqbit.com/`을 같은 방법으로 검사한다. 작업 계정에서 두 방법 모두 통과한다 (2026-12-19). 모두 통과하면 `ok`, 아니면 `FAIL`과 까닭을 찍고 종료 코드 1로 끝난다. 두 번째 인자를 주면 마지막 화면을 PNG로 남긴다. `check_web.py`는 GitHub Actions 안에서는 `FAIL` 줄을 GitHub 주석(`::error::`)으로도 찍어, 로그인하지 않아도 그 실행의 화면에서 까닭이 보인다. 예외로 멈추면 멈춘 곳의 함수와 줄 번호를 함께 적는다. 키처럼 보이는 글(`sk-`로 시작하는 것, `Bearer` 뒤의 값)은 `FAIL` 줄과 주석 모두에서 가린다([D201](ARCHITECTURE.md#결정-기록)).
 
 ## HTTPS 인증서
 

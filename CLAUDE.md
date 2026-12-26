@@ -23,6 +23,7 @@
   | 웹 페이지, Python과 페이지 사이, 키를 지키는 방식, AI 연결에서 바꿀 곳 | docs/WEB.md |
   | 바탕에 기대는 것 | docs/WEB.md의 "바탕에 기대는 것" |
   | 명령 모음 | docs/COMMANDS.md |
+  | 내 PC에서 받기, 설치, 테스트, 띄우기(처음 하는 사람용, Windows와 macOS·Linux) | docs/SETUP.md |
   | 도구 사용법 | docs/TOOLS.md |
   | 게임 접속, 플레이어의 API 키 넣기, 조작법, 대화창 안내 문구 | docs/PLAY.md |
   | 게임 설계 — 확정(메모리 방식, 파일, 스텝, 실행, 성공, 메모리 지도, 읽기 전용 칸, 제한, 설명서, 칸, 포인터, 용어, 판정, 보안)과 아이디어를 나눠 적는다 | docs/GAME_DESIGN.md |

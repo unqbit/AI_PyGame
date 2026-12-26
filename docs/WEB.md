@@ -106,6 +106,8 @@
 | `takeAction()` | 페이지 → Python | `{do: "run"}`, `{do: "stop"}`, `{do: "seek", to}`, `{do: "line", index}`, `{do: "speed", value}`, `{do: "retry"}`, `{do: "leave"}`, `{do: "change_ai"}`, `{do: "resend"}`, 로그인 판의 `{do: "record", lines}`와 `{do: "real_run"}` 가운데 하나, 없으면 `null`. ◀, ▶, 챕터 바는 모두 `seek`이다. Python은 `update`마다 쌓인 동작을 모두 꺼낸다 |
 | `show(json)` | Python → 페이지 | `{readonly, expected_addresses, limits, left, logic, position, total, marks, step, steps, cells, cursor, register, carry, aim, move, footprints, used, line, limit, cleared, playing, speed, speeds, verdict, other, notice}`(`Debugger.show`). `position`, `total`, `limit`, `marks`는 사이클 번호이고 `step`, `steps`는 스텝(명령) 수다. `logic`은 줄마다 `{text, from, to}`(사이클 범위), `expected_addresses`는 기대값 칸의 주소(값은 보내지 않는다), `verdict`는 마지막 사이클에서 `match`나 `mismatch`이고 그 밖에는 `null`이며, `other`는 화면의 값은 맞았는데 다른 시작값에서만 틀렸는가다. 페이지는 받은 대로 그리기만 한다. 메모리 이름과 명령은 한국어라 이 경계를 ASCII JSON으로 넘는다 |
 
+`memory.js`는 키 고르기 창을 띄우거나 기본 키로 들어간 뒤에 Python을 켠다([D201](ARCHITECTURE.md)). 그래서 Python이 대화창에 무엇을 보이기 전에 창이 먼저 뜬다.
+
 한 차례의 흐름은 [대화 한 차례](diagrams/chat-turn.md)에 그렸다. 요청을 만들고 응답을 읽는 것은 Anthropic 형식이면 `AnthropicChat`, OpenAI 호환 형식이면 `OpenAIChat`이고, `chat.new_session`이 `settings()`의 `api_format`으로 고른다. 둘은 같은 도구와 같은 검사를 쓴다. 페이지는 메모리 게임을 돌려, AI가 부르는 것은 [AI 함수](PRACTICE.md#ai-함수)이고 `ai_prompt.use_tool`이 `cpu`의 규칙으로 명령마다 검사한 뒤에만 로직을 바꾼다. 결과는 다시 AI에게 보낸다. AI가 도구를 그만 부르면 그 차례가 끝난다. 한 차례에 도구를 부른 응답이 16번(`MAX_TOOL_CALLS`)이 되면 그 도구 결과까지 기록에 남기고 멈춘다. 대화창에는 차례를 끝내는 응답의 글만 보인다. 도구를 부르는 응답에 함께 온 글은 AI의 작업 메모라 보이지 않고, 대화 기록에는 남아 AI에게 그대로 다시 간다. 시스템 프롬프트도 도구를 부르기 전과 사이에는 글을 쓰지 말고, 끝난 뒤 플레이어의 마지막 메시지와 같은 언어로 한 번만 답하라고 한다(`ai_prompt.system_prompt`). 실제 모델이 도구를 부르며 영어 메모를 함께 써서 한국어 대화에 영어 말풍선이 하나 더 나온 일이 있었다(사용자 보고).
 
 ### 숨은 AI 요청을 막는 곳

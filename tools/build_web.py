@@ -97,7 +97,8 @@ def with_screen(html: str) -> str:
     """메모리 화면 부분(web/parts/screen.html)을 <!--SCREEN--> 자리에 넣는다."""
     if "<!--SCREEN-->" not in html:
         raise ValueError("page has no <!--SCREEN--> place")
-    return html.replace("<!--SCREEN-->", (WEB / "parts" / "screen.html").read_text())
+    screen = (WEB / "parts" / "screen.html").read_text(encoding="utf-8")
+    return html.replace("<!--SCREEN-->", screen)
 
 
 def with_login(html: str) -> str:
@@ -105,6 +106,11 @@ def with_login(html: str) -> str:
     공개 판에만 남긴다."""
     gone = "PUBLIC" if LOGIN else "LOGIN"
     return re.sub(rf"\s*<!--{gone}-->.*?<!--/{gone}-->", "", html, flags=re.S)
+
+
+# npm은 Windows에서는 .cmd 파일로, 다른 곳에서는 실행 파일로 둔다.
+# 맞지 않는 쪽을 부르면 묶기를 시작하지 못한다.
+ESBUILD = WEB / "node_modules" / ".bin" / ("esbuild.cmd" if sys.platform == "win32" else "esbuild")
 
 
 def run(*cmd: str, cwd: Path = ROOT) -> None:
@@ -115,7 +121,7 @@ def run(*cmd: str, cwd: Path = ROOT) -> None:
 def bundle() -> None:
     """페이지마다 시작 파일 하나를 SDK와 함께 묶는다. 모델 목록은 Python에서 가져온다.
     LOGIN_EDITION이 false인 판에서는 서버에 묻는 코드가 묶음에서 빠진다."""
-    esbuild = WEB / "node_modules" / ".bin" / "esbuild"
+    esbuild = ESBUILD
     models = json.dumps({anthropic_chat.PROVIDER: anthropic_chat.MODELS})
     version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
     shutil.rmtree(WEB / "dist", ignore_errors=True)
@@ -152,8 +158,10 @@ def write_memories() -> None:
             raw["tests"] = page_tests(memory, read_json(path))
             raw["hash"] = file_hash(path)
             text = json.dumps(raw, ensure_ascii=False, indent=1)
-            (DIST / "memories" / f"{number}.json").write_text(text + "\n")
-    (DIST / "board.json").write_text(json.dumps(memories, ensure_ascii=False, indent=1) + "\n")
+            (DIST / "memories" / f"{number}.json").write_text(text + "\n", encoding="utf-8")
+    (DIST / "board.json").write_text(
+        json.dumps(memories, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
+    )
 
 
 def write_python() -> None:
@@ -166,10 +174,10 @@ def write_python() -> None:
 
 
 def write_pages() -> None:
-    memory = with_login(with_screen((WEB / "pages" / "memory.html").read_text()))
+    memory = with_login(with_screen((WEB / "pages" / "memory.html").read_text(encoding="utf-8")))
     memory_connect = "'self' " + " ".join(AI_HOSTS)
     memory_policy = page_policy(ENGINE_SCRIPTS, memory_connect)
-    (DIST / "memory.html").write_text(with_policy(memory, memory_policy))
+    (DIST / "memory.html").write_text(with_policy(memory, memory_policy), encoding="utf-8")
 
     policies = {
         "index.html": page_policy("'none'", "'none'"),
@@ -183,15 +191,15 @@ def write_pages() -> None:
         policies["index.html"] = page_policy("'self'", "'self'")
         policies |= {name: page_policy("'self'", "'self'") for name in LOGIN_PAGES}
     for name, policy in policies.items():
-        html = with_login((WEB / "pages" / name).read_text())
+        html = with_login((WEB / "pages" / name).read_text(encoding="utf-8"))
         if "<!--SCREEN-->" in html:
             html = with_screen(html)
-        (DIST / name).write_text(with_policy(html, policy))
+        (DIST / name).write_text(with_policy(html, policy), encoding="utf-8")
 
 
 def main() -> int:
     run(sys.executable, "-m", "pytest", "-q", "tests/test_memories.py")
-    if not (WEB / "node_modules" / ".bin" / "esbuild").exists():
+    if not ESBUILD.exists():
         print("run 'npm ci --prefix web' first to install esbuild and the SDK")
         return 1
     bundle()

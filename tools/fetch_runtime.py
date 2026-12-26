@@ -28,7 +28,7 @@ FILES = [
 
 def read_lock() -> tuple[str, str, str]:
     """lock의 판, SHA-256, 묶음 이름."""
-    for line in LOCK.read_text().splitlines():
+    for line in LOCK.read_text(encoding="utf-8").splitlines():
         line = line.strip()
         if line and not line.startswith("#"):
             version, digest, name = line.split()

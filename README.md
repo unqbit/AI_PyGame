@@ -19,7 +19,7 @@
 
 | 번호 | 할 일 | 설명 |
 | :--- | :--- | :--- |
-| 1 | 내 컴퓨터에 받기 | 저장소를 받고 개발 환경을 만든 뒤, 테스트를 돌리고 게임을 내 컴퓨터에 띄운다([COMMANDS](docs/COMMANDS.md#저장소-받기)) |
+| 1 | 내 컴퓨터에 받기 | 받기, 설치, 테스트, 띄우기를 차례로 한다. Windows와 macOS·Linux의 명령이 따로 있다([내 PC에서 따라 하기](docs/SETUP.md)) |
 | 2 | 규칙 읽기 | [cpu.py](python/aipygame/cpu.py)는 명령 읽기, 실행, 판정을, [memories.py](python/aipygame/memories.py)는 메모리와 명령 목록 읽기를, [ai_prompt.py](python/aipygame/ai_prompt.py)는 AI가 읽는 글과 쓸 수 있는 도구를 맡는다 |
 | 3 | 움직임 읽기 | [debugger.py](python/aipygame/debugger.py)는 로직을 사이클마다 재생하고, [chat.py](python/aipygame/chat.py)는 AI와의 대화를, [game.py](python/aipygame/game.py)는 페이지가 1초에 30번 부르는 게임 한 걸음을 맡는다 |
 | 4 | 직접 고쳐 보기 | 메모리 하나를 JSON 파일로 만들어 `memories/`에 넣고 테스트로 검사한다([메모리](docs/PRACTICE.md#메모리)) |

@@ -44,6 +44,7 @@ Playwright와 Chromium이 있어야 한다(requirements-check.txt).
 import asyncio
 import contextlib
 import json
+import os
 import re
 import sys
 import traceback
@@ -107,6 +108,19 @@ REPLIES = [
     done("고쳤어요."),
     done("천만에요."),
 ]
+
+# 키 고르기 창이 처음 열린 그때의 대화 수와 Python을 켜는 중인지를 적어 둔다.
+DIALOG_WATCH = """
+new MutationObserver((_, watcher) => {
+  const dialog = document.getElementById('login');
+  if (!dialog?.open || window.dialogOpened) return;
+  window.dialogOpened = {
+    messages: document.querySelectorAll('#log .msg').length,
+    loading: !document.getElementById('transfer').hidden,
+  };
+  watcher.disconnect();
+}).observe(document, {subtree: true, attributes: true, attributeFilter: ['open']});
+"""
 
 CORS = {
     "access-control-allow-origin": "*",
@@ -2402,6 +2416,7 @@ async def main(base: str, shot: str | None) -> int:
             await check_pages(browser, base, failures)
             context = await browser.new_context(viewport=PC)
             await context.grant_permissions(["clipboard-read", "clipboard-write"])
+            await context.add_init_script(DIALOG_WATCH)
             page = await context.new_page()
             page.on("pageerror", lambda e: failures.append(f"page error: {e}"))
 
@@ -2450,8 +2465,10 @@ async def main(base: str, shot: str | None) -> int:
                 failures.append("document is not decoded as UTF-8")
 
             # 키 고르기 창은 엔진을 싣는 동안 맨 앞에 뜬다. 고를 때까지 남는다.
-            if await page.locator("#log .msg").count():
-                failures.append("the key dialog did not come before the engine")
+            # 창이 뜬 바로 그때 Python이 아직 켜지는 중이고 대화에 아무것도 없어야 한다.
+            seen = await page.evaluate("window.dialogOpened")
+            if seen != {"messages": 0, "loading": True}:
+                failures.append(f"the key dialog did not come before the engine: {seen}")
             if await page.inner_text("#memory-name") != NAME:
                 failures.append(f"memory name wrong: {await page.inner_text('#memory-name')!r}")
             if await page.is_enabled("#start") or not await page.is_visible("#no-saved"):
@@ -2757,7 +2774,7 @@ async def main(base: str, shot: str | None) -> int:
             await browser.close()
     except Exception as err:  # 멈춘 곳까지의 실패도 보인다
         traceback.print_exc()
-        failures.append(f"the check stopped: {err}")
+        failures.append(f"the check stopped at {where_stopped(err)}: {err}")
 
     if REPLY_TEXT not in log:
         failures.append(f"AI reply not shown unchanged: {log!r}")
@@ -2790,11 +2807,40 @@ async def main(base: str, shot: str | None) -> int:
     if foreign:
         failures.append(f"requests to other sites: {sorted(set(foreign))}")
 
-    for f in failures:
-        print("FAIL", f)
-    print("ok" if not failures else f"{len(failures)} failure(s)")
+    print_failures(failures)
     return 1 if failures else 0
 
 
+def where_stopped(err: BaseException) -> str:
+    """예외가 난 이 파일의 줄들을 바깥에서 안으로 적는다. 어느 검사에서 멈췄는지 보인다."""
+    frames = traceback.extract_tb(err.__traceback__)
+    here = [f"{f.name}:{f.lineno}" for f in frames if f.filename == __file__]
+    return " > ".join(here) or "?"
+
+
+def masked(text: str) -> str:
+    """키처럼 보이는 글을 가린다. 공개되는 CI 화면에 키가 나오지 않게 한다."""
+    text = re.sub(r"sk-[A-Za-z0-9_-]{4,}", "sk-****", text)
+    return re.sub(r"(Bearer|x-api-key:?)\s+\S+", r"\1 ****", text, flags=re.I)
+
+
+def print_failures(failures: list[str]) -> None:
+    """실패를 FAIL 줄로 찍는다. GitHub Actions에서는 로그인 없이 보이는 주석으로도 찍는다."""
+    for f in failures:
+        print("FAIL", masked(f))
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        for f in failures:
+            # 주석은 한 줄이어야 하므로 %, 줄바꿈을 GitHub의 방식으로 바꾼다.
+            text = masked(f)[:2000].replace("%", "%25").replace("\r", "%0D")
+            print("::error title=check_web::" + text.replace("\n", "%0A"))
+    print("ok" if not failures else f"{len(failures)} failure(s)")
+
+
 if __name__ == "__main__":
-    sys.exit(asyncio.run(main(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None)))
+    try:
+        code = asyncio.run(main(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None))
+    except BaseException as err:  # main 밖에서 멈춰도 까닭이 보이게 한다
+        traceback.print_exc()
+        print_failures([f"the check could not run: {type(err).__name__}: {err}"])
+        code = 1
+    sys.exit(code)
