@@ -3,9 +3,9 @@ import re
 from pathlib import Path
 
 from aipygame.debugger import FRAMES_PER_CYCLE
-from aipygame.game import Game, self_check
 from aipygame.memories import load_memories, page_memories
 from aipygame.rules import parse_logic
+from aipygame.web import Game, self_check
 
 PACKAGE = Path(__file__).resolve().parent.parent / "python" / "aipygame"
 SOLUTION = ["이동 00", "읽기", "이동 01", "쓰기"]

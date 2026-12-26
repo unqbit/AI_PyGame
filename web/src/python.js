@@ -2,8 +2,8 @@
 // 돌리는 Pyodide는 이 파일에서만 쓴다.
 //
 // 우리 서버의 cdn/에서 Pyodide를 켜고, 게임의 Python 코드 묶음(python.tar.gz)을 풀고, 아주 작은
-// 로직 하나를 돌려 결과가 맞는지 본 뒤 게임(aipygame.game.Game)을 만든다. 그다음 1초에
-// aipygame.game.UPDATES_PER_SECOND번 Game.update를 부른다. 게임은 page 객체의 함수로만
+// 로직 하나를 돌려 결과가 맞는지 본 뒤 게임(aipygame.web.Game)을 만든다. 그다음 1초에
+// aipygame.web.UPDATES_PER_SECOND번 Game.update를 부른다. 게임은 page 객체의 함수로만
 // 페이지와 이야기한다.
 //
 // 켜는 동안 탭이 죽을 수 있으므로, 켜기 전에 이 브라우저에 표시를 남기고 켜지면 지운다.
@@ -59,7 +59,7 @@ async function loadGame(page) {
   if (!code.ok) throw new Error(`python.tar.gz ${code.status}`);
   pyodide.unpackArchive(await code.arrayBuffer(), "gztar", { extractDir: CODE_DIR });
   pyodide.pyimport("sys").path.insert(0, CODE_DIR);
-  const python = pyodide.pyimport("aipygame.game");
+  const python = pyodide.pyimport("aipygame.web");
   if (!python.self_check()) throw new Error("the small logic gave a wrong result");
   // 재생 속도가 부르는 횟수로 세므로, 횟수는 Python에 적힌 것을 쓴다.
   return { game: python.Game(page), perSecond: python.UPDATES_PER_SECOND };

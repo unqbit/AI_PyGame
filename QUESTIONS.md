@@ -13,7 +13,7 @@
 - **고를 것** (여럿을 고를 수 있다)
   - **들여다보기 창**: 플레이 중에 AI에게 간 요청 본문, AI의 답, 엔진이 돌려준 결과와 판정을 옆에서 보여 준다.
   - **프롬프트 바꿔 보기**: 페이지에서 시스템 프롬프트를 고쳐 AI의 행동이 어떻게 바뀌는지 본다. 키를 쓰는 사람의 비용이 늘 수 있고, 규칙을 깨려는 프롬프트를 넣어도 엔진이 막는 것을 보여 줄 수 있다([D31](docs/ARCHITECTURE.md)).
-- **영향**: `web/pages/memory.html`, `web/src/`, `python/aipygame/game.py`, [WEB](docs/WEB.md).
+- **영향**: `web/pages/memory.html`, `web/src/`, `python/aipygame/web.py`, [WEB](docs/WEB.md).
 
 ---
 
@@ -29,7 +29,7 @@ D53~D59를 코드로 옮기며 결정에 적히지 않은 곳을 아래처럼 �
 | 5 | AI는 그 메모리에서 쓸 수 있는 명령만 읽는다 | 명령 목록 전체를 읽고, 쓸 수 없는 것은 실행이 거절한다 |
 | 7 | AI 답 길이 상한은 1024토큰이다(요청의 `max_tokens`) | 다른 값 |
 
-- **영향**: `python/aipygame/debugger.py`, `python/aipygame/game.py`, `python/aipygame/ai_prompt.py`, [게임 설계](docs/GAME_DESIGN.md).
+- **영향**: `python/aipygame/debugger.py`, `python/aipygame/web.py`, `python/aipygame/ai_prompt.py`, [게임 설계](docs/GAME_DESIGN.md).
 
 ---
 
@@ -99,7 +99,7 @@ AI 연결 설계([D16](docs/ARCHITECTURE.md), [D97](docs/ARCHITECTURE.md), [D99]
 | 4 | 로직을 받는 글 형식의 꼴, 형식이 어긋났을 때 다시 묻는 횟수. 지금은 도구 호출로 받아, 도구를 부르지 못하는 로컬 모델은 로직을 적지 못한다 | 다시 물을 때마다 플레이어의 비용이 든다. 지금 한 차례 상한은 16번이다 |
 | 6 | 맨 위 안내([D94](docs/ARCHITECTURE.md))를 AI마다 다르게 적는가 | "워크스페이스"는 Anthropic의 말이다. `내 컴퓨터`에는 키가 없고, 지금은 새 키 칸에서 내 컴퓨터를 고를 때만 따로 안내가 나온다 |
 
-- **영향**: `web/pages/memory.html`, `web/src/`, `web/providers.json`, `tools/build_web.py`, `tools/check_web.py`, `python/aipygame/game.py`, `python/aipygame/`, [WEB](docs/WEB.md), [PLAY](docs/PLAY.md).
+- **영향**: `web/pages/memory.html`, `web/src/`, `web/providers.json`, `tools/build_web.py`, `tools/check_web.py`, `python/aipygame/web.py`, `python/aipygame/`, [WEB](docs/WEB.md), [PLAY](docs/PLAY.md).
 
 ## Q51. 폴더를 더 나누는가
 

@@ -1,4 +1,4 @@
-"""터미널에서 하는 Explain It to Me. game.py가 웹 화면을 잇듯이 이 파일은 터미널을 잇는다.
+"""터미널에서 하는 Explain It to Me. web.py가 웹 화면을 잇듯이 이 파일은 터미널을 잇는다.
 게임의 규칙, 진행, 대화는 웹과 같은 파일(play.py, chat.py와 그 아래 층)을 그대로 쓴다.
 
     cd python

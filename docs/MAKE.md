@@ -8,7 +8,7 @@
 
 다 만들면 이런 구조가 된다. 화살표는 쓰는 쪽에서 쓰이는 쪽으로 간다. 위층만 아래층을 쓰고, 아래층은 위층을 모른다.
 
-<img src="images/make-structure.svg" alt="게임 구조. 맨 위 점선 상자는 화면 연결인 game.py(웹)와 cli.py(터미널)이다. 그 아래 게임 진행 층에 play.py(판정, 클리어, 다시 하기)와 chat.py(대화 진행)가, 게임 기능 층에 ai_prompt와 ai_chat(AI 안내문, 대화), rules.py(판정, 제한), debugger.py(재생), memories.py(메모리 불러오기)가, 맨 아래 memlang 층에 language.py(명령이 하는 일), parse.py(읽기와 검사), run.py(실행과 기록), to_python.py(파이썬으로 변환)가 있다. 화살표는 위층에서 아래층으로 간다. 점선 상자 memories/*.json(문제 파일)은 memories.py가 읽는다.">
+<img src="images/make-structure.svg" alt="게임 구조. 맨 위 점선 상자는 화면 연결인 web.py(웹)와 cli.py(터미널)이다. 그 아래 게임 진행 층에 play.py(판정, 클리어, 다시 하기)와 chat.py(대화 진행)가, 게임 기능 층에 ai_prompt와 ai_chat(AI 안내문, 대화), rules.py(판정, 제한), debugger.py(재생), memories.py(메모리 불러오기)가, 맨 아래 memlang 층에 language.py(명령이 하는 일), parse.py(읽기와 검사), run.py(실행과 기록), to_python.py(파이썬으로 변환)가 있다. 화살표는 위층에서 아래층으로 간다. 점선 상자 memories/*.json(문제 파일)은 memories.py가 읽는다.">
 
 게임은 이 순서로 진행된다.
 
@@ -759,16 +759,16 @@ memory[cursor] = register  # 4 쓰기
 
 만든 것을 다시 그림으로 본다.
 
-<img src="images/make-structure.svg" alt="게임 구조. 맨 위 점선 상자는 화면 연결인 game.py(웹)와 cli.py(터미널)이다. 그 아래 게임 진행 층에 play.py(판정, 클리어, 다시 하기)와 chat.py(대화 진행)가, 게임 기능 층에 ai_prompt와 ai_chat(AI 안내문, 대화), rules.py(판정, 제한), debugger.py(재생), memories.py(메모리 불러오기)가, 맨 아래 memlang 층에 language.py(명령이 하는 일), parse.py(읽기와 검사), run.py(실행과 기록), to_python.py(파이썬으로 변환)가 있다. 화살표는 위층에서 아래층으로 간다. 점선 상자 memories/*.json(문제 파일)은 memories.py가 읽는다.">
+<img src="images/make-structure.svg" alt="게임 구조. 맨 위 점선 상자는 화면 연결인 web.py(웹)와 cli.py(터미널)이다. 그 아래 게임 진행 층에 play.py(판정, 클리어, 다시 하기)와 chat.py(대화 진행)가, 게임 기능 층에 ai_prompt와 ai_chat(AI 안내문, 대화), rules.py(판정, 제한), debugger.py(재생), memories.py(메모리 불러오기)가, 맨 아래 memlang 층에 language.py(명령이 하는 일), parse.py(읽기와 검사), run.py(실행과 기록), to_python.py(파이썬으로 변환)가 있다. 화살표는 위층에서 아래층으로 간다. 점선 상자 memories/*.json(문제 파일)은 memories.py가 읽는다.">
 
 | 층 | 만든 단계 | 하는 일 |
 | :--- | :--- | :--- |
 | memlang | 2, 3, 4, 7, 9 | 명령이 하는 일, 읽기와 검사, 실행과 기록, 파이썬으로 변환. 게임을 모른다 |
 | 게임 기능 | 1, 4, 5, 8 | 메모리 불러오기, 재생, 판정, AI와의 대화 |
 | 게임 진행 | 6, 8 | 플레이(판정, 클리어, 다시 하기)와 대화 진행 |
-| 화면 연결 | 6, 8 | `cli.py`는 터미널을, `game.py`는 웹 페이지를 잇는다. 아래 층은 둘이 똑같이 쓴다 |
+| 화면 연결 | 6, 8 | `cli.py`는 터미널을, `web.py`는 웹 페이지를 잇는다. 아래 층은 둘이 똑같이 쓴다 |
 
-웹 판의 `game.py`도 같은 `play.py`와 `chat.py`를 쓴다. 터미널의 `input`과 `print` 자리에 웹 페이지의 버튼과 화면이 있을 뿐이다.
+웹 판의 `web.py`도 같은 `play.py`와 `chat.py`를 쓴다. 터미널의 `input`과 `print` 자리에 웹 페이지의 버튼과 화면이 있을 뿐이다.
 
 ## 더 볼 문서
 

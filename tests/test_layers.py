@@ -14,7 +14,7 @@ LAYERS = {
     "starts": 1,
     "play": 2,  # 게임 진행
     "chat": 2,
-    "game": 3,  # 화면 연결
+    "web": 3,  # 화면 연결
     "cli": 3,
     "terminal_ai": 3,
 }

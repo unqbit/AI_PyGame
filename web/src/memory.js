@@ -347,7 +347,7 @@ $("leave-yes").onclick = () => {
   leave();
 };
 
-// Python이 부르는 함수들이다(python/aipygame/game.py의 Page). 인자와 반환값은 ASCII만 쓴 JSON
+// Python이 부르는 함수들이다(python/aipygame/web.py의 Page). 인자와 반환값은 ASCII만 쓴 JSON
 // 문자열(또는 null)이라서, 경계에서 문자열을 어떻게 바꾸는지에 기대지 않는다.
 const page = {
   ready() {
@@ -415,7 +415,7 @@ const page = {
     const action = actions.shift();
     return action === undefined ? null : toPython(action);
   },
-  // 화면에 보일 상태다. 키 목록은 Game.screen_values(python/aipygame/game.py)에 있다.
+  // 화면에 보일 상태다. 키 목록은 Game.screen_values(python/aipygame/web.py)에 있다.
   show(json) {
     drawMemory(JSON.parse(json));
   },

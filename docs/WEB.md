@@ -22,7 +22,7 @@
 | `web/pages/memory.html` | 메모리 페이지. 빌드가 CSP와 재생 화면을 넣어 옮긴다. 맨 윗줄(게임 이름, 파이썬을 켜는 동안의 `파이썬을 켜는 중…`, `AI 바꾸기`, `나가기`), 파이썬을 켜지 못했을 때의 안내와 `다시 해 보기`([D197](ARCHITECTURE.md)), `로직`과 `AI 대화` 탭, 로직, 대화창(머리에 쓰는 AI, 아래에 `다시 보내기`와 `AI 바꾸기`), 키 고르기 창(`<dialog>`), 나가기 확인 창, AI 바꾸기 확인 창이 있다 |
 | `web/pages/` | 엔진 없는 세 페이지(`index.html`, `settings.html`, `board.html`)와 메모리 페이지. 빌드가 CSP를 넣고(보드 페이지에는 재생 화면도 넣어) 옮긴다 |
 | `web/parts/screen.html` | 재생 화면(메모리, 레지스터 줄, 전체 화면의 로직 세 줄)과 두 줄 재생 막대(챕터 바, 버튼). 전체 화면도 같은 막대를 쓴다. 빌드가 보드 페이지와 메모리 페이지의 `<!--SCREEN-->` 자리에 넣는다 |
-| `web/src/python.js` | 페이지와 Python을 잇는 한 파일. Pyodide는 여기에만 나온다. 우리 서버의 런타임으로 Pyodide를 켜고 `python.tar.gz`를 풀어 `aipygame.game`을 불러, `self_check`가 맞으면 page 객체를 넘겨 `Game`을 만들고 1초에 `UPDATES_PER_SECOND`번 `update`를 부른다. 켜는 동안의 표시와 안내 종류(`stopped-before`, `slow`, `network`, `unsupported`, `ready`)를 `memory.js`에 알린다([D197](ARCHITECTURE.md)) |
+| `web/src/python.js` | 페이지와 Python을 잇는 한 파일. Pyodide는 여기에만 나온다. 우리 서버의 런타임으로 Pyodide를 켜고 `python.tar.gz`를 풀어 `aipygame.web`을 불러, `self_check`가 맞으면 page 객체를 넘겨 `Game`을 만들고 1초에 `UPDATES_PER_SECOND`번 `update`를 부른다. 켜는 동안의 표시와 안내 종류(`stopped-before`, `slow`, `network`, `unsupported`, `ready`)를 `memory.js`에 알린다([D197](ARCHITECTURE.md)) |
 | `web/src/memory.js` | 메모리 페이지의 시작점. 주소의 메모리 하나를 받아 Python에 넘기고, Python과 페이지, AI 사이에서 문자열을 옮긴다. 고른 키를 쥐고, 나가기를 맡는다. 재생과 판정에 따라 탭을 바꾸고, 키 없이 보기면 예시 로직을 부탁한다 |
 | `web/src/board.js` | 보드 페이지의 시작점. `board.json`을 재생 화면 상태 모양으로 바꿔 `screen.js`로 그린다 |
 | `web/src/settings.js` | 설정 페이지의 시작점. 기억한 키 목록과 지우기, 기본 키와 그 모델 |
@@ -35,7 +35,7 @@
 | `web/css/` | `design.css`(색, 글꼴, 둥글기 규칙. 색 값은 여기에만 있다, [D132](ARCHITECTURE.md)), `base.css`(공통), `screen.css`(재생 화면), `chat.css`(대화창), `memory.css`(메모리 페이지의 배치와 탭), `keys.css`(키 고르기 창과 설정 페이지의 목록), `start.css`(시작 페이지), `pages.css`(설정 페이지), `login.css`([로그인 판](#로그인-판)) |
 | `web/images/start.svg` | 시작 화면의 배경 그림. `start.css`가 칩의 크기(화면 긴 변의 108%의 3/16과 240px 가운데 작은 쪽)를 정하고 그림을 칩의 16/3배로 놓으며, 칩의 크기로 로고와 글자의 자리를 정한다. 그림이 덮지 못하는 곳은 페이지 바탕색이다([D170](ARCHITECTURE.md)) |
 | `web/fonts/` | IBM Plex Sans KR의 Regular와 Bold, 라이선스 글([D133](ARCHITECTURE.md)). 로그인 판에만 Google 버튼의 Google Sans Medium(라틴 글자만)과 그 라이선스 글([D169](ARCHITECTURE.md)) |
-| `python/aipygame/` | 게임의 Python 코드 전부. 화면 연결(`game.py`), 게임 진행(`play.py`, `chat.py`), 게임 기능(`ai_prompt.py`, `ai_chat.py`, `rules.py`, `debugger.py`, `memories.py`), 메모리 언어(`memlang/`)의 세 층이다. 화면도 브라우저도 모른다. 구조는 [메모리 게임 구조](PRACTICE.md)에 있다 |
+| `python/aipygame/` | 게임의 Python 코드 전부. 화면 연결(`web.py`), 게임 진행(`play.py`, `chat.py`), 게임 기능(`ai_prompt.py`, `ai_chat.py`, `rules.py`, `debugger.py`, `memories.py`), 메모리 언어(`memlang/`)의 세 층이다. 화면도 브라우저도 모른다. 구조는 [메모리 게임 구조](PRACTICE.md)에 있다 |
 | `web/manifest.json`, `web/icons/` | 폰의 홈 화면에 추가할 때 쓰는 이름, 여는 방식(`standalone`), 아이콘([D84](ARCHITECTURE.md)). 홈 화면에서 열면 시작 페이지가 뜬다. 이름을 `.webmanifest`가 아니라 `.json`으로 두어 nginx가 설정을 바꾸지 않고도 JSON으로 내준다 |
 | `web/providers.json` | AI 제공사 명단([D111](ARCHITECTURE.md)). 제공사마다 `name`(화면 이름), `api_format`(`anthropic`이나 `openai`), `url`(보낼 주소, 내 컴퓨터는 `{port}` 자리), `connect`(CSP에 넣을 주소). 빌드가 메모리 페이지의 CSP에, `ai.js`가 보낼 주소에, 키 고르기 창과 설정 페이지가 제공사 이름에 쓴다. 제공사는 여기에만 더한다([아래](#ai-연결에서-바꿀-곳)) |
 | `web/runtime.lock` | 우리 서버가 내주는 Pyodide 런타임의 판과 core 묶음의 SHA-256([D20](ARCHITECTURE.md)) |
@@ -87,7 +87,7 @@
 
 플레이, 재생, 판정, `실제 코드로 실행해 보기`의 Python은 모두 플레이어의 브라우저에서만 돈다. 서버는 기록을 저장할 때와 운영자가 다시 검사할 때 같은 규칙 코드로 로직을 읽고 판정할 뿐, 옮긴 Python 코드를 돌리지 않는다([D195](ARCHITECTURE.md#결정-기록)).
 
-`python.js`가 `memory.js`의 page 객체를 `Game(page)`에 넘기고, Python은 `game.py`의 `Page`로만 그 함수를 부른다. 페이지는 Python의 `Game.update`만 부른다. 오가는 값은 양쪽 모두 **ASCII 글자만 쓴 JSON 문자열**이다. ASCII가 아닌 글자는 `\uXXXX`로 이스케이프한다(Python은 `json.dumps(..., ensure_ascii=True)`, 페이지는 `memory.js`의 `toPython`). 값이 경계를 넘을 때 어떻게 바뀌는지에 기대지 않기 위해서다. 자세한 까닭은 [글자 인코딩](#글자-인코딩)에 있다.
+`python.js`가 `memory.js`의 page 객체를 `Game(page)`에 넘기고, Python은 `web.py`의 `Page`로만 그 함수를 부른다. 페이지는 Python의 `Game.update`만 부른다. 오가는 값은 양쪽 모두 **ASCII 글자만 쓴 JSON 문자열**이다. ASCII가 아닌 글자는 `\uXXXX`로 이스케이프한다(Python은 `json.dumps(..., ensure_ascii=True)`, 페이지는 `memory.js`의 `toPython`). 값이 경계를 넘을 때 어떻게 바뀌는지에 기대지 않기 위해서다. 자세한 까닭은 [글자 인코딩](#글자-인코딩)에 있다.
 
 | 함수 | 방향 | 하는 일 |
 | :--- | :--- | :--- |
