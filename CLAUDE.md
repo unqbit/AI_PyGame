@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-**AI_PyGame**(AI가 움직이는 Pygame 게임)는 플레이어의 말을 받은 AI가 메모리를 다루는 로직을 적고, 그 로직을 한 스텝씩 실행해 결과를 기대값과 맞춰 보는 Python 학습용 웹 게임이다. 게임 규칙은 화면을 모르는 순수 Python에 두고, 플레이어의 AI API 키는 우리 서버로 보내지 않는다. 목표와 원칙은 [README](README.md)에 있다.
+**AI_PyGame**은 게임 Explain It to Me의 저장소다. 게임은 플레이어의 말을 받은 AI가 메모리를 다루는 로직을 적고, 그 로직을 한 스텝씩 실행해 결과를 기대값과 맞춰 보는 Python 학습용 웹 게임이다. 게임 규칙은 화면을 모르는 순수 Python에 두고, 플레이어의 AI API 키는 우리 서버로 보내지 않는다. 목적, 전체 흐름, 원칙은 [ARCHITECTURE](docs/ARCHITECTURE.md)에, 지금 상태는 [STATUS](docs/STATUS.md)에 있다.
 
 ## 맨 먼저 지킬 것 — 쉬운 코드
 
@@ -16,8 +16,9 @@
 
   | 주제 | 문서 |
   | :--- | :--- |
-  | 프로젝트 소개, 전체 흐름, 원칙, 현재 상태, 다음에 할 것, 문서 안내 | README.md |
-  | 이름, 전체 디렉터리 트리, 책임 경계, 결정 기록 | docs/ARCHITECTURE.md |
+  | 첫 화면: 게임 하기와 파이썬 코드 배우기로 나누는 안내, 더 볼 문서 | README.md |
+  | 이름, 목적, 전체 흐름, 원칙, 전체 디렉터리 트리, 책임 경계, 결정 기록 | docs/ARCHITECTURE.md |
+  | 현재 상태, 다음에 할 것 | docs/STATUS.md |
   | 미결정 질문 | QUESTIONS.md |
   | 웹 페이지, Python과 페이지 사이, 키를 지키는 방식, AI 연결에서 바꿀 곳 | docs/WEB.md |
   | 바탕에 기대는 것 | docs/WEB.md의 "바탕에 기대는 것" |
@@ -32,7 +33,7 @@
   게임의 영역(규칙, AI 연결, 웹 등)이 생기면 `docs/<영역>.md`를 하나씩 늘리고 이 표에 한 줄을 더한다.
 
 - **흐름 그림은 무엇이 어디로 가는지만 그린다.** `docs/diagrams/`에 한 파일에 한 흐름씩 Mermaid로 적고, 맨 위에 무엇을 따라간 것인지 적는다. 그림은 사실을 새로 만들지 않는다 — 필요한 사실은 문서에 쓰고 그림은 링크한다. 코드를 바꾸면 그 그림도 같은 변경 안에서 고친다.
-- 코드를 바꾸면 같은 변경 안에서 관련 문서를 고친다. **변경 이력 문서는 두지 않는다** — 지금 상태는 README가, 이유는 결정 기록이 쥔다. **진행 현황을 따로 적는 문서도 두지 않는다** — 어디까지 왔고 다음이 무엇인지는 README가 쥔다. 따로 두면 README와 QUESTIONS를 베끼게 되고, 한쪽이 뒤처지는 순간 어느 쪽이 맞는지 알 수 없게 된다.
+- 코드를 바꾸면 같은 변경 안에서 관련 문서를 고친다. **변경 이력 문서는 두지 않는다** — 지금 상태는 STATUS가, 이유는 결정 기록이 쥔다. **진행 현황은 STATUS 한 곳에만 적는다** — 어디까지 왔고 다음이 무엇인지는 STATUS가 쥐고, README에는 적지 않는다. 두 곳에 두면 서로 베끼게 되고, 한쪽이 뒤처지는 순간 어느 쪽이 맞는지 알 수 없게 된다.
 - 문서에는 코드로 확인한 사실만 쓴다. 확인하지 못했거나 정해지지 않은 것은 QUESTIONS.md에 다음 번호로 올린다.
 - 질문에 답이 나오면 ARCHITECTURE 결정 기록으로 옮기고 QUESTIONS.md에서 지운 뒤, 영향을 받는 문서를 고친다.
 - "100%", "완벽", "원천 차단" 같은 과장 표현을 쓰지 않는다. 코드만 읽고 안 것과 실제로 돌려 확인한 것을 갈라 적는다. 돌려 확인한 것에는 그 문장 끝에 확인한 날짜를 붙인다(`(2026-11-15)` 꼴). 날짜 없는 문장은 코드를 읽어 안 것으로 읽는다.
@@ -50,7 +51,7 @@
 - 자동 검사는 가짜 AI로만 한다. 실제 API 키로 하는 시험은 사용자가 직접 한다([D22](docs/ARCHITECTURE.md)).
 - 게임은 정적 파일로 돈다. 서버에 더하는 것은 로그인과 기록을 맡는 `/api/` 하나뿐이고, 서버가 받는 것은 [ONLINE](docs/ONLINE.md)에 적은 것만이다([D33](docs/ARCHITECTURE.md)). 서버 쪽은 `online/`에 있다. 로그인 판(`dist-login/`)은 배포 준비 폴더에 넣지 않고 `~/aipygame-ready-login/`에 준비하며, 배포 준비 폴더로 옮기는 것은 사람이 한다([D135](docs/ARCHITECTURE.md), [D172](docs/ARCHITECTURE.md)).
 - GitHub에는 이 저장소 전용 deploy key와 별칭 호스트 `github-ai-pygame`으로 접근한다([D24](docs/ARCHITECTURE.md)). 키 파일의 내용은 어디에도 옮겨 적지 않는다.
-- 원칙은 현대성, 표준적, 초경량 순이고 보안과 안전을 늘 함께 본다([README](README.md#설계개발-3원칙)). 공식 방식에서 억지로 벗어나는 우회를 쓰지 않는다.
+- 원칙은 현대성, 표준적, 초경량 순이고 보안과 안전을 늘 함께 본다([ARCHITECTURE](docs/ARCHITECTURE.md#설계개발-3원칙)). 공식 방식에서 억지로 벗어나는 우회를 쓰지 않는다.
 - `python/aipygame/`은 표준 라이브러리만 쓰고 화면, 브라우저, Pyodide(`pygame`, `pyodide`, `js`)를 import하지 않는다. 페이지와 Python을 잇는 코드는 `web/src/python.js` 하나에만 두고, 웹 쪽에는 게임 규칙을 두지 않는다([D2](docs/ARCHITECTURE.md), [D5](docs/ARCHITECTURE.md), [D7](docs/ARCHITECTURE.md)).
 - 새 의존성은 `requirements*.txt`에 `==`로 판을 고정해 들인다([D12](docs/ARCHITECTURE.md)).
 - 플레이어의 API 키를 기록하거나 우리 서버로 보내는 코드를 쓰지 않는다. 키는 플레이어가 저장한 것만 쓰고, 저장은 브라우저 잠금으로만 한다([D8](docs/ARCHITECTURE.md), [D103](docs/ARCHITECTURE.md), [D106](docs/ARCHITECTURE.md)). 우리 서버가 내주지 않는 스크립트를 웹 페이지에 들이지 않는다([D11](docs/ARCHITECTURE.md)). 아이콘도 CDN이나 패키지로 들이지 않고 우리 코드에 SVG로 그려 넣는다([D96](docs/ARCHITECTURE.md)).

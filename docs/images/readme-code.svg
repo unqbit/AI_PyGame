@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="200" viewBox="0 0 800 200" role="img" aria-labelledby="t">
+  <title id="t">파이썬 코드 배우기. 게임을 만든 코드를 읽어요</title>
+  <rect x="3" y="3" width="794" height="194" rx="28" fill="#3a6bc2" stroke="#4a7fd6" stroke-width="6"/>
+  <path d="M92 66 L58 100 L92 134 M128 66 L162 100 L128 134 M120 56 L100 144" fill="none" stroke="#ffffff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <g fill="#ffffff" font-family="-apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', 'Segoe UI', sans-serif" text-anchor="middle">
+    <text x="455" y="96" font-size="58" font-weight="700">파이썬 코드 배우기</text>
+    <text x="455" y="148" font-size="30">게임을 만든 코드를 읽어요</text>
+  </g>
+</svg>

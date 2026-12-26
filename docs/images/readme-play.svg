@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="200" viewBox="0 0 800 200" role="img" aria-labelledby="t">
+  <title id="t">게임 하기. 말로 설명하며 메모리를 배워요</title>
+  <rect x="3" y="3" width="794" height="194" rx="28" fill="#187a4b" stroke="#1f8f5a" stroke-width="6"/>
+  <circle cx="110" cy="100" r="52" fill="none" stroke="#ffffff" stroke-width="7"/>
+  <path d="M96 74 L136 100 L96 126 Z" fill="#ffffff"/>
+  <g fill="#ffffff" font-family="-apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', 'Segoe UI', sans-serif" text-anchor="middle">
+    <text x="455" y="96" font-size="58" font-weight="700">게임 하기</text>
+    <text x="455" y="148" font-size="30">말로 설명하며 메모리를 배워요</text>
+  </g>
+</svg>
