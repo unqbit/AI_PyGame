@@ -178,26 +178,38 @@ def cell_row(name: str, values: list[str]) -> str:
     return name + gap + " ".join(f"{value:>2}" for value in values)
 
 
+def draw_machine(machine: dict, expected: dict) -> None:
+    """칸, 커서, 기대값, 레지스터, 올림을 그린다. 실행 기록의 프레임도 키가 같아 그대로 그린다."""
+    size = len(machine["cells"])
+    print(cell_row("주소", [hex_address(address) for address in range(size)]))
+    print(cell_row("값", [str(value) for value in machine["cells"]]))
+    print(
+        cell_row("커서", ["^" if machine["cursor"] == address else "" for address in range(size)])
+    )
+    if expected:
+        print(cell_row("기대값", [str(expected.get(address, "")) for address in range(size)]))
+    register = "-" if machine["register"] is None else machine["register"]
+    print(f"레지스터 {register}   올림 {'켜짐' if machine['carry'] else '꺼짐'}")
+
+
+def draw_logic(logic: list[dict], line) -> None:
+    """로직을 줄 번호와 함께 쓴다. 방금 실행한 줄(line)에 >를 붙인다."""
+    print("로직")
+    if not logic:
+        print("  (비어 있어요)")
+    for index, command in enumerate(logic):
+        mark = ">" if index == line else " "
+        print(f" {mark}{index + 1} {command['text']}")
+
+
 def draw(play: Play) -> None:
-    """메모리 칸, 커서, 기대값, 레지스터, 로직, 스텝, 판정을 그린다."""
+    """메모리 화면: 칸, 로직, 스텝, 판정."""
     debugger = play.debugger
     step = debugger.step_at(debugger.position)
     frame = debugger.frames[step]
-    size = play.memory["size"]
-    expected = play.test["expected"]
     print()
-    print(cell_row("주소", [hex_address(address) for address in range(size)]))
-    print(cell_row("값", [str(value) for value in frame["cells"]]))
-    print(cell_row("커서", ["^" if frame["cursor"] == address else "" for address in range(size)]))
-    print(cell_row("기대값", [str(expected.get(address, "")) for address in range(size)]))
-    register = "-" if frame["register"] is None else frame["register"]
-    print(f"레지스터 {register}   올림 {'켜짐' if frame['carry'] else '꺼짐'}")
-    print("로직")
-    if not play.logic:
-        print("  (비어 있어요)")
-    for index, line in enumerate(play.logic):
-        mark = ">" if step > 0 and frame["line"] == index else " "
-        print(f" {mark}{index + 1} {line['text']}")
+    draw_machine(frame, play.test["expected"])
+    draw_logic(play.logic, frame["line"])
     print(f"스텝 {step} / {debugger.steps()}")
     if frame["stop"]:
         print(f"멈췄어요: {frame['stop']}")
