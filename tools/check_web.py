@@ -141,6 +141,8 @@ async def heads(page) -> list[str]:
 
 async def judged(page) -> list[str]:
     """목적지 칸을 "01 cell goal zero" 꼴(주소, 종류)로 돌려준다. 클리어하면 goal 대신 won이다."""
+    # 값이 칸에 닿는 움직임(arriving)이 끝난 뒤의 모습을 본다.
+    await page.wait_for_selector("#memory .arriving", state="detached", timeout=5_000)
     return await page.eval_on_selector_all(
         "#memory g.goal, #memory g.won",
         "gs => gs.map(g => [g.dataset.address, g.getAttribute('class')].join(' '))",
@@ -764,7 +766,9 @@ async def check_without_key(browser, base: str, failures: list[str]) -> None:
         failures.append("no-key chat box hidden, or 보내기 enabled")
     await page.click("#message")
     await page.wait_for_selector(".msg.system:has-text('키를 골라야')", timeout=5_000)
-    if not await page.is_visible("#login"):
+    try:
+        await page.wait_for_selector("#login[open]", timeout=5_000)
+    except PlaywrightTimeout:
         failures.append("trying to write without a key did not open the key dialog")
     await page.click("#no-key")
     if await page.is_visible("#login"):
@@ -1946,12 +1950,9 @@ async def check_default_and_change(browser, base: str, failures: list[str]) -> N
     async def talk() -> None:
         before = await page.locator(".msg.ai:has-text('네.')").count()
         await say(page, PLAYER_TEXT)
-        await page.wait_for_function(
-            "n => document.querySelectorAll('.msg.ai').length > n"
-            " && !document.querySelector('#send').disabled",
-            arg=before,
-            timeout=20_000,
-        )
+        # 기다리는 것은 이번 답(네.)이다. 설명서도 AI 말풍선이라 그것으로 세면 답 전에 끝난다.
+        await page.locator(".msg.ai:has-text('네.')").nth(before).wait_for(timeout=20_000)
+        await page.wait_for_function("() => !document.querySelector('#send').disabled")
 
     async def stored() -> dict:
         return await page.evaluate("() => ({...localStorage})")
@@ -2008,8 +2009,11 @@ async def check_default_and_change(browser, base: str, failures: list[str]) -> N
         await check_waiting(page, failures, False, f"{trouble} trouble")
         mode[0] = "ok"
         sent = len(used)
+        answers = await page.locator(".msg.ai:has-text('네.')").count()
         await page.click("#resend")
         await page.wait_for_selector("#trouble", state="hidden", timeout=5_000)
+        # 다시 보낸 요청의 답(네.)이 온 뒤에 센다. 누른 바로 뒤에는 아직 보내기 전일 수 있다.
+        await page.locator(".msg.ai:has-text('네.')").nth(answers).wait_for(timeout=20_000)
         await page.wait_for_function(
             "() => !document.querySelector('#send').disabled", timeout=20_000
         )
@@ -2319,6 +2323,73 @@ async def check_leave(browser, base: str, failures: list[str]) -> None:
     await context.close()
 
 
+async def check_python_start(browser, base: str, failures: list[str]) -> None:
+    """파이썬을 켜지 못하는 브라우저에는 멈춘 화면 대신 안내와 다시 해 보기가 나온다.
+
+    WebAssembly가 없으면 브라우저 안내, 우리 서버에 닿지 않으면 네트워크 안내다. 둘 다 키 고르기
+    창을 닫아 안내가 보인다. 오래 걸리면 계속 켜면서 알리고, 켜지면 안내가 사라진다. 지난번에
+    켜다가 끝나지 않은 표시가 남아 있으면 알리되 그대로 켠다. 켜지면 표시를 지운다.
+    """
+    memory = base + "memory.html?memory=00"
+    unsupported = "이 브라우저에서는 게임을 켜지 못했어요"
+    network = "네트워크 문제로 게임을 받지 못했어요"
+
+    async def note(page) -> str:
+        await page.wait_for_selector("#python-note:not([hidden])", timeout=30_000)
+        return await page.inner_text("#python-text")
+
+    context = await browser.new_context(viewport={"width": 1280, "height": 800})
+    page = await context.new_page()
+    await page.add_init_script("delete globalThis.WebAssembly")
+    await page.goto(memory)
+    if not (await note(page)).startswith(unsupported):
+        failures.append(f"no WebAssembly: wrong note {await page.inner_text('#python-text')!r}")
+    if await page.locator("#login[open]").count() or not await page.is_visible("#python-retry"):
+        failures.append("no WebAssembly: the key dialog hides the note, or no 다시 해 보기")
+    await context.close()
+
+    context = await browser.new_context(viewport={"width": 1280, "height": 800})
+    page = await context.new_page()
+    await page.route("**/cdn/**", lambda route: route.abort())
+    await page.goto(memory)
+    if not (await note(page)).startswith(network):
+        failures.append(f"no server: wrong note {await page.inner_text('#python-text')!r}")
+    # 다시 해 보기는 페이지를 다시 연다. 이번에는 닿으므로 켜진다.
+    await page.unroute("**/cdn/**")
+    await page.click("#python-retry")
+    await page.wait_for_function("() => !document.querySelector('#retry').disabled", timeout=60_000)
+    if await page.is_visible("#python-note"):
+        failures.append("the note stayed after Python started")
+    if await page.evaluate("() => localStorage.getItem('python-starting')") is not None:
+        failures.append("the starting mark stayed after Python started")
+    await context.close()
+
+    context = await browser.new_context(viewport={"width": 390, "height": 844})
+    page = await context.new_page()
+    await page.add_init_script("localStorage.setItem('python-starting', '1')")
+
+    async def late(route):
+        await asyncio.sleep(22)
+        await route.continue_()
+
+    await page.route("**/pyodide.asm.wasm", late)
+    await page.goto(memory)
+    if not (await note(page)).startswith("지난번에 이 브라우저에서 게임을 켜다가 멈췄을 수"):
+        failures.append(
+            f"a mark left from before: wrong note {await page.inner_text('#python-text')!r}"
+        )
+    await page.wait_for_function(
+        "() => document.querySelector('#python-text').textContent.includes('오래 걸리고')",
+        timeout=30_000,
+    )
+    if not await page.is_visible("#python-retry"):
+        failures.append("slow start: no 다시 해 보기")
+    await page.wait_for_selector("#python-note", state="hidden", timeout=60_000)
+    if await page.is_disabled("#retry"):
+        failures.append("slow start: the game did not start after all")
+    await context.close()
+
+
 async def main(base: str, shot: str | None) -> int:
     origin = "{0.scheme}://{0.netloc}".format(urlsplit(base))
     failures: list[str] = []
@@ -2462,7 +2533,7 @@ async def main(base: str, shot: str | None) -> int:
             if await page.locator("#memory #cursor").count():
                 failures.append("cursor shown before any step")
 
-            # 입력 칸의 왼쪽 끝을 덮는 것이 없다(pygbag의 canvas가 왼쪽 아래에 있다).
+            # 입력 칸의 왼쪽 끝을 덮는 것이 없다.
             covered = await page.evaluate(
                 """() => {
                     const r = document.querySelector('#message').getBoundingClientRect();
@@ -2684,6 +2755,7 @@ async def main(base: str, shot: str | None) -> int:
             await check_leave(browser, base, failures)
             await check_phone(browser, base, failures)
             await check_rows(browser, base, failures)
+            await check_python_start(browser, base, failures)
             await browser.close()
     except Exception as err:  # noqa: BLE001 - 멈춘 곳까지의 실패도 보인다
         traceback.print_exc()

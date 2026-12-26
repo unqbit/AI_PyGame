@@ -1,6 +1,6 @@
 # 대화 한 차례
 
-플레이어의 메시지 하나가 AI의 도구 호출이 되어 게임을 바꾸고 답으로 돌아오기까지를 따라간다. 대화는 `AnthropicChat`(Anthropic 형식)이나 `OpenAIChat`(OpenAI 호환 형식)이고 둘은 같은 함수로 같은 일을 한다. 도구는 로직을 적는 [AI 함수](../PRACTICE.md#ai-함수) `set_logic`, 검사는 `use_tool`, 한 차례에 도구를 부르는 응답의 상한은 16번(`MAX_TOOL_CALLS`)이다. 플레이어의 메시지는 보내기 전에 `Chat.player_says`가 메모리의 제한으로 검사하고, `/help`는 AI에게 보내지 않는다. 키를 처음 고르거나 다시 하기를 누르거나 `AI 바꾸기`를 하면 `Chat`이 `chat.new_session`으로 고른 제공사의 API 형식에 맞는 대화를 새로 만든다. `AI 바꾸기`는 메모리도 처음부터 한다. 메모리를 나가면 `Chat.end`가 대화를 닫아 그 뒤로는 아무것도 보내지 않는다. 따라간 코드는 `web/src/memory.js`, `web/src/chat.js`, `web/src/ai.js`, `game/chat.py`의 `Chat.update`, `game/aipygame/anthropic_chat.py`, `game/aipygame/openai_chat.py`, `game/aipygame/ai_prompt.py`이고, 경계는 [WEB](../WEB.md), 결정은 [D8, D9](../ARCHITECTURE.md#결정-기록)다.
+플레이어의 메시지 하나가 AI의 도구 호출이 되어 게임을 바꾸고 답으로 돌아오기까지를 따라간다. 대화는 `AnthropicChat`(Anthropic 형식)이나 `OpenAIChat`(OpenAI 호환 형식)이고 둘은 같은 함수로 같은 일을 한다. 도구는 로직을 적는 [AI 함수](../PRACTICE.md#ai-함수) `set_logic`, 검사는 `use_tool`, 한 차례에 도구를 부르는 응답의 상한은 16번(`MAX_TOOL_CALLS`)이다. 플레이어의 메시지는 보내기 전에 `Chat.player_says`가 메모리의 제한으로 검사하고, `/help`는 AI에게 보내지 않는다. 키를 처음 고르거나 다시 하기를 누르거나 `AI 바꾸기`를 하면 `Chat`이 `chat.new_session`으로 고른 제공사의 API 형식에 맞는 대화를 새로 만든다. `AI 바꾸기`는 메모리도 처음부터 한다. 메모리를 나가면 `Chat.end`가 대화를 닫아 그 뒤로는 아무것도 보내지 않는다. 따라간 코드는 `web/src/memory.js`, `web/src/chat.js`, `web/src/ai.js`, `python/aipygame/chat.py`의 `Chat.update`, `python/aipygame/anthropic_chat.py`, `python/aipygame/openai_chat.py`, `python/aipygame/ai_prompt.py`이고, 경계는 [WEB](../WEB.md), 결정은 [D8, D9](../ARCHITECTURE.md#결정-기록)다.
 
 ## 누가 누구를 부르는가
 

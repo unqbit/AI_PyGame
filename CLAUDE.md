@@ -51,7 +51,7 @@
 - 게임은 정적 파일로 돈다. 서버에 더하는 것은 로그인과 기록을 맡는 `/api/` 하나뿐이고, 서버가 받는 것은 [ONLINE](docs/ONLINE.md)에 적은 것만이다([D33](docs/ARCHITECTURE.md)). 서버 쪽은 `online/`에 있다. 로그인 판(`dist-login/`)은 배포 준비 폴더에 넣지 않고 `~/aipygame-ready-login/`에 준비하며, 배포 준비 폴더로 옮기는 것은 사람이 한다([D135](docs/ARCHITECTURE.md), [D172](docs/ARCHITECTURE.md)).
 - GitHub에는 이 저장소 전용 deploy key와 별칭 호스트 `github-ai-pygame`으로 접근한다([D24](docs/ARCHITECTURE.md)). 키 파일의 내용은 어디에도 옮겨 적지 않는다.
 - 원칙은 현대성, 표준적, 초경량 순이고 보안과 안전을 늘 함께 본다([README](README.md#설계개발-3원칙)). 공식 방식에서 억지로 벗어나는 우회를 쓰지 않는다.
-- `game/aipygame/`에서 pygame을 import하지 않는다([D5](docs/ARCHITECTURE.md)).
+- `python/aipygame/`은 표준 라이브러리만 쓰고 화면, 브라우저, Pyodide(`pygame`, `pyodide`, `js`)를 import하지 않는다. 페이지와 Python을 잇는 코드는 `web/src/python.js` 하나에만 두고, 웹 쪽에는 게임 규칙을 두지 않는다([D2](docs/ARCHITECTURE.md), [D5](docs/ARCHITECTURE.md), [D7](docs/ARCHITECTURE.md)).
 - 새 의존성은 `requirements*.txt`에 `==`로 판을 고정해 들인다([D12](docs/ARCHITECTURE.md)).
 - 플레이어의 API 키를 기록하거나 우리 서버로 보내는 코드를 쓰지 않는다. 키는 플레이어가 저장한 것만 쓰고, 저장은 브라우저 잠금으로만 한다([D8](docs/ARCHITECTURE.md), [D103](docs/ARCHITECTURE.md), [D106](docs/ARCHITECTURE.md)). 우리 서버가 내주지 않는 스크립트를 웹 페이지에 들이지 않는다([D11](docs/ARCHITECTURE.md)). 아이콘도 CDN이나 패키지로 들이지 않고 우리 코드에 SVG로 그려 넣는다([D96](docs/ARCHITECTURE.md)).
 - 비밀값, 계정, 개인 경로를 코드와 문서에 박지 않는다.
@@ -75,4 +75,4 @@
 
 명령은 [docs/COMMANDS.md](docs/COMMANDS.md)에 있다.
 
-개발 환경은 화면이 없는 Ubuntu 24.04 ARM64 서버의 작업 계정 `claude`(sudo 없음), 그 안의 Python 3.12 가상환경(`.venv`)이고, 대상은 플레이어의 웹 브라우저(pygbag)다. 공개 주소는 `https://explain.unqbit.com/`이다([D115](docs/ARCHITECTURE.md)).
+개발 환경은 화면이 없는 Ubuntu 24.04 ARM64 서버의 작업 계정 `claude`(sudo 없음), 그 안의 Python 3.12 가상환경(`.venv`)이고, 대상은 플레이어의 웹 브라우저(Pyodide)다. 공개 주소는 `https://explain.unqbit.com/`이다([D115](docs/ARCHITECTURE.md)).

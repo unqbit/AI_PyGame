@@ -1,8 +1,8 @@
 import random
 
 from aipygame.cpu import parse_logic
+from aipygame.debugger import FRAMES_PER_CYCLE, OTHERS, Debugger
 from aipygame.memories import load_memories
-from debugger import FRAMES_PER_CYCLE, OTHERS, Debugger
 
 SOLUTION = ["커서 00", "읽기", "이동 01", "쓰기"]
 WRONG = ["커서 00", "읽기", "이동 02", "쓰기"]

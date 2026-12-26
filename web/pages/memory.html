@@ -1,83 +1,8 @@
-<html lang="ko"><meta charset="UTF-8"><script src="{{cookiecutter.cdn}}pythons.js" type=module id="site" data-python="python{{cookiecutter.PYBUILD}}" data-LINES=42 data-COLUMNS=132 data-os="gui" async defer>#<!--
-
-# 게임보다 먼저 pygbag 런타임이 돌리는 로더다. pygbag의 기본 template를 바탕으로 했다.
-
-import asyncio
-import platform
-from pathlib import Path
-
-
-async def custom_site():
-    import embed
-
-    platform.window.transfer.hidden = True
-    platform.window.canvas.style.visibility = "visible"
-
-    appdir = Path("/data/data/{{cookiecutter.archive}}")
-    appdir.mkdir()
-
-    import tarfile
-
-    async with platform.fopen("{{cookiecutter.archive}}.tar.gz", "rb") as archive:
-        tar = tarfile.open(fileobj=archive, mode="r:gz")
-        tar.extractall(path=appdir.as_posix(), filter="tar")
-        tar.close()
-
-    platform.run_main(PyConfig, loaderhome=appdir / "assets", loadermain=None)
-
-    while embed.counter() < 0:
-        await asyncio.sleep(0.1)
-
-    main = appdir / "assets" / "main.py"
-    await TopLevel_async_handler.start_toplevel(platform.shell, console=False)
-    __import__(__name__).__file__ = main
-
-    def ui_callback(pkg):
-        platform.window.status.innerText = f"Installing {pkg}"
-
-    await shell.source(main, callback=ui_callback)
-
-
-asyncio.run(custom_site())
-
-
-# BEGIN BLOCK
-# do not alter that comment block it is separating python code from html code
-# =============================================================================
-# --></script><head><!--
-//=============================================================================
---><script type="application/javascript">
-// END BLOCK
-
-// 런타임은 PYGPI가 가리키는 index에서 패키지(pygame-ce)를 설치하고, PYGPI는
-// 이 페이지의 query string에서 읽는다. 그것을 cdn/ 아래 우리 사본으로 돌린다.
-// 페이지 주소에 이미 있는 것(memory=03 같은 고른 메모리)은 그대로 두고 뒤에 붙인다.
-if (!new URLSearchParams(location.search).has("PYGPI")) {
-    const before = location.search ? location.search + "&" : "?"
-    history.replaceState(null, "", before + "PYGPI=" + new URL("cdn/", location.href).href)
-}
-
-config = {
-    xtermjs : "0",
-    _sdl2 : "canvas",
-    user_canvas : 0,
-    user_canvas_managed : 1,
-    gui_divider : 1,
-    ume_block : 0,
-    can_close : 0,
-    archive : "{{cookiecutter.archive}}",
-    gui_debug : 0,
-    cdn : "{{cookiecutter.cdn}}",
-    autorun : 1,
-    PYBUILD : "{{cookiecutter.PYBUILD}}",
-    fb_ar   :  1.77,
-    fb_width : "{{cookiecutter.width}}",
-    fb_height : "{{cookiecutter.height}}"
-}
-
-</script>
-
-    <title>{{cookiecutter.title}}</title>
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>Explain It to Me</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
     <meta name="referrer" content="no-referrer">
     <!--CSP-->
@@ -98,17 +23,16 @@ config = {
 <body data-page="memory">
     <header id="top">
         <b id="memory-name">Explain It to Me</b>
-        <div id="transfer">
-            <div id="status">내려받는 중…</div>
-            <progress value="0" max="100" id="progress"></progress>
-        </div>
+        <span id="transfer">파이썬을 켜는 중…</span>
         <div id="top-buttons">
             <button type="button" id="change-ai" class="plain">AI 바꾸기</button>
             <button type="button" id="back-select" class="plain">나가기</button>
         </div>
     </header>
-    <canvas class="emscripten" id="canvas" width="1px" height="1px" tabindex=1></canvas>
-
+    <div id="python-note" role="status" hidden>
+        <p id="python-text"></p>
+        <button type="button" id="python-retry" class="plain">다시 해 보기</button>
+    </div>
     <main id="app">
         <!--SCREEN-->
 

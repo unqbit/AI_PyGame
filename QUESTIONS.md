@@ -13,7 +13,7 @@
 - **고를 것** (여럿을 고를 수 있다)
   - **들여다보기 창**: 플레이 중에 AI에게 간 요청 본문, AI의 답, 엔진이 돌려준 결과와 판정을 옆에서 보여 준다.
   - **프롬프트 바꿔 보기**: 페이지에서 시스템 프롬프트를 고쳐 AI의 행동이 어떻게 바뀌는지 본다. 키를 쓰는 사람의 비용이 늘 수 있고, 규칙을 깨려는 프롬프트를 넣어도 엔진이 막는 것을 보여 줄 수 있다([D31](docs/ARCHITECTURE.md)).
-- **영향**: `web/template.html`, `web/src/`, `game/main.py`, [WEB](docs/WEB.md).
+- **영향**: `web/pages/memory.html`, `web/src/`, `python/aipygame/game.py`, [WEB](docs/WEB.md).
 
 ---
 
@@ -29,7 +29,7 @@ D53~D59를 코드로 옮기며 결정에 적히지 않은 곳을 아래처럼 �
 | 5 | AI는 그 메모리에서 쓸 수 있는 명령만 읽는다 | 명령 목록 전체를 읽고, 쓸 수 없는 것은 실행이 거절한다 |
 | 7 | AI 답 길이 상한은 1024토큰이다(요청의 `max_tokens`) | 다른 값 |
 
-- **영향**: `game/debugger.py`, `game/main.py`, `game/aipygame/ai_prompt.py`, [게임 설계](docs/GAME_DESIGN.md).
+- **영향**: `python/aipygame/debugger.py`, `python/aipygame/game.py`, `python/aipygame/ai_prompt.py`, [게임 설계](docs/GAME_DESIGN.md).
 
 ---
 
@@ -45,7 +45,7 @@ D53~D59를 코드로 옮기며 결정에 적히지 않은 곳을 아래처럼 �
 - 2(건너뛰어 끝에 닿았을 때의 판정)와 3(테스트 목록의 꼴)은 답했다. 클리어 전에는 재생 막대가 꺼져 있어 건너뛸 수 없고([D121](docs/ARCHITECTURE.md)), 검증 도구가 시작값을 바꿔 가며 판정한다([D120](docs/ARCHITECTURE.md)).
 - **지금 코드(임시)**: 4의 정보 창은 아직 없다. 전체 화면에서는 정보 창을 열지 않는다([D70](docs/ARCHITECTURE.md)).
 
-- **영향**: `web/template.html`, `web/src/`, `game/debugger.py`, `game/aipygame/cpu.py`, `memories/`, `tools/check_web.py`, [게임 설계](docs/GAME_DESIGN.md), [PLAY](docs/PLAY.md).
+- **영향**: `web/pages/memory.html`, `web/src/`, `python/aipygame/debugger.py`, `python/aipygame/cpu.py`, `memories/`, `tools/check_web.py`, [게임 설계](docs/GAME_DESIGN.md), [PLAY](docs/PLAY.md).
 
 ---
 
@@ -59,7 +59,7 @@ D53~D59를 코드로 옮기며 결정에 적히지 않은 곳을 아래처럼 �
 | 8 | 메모리를 밀 수 있다는 것을 어떻게 알리는가 | 따로 알리지 않는다. 밀면 `따라가기` 버튼이 나온다 |
 | 9 | 폰을 가로로 들었을 때(전체 화면이 아닐 때)의 배치 | 세로와 같은 배치라 탭 내용 자리가 좁다 |
 
-- **영향**: `web/template.html`, `web/src/`, `tools/check_web.py`, [게임 설계의 폰 화면](docs/GAME_DESIGN.md#폰-화면), [PLAY](docs/PLAY.md).
+- **영향**: `web/pages/memory.html`, `web/src/`, `tools/check_web.py`, [게임 설계의 폰 화면](docs/GAME_DESIGN.md#폰-화면), [PLAY](docs/PLAY.md).
 
 ---
 
@@ -67,7 +67,7 @@ D53~D59를 코드로 옮기며 결정에 적히지 않은 곳을 아래처럼 �
 
 지금 `다시 하기`는 몇 번이든 된다([D57](docs/ARCHITECTURE.md)). 사용자가 나중에 다시 정하기로 했다(2026-12-15).
 
-- **영향**: `game/debugger.py`, `game/aipygame/cpu.py`, 메모리 파일의 `limits`, [게임 설계의 다시 하기](docs/GAME_DESIGN.md#다시-하기).
+- **영향**: `python/aipygame/debugger.py`, `python/aipygame/cpu.py`, 메모리 파일의 `limits`, [게임 설계의 다시 하기](docs/GAME_DESIGN.md#다시-하기).
 
 ---
 
@@ -84,7 +84,7 @@ D53~D59를 코드로 옮기며 결정에 적히지 않은 곳을 아래처럼 �
 
 서버에는 아무것도 올리지 않는다([D33](docs/ARCHITECTURE.md)). 플레이어가 만든 메모리를 다른 사람과 나누게 할지, 한다면 어떤 길로 할지 정하지 않았다.
 
-- **영향**: `game/aipygame/memories.py`, `web/src/`, [게임 설계](docs/GAME_DESIGN.md).
+- **영향**: `python/aipygame/memories.py`, `web/src/`, [게임 설계](docs/GAME_DESIGN.md).
 
 ---
 
@@ -99,20 +99,19 @@ AI 연결 설계([D16](docs/ARCHITECTURE.md), [D97](docs/ARCHITECTURE.md), [D99]
 | 4 | 로직을 받는 글 형식의 꼴, 형식이 어긋났을 때 다시 묻는 횟수. 지금은 도구 호출로 받아, 도구를 부르지 못하는 로컬 모델은 로직을 적지 못한다 | 다시 물을 때마다 플레이어의 비용이 든다. 지금 한 차례 상한은 16번이다 |
 | 6 | 맨 위 안내([D94](docs/ARCHITECTURE.md))를 AI마다 다르게 적는가 | "워크스페이스"는 Anthropic의 말이다. `내 컴퓨터`에는 키가 없고, 지금은 새 키 칸에서 내 컴퓨터를 고를 때만 따로 안내가 나온다 |
 
-- **영향**: `web/template.html`, `web/src/`, `web/providers.json`, `tools/build_web.py`, `tools/check_web.py`, `game/main.py`, `game/aipygame/`, [WEB](docs/WEB.md), [PLAY](docs/PLAY.md).
+- **영향**: `web/pages/memory.html`, `web/src/`, `web/providers.json`, `tools/build_web.py`, `tools/check_web.py`, `python/aipygame/game.py`, `python/aipygame/`, [WEB](docs/WEB.md), [PLAY](docs/PLAY.md).
 
 ## Q51. 내 컴퓨터에서 Python만으로 하는 판을 두는가
 
-지금은 자기 AI로 메모리 하나를 하려면 Python, pygbag, Node.js, JavaScript를 모두 지난다. 12-17 단순화 안은 같은 규칙 코드(`memories.py`, `cpu.py`, `ai_prompt.py`)를 불러 쓰는 `play.py`(터미널에서 AI와 플레이)와 `window.py`(pygame 창에 메모리 그리기)를 저장소 맨 위에 두자고 했다. 당시 저장소 밖에서 만든 시험판은 각각 66줄, 31줄이었고 가짜 AI로 거절, 불일치, 성공까지 됐다. 실제 AI로는 해 보지 않았다. 저장소에는 없다.
+지금은 자기 AI로 메모리 하나를 하려면 브라우저의 웹 페이지를 지난다. 규칙 코드(`python/aipygame/`)는 화면을 모르는 평소의 Python이라 내 컴퓨터의 Python으로 그대로 불러 쓸 수 있다([D5](docs/ARCHITECTURE.md)). 12-17 단순화 안은 이 코드를 불러 쓰는 `play.py`(터미널에서 AI와 플레이)를 두자고 했다. 당시 저장소 밖에서 만든 시험판은 66줄이었고 가짜 AI로 거절, 불일치, 성공까지 됐다. 실제 AI로는 해 보지 않았다. 저장소에는 없다. 게임의 Python 코드는 pygame을 쓰지 않는다([D2](docs/ARCHITECTURE.md)).
 
 | | 정할 것 | 무엇이 걸리나 |
 | :--- | :--- | :--- |
-| 1 | `play.py`를 두는가 | 초급자가 Python만 보고 플레이, 메모리 만들기, 자기 AI를 따라 만들 수 있다. 키는 `getpass`로 받고 파일에 적지 않는다 |
-| 2 | 화면은 터미널인가 pygame 창인가 | 안은 터미널을 먼저, pygame 창을 다음에 두자고 했다([Q54](#q54-pygame을-무엇에-쓰는가)) |
-| 3 | 폴더를 초급자가 볼 것과 안 봐도 되는 것으로 다시 나누는가(`memories/`를 `game/aipygame/` 안으로, `play.py`와 `window.py`를 맨 위로, `docs/learn/`) | 파일이 줄어든 뒤에 옮겨야 두 번 일하지 않는다. 학습 자료([D6](docs/ARCHITECTURE.md))와 함께 본다 |
-| 4 | 초급 쪽은 설치(`pip install -e .`) 없이 돌게 하는가 | `setuptools` 설치가 빠지면 테스트가 `aipygame`을 찾는 방법을 바꿔야 한다 |
+| 1 | `play.py`를 두는가 | 초급자가 Python만 보고 플레이, 메모리 만들기, 자기 AI를 따라 만들 수 있다. 키는 `getpass`로 받고 파일에 적지 않는다. AI에 보내는 일은 지금 웹 쪽(`web/src/ai.js`)이 하므로 Python 쪽에 따로 둬야 한다 |
+| 2 | 폴더를 더 나누는가(`memories/`를 `python/` 안으로, `play.py`를 `python/` 맨 위로, `docs/learn/`) | 서버의 기록 재검사와 빌드가 `memories/`를 저장소 맨 위에서 읽는다. 학습 자료([D6](docs/ARCHITECTURE.md))와 함께 본다 |
+| 3 | 초급 쪽은 설치(`pip install -e .`) 없이 돌게 하는가 | 테스트는 이미 설치 없이 `python/`을 import 길에 더한다(`pyproject.toml`). `play.py`를 `python/` 안에 두면 설치 없이 돈다 |
 
-- **영향**: 저장소 맨 위, `game/aipygame/`, `tests/`, [COMMANDS](docs/COMMANDS.md), [README](README.md).
+- **영향**: `python/`, `memories/`, `tests/`, [COMMANDS](docs/COMMANDS.md), [README](README.md).
 
 ## Q52. 확정한 웹 화면을 어디까지 단순하게 하는가
 
@@ -128,7 +127,7 @@ AI 연결 설계([D16](docs/ARCHITECTURE.md), [D97](docs/ARCHITECTURE.md), [D99]
 | 6 | 재생 속도 바꾸기 등 디버거의 재생 상태(`debugger.py`) | 속도 바꾸기를 빼고 남기기 | [D54](docs/ARCHITECTURE.md) |
 
 - 안의 권함은 2와 1부터 줄이고, 3은 써 보며 정하는 것이었다.
-- **영향**: `web/src/`, `web/css/`, `web/parts/`, `game/debugger.py`, `tools/check_web.py`, [WEB](docs/WEB.md), [게임 설계](docs/GAME_DESIGN.md).
+- **영향**: `web/src/`, `web/css/`, `web/parts/`, `python/aipygame/debugger.py`, `tools/check_web.py`, [WEB](docs/WEB.md), [게임 설계](docs/GAME_DESIGN.md).
 
 ## Q53. Anthropic 형식도 SDK 대신 fetch로 보내는가
 
@@ -136,13 +135,6 @@ OpenAI 호환 형식은 이미 브라우저 기본 `fetch`로 보내고, Anthrop
 
 - **고를 것**: SDK를 그대로 둔다(공식 방식, 다시 시도와 오류 나누기를 SDK가 한다) / `fetch`로 바꾼다(내려받기가 줄고 두 형식이 같은 방식이 된다. D9를 바꾸고 다시 시도와 오류 나누기를 직접 적는다).
 - **영향**: `web/src/ai.js`, `web/package.json`, `tools/build_web.py`, [WEB](docs/WEB.md).
-
-## Q54. pygame을 무엇에 쓰는가
-
-이름은 Pygame 게임이지만 화면은 모두 SVG와 JavaScript가 그리고, pygame은 숨긴 1×1 창, 탭 제목, 게임 반복의 시계에만 쓴다(`game/main.py`). 이 코드로는 pygame의 그리기와 입력을 배울 수 없다.
-
-- **고를 것**: 지금처럼 둔다 / 내 컴퓨터용 pygame 창([Q51](#q51-내-컴퓨터에서-python만으로-하는-판을-두는가)의 `window.py`)에서 제대로 쓴다 / 웹에서 빼고 순수 Python으로 돌린다(pygame-ce 휠 약 1.5MB와 켜는 시간 일부가 준다. CSP의 `'unsafe-eval'`을 뺄 수 있는지는 해 보지 않았다).
-- **영향**: `game/main.py`, `requirements*.txt`, `tools/build_web.py`, [README](README.md), [D2](docs/ARCHITECTURE.md), [D7](docs/ARCHITECTURE.md).
 
 ## Q56. 브라우저 검사를 줄이는가
 
@@ -157,7 +149,7 @@ OpenAI 호환 형식은 이미 브라우저 기본 `fetch`로 보내고, Anthrop
 
 | | 무엇 | 지금 |
 | :--- | :--- | :--- |
-| 1 | 함께 내주는 pygame-ce, CPython, Anthropic SDK의 라이선스 글 | 저장소의 `LICENSE`(MIT)는 우리 코드의 것이다. 함께 내주는 것의 라이선스를 어디에 어떻게 두어야 하는지 정리하지 않았다 |
+| 1 | 함께 내주는 Pyodide(CPython 포함), Anthropic SDK의 라이선스 글 | 저장소의 `LICENSE`(MIT)는 우리 코드의 것이다. 함께 내주는 것의 라이선스를 어디에 어떻게 두어야 하는지 정리하지 않았다 |
 | 2 | 다른 컴퓨터에서 따라 해 보기 | 명령이 Linux 꼴(`.venv/bin/`)뿐이고 다른 컴퓨터나 Windows에서 해 본 적이 없다 |
 | 3 | GitHub 저장소 설명과 주소 칸 | 사람이 바꾼다. 12-17에는 설명이 옛 것이고 주소가 비어 있었다. 그 뒤로 확인하지 않았다 |
 | 4 | 흐름 그림 문법 검사기 | [COMMANDS](docs/COMMANDS.md#흐름-그림-문법-검사)의 검사기가 작업 계정에 설치되지 않아 적힌 명령이 돌지 않는다. 설치하거나, 절을 지우고 GitHub 화면으로 확인한다 |
@@ -170,7 +162,7 @@ OpenAI 호환 형식은 이미 브라우저 기본 `fetch`로 보내고, Anthrop
 AI는 플레이어의 말을 명령으로 옮기는 일을 뒤에서 한다([D125](docs/ARCHITECTURE.md)). AI가 아는 것은 명령과 레지스터 하나뿐이다([D122](docs/ARCHITECTURE.md)). 지금은 시스템 프롬프트의 규칙 몇 줄과 도구(`set_logic`)의 검사가 전부다.
 
 - **정할 것**: AI가 게임 규칙을 벗어나지 않게 하는 법을 정리한 문서를 언제, 어디에(`docs/` 아래 새 문서) 두는지. 예: 플레이어가 말하지 않은 일을 하지 않기, 칸 값이나 목적지를 짐작해 맞추지 않기, 명령 목록 밖의 일을 하지 않기, 답의 길이.
-- **영향**: `game/aipygame/ai_prompt.py`, [WEB](docs/WEB.md#ai-연결에서-바꿀-곳), CLAUDE.md의 문서 표.
+- **영향**: `python/aipygame/ai_prompt.py`, [WEB](docs/WEB.md#ai-연결에서-바꿀-곳), CLAUDE.md의 문서 표.
 
 ## Q66. 로그인 화면의 빈자리에 무엇을 넣는가
 
@@ -215,6 +207,7 @@ AI는 플레이어의 말을 명령으로 옮기는 일을 뒤에서 한다([D12
 | 회원 번호 없는 시간별 횟수(로그인, 가입, 동작, 요청 들) | DB `stat_counts` | 계속 | 누구 것인지 남지 않는 통계라는 것을 적을지 |
 | 열린 페이지의 신호와 누른 동작의 횟수(정한 이름만) | API 메모리(최근 2분, 회원 번호와 마지막 때), 숫자는 `stat_counts`([D184](docs/ARCHITECTURE.md)) | 메모리는 API가 다시 켜질 때까지, 숫자는 계속 | 로그인한 사람의 페이지가 1분마다 신호를 보낸다는 것, 세는 동작과 세지 않는 것(질문 수, AI와 모델, 대화, 토큰, IP, 지역, 기기) |
 | 떠날 때 보내지 못한 동작 횟수 | 브라우저 `sessionStorage`의 `ping-left` | 다음 페이지의 첫 신호까지, 탭을 닫으면 사라진다 | `모으지 않는 정보`의 브라우저 저장에 함께 적을지 |
+| 지난번에 게임을 켜다가 멈췄는지의 표시(값 `1`뿐) | 브라우저 `localStorage`의 `python-starting`([D197](docs/ARCHITECTURE.md)) | 게임이 켜지거나 켜지 못했다고 알릴 때까지. 켜는 동안 탭을 닫으면 다음에 들어올 때까지 남는다 | `모으지 않는 정보`의 브라우저 저장에 함께 적을지. 로그인하지 않아도 남는다 |
 | 기록의 낸 판과 마지막으로 깬 때 | DB `records`의 `game_version`, `last_cleared_at` | 기록과 같다 | 기록 항목(42행)에 더할지 |
 | 14세 미만 계정을 지울 때의 약관 동의 | DB `agreements` | 탈퇴처럼 옛 번호로 남는다(게임 기록은 함께 지운다, [D181](docs/ARCHITECTURE.md)) | 동의도 함께 지울지. 지우려면 `moderate.py child`를 고친다 |
 

@@ -14,14 +14,14 @@ license = "MIT"
 version = { file = "VERSION" }
 
 [tool.setuptools.packages.find]
-where = ["game"]
+where = ["python"]
 
 [tool.setuptools.package-data]
 aipygame = ["commands.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["game"]  # 테스트가 game/debugger.py와 game/chat.py를 import할 수 있게 한다
+pythonpath = ["python"]  # 설치하지 않아도 테스트가 aipygame을 import할 수 있게 한다
 
 [tool.ruff]
 line-length = 100
@@ -31,7 +31,7 @@ target-version = "py312"
 select = ["E", "F", "W", "I", "B", "UP", "S"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["aipygame", "api", "chat", "conftest", "debugger"]
+known-first-party = ["aipygame", "api", "conftest"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]

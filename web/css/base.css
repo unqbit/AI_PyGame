@@ -7,11 +7,10 @@ body {
     font: 15px/1.5 var(--sans);
     height: 100vh; display: flex; flex-direction: column;
 }
-/* 게임은 이 페이지에 아무것도 그리지 않으므로 canvas를 숨긴다. */
-canvas.emscripten { display: none; }
-/* pygbag가 왼쪽 아래에 작은 canvas를 더한다. 그대로 두면 페이지로 갈 클릭을 가로챈다. */
-#canvas3d { pointer-events: none; opacity: 0; }
 #transfer { color: var(--muted); font-size: 13px; }
+/* 파이썬을 켜지 못했거나 오래 걸릴 때 위쪽 막대 아래에 나오는 안내 */
+#python-note { display: flex; align-items: center; gap: 12px; padding: 10px 24px; background: var(--white); border-bottom: 1px solid var(--line); }
+#python-note p { margin: 0; flex: 1; }
 [hidden] { display: none !important; }
 input, select, button, textarea {
     font: inherit;
@@ -67,4 +66,6 @@ a.button.plain { background: transparent; color: var(--text); border: 0; font-we
     /* 글자 버튼. 누를 수 있는 곳은 44px 높이다. */
     #top-buttons > * { min-height: 44px; padding: 0 10px; display: grid; place-items: center; font-size: 14px; }
     #top-buttons { gap: 0; }
+    #python-note { padding: 8px 4px 8px 12px; gap: 6px; }
+    #python-retry { min-height: 44px; }
 }

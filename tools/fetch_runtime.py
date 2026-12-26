@@ -1,75 +1,72 @@
-"""web/runtime.lock에 적힌 pygbag 브라우저 런타임을 내려받고 파일마다 확인한다.
+"""web/runtime.lock에 적힌 Pyodide 브라우저 런타임을 내려받아 확인하고, 페이지가 쓰는 파일만 꺼낸다.
 
 게임 페이지는 다른 사이트의 스크립트를 불러오면 안 되므로, 런타임을 우리 서버에서 내준다.
-파일마다 SHA-256으로 고정하고, 값이 다르면 빌드를 멈춘다.
+Pyodide가 GitHub에 올린 core 묶음 하나를 SHA-256으로 고정하고, 값이 다르면 빌드를 멈춘다.
 
-    python tools/fetch_runtime.py            .cache/runtime에 내려받고 확인한다
-    python tools/fetch_runtime.py --relock   지금 내려받은 것으로 lock을 다시 쓴다
+    python tools/fetch_runtime.py     .cache/runtime/pyodide-<판>/에 꺼낸다
 """
 
-import argparse
 import hashlib
 import sys
+import tarfile
 import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 LOCK = ROOT / "web" / "runtime.lock"
-CACHE = ROOT / ".cache" / "runtime"
-BASE = "https://pygame-web.github.io/cdn/"
+CACHE = ROOT / ".cache"
+RELEASES = "https://github.com/pyodide/pyodide/releases/download/"
+# 패키지를 더 받지 않는 페이지가 쓰는 파일. 나머지(타입 설명 등)는 내주지 않는다.
+FILES = [
+    "pyodide.js",
+    "pyodide.asm.js",
+    "pyodide.asm.wasm",
+    "python_stdlib.zip",
+    "pyodide-lock.json",
+]
 
 
-def read_lock() -> list[tuple[str, str]]:
-    entries = []
+def read_lock() -> tuple[str, str, str]:
+    """lock의 판, SHA-256, 묶음 이름."""
     for line in LOCK.read_text().splitlines():
         line = line.strip()
         if line and not line.startswith("#"):
-            digest, path = line.split()
-            entries.append((digest, path))
-    return entries
+            version, digest, name = line.split()
+            return version, digest, name
+    raise ValueError("web/runtime.lock has no runtime line")
 
 
-def sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+def runtime_dir() -> Path:
+    """꺼낸 런타임이 있는 폴더. 빌드가 이 폴더를 cdn/ 아래에 같은 이름으로 넣는다."""
+    version = read_lock()[0]
+    return CACHE / "runtime" / f"pyodide-{version}"
 
 
-def download(path: str) -> Path:
-    target = CACHE / path
-    if not target.exists():
-        target.parent.mkdir(parents=True, exist_ok=True)
-        url = BASE + path
-        if not url.startswith("https://"):
-            raise ValueError(url)
-        with urllib.request.urlopen(url, timeout=60) as r:  # noqa: S310 - 위에서 https만 허락함
-            target.write_bytes(r.read())
-    return target
+def download(url: str, target: Path) -> None:
+    if not url.startswith("https://"):
+        raise ValueError(url)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with urllib.request.urlopen(url, timeout=120) as r:  # noqa: S310 - 위에서 https만 허락함
+        target.write_bytes(r.read())
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--relock", action="store_true")
-    args = parser.parse_args()
-
-    entries = read_lock()
-    lines = []
-    bad = 0
-    for digest, path in entries:
-        file = download(path)
-        actual = sha256(file)
-        lines.append(f"{actual}  {path}")
-        if args.relock:
-            continue
-        if actual != digest:
-            print(f"MISMATCH {path}")
-            bad += 1
-        else:
-            print(f"ok {path}")
-
-    if args.relock:
-        header = [ln for ln in LOCK.read_text().splitlines() if ln.startswith("#")]
-        LOCK.write_text("\n".join(header + lines) + "\n")
-        print(f"relocked {len(lines)} files")
-    return 1 if bad else 0
+    version, digest, name = read_lock()
+    archive = CACHE / name
+    if not archive.exists():
+        download(f"{RELEASES}{version}/{name}", archive)
+    actual = hashlib.sha256(archive.read_bytes()).hexdigest()
+    if actual != digest:
+        print(f"MISMATCH {name}: {actual}")
+        return 1
+    out = runtime_dir()
+    out.mkdir(parents=True, exist_ok=True)
+    with tarfile.open(archive, "r:bz2") as tar:
+        for file in FILES:
+            member = tar.getmember(f"pyodide/{file}")
+            (out / file).write_bytes(tar.extractfile(member).read())
+    print(f"ok {name}")
+    return 0
 
 
 if __name__ == "__main__":

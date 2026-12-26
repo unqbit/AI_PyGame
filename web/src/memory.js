@@ -1,7 +1,7 @@
 // 메모리 페이지의 시작점이다.
 //
-// 주소의 memory=03에서 고른 메모리를 읽고, 그 메모리 파일 하나만 받아 Python(WebAssembly에서
-// 돈다)에 넘긴다. 설정에서 정한 기본 키가 있으면 그 키와 모델로 바로 시작하고, 없으면
+// 주소의 memory=03에서 고른 메모리를 읽고, 그 메모리 파일 하나만 받아 Python(브라우저 안에서
+// 돈다, python.js)에 넘긴다. 설정에서 정한 기본 키가 있으면 그 키와 모델로 바로 시작하고, 없으면
 // 엔진을 싣는 동안 키 고르기 창이 맨 앞에 뜬다. Python이 놀이와 AI 대화를
 // 모두 쥐고, 이 파일은 Python, 페이지, AI 제공사 사이에서 문자열을 옮기기만 한다.
 // Python과 주고받는 값은 모두 ASCII 문자만 쓴 JSON이라서 한글이 가는 길에 깨지지 않는다.
@@ -21,6 +21,7 @@ import { markCleared } from "./guest.js";
 import { addServerMark, forgetMarks, markOffline, offlineMarks } from "./marks.js";
 import { defaultPick, openKeyDialog, setupKeyDialog } from "./keydialog.js";
 import { startPing } from "./ping.js";
+import { startPython } from "./python.js";
 import { blinkRun, drawScreen, leaveFull, setupScreen, startFollowing } from "./screen.js";
 import { $ } from "./util.js";
 
@@ -43,6 +44,7 @@ let member = false; // 기록을 낼 수 있게 로그인했는가
 let guest = false; // 로그인하지 않았다고 서버가 답했는가. 서버에 닿지 않으면 어느 쪽도 아니다
 let offline = false; // 로그인한 적이 있는데 서버에 닿지 않는가. 그동안 깬 것은 올리지 않는다
 let lastSent = null; // 마지막으로 기록에 낸 로직(또는 받아 온 최고 기록). 같은 로직은 다시 내지 않는다
+let cannotRun = false; // 이 브라우저에서 Python을 켜지 못했는가. 그러면 키 고르기 창을 닫아 둔다
 
 // ASCII가 아닌 UTF-16 단위를 모두 \uXXXX로 적은 JSON을 만든다. surrogate pair는
 // escape 두 개로 남고, JSON decoder가 다시 한 글자로 합친다.
@@ -76,7 +78,7 @@ function goBack() {
   location.href = memoryNumber === null ? "board.html" : `board.html?memory=${memoryNumber}`;
 }
 
-// 메모리를 나간다. Python이 재생과 대화를 멈추고 알려 주면(aipg.leave) 간다. 게임이 아직
+// 메모리를 나간다. Python이 재생과 대화를 멈추고 알려 주면(page.leave) 간다. 게임이 아직
 // 돌지 않거나 답하지 않으면 그냥 간다.
 function leave() {
   leaving = true;
@@ -114,7 +116,7 @@ function withoutKey() {
 }
 
 // AI 바꾸기 창에서 새 키를 골랐다. 게임이 돌고 있으면 Python에 알려 메모리를 처음부터
-// 하게 하고, 새 키는 그때부터 쓴다(aipg.switchAI). 게임이 아직 돌지 않으면 바로 쓴다.
+// 하게 하고, 새 키는 그때부터 쓴다(page.switchAI). 게임이 아직 돌지 않으면 바로 쓴다.
 function changeTo(chosen) {
   if (leaving) return;
   if (engineReady && latest) {
@@ -135,7 +137,9 @@ function askToChange() {
 async function begin() {
   const pick = await defaultPick();
   if (pick) enter(pick);
-  else openKeyDialog(enter, withoutKey, "키 없이 보기");
+  else await openKeyDialog(enter, withoutKey, "키 없이 보기");
+  // 창이 열리는 동안 Python을 켜지 못했다고 알았으면 안내가 보이게 다시 닫는다.
+  if (cannotRun) $("login").close();
 }
 
 // 로직 탭이나 AI 대화 탭 하나만 보인다. 대화는 지우지 않아서 언제든 오갈 수 있다.
@@ -343,9 +347,9 @@ $("leave-yes").onclick = () => {
   leave();
 };
 
-// Python이 부르는 함수들이다. 인자와 반환값은 ASCII만 쓴 JSON 문자열(또는 null)이라서,
-// 경계에서 문자열을 어떻게 바꾸는지에 기대지 않는다.
-window.aipg = {
+// Python이 부르는 함수들이다(python/aipygame/game.py의 Page). 인자와 반환값은 ASCII만 쓴 JSON
+// 문자열(또는 null)이라서, 경계에서 문자열을 어떻게 바꾸는지에 기대지 않는다.
+const page = {
   ready() {
     engineReady = true;
   },
@@ -411,14 +415,41 @@ window.aipg = {
     const action = actions.shift();
     return action === undefined ? null : toPython(action);
   },
-  // 화면에 보일 상태다. 키 목록은 Debugger.show(game/debugger.py)에 있다.
+  // 화면에 보일 상태다. 키 목록은 Debugger.show(python/aipygame/debugger.py)에 있다.
   show(json) {
     drawMemory(JSON.parse(json));
   },
 };
+
+// Python을 켜는 동안과 켜지 못했을 때의 안내. 켜지 못하면 키 고르기 창을 닫아 안내가 보이게 한다.
+const PYTHON_NOTES = {
+  "stopped-before":
+    "지난번에 이 브라우저에서 게임을 켜다가 멈췄을 수 있어요. 또 멈추면 브라우저나 운영체제를 업데이트하거나 다른 브라우저로 열어 보세요.",
+  slow: "게임을 켜는 데 오래 걸리고 있어요. 계속 켜는 중이에요.",
+  network: "네트워크 문제로 게임을 받지 못했어요. 연결을 확인하고 다시 해 보세요.",
+  unsupported:
+    "이 브라우저에서는 게임을 켜지 못했어요. 브라우저나 운영체제를 업데이트하거나 다른 브라우저로 열어 보세요.",
+};
+
+function tellPython(kind) {
+  if (kind === "ready") {
+    $("transfer").hidden = true;
+    $("python-note").hidden = true;
+    return;
+  }
+  $("python-text").textContent = PYTHON_NOTES[kind];
+  $("python-note").hidden = false;
+  if (kind === "network" || kind === "unsupported") {
+    cannotRun = true;
+    $("transfer").hidden = true;
+    $("login").close();
+  }
+}
+$("python-retry").onclick = () => location.reload();
 
 const memoryReady = fetchMemory();
 if (LOGIN_EDITION) loadRecord(memoryReady);
 if (LOGIN_EDITION) startPing("memory");
 setupKeyDialog();
 begin();
+startPython(page, tellPython);

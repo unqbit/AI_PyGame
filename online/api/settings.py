@@ -4,7 +4,7 @@ import os
 from datetime import timedelta, timezone
 from pathlib import Path
 
-# 저장소의 맨 위 폴더. 게임 코드(game/), 메모리 파일(memories/), VERSION이 여기 있다
+# 저장소의 맨 위 폴더. 게임의 Python 코드(python/), 메모리 파일(memories/), VERSION이 여기 있다
 ROOT = Path(__file__).resolve().parents[2]
 
 # 쓰기 요청을 받을 페이지 주소. 다른 곳에서 온 POST, PATCH, DELETE는 거절한다

@@ -17,7 +17,7 @@ new=$(mktemp -d)
 trap 'rm -rf "$new"' EXIT
 # Read it as claude, so a link in the folder cannot pull in files only root can read.
 sudo -u claude tar -C "$ready" -cf - . | tar -x -C "$new" -f -
-for f in index.html board.html memory.html settings.html memory.js board.js settings.js board.json memories/00.json css/base.css manifest.json game.tar.gz cdn/0.9.3/pythons.js; do
+for f in index.html board.html memory.html settings.html memory.js board.js settings.js board.json memories/00.json css/base.css manifest.json python.tar.gz cdn/pyodide-0.29.5/pyodide.js; do
     test -s "$new/$f" || { echo "멈췄어요. 준비된 폴더에 $f 파일이 없어요."; exit 1; }
 done
 # The commit the folder was built from. It is not part of the site.
@@ -62,7 +62,7 @@ if [ "$api_changes" = yes ]; then
     sudo chmod 755 "$stage"
     trap 'rm -rf "$new"; sudo rm -rf "$stage"' EXIT
     # Only files committed to main come out, read with claude's rights.
-    sudo -u claude git -C "$repo" -c tar.umask=022 archive "$commit" online game/aipygame memories VERSION deploy/aipygame-backup deploy/systemd \
+    sudo -u claude git -C "$repo" -c tar.umask=022 archive "$commit" online python/aipygame memories VERSION deploy/aipygame-backup deploy/systemd \
         | sudo tar -x -C "$stage" --no-same-owner
 
     step="DB 확인"
@@ -83,8 +83,9 @@ if [ "$api_changes" = yes ]; then
 
     step="서버 파일 넣기"
     # Old code must not stay behind; the venv is kept.
-    sudo rm -rf "$opt/online" "$opt/game" "$opt/memories" "$opt/deploy" "$opt/VERSION"
-    sudo mv "$stage/online" "$stage/game" "$stage/memories" "$stage/deploy" "$stage/VERSION" "$opt"/
+    # game is the folder name the Python code had before it moved to python.
+    sudo rm -rf "$opt/online" "$opt/python" "$opt/game" "$opt/memories" "$opt/deploy" "$opt/VERSION"
+    sudo mv "$stage/online" "$stage/python" "$stage/memories" "$stage/deploy" "$stage/VERSION" "$opt"/
 
     step="메모리 넣기"
     sudo -u postgres "$opt/venv/bin/python" "$opt/online/seed.py" memories

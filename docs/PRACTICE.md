@@ -7,20 +7,20 @@
 | 파일 | 하는 일 |
 | :--- | :--- |
 | `memories/` | 저장소 맨 위. 주제 폴더마다 메모리 파일이 있고, 파일 하나가 메모리 하나다. 폴더 이름, 파일 이름 차례대로 메모리 목록에 나온다([D53](ARCHITECTURE.md#결정-기록)) |
-| `game/aipygame/commands.json` | 명령 목록. 설명서, 새 명령 팁, AI 규칙이 여기서 나온다 |
-| `game/aipygame/memories.py` | 메모리 파일을 모두 읽고(`load_memories`, 빌드와 테스트가 쓴다) `COMMANDS`를 만든다. 메모리 번호는 차례대로 00부터 붙인다. 주소와 값이 범위를 벗어나면 메모리를 거절한다. `page_memories`는 페이지에 내줄 메모리 파일들을 만들고(`memo`, `solution`, `ranges`를 빼고 `number`와 `commands`를 더한다. 웹 빌드가 `tests`를 `starts.page_tests`의 32벌로 바꾼다), 메모리 페이지에서는 `memory_from_page`가 페이지가 보낸 메모리 하나를 다시 검사해 읽는다([D107](ARCHITECTURE.md#결정-기록)). `memo`와 `solution`은 AI와 화면에 가지 않는다 |
-| `game/aipygame/cpu.py` | 규칙. 명령 읽기, 실행, 판정, 메시지 제한 |
-| `game/aipygame/real_code.py` | 클리어한 로직을 같은 일을 하는 Python 코드로 옮기고(`to_python`), 그 코드를 돌리고(`run_python`) 시간을 잰다(`time_python`). 명령과 코드의 짝은 [D173](ARCHITECTURE.md#결정-기록)에 있다 |
-| `game/aipygame/starts.py` | 검증용 시작값(임시, [D127](ARCHITECTURE.md#결정-기록)). `page_tests`가 메모리의 `ranges`에서 시작값을 골라 답으로 기대값을 셈한 테스트 32벌(`POOL`)을 만든다. 같은 메모리면 늘 같은 32벌이다(메모리 번호로 고른다) |
-| `game/aipygame/ai_prompt.py` | AI 함수(`set_logic`), 시스템 프롬프트, 설명서, 결과 알림. 한 차례의 도구 호출 상한 `MAX_TOOL_CALLS`, 회사에 보내는 토큰 상한(`output_tokens`), 답 자르기(`cut_reply`) |
-| `game/aipygame/anthropic_chat.py` | Anthropic 형식의 AI 대화(`AnthropicChat`, Messages API). Anthropic 모델 목록 `MODELS`. 요청에 `output_config`의 `effort`를 `low`로 두고, `FALLBACK_MODELS`(opus, sonnet)이면 거절당했을 때 다른 모델이 대신 답하게 하는 beta(`FALLBACK_BETA`, `fallbacks`)를 단다 |
-| `game/aipygame/openai_chat.py` | OpenAI 호환 형식의 AI 대화(`OpenAIChat`, Chat Completions). `AnthropicChat`과 같은 함수, 같은 도구(`set_logic`을 `function` 모양으로), 같은 상한을 쓴다. 도구 인자는 JSON 글이라 읽지 못하면 `Error:`로 AI에게 돌려준다 |
-| `game/debugger.py` | 메모리 하나. 페이지의 동작을 그 메모리에 적용하고, 실행을 사이클마다 재생한다(`Debugger`) |
-| `game/chat.py` | 메모리 하나의 AI 대화(`Chat`). 설명서, `/help`, 메시지 제한, 결과 알림, AI 바꾸기, 실패한 요청 다시 보내기를 대화창과 AI 사이에서 다룬다 |
-| `game/main.py` | 화면(불러오기, 플레이, 끝)을 돌리고, 나가기 동작에 `Debugger`와 `Chat`을 멈춘다 |
+| `python/aipygame/commands.json` | 명령 목록. 설명서, 새 명령 팁, AI 규칙이 여기서 나온다 |
+| `python/aipygame/memories.py` | 메모리 파일을 모두 읽고(`load_memories`, 빌드와 테스트가 쓴다) `COMMANDS`를 만든다. 메모리 번호는 차례대로 00부터 붙인다. 주소와 값이 범위를 벗어나면 메모리를 거절한다. `page_memories`는 페이지에 내줄 메모리 파일들을 만들고(`memo`, `solution`, `ranges`를 빼고 `number`와 `commands`를 더한다. 웹 빌드가 `tests`를 `starts.page_tests`의 32벌로 바꾼다), 메모리 페이지에서는 `memory_from_page`가 페이지가 보낸 메모리 하나를 다시 검사해 읽는다([D107](ARCHITECTURE.md#결정-기록)). `memo`와 `solution`은 AI와 화면에 가지 않는다 |
+| `python/aipygame/cpu.py` | 규칙. 명령 읽기, 실행, 판정, 메시지 제한 |
+| `python/aipygame/real_code.py` | 클리어한 로직을 같은 일을 하는 Python 코드로 옮기고(`to_python`), 그 코드를 돌리고(`run_python`) 시간을 잰다(`time_python`). 명령과 코드의 짝은 [D173](ARCHITECTURE.md#결정-기록)에 있다 |
+| `python/aipygame/starts.py` | 검증용 시작값(임시, [D127](ARCHITECTURE.md#결정-기록)). `page_tests`가 메모리의 `ranges`에서 시작값을 골라 답으로 기대값을 셈한 테스트 32벌(`POOL`)을 만든다. 같은 메모리면 늘 같은 32벌이다(메모리 번호로 고른다) |
+| `python/aipygame/ai_prompt.py` | AI 함수(`set_logic`), 시스템 프롬프트, 설명서, 결과 알림. 한 차례의 도구 호출 상한 `MAX_TOOL_CALLS`, 회사에 보내는 토큰 상한(`output_tokens`), 답 자르기(`cut_reply`) |
+| `python/aipygame/anthropic_chat.py` | Anthropic 형식의 AI 대화(`AnthropicChat`, Messages API). Anthropic 모델 목록 `MODELS`. 요청에 `output_config`의 `effort`를 `low`로 두고, `FALLBACK_MODELS`(opus, sonnet)이면 거절당했을 때 다른 모델이 대신 답하게 하는 beta(`FALLBACK_BETA`, `fallbacks`)를 단다 |
+| `python/aipygame/openai_chat.py` | OpenAI 호환 형식의 AI 대화(`OpenAIChat`, Chat Completions). `AnthropicChat`과 같은 함수, 같은 도구(`set_logic`을 `function` 모양으로), 같은 상한을 쓴다. 도구 인자는 JSON 글이라 읽지 못하면 `Error:`로 AI에게 돌려준다 |
+| `python/aipygame/debugger.py` | 메모리 하나. 페이지의 동작을 그 메모리에 적용하고, 실행을 사이클마다 재생한다(`Debugger`) |
+| `python/aipygame/chat.py` | 메모리 하나의 AI 대화(`Chat`). 설명서, `/help`, 메시지 제한, 결과 알림, AI 바꾸기, 실패한 요청 다시 보내기를 대화창과 AI 사이에서 다룬다 |
+| `python/aipygame/game.py` | 화면(불러오기, 플레이, 끝)을 돌리고, 나가기 동작에 `Debugger`와 `Chat`을 멈춘다. 페이지가 1초에 `UPDATES_PER_SECOND`번 `Game.update`를 부른다. `self_check`는 파이썬이 이 브라우저에서 제대로 도는지 보는 작은 로직이다 |
 | `web/src/screen.js`, `web/src/memory.js` | `Debugger.show`가 보낸 값을 SVG 메모리(목적지 칸의 색, 발자국), 레지스터 줄(레지스터 칸, 올림, 판정), 로직 목록과 탭, 두 줄 재생 막대(챕터 바, 스텝 글), 전체 화면의 로직 세 줄로 그리고, 읽기, 쓰기, 더하기의 주소 사이클에 건드릴 칸을 잠깐 드러내고 메모리 사이클에 값이 칸과 레지스터 사이를 옮겨 가는 모습을 보인다 |
 
-`aipygame/` 안의 것은 pygame을 모른다. 테스트는 `tests/test_memories.py`(메모리 파일), `tests/test_cpu.py`, `tests/test_real_code.py`, `tests/test_ai_prompt.py`, `tests/test_debugger.py`, `tests/test_chat.py`, `tests/test_openai_chat.py`이고, 화면은 `tools/check_web.py`가 확인한다.
+`python/aipygame/` 안의 것은 화면도 브라우저도 모른다. 테스트는 `tests/test_memories.py`(메모리 파일), `tests/test_cpu.py`, `tests/test_real_code.py`, `tests/test_ai_prompt.py`, `tests/test_debugger.py`, `tests/test_chat.py`, `tests/test_openai_chat.py`, `tests/test_game.py`(가짜 페이지로 게임 돌리기)이고, 화면은 `tools/check_web.py`가 확인한다.
 
 ## 메모리
 

@@ -1,7 +1,7 @@
 from aipygame.ai_prompt import manual, memory_notice
+from aipygame.chat import Chat
+from aipygame.debugger import Debugger
 from aipygame.memories import load_memories
-from chat import Chat
-from debugger import Debugger
 
 COPY = load_memories()[0]
 OPUS = {"provider": "anthropic", "model": "claude-opus-5-5"}

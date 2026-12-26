@@ -68,7 +68,7 @@ python3 -m venv .venv
 .venv/bin/pip install -r requirements-dev.txt -e .
 ```
 
-`.venv/`가 생기고 `aipygame`이 편집 가능 모드로 설치된다. Ubuntu에서 `venv` 모듈이 없다고 나오면 관리 계정이 `python3-venv` 패키지를 설치한다. 개발 서버의 작업 계정에서 이 두 줄로 설치되고 린트와 테스트가 통과한다 (2026-12-12).
+`.venv/`가 생기고 `aipygame`(`python/aipygame/`)이 편집 가능 모드로 설치된다. 게임의 Python 코드는 표준 라이브러리만 쓰므로 개발 의존성은 pytest와 ruff뿐이다. 설치하지 않아도 pytest는 `python/`을 import 길에 더한다. Ubuntu에서 `venv` 모듈이 없다고 나오면 관리 계정이 `python3-venv` 패키지를 설치한다. 개발 서버의 작업 계정에서 이 두 줄로 설치되고 린트와 테스트가 통과한다 (2026-12-12).
 
 ## 린트와 테스트
 
@@ -110,7 +110,7 @@ npm ci --prefix web
 .venv/bin/python tools/build_web.py
 ```
 
-먼저 모든 메모리 파일을 검사하고([D92](ARCHITECTURE.md)), 틀린 파일이 있으면 빌드하지 않고 멈춘다. `dist/`에 페이지 넷과 시작 페이지를 뺀 세 페이지의 묶은 스크립트, CSS, 글꼴, 그림, 메모리 목록(`board.json`), 플레이할 수 있는 메모리(`memories/NN.json`), 엔진 묶음이 생긴다(약 24MB, 대부분 pygbag 런타임). esbuild는 `web/node_modules/.bin/esbuild`를 바로 부른다. 런타임은 처음에 `pygame-web.github.io`에서 받아 `.cache/runtime/`에 두고, `web/runtime.lock`의 해시와 다르면 `MISMATCH`를 찍고 멈춘다. pygbag을 올린 뒤에는 `tools/fetch_runtime.py --relock`으로 해시를 새로 적고, 바뀐 파일이 무엇인지 확인한다.
+먼저 모든 메모리 파일을 검사하고([D92](ARCHITECTURE.md)), 틀린 파일이 있으면 빌드하지 않고 멈춘다. `dist/`에 페이지 넷과 시작 페이지를 뺀 세 페이지의 묶은 스크립트, CSS, 글꼴, 그림, 메모리 목록(`board.json`), 플레이할 수 있는 메모리(`memories/NN.json`), 게임의 Python 코드 묶음(`python.tar.gz`), Pyodide 런타임(`cdn/pyodide-<판>/`)이 생긴다(약 13.7MB, 대부분 런타임) (2026-12-26). esbuild는 `web/node_modules/.bin/esbuild`를 바로 부른다. 런타임은 처음에 GitHub 릴리스에서 core 묶음을 받아 `.cache/`에 두고, `web/runtime.lock`의 해시와 다르면 `MISMATCH`를 찍고 멈춘다. 맞으면 페이지가 쓰는 파일만 `.cache/runtime/pyodide-<판>/`에 꺼낸다. Pyodide를 올릴 때는 `web/runtime.lock`의 판, 해시, 묶음 이름을 함께 고친다. 해시는 GitHub 릴리스 화면의 그 묶음 digest와 맞춰 본다.
 
 로그인 화면까지 넣은 판은 `dist-login/`에 따로 만든다. 공개하지 않는 판이라 준비 폴더에 복사하지 않는다([D135](ARCHITECTURE.md)).
 
@@ -281,12 +281,12 @@ systemctl list-timers 'aipygame-*'
 
 로그인과 기록의 API를 서버에 처음 설치한다. 모두 `ubuntu`가 위에서부터 한 번씩 돌리고, 한 단계가 실패하면 다음으로 가지 않는다. [DB 만들기](#db-만들기)를 마친 뒤에 한다. 정한 까닭은 [D166](ARCHITECTURE.md)에 있다. 비밀값 넷(`google`, `github`, `discord`, `cookie-key`)은 사람이 `/etc/aipygame/secrets/`(root, 폴더 700, 파일 600, 끝에 줄바꿈 없음)에 넣어 두었다. 아래 명령은 그 값을 화면에 내지 않는다.
 
-**1. 서버 파일 넣기.** main의 API 코드, 게임 규칙 코드, 메모리 파일, 판 번호, systemd 파일을 `/opt/aipygame/`에 넣는다. 옛 코드가 남지 않게 코드 폴더 셋을 먼저 지운다. 가상환경(`venv/`)은 지우지 않는다.
+**1. 서버 파일 넣기.** main의 API 코드, 게임 규칙 코드, 메모리 파일, 판 번호, systemd 파일을 `/opt/aipygame/`에 넣는다. 옛 코드가 남지 않게 코드 폴더를 먼저 지운다. `game`은 지금의 `python` 폴더가 예전에 쓰던 이름이라 함께 지운다. 가상환경(`venv/`)은 지우지 않는다.
 
 ```bash
 cd /
-sudo rm -rf /opt/aipygame/online /opt/aipygame/game /opt/aipygame/memories
-sudo -u claude git -C /home/claude/workspace/AI_PyGame -c tar.umask=022 archive main online game/aipygame memories VERSION deploy/aipygame-backup deploy/systemd | sudo tar -x -C /opt/aipygame --no-same-owner
+sudo rm -rf /opt/aipygame/online /opt/aipygame/python /opt/aipygame/game /opt/aipygame/memories
+sudo -u claude git -C /home/claude/workspace/AI_PyGame -c tar.umask=022 archive main online python/aipygame memories VERSION deploy/aipygame-backup deploy/systemd | sudo tar -x -C /opt/aipygame --no-same-owner
 sudo ls /opt/aipygame /opt/aipygame/online
 ```
 
@@ -432,7 +432,7 @@ aipygame-publish
 
 ## nginx 설정
 
-개발 서버의 관리 계정. 작업 계정은 하지 않고, 바꿀 일이 생기면 바뀐 `deploy/*.conf`와 아래 명령을 정리해 요청한다. 이 저장소의 nginx 사이트는 `deploy/nginx-aipygame-public.conf` 하나다. 443은 `explain.unqbit.com`만 받고, IP와 `unqbit.com`, `www.unqbit.com`은 서버 운영 쪽 nginx 파일이 새 주소로 넘긴다([D115](ARCHITECTURE.md)). 공개 사이트(80 → 443)로 `/var/www/aipygame/`을 내준다. `gzip_*` 줄은 wasm과 엔진 데이터까지 압축해, 처음 열 때 받는 양을 약 23MB에서 약 11MB로 줄인다. 공개 주소에 적용돼 있다 (2026-12-17). 캐시 규칙은 둘이다([D101](ARCHITECTURE.md)). `/cdn/` 아래의 런타임은 `public, max-age=31536000, immutable`이라 브라우저가 1년 동안 다시 묻지 않고 쓴다. 나머지(페이지, 페이지 스크립트, `board.json`과 `memories/`, `game.tar.gz`, `manifest.json`, 아이콘, 오류 응답)는 `no-cache`라 쓸 때마다 바뀌었는지 묻고, 안 바뀌었으면 304로 끝난다. `location /cdn/` 안에는 보안 헤더를 다시 적는다. nginx는 location에 `add_header`가 하나라도 있으면 server 단의 것을 물려받지 않는다. `/cdn/`의 `Cache-Control`에는 `always`를 붙이지 않아 404가 1년 동안 남지 않는다. 저장소 파일은 서버에 깔린 설정과 같고, 공개 주소에서 두 규칙과 보안 헤더가 나오는 것을 확인했다 (2026-12-18).
+개발 서버의 관리 계정. 작업 계정은 하지 않고, 바꿀 일이 생기면 바뀐 `deploy/*.conf`와 아래 명령을 정리해 요청한다. 이 저장소의 nginx 사이트는 `deploy/nginx-aipygame-public.conf` 하나다. 443은 `explain.unqbit.com`만 받고, IP와 `unqbit.com`, `www.unqbit.com`은 서버 운영 쪽 nginx 파일이 새 주소로 넘긴다([D115](ARCHITECTURE.md)). 공개 사이트(80 → 443)로 `/var/www/aipygame/`을 내준다. `gzip_*` 줄은 wasm과 엔진의 JavaScript까지 압축한다. 공개 주소에 적용돼 있다 (2026-12-17). 메모리 페이지가 받는 13.6MB는 같은 4단계 gzip으로 약 6.5MB다 (2026-12-26). 캐시 규칙은 둘이다([D101](ARCHITECTURE.md)). `/cdn/` 아래의 런타임은 `public, max-age=31536000, immutable`이라 브라우저가 1년 동안 다시 묻지 않고 쓴다. 나머지(페이지, 페이지 스크립트, `board.json`과 `memories/`, `python.tar.gz`, `manifest.json`, 아이콘, 오류 응답)는 `no-cache`라 쓸 때마다 바뀌었는지 묻고, 안 바뀌었으면 304로 끝난다. `location /cdn/` 안에는 보안 헤더를 다시 적는다. nginx는 location에 `add_header`가 하나라도 있으면 server 단의 것을 물려받지 않는다. `/cdn/`의 `Cache-Control`에는 `always`를 붙이지 않아 404가 1년 동안 남지 않는다. 저장소 파일은 서버에 깔린 설정과 같고, 공개 주소에서 두 규칙과 보안 헤더가 나오는 것을 확인했다 (2026-12-18).
 
 바꿀 때는 넣을 파일을 읽어 보고, 지금 설정을 `/root`에 남긴 뒤 넣는다.
 
@@ -463,7 +463,7 @@ sudo nginx -t && sudo systemctl reload nginx
 `nginx -t`가 실패하면 reload하지 말고 남긴 설정을 다시 넣는다. 넣은 뒤에는 헤더를 본다. `/cdn/`은 `immutable`, 나머지는 `no-cache`가 나오고 모든 응답에 보안 헤더가 있어야 한다.
 
 ```bash
-for p in / /memory.html /memory.js /board.json /memories/00.json /game.tar.gz /manifest.json /cdn/0.9.3/pythons.js /nope; do echo "== $p"; curl -sI "https://explain.unqbit.com$p" | grep -iE '^(HTTP|cache-control|x-content-type|cross-origin)'; done
+for p in / /memory.html /memory.js /board.json /memories/00.json /python.tar.gz /manifest.json /cdn/pyodide-0.29.5/pyodide.js /nope; do echo "== $p"; curl -sI "https://explain.unqbit.com$p" | grep -iE '^(HTTP|cache-control|x-content-type|cross-origin)'; done
 ```
 
 ## 브라우저 검사
@@ -486,6 +486,12 @@ for p in / /memory.html /memory.js /board.json /memories/00.json /game.tar.gz /m
 
 ```bash
 .venv/bin/python tools/check_web.py http://127.0.0.1:8090/ check_web.png
+```
+
+다른 브라우저 엔진에서 Python이 켜지고 메모리를 푸는지는 `check_engine.py`로 본다. 두 번째 인자는 `chromium`, `webkit`, `firefox` 가운데 하나이고 그 브라우저를 먼저 설치해야 한다. CI는 WebKit으로 돌린다. 개발 서버에서는 WebKit의 시스템 라이브러리가 없어 Chromium만 돈다 (2026-12-26).
+
+```bash
+.venv/bin/python tools/check_engine.py http://127.0.0.1:8090/ chromium
 ```
 
 로그인 화면을 바꿨으면 [로그인 판](#웹-빌드)도 띄워 검사한다. 두 번째 인자를 주면 화면마다 PNG를 그 폴더에 남긴다.

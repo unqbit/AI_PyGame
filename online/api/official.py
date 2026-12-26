@@ -1,4 +1,4 @@
-"""공식 메모리와 기록의 재검사. 게임과 같은 game/aipygame 코드로 다시 돌린다."""
+"""공식 메모리와 기록의 재검사. 게임과 같은 python/aipygame 코드로 다시 돌린다."""
 
 import hashlib
 import secrets

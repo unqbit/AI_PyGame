@@ -19,7 +19,7 @@ CLOSE = "7.5 8 48 48"  # 탭 아이콘은 아주 작게 보이므로 여백을 �
 # 파일, 한 변(픽셀), 보이는 범위, 바깥 모서리를 둥글게 하는가. 기기가 직접 모양을 자르는
 # 아이콘(apple-touch, maskable)은 네모 그대로 둔다.
 PICTURES = [
-    (ROOT / "game" / "favicon.png", 96, CLOSE, True),
+    (ROOT / "web" / "favicon.png", 96, CLOSE, True),
     (ICONS / "icon-192.png", 192, WHOLE, True),
     (ICONS / "icon-512.png", 512, WHOLE, True),
     (ICONS / "icon-maskable-512.png", 512, WHOLE, False),

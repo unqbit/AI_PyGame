@@ -1,8 +1,8 @@
 """게임의 웹 판을 dist/에 만든다.
 
 순서: 메모리 파일을 모두 검사하고, 페이지마다 하나씩 web/src/의 시작 파일을 esbuild로 묶고,
-판을 고정한 pygbag 런타임을 확인하고, web/template.html로 game/을 pygbag으로 꾸린다.
-그다음 페이지와 페이지가 불러오는 것을 모두 dist/에 모아, 정적 웹 서버 하나로 다 내줄
+판을 고정한 Pyodide 런타임을 확인하고, 게임의 Python 코드(python/aipygame)를 python.tar.gz로
+묶는다. 그다음 페이지와 페이지가 불러오는 것을 모두 dist/에 모아, 정적 웹 서버 하나로 다 내줄
 수 있게 한다.
 
     python tools/build_web.py
@@ -15,17 +15,19 @@ dist/에는 로그인 페이지도, 그 스크립트도, 그리로 가는 링크
 메모리 페이지(memory.html) 하나다.
 """
 
-import base64
 import hashlib
 import json
 import re
 import shutil
 import subprocess  # noqa: S404 - 정해진 빌드 명령만 돌린다
 import sys
+import tarfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "game"))
+sys.path.insert(0, str(ROOT / "python"))
+
+from fetch_runtime import read_lock, runtime_dir  # noqa: E402 - 같은 tools/ 폴더의 파일
 
 from aipygame import anthropic_chat  # noqa: E402 - 위의 경로를 더한 뒤에 읽는다
 from aipygame.cpu import is_ready  # noqa: E402
@@ -35,8 +37,7 @@ from aipygame.starts import page_tests  # noqa: E402
 WEB = ROOT / "web"
 LOGIN = "--login" in sys.argv
 DIST = ROOT / ("dist-login" if LOGIN else "dist")
-CDN_DIR = "cdn/"
-PYGBAG_CDN = CDN_DIR + "0.9.3/"
+PACKAGE = ROOT / "python" / "aipygame"
 
 # 페이지마다 묶을 시작 파일. 공개 판의 첫 페이지는 스크립트가 없다.
 ENTRIES = ["memory.js", "board.js", "settings.js"]
@@ -57,31 +58,18 @@ PROVIDERS = json.loads((WEB / "providers.json").read_text(encoding="utf-8"))
 AI_HOSTS = [host for provider in PROVIDERS.values() for host in provider["connect"]]
 
 
-def script_hashes(html: str) -> list[str]:
-    """페이지 안에 적힌 스크립트의 해시. 이것만 실행을 허락한다."""
-    hashes = []
-    for attrs, body in re.findall(r"<script([^>]*)>(.*?)</script>", html, flags=re.S):
-        if "src=" in attrs or not body.strip():
-            continue
-        digest = base64.b64encode(hashlib.sha256(body.encode()).digest()).decode()
-        hashes.append(f"'sha256-{digest}'")
-    return hashes
-
-
-def engine_policy(html: str, connect: str) -> str:
-    """엔진을 싣는 페이지의 CSP. Python 런타임은 pygame 같은 컴파일된 모듈을 이으려면
-    eval이 필요하므로 'unsafe-eval'을 뺄 수 없다."""
+def engine_policy(connect: str) -> str:
+    """Python을 싣는 메모리 페이지의 CSP. WebAssembly를 컴파일하려면 'wasm-unsafe-eval'이,
+    그것을 모르는 Safari 15에서는 'unsafe-eval'이 있어야 한다. 페이지 안의 스크립트는 없다."""
     return "; ".join(
         [
             "default-src 'none'",
-            "script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' " + " ".join(script_hashes(html)),
+            "script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'",
             "connect-src " + connect,
-            "style-src 'self' 'unsafe-inline'",
-            "img-src 'self' data: blob:",
+            "style-src 'self'",
+            "img-src 'self' data:",
+            "font-src 'self'",
             "manifest-src 'self'",
-            "media-src 'self' data: blob:",
-            "font-src 'self' data:",
-            "worker-src 'self' blob:",
             "base-uri 'none'",
             "form-action 'none'",
             "object-src 'none'",
@@ -151,6 +139,7 @@ def bundle() -> None:
         "--define:AI_MODELS=" + models,
         "--define:LOGIN_EDITION=" + json.dumps(LOGIN),
         "--define:GAME_VERSION=" + json.dumps(version),
+        "--define:PYODIDE_VERSION=" + json.dumps(read_lock()[0]),
         cwd=WEB,
     )
 
@@ -176,10 +165,19 @@ def write_memories() -> None:
     (DIST / "board.json").write_text(json.dumps(memories, ensure_ascii=False, indent=1) + "\n")
 
 
-def write_pages(build: Path) -> None:
-    game = with_login(with_screen((build / "index.html").read_text()))
+def write_python() -> None:
+    """게임의 Python 코드를 python.tar.gz 하나로 묶는다. 페이지가 이것을 받아 Pyodide 안에 푼다.
+    .py 파일과 commands.json만 넣는다."""
+    files = sorted(PACKAGE.glob("*.py")) + [PACKAGE / "commands.json"]
+    with tarfile.open(DIST / "python.tar.gz", "w:gz") as tar:
+        for path in files:
+            tar.add(path, arcname=f"aipygame/{path.name}")
+
+
+def write_pages() -> None:
+    memory = with_login(with_screen((WEB / "pages" / "memory.html").read_text()))
     memory_connect = "'self' " + " ".join(AI_HOSTS)
-    (DIST / "memory.html").write_text(with_policy(game, engine_policy(game, memory_connect)))
+    (DIST / "memory.html").write_text(with_policy(memory, engine_policy(memory_connect)))
 
     policies = {
         "index.html": plain_policy("'none'", "'none'"),
@@ -207,29 +205,11 @@ def main() -> int:
     bundle()
     run(sys.executable, "tools/fetch_runtime.py")
 
-    build = ROOT / "game" / "build" / "web"
-    build.mkdir(parents=True, exist_ok=True)
-    run(
-        sys.executable,
-        "-m",
-        "pygbag",
-        "--build",
-        "--template",
-        "web/template.html",
-        "--cdn",
-        PYGBAG_CDN,
-        "--title",
-        "Explain It to Me",
-        "--icon",
-        str(ROOT / "game" / "favicon.png"),
-        "game",
-    )
-
     shutil.rmtree(DIST, ignore_errors=True)
     DIST.mkdir()
-    for name in ("game.tar.gz", "favicon.png"):
-        shutil.copy2(build / name, DIST / name)
-    write_pages(build)
+    shutil.copy2(WEB / "favicon.png", DIST / "favicon.png")
+    write_python()
+    write_pages()
     write_memories()
     for name in ENTRIES:
         shutil.copy2(WEB / "dist" / name, DIST / name)
@@ -240,7 +220,7 @@ def main() -> int:
     # 휴대폰이 게임을 홈 화면에 더할 때 필요한 파일이다.
     shutil.copy2(WEB / "manifest.json", DIST / "manifest.json")
     shutil.copytree(WEB / "icons", DIST / "icons")
-    shutil.copytree(ROOT / ".cache" / "runtime", DIST / CDN_DIR)
+    shutil.copytree(runtime_dir(), DIST / "cdn" / runtime_dir().name)
 
     size = sum(f.stat().st_size for f in DIST.rglob("*") if f.is_file())
     print(f"{DIST.name}/ ready: {size / 1_000_000:.1f} MB")
