@@ -101,17 +101,12 @@ AI 연결 설계([D16](docs/ARCHITECTURE.md), [D97](docs/ARCHITECTURE.md), [D99]
 
 - **영향**: `web/pages/memory.html`, `web/src/`, `web/providers.json`, `tools/build_web.py`, `tools/check_web.py`, `python/aipygame/game.py`, `python/aipygame/`, [WEB](docs/WEB.md), [PLAY](docs/PLAY.md).
 
-## Q51. 내 컴퓨터에서 Python만으로 하는 판을 두는가
+## Q51. 폴더를 더 나누는가
 
-지금은 자기 AI로 메모리 하나를 하려면 브라우저의 웹 페이지를 지난다. 규칙 코드(`python/aipygame/`)는 화면을 모르는 평소의 Python이라 내 컴퓨터의 Python으로 그대로 불러 쓸 수 있다([D5](docs/ARCHITECTURE.md)). 12-17 단순화 안은 이 코드를 불러 쓰는 `play.py`(터미널에서 AI와 플레이)를 두자고 했다. 당시 저장소 밖에서 만든 시험판은 66줄이었고 가짜 AI로 거절, 불일치, 성공까지 됐다. 실제 AI로는 해 보지 않았다. 저장소에는 없다. 게임의 Python 코드는 pygame을 쓰지 않는다([D2](docs/ARCHITECTURE.md)).
+터미널 판(`python -m aipygame.cli`)과 그 튜토리얼은 [D204](docs/ARCHITECTURE.md), [D205](docs/ARCHITECTURE.md)로 정했다. `python/` 폴더에서 설치 없이 돈다. 남은 것은 폴더 구조다.
 
-| | 정할 것 | 무엇이 걸리나 |
-| :--- | :--- | :--- |
-| 1 | `play.py`를 두는가 | 초급자가 Python만 보고 플레이, 메모리 만들기, 자기 AI를 따라 만들 수 있다. 키는 `getpass`로 받고 파일에 적지 않는다. AI에 보내는 일은 지금 웹 쪽(`web/src/ai.js`)이 하므로 Python 쪽에 따로 둬야 한다 |
-| 2 | 폴더를 더 나누는가(`memories/`를 `python/` 안으로, `play.py`를 `python/` 맨 위로, `docs/learn/`) | 서버의 기록 재검사와 빌드가 `memories/`를 저장소 맨 위에서 읽는다. 학습 자료([D6](docs/ARCHITECTURE.md))와 함께 본다 |
-| 3 | 초급 쪽은 설치(`pip install -e .`) 없이 돌게 하는가 | 테스트는 이미 설치 없이 `python/`을 import 길에 더한다(`pyproject.toml`). `play.py`를 `python/` 안에 두면 설치 없이 돈다 |
-
-- **영향**: `python/`, `memories/`, `tests/`, [COMMANDS](docs/COMMANDS.md), [README](README.md).
+- **정할 것**: `memories/`를 `python/` 안으로 옮기는가. 지금은 서버의 기록 재검사와 빌드가 `memories/`를 저장소 맨 위에서 읽는다.
+- **영향**: `python/`, `memories/`, `tools/build_web.py`, `online/api/`, [COMMANDS](docs/COMMANDS.md).
 
 ## Q52. 확정한 웹 화면을 어디까지 단순하게 하는가
 
