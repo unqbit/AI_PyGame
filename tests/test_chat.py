@@ -1,7 +1,7 @@
 from aipygame.ai_prompt import manual, memory_notice
 from aipygame.chat import Chat
-from aipygame.debugger import Debugger
 from aipygame.memories import load_memories
+from aipygame.play import Play
 
 COPY = load_memories()[0]
 OPUS = {"provider": "anthropic", "model": "claude-opus-5-5"}
@@ -56,7 +56,7 @@ class FakePage:
 
 
 def chat_with(page):
-    return Chat(page, Debugger(page, COPY))
+    return Chat(page, Play(COPY))
 
 
 def test_nothing_goes_to_the_ai_before_a_key_is_chosen():
@@ -110,10 +110,10 @@ def started(page):
 def test_a_short_outage_does_not_use_a_message_and_resend_goes_on():
     page = FakePage()
     chat = started(page)
-    assert chat.state["messages_used"] == 1
+    assert chat.play.messages_used == 1
     page.responses.append({"ok": False, "error": "AI 서비스가 바빠요.", "kind": "retry"})
     chat.update()
-    assert chat.state["messages_used"] == 0 and not chat.waiting
+    assert chat.play.messages_used == 0 and not chat.waiting
     assert page.offers[-1] == ["resend", "change"]
 
     # 고칠 길을 기다리는 동안에는 새 메시지를 받지 않는다.
@@ -122,7 +122,7 @@ def test_a_short_outage_does_not_use_a_message_and_resend_goes_on():
     assert len(page.sent) == 1
 
     chat.resend()
-    assert page.offers[-1] == [] and chat.state["messages_used"] == 1
+    assert page.offers[-1] == [] and chat.play.messages_used == 1
     assert page.sent[1] == page.sent[0]  # 같은 요청을 다시 보낸다
     page.responses.append({"ok": True, "message": STOP})
     chat.update()
@@ -134,7 +134,7 @@ def test_a_refused_key_offers_only_a_new_ai():
     chat = started(page)
     page.responses.append({"ok": False, "error": "API 키가 거절됐어요.", "kind": "change"})
     chat.update()
-    assert page.offers[-1] == ["change"] and chat.state["messages_used"] == 0
+    assert page.offers[-1] == ["change"] and chat.play.messages_used == 0
     chat.resend()  # 키 문제는 다시 보내지 않는다
     assert len(page.sent) == 1
 
@@ -142,11 +142,12 @@ def test_a_refused_key_offers_only_a_new_ai():
 def test_changing_the_ai_starts_the_memory_over_with_the_new_model():
     page = FakePage()
     chat = started(page)
-    old_state = chat.state
     page.next_ai = HAIKU
     chat.change_ai()
+    chat.play.new_play()
+    chat.start_play()
     chat.update()
-    assert chat.state is not old_state and chat.state["messages_used"] == 0
+    assert chat.play.messages_used == 0
     assert page.offers[-1] == []
     page.messages.append("00을 01에 써 줘")
     chat.update()
@@ -158,6 +159,8 @@ def test_an_expected_from_before_the_change_is_not_read():
     chat = started(page)
     page.next_ai = HAIKU
     chat.change_ai()
+    chat.play.new_play()
+    chat.start_play()
     page.responses.append({"ok": True, "message": STOP})
     chat.update()
     assert not chat.waiting and chat.session.messages == []
@@ -177,9 +180,33 @@ def test_an_openai_style_provider_gets_a_chat_completions_request():
 
 def test_without_a_key_only_the_notice_and_the_manual_are_said():
     page = FakePage()
-    debugger = Debugger(page, COPY)
-    chat = Chat(page, debugger)
-    debugger.handle({"do": "example"})
+    play = Play(COPY)
+    chat = Chat(page, play)
+    play.fill_logic(COPY["example"])
     chat.update()
     assert page.said == [("ai", memory_notice(COPY)), ("ai", manual(COPY))]
     assert page.sent == []
+
+
+def test_a_new_play_during_a_turn_waits_for_the_answer():
+    page = FakePage()
+    chat = started(page)
+    chat.play.new_play()
+    chat.start_play()
+    assert chat.waiting and page.said[-1] == ("player", "00을 01에 써 줘")
+    tool = {"type": "tool_use", "id": "t1", "name": "set_logic", "input": {"lines": ["이동 00"]}}
+    page.responses.append({"ok": True, "message": {"stop_reason": "tool_use", "content": [tool]}})
+    chat.update()
+    # 지난 차례의 답은 새 플레이에 들어가지 않고, 깨끗한 대화창으로 새로 연다.
+    assert not chat.waiting and chat.play.logic == [] and chat.session.messages == []
+    assert page.said[0] == ("ai", memory_notice(COPY))
+
+
+def test_the_ai_logic_goes_into_the_play():
+    page = FakePage()
+    chat = started(page)
+    tool = {"type": "tool_use", "id": "t1", "name": "set_logic", "input": {"lines": ["이동 00"]}}
+    page.responses.append({"ok": True, "message": {"stop_reason": "tool_use", "content": [tool]}})
+    chat.update()
+    assert [line["text"] for line in chat.play.logic] == ["이동 00"]
+    assert len(page.sent) == 2  # 도구 결과를 보냈다

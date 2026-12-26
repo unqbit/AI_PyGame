@@ -35,13 +35,13 @@
 | `web/css/` | `design.css`(색, 글꼴, 둥글기 규칙. 색 값은 여기에만 있다, [D132](ARCHITECTURE.md)), `base.css`(공통), `screen.css`(재생 화면), `chat.css`(대화창), `memory.css`(메모리 페이지의 배치와 탭), `keys.css`(키 고르기 창과 설정 페이지의 목록), `start.css`(시작 페이지), `pages.css`(설정 페이지), `login.css`([로그인 판](#로그인-판)) |
 | `web/images/start.svg` | 시작 화면의 배경 그림. `start.css`가 칩의 크기(화면 긴 변의 108%의 3/16과 240px 가운데 작은 쪽)를 정하고 그림을 칩의 16/3배로 놓으며, 칩의 크기로 로고와 글자의 자리를 정한다. 그림이 덮지 못하는 곳은 페이지 바탕색이다([D170](ARCHITECTURE.md)) |
 | `web/fonts/` | IBM Plex Sans KR의 Regular와 Bold, 라이선스 글([D133](ARCHITECTURE.md)). 로그인 판에만 Google 버튼의 Google Sans Medium(라틴 글자만)과 그 라이선스 글([D169](ARCHITECTURE.md)) |
-| `python/aipygame/` | 게임의 Python 코드 전부. 화면 셋(`game.py`), 메모리 하나의 재생(`debugger.py`)과 대화(`chat.py`), 메모리와 명령 목록, 규칙, AI 함수, AI와의 대화(Anthropic 형식의 `AnthropicChat`, OpenAI 호환 형식의 `OpenAIChat`). 화면도 브라우저도 모른다. 구조는 [메모리 게임 구조](PRACTICE.md)에 있다 |
+| `python/aipygame/` | 게임의 Python 코드 전부. 화면 연결(`game.py`), 게임 진행(`play.py`, `chat.py`), 게임 기능(`ai_prompt.py`, `ai_chat.py`, `rules.py`, `debugger.py`, `memories.py`), 메모리 언어(`memlang/`)의 세 층이다. 화면도 브라우저도 모른다. 구조는 [메모리 게임 구조](PRACTICE.md)에 있다 |
 | `web/manifest.json`, `web/icons/` | 폰의 홈 화면에 추가할 때 쓰는 이름, 여는 방식(`standalone`), 아이콘([D84](ARCHITECTURE.md)). 홈 화면에서 열면 시작 페이지가 뜬다. 이름을 `.webmanifest`가 아니라 `.json`으로 두어 nginx가 설정을 바꾸지 않고도 JSON으로 내준다 |
 | `web/providers.json` | AI 제공사 명단([D111](ARCHITECTURE.md)). 제공사마다 `name`(화면 이름), `api_format`(`anthropic`이나 `openai`), `url`(보낼 주소, 내 컴퓨터는 `{port}` 자리), `connect`(CSP에 넣을 주소). 빌드가 메모리 페이지의 CSP에, `ai.js`가 보낼 주소에, 키 고르기 창과 설정 페이지가 제공사 이름에 쓴다. 제공사는 여기에만 더한다([아래](#ai-연결에서-바꿀-곳)) |
 | `web/runtime.lock` | 우리 서버가 내주는 Pyodide 런타임의 판과 core 묶음의 SHA-256([D20](ARCHITECTURE.md)) |
 | `web/favicon.png` | 탭의 아이콘. `tools/draw_icons.py`가 그린다 |
 
-`tools/build_web.py`가 esbuild로 시작 파일 셋(`memory.js`, `board.js`, `settings.js`)을 따로 묶는다. 로그인 판은 여섯(`start.js`, `login.js`, `welcome.js`, `terms.js`, `account-settings.js`, `mypage.js`)을 더 묶는다. Anthropic의 모델 목록은 Python의 `anthropic_chat.MODELS`를 빌드가 `AI_MODELS`로 넣어, 화면과 Python이 같은 목록을 쓴다. `LOGIN_EDITION`(로그인 판이면 `true`)과 `GAME_VERSION`(`VERSION`의 글)과 `PYODIDE_VERSION`(`web/runtime.lock`의 판)도 넣는다. Python 코드는 `python/aipygame/`의 `.py`와 `commands.json`만 `python.tar.gz`로 묶는다([D193](ARCHITECTURE.md)). 공개 판에서는 `LOGIN_EDITION`이 `false`라 서버에 묻는 코드가 묶음에서 빠진다. 메모리 파일(`memories/NN.json`)에는 저장소 파일의 해시(`hash`, [ONLINE](ONLINE.md))도 적는다.
+`tools/build_web.py`가 esbuild로 시작 파일 셋(`memory.js`, `board.js`, `settings.js`)을 따로 묶는다. 로그인 판은 여섯(`start.js`, `login.js`, `welcome.js`, `terms.js`, `account-settings.js`, `mypage.js`)을 더 묶는다. Anthropic의 모델 목록은 Python의 `ai_chat.MODELS`를 빌드가 `AI_MODELS`로 넣어, 화면과 Python이 같은 목록을 쓴다. `LOGIN_EDITION`(로그인 판이면 `true`)과 `GAME_VERSION`(`VERSION`의 글)과 `PYODIDE_VERSION`(`web/runtime.lock`의 판)도 넣는다. Python 코드는 `python/aipygame/`의 `.py`와 `commands.json`만 `python.tar.gz`로 묶는다([D193](ARCHITECTURE.md)). 공개 판에서는 `LOGIN_EDITION`이 `false`라 서버에 묻는 코드가 묶음에서 빠진다. 메모리 파일(`memories/NN.json`)에는 저장소 파일의 해시(`hash`, [ONLINE](ONLINE.md))도 적는다.
 
 ## 로그인 판
 
@@ -104,18 +104,18 @@
 | `say(json)`, `setBusy(json)` | Python → 페이지 | `{speaker, text}`로 대화창에 한 줄을 더하고, `true`/`false`로 응답을 기다리는 동안 보내기를 막는다(입력 칸은 읽기 전용이 되어 폰의 키보드가 닫히지 않는다). 기다리는 동안은 대화의 마지막, AI의 답이 올 자리에 점 세 개가 움직이는 말풍선(`#typing`)이 있고 입력 칸 안내가 `AI가 답하고 있어요`로 바뀐다. 끝나거나 다시 보내기를 기다리게 되거나 키가 없으면 말풍선을 없애고 안내를 되돌린다. 움직임 줄이기 설정이면 점은 멈춰 있다([D165](ARCHITECTURE.md)) `speaker`는 `player`, `ai`, `system`, `hint`다. 플레이어의 메시지도 제한을 지난 뒤에 Python이 `player`로 보인다. `hint`는 시작 안내라 플레이어가 메시지를 보내면 지워진다 |
 | `clearLog()`, `giveBack(json)` | Python → 페이지 | 다시 하기에서 대화창을 비운다. 제한에 걸린 메시지를 입력 칸에 돌려준다 |
 | `takeAction()` | 페이지 → Python | `{do: "run"}`, `{do: "stop"}`, `{do: "seek", to}`, `{do: "line", index}`, `{do: "speed", value}`, `{do: "retry"}`, `{do: "leave"}`, `{do: "change_ai"}`, `{do: "resend"}`, 로그인 판의 `{do: "record", lines}`와 `{do: "real_run"}` 가운데 하나, 없으면 `null`. ◀, ▶, 챕터 바는 모두 `seek`이다. Python은 `update`마다 쌓인 동작을 모두 꺼낸다 |
-| `show(json)` | Python → 페이지 | `{readonly, expected_addresses, limits, left, logic, position, total, marks, step, steps, cells, cursor, register, carry, aim, move, footprints, used, line, limit, cleared, playing, speed, speeds, verdict, other, notice}`(`Debugger.show`). `position`, `total`, `limit`, `marks`는 사이클 번호이고 `step`, `steps`는 스텝(명령) 수다. `logic`은 줄마다 `{text, from, to}`(사이클 범위), `expected_addresses`는 기대값 칸의 주소(값은 보내지 않는다), `verdict`는 마지막 사이클에서 `match`나 `mismatch`이고 그 밖에는 `null`이며, `other`는 화면의 값은 맞았는데 다른 시작값에서만 틀렸는가다. 페이지는 받은 대로 그리기만 한다. 메모리 이름과 명령은 한국어라 이 경계를 ASCII JSON으로 넘는다 |
+| `show(json)` | Python → 페이지 | `{readonly, expected_addresses, limits, left, logic, position, total, marks, step, steps, cells, cursor, register, carry, aim, move, footprints, used, line, limit, cleared, playing, speed, speeds, verdict, other, notice}`(`Game.screen_values`. 값이 바뀌었을 때만 보낸다). `position`, `total`, `limit`, `marks`는 사이클 번호이고 `step`, `steps`는 스텝(명령) 수다. `logic`은 줄마다 `{text, from, to}`(사이클 범위), `expected_addresses`는 기대값 칸의 주소(값은 보내지 않는다), `verdict`는 마지막 사이클에서 `match`나 `mismatch`이고 그 밖에는 `null`이며, `other`는 화면의 값은 맞았는데 다른 시작값에서만 틀렸는가다. 페이지는 받은 대로 그리기만 한다. 메모리 이름과 명령은 한국어라 이 경계를 ASCII JSON으로 넘는다 |
 
 `memory.js`는 키 고르기 창을 띄우거나 기본 키로 들어간 뒤에 Python을 켠다([D201](ARCHITECTURE.md)). 그래서 Python이 대화창에 무엇을 보이기 전에 창이 먼저 뜬다.
 
-한 차례의 흐름은 [대화 한 차례](diagrams/chat-turn.md)에 그렸다. 요청을 만들고 응답을 읽는 것은 Anthropic 형식이면 `AnthropicChat`, OpenAI 호환 형식이면 `OpenAIChat`이고, `chat.new_session`이 `settings()`의 `api_format`으로 고른다. 둘은 같은 도구와 같은 검사를 쓴다. 페이지는 메모리 게임을 돌려, AI가 부르는 것은 [AI 함수](PRACTICE.md#ai-함수)이고 `ai_prompt.use_tool`이 `cpu`의 규칙으로 명령마다 검사한 뒤에만 로직을 바꾼다. 결과는 다시 AI에게 보낸다. AI가 도구를 그만 부르면 그 차례가 끝난다. 한 차례에 도구를 부른 응답이 16번(`MAX_TOOL_CALLS`)이 되면 그 도구 결과까지 기록에 남기고 멈춘다. 대화창에는 차례를 끝내는 응답의 글만 보인다. 도구를 부르는 응답에 함께 온 글은 AI의 작업 메모라 보이지 않고, 대화 기록에는 남아 AI에게 그대로 다시 간다. 시스템 프롬프트도 도구를 부르기 전과 사이에는 글을 쓰지 말고, 끝난 뒤 플레이어의 마지막 메시지와 같은 언어로 한 번만 답하라고 한다(`ai_prompt.system_prompt`). 실제 모델이 도구를 부르며 영어 메모를 함께 써서 한국어 대화에 영어 말풍선이 하나 더 나온 일이 있었다(사용자 보고).
+한 차례의 흐름은 [대화 한 차례](diagrams/chat-turn.md)에 그렸다. 대화는 `ai_chat.AIChat` 하나이고, 요청 형식과 답 읽기는 Anthropic 형식이면 `AnthropicWay`, OpenAI 호환 형식이면 `OpenAIWay`가 맡는다. `ai_chat.open_chat`이 `settings()`의 `api_format`으로 고른다. 둘은 같은 도구와 같은 검사를 쓴다. 페이지는 메모리 게임을 돌려, AI가 부르는 것은 [AI 함수](PRACTICE.md#ai-함수)이고 `ai_prompt.use_tool`이 `rules`의 규칙으로 명령마다 검사한 뒤에만 새 로직을 내고, `Chat`이 그것을 `Play.set_logic`으로 넣는다. 결과는 다시 AI에게 보낸다. AI가 도구를 그만 부르면 그 차례가 끝난다. 한 차례에 도구를 부른 응답이 16번(`MAX_TOOL_CALLS`)이 되면 그 도구 결과까지 기록에 남기고 멈춘다. 대화창에는 차례를 끝내는 응답의 글만 보인다. 도구를 부르는 응답에 함께 온 글은 AI의 작업 메모라 보이지 않고, 대화 기록에는 남아 AI에게 그대로 다시 간다. 시스템 프롬프트도 도구를 부르기 전과 사이에는 글을 쓰지 말고, 끝난 뒤 플레이어의 마지막 메시지와 같은 언어로 한 번만 답하라고 한다(`ai_prompt.system_prompt`). 실제 모델이 도구를 부르며 영어 메모를 함께 써서 한국어 대화에 영어 말풍선이 하나 더 나온 일이 있었다(사용자 보고).
 
 ### 숨은 AI 요청을 막는 곳
 
 플레이어가 보지 않는 사이에 AI로 요청이 가지 않게 네 곳에서 막는다([D105](ARCHITECTURE.md)).
 
 - Python은 메모리와 키가 모두 있어야 AI와 대화를 연다. 키 없이 보기에서는 대화가 없다.
-- 나가기 동작이 오면 `Debugger.stop`이 재생을 멈추고 아직 알리지 않은 불일치를 버리며, `Chat.end`가 대화를 닫는다. 그 뒤 Python은 끝 화면이라 아무것도 보내지 않는다.
+- 나가기 동작이 오면 `Play.stop`이 재생을 멈추고 아직 알리지 않은 불일치를 버리며, `Chat.end`가 대화를 닫는다. 그 뒤 Python은 끝 화면이라 아무것도 보내지 않는다.
 - `memory.js`는 나가는 중에 온 `request`를 보내지 않는다. Python이 3초 안에 `leave()`를 부르지 않아도 보드로 간다.
 - 페이지를 떠나면 엔진과 키가 함께 사라진다.
 
@@ -175,7 +175,7 @@
 1. 그 회사가 OpenAI 호환 API 형식(`POST {url}/chat/completions`, 도구 호출, `GET {url}/models`)을 말하는지 공식 문서로 본다.
 2. 브라우저에서 온 요청을 받아 주는지 본다. 공식 문서를 읽고, 키 없이 사전 요청(`OPTIONS`, `Origin`과 `Access-Control-Request-Headers: authorization,content-type`)을 보내 `access-control-allow-origin`이 오는지 본다.
 3. 둘 다 되면 `{"name", "api_format": "openai", "url", "connect"}`를 더한다. `url`은 `/chat/completions` 앞까지이고 끝에 `/`를 붙이지 않는다. `connect`는 그 주소의 `https://호스트`다. `tests/test_ai_prompt.py`가 이 꼴을 검사한다.
-4. 출력 토큰 상한의 이름이 `max_tokens`가 아니면 `openai_chat.TOKEN_FIELD`에 적는다(OpenAI는 `max_completion_tokens`).
+4. 출력 토큰 상한의 이름이 `max_tokens`가 아니면 `ai_chat.TOKEN_FIELD`에 적는다(OpenAI는 `max_completion_tokens`).
 5. 빌드하면 메모리 페이지의 CSP와 키 고르기 창의 제공사 목록에 들어간다. `tools/check_web.py`의 `PLAY_CONNECT`도 명단에서 읽는다.
 
 ### 정한 것과 다른 곳
@@ -184,7 +184,7 @@
 
 | 무엇 | 정한 것 | 지금 코드 |
 | :--- | :--- | :--- |
-| Anthropic 모델 | 키를 넣으면 목록을 받아 고른다([D16](ARCHITECTURE.md)) | 모델 셋이 코드에 적혀 있다(`anthropic_chat.MODELS`). OpenAI 호환 형식은 목록을 불러온다 |
+| Anthropic 모델 | 키를 넣으면 목록을 받아 고른다([D16](ARCHITECTURE.md)) | 모델 셋이 코드에 적혀 있다(`ai_chat.MODELS`). OpenAI 호환 형식은 목록을 불러온다 |
 | AI의 답 | 정해진 글 형식([D16](ARCHITECTURE.md)) | 도구 `set_logic`의 호출([AI 함수](PRACTICE.md#ai-함수)) |
 
 ### 알아본 것

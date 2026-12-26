@@ -1,8 +1,8 @@
-"""클리어한 로직을 같은 일을 하는 Python 코드로 옮기고, 그 코드를 돌린다.
+"""로직을 같은 일을 하는 파이썬 코드로 변환하고, 그 코드를 실행한다.
 
 명령 한 줄이 코드 한 줄이 된다. 코드 줄 끝의 주석에 그 명령의 줄 번호와 글을 적는다.
 0이면 건너뛰기는 `if register != 0:` 블록이 되고, 건너뛰는 줄은 그 블록 안으로 들어간다.
-건너뛰는 구간이 엇갈리는 로직은 cpu.parse_logic이 먼저 거절하므로 늘 블록으로 옮길 수 있다.
+건너뛰는 구간이 엇갈리는 로직은 parse_logic이 먼저 거절하므로 늘 블록으로 바꿀 수 있다.
 
 코드는 parse_command를 지난 명령으로만 만든다. 그래서 코드에 들어가는 글은 정해진 꼴과
 16진수 주소뿐이고, 플레이어나 AI가 적은 글이 그대로 들어가지 않는다.
@@ -10,13 +10,13 @@
 
 import time
 
-from aipygame import cpu
+from aipygame.memlang.language import BYTE
 
-# 더하기가 규칙(cpu.do_command)과 똑같이 256에서 돌아가고 올림을 켜게 하는 함수
+# 더하기가 규칙(do_command)과 똑같이 256에서 돌아가고 올림을 켜게 하는 함수
 ADD = [
     "def add(register, value):",
     "    total = register + value",
-    f"    return total % {cpu.BYTE}, total >= {cpu.BYTE}",
+    f"    return total % {BYTE}, total >= {BYTE}",
 ]
 
 # 코드를 돌리기 전에 정하는 것. memory는 시작값이 든 칸의 목록으로 받는다.
@@ -25,25 +25,25 @@ START = ["cursor = None", "register = None", "carry = False"]
 
 def command_code(line: dict) -> str:
     """명령 하나의 코드. 0이면 건너뛰기는 따로 만든다."""
-    name = line["name"]
-    if name == "이동":
+    command = line["id"]
+    if command == "move":
         return f"cursor = 0x{line['address']:02X}"
-    if name == "읽기":
+    if command == "read":
         return "register = memory[cursor]"
-    if name == "쓰기":
+    if command == "write":
         return "memory[cursor] = register"
-    if name == "더하기":
+    if command == "add":
         return "register, carry = add(register, memory[cursor])"
-    raise ValueError(f"모르는 명령이에요: {name}")
+    raise ValueError(f"모르는 명령이에요: {command}")
 
 
 def to_python(logic: list[dict]) -> list[str]:
-    """로직을 Python 코드 줄로 옮긴다.
+    """로직을 파이썬 코드 줄로 변환한다.
 
     앞에 쓰는 함수와 처음 값이 오고, 그 뒤로 명령마다 한 줄이다.
     """
     code = []
-    if any(line["name"] == "더하기" for line in logic):
+    if any(line["id"] == "add" for line in logic):
         code += ADD + [""]
     code += START
     ends = []
@@ -51,7 +51,7 @@ def to_python(logic: list[dict]) -> list[str]:
         while ends and ends[-1] < index:
             ends.pop()
         indent = "    " * len(ends)
-        if line["name"] != cpu.SKIP:
+        if line["id"] != "skip":
             text = command_code(line)
         elif index == len(logic) - 1:
             text = "pass"  # 건너뛸 줄이 없다

@@ -2,17 +2,11 @@ import json
 
 import pytest
 
-from aipygame.cpu import (
-    check_message,
-    judge,
-    messages_left,
-    new_state,
-    parse_command,
-    parse_logic,
-    run,
-    utf8_bytes,
-)
-from aipygame.memories import COMMANDS, load_memories, memory_files, read_memory
+from aipygame.memlang import parse
+from aipygame.memlang import run as memlang_run
+from aipygame.memlang.language import COMMANDS
+from aipygame.memories import load_memories, memory_files, read_memory
+from aipygame.rules import check_message, judge, messages_left, parse_logic, run_logic, utf8_bytes
 
 MEMORIES = load_memories()
 COPY = MEMORIES[0]
@@ -37,19 +31,29 @@ def test_the_first_memory_is_read_from_its_file():
     ]
 
 
+def parse_command(memory: dict, text: str) -> dict:
+    return parse.parse_command(text, memory["size"], memory["commands"])
+
+
+def run(memory: dict, logic: list[dict], cells: list[int]) -> list[dict]:
+    return run_logic(memory, logic, cells)
+
+
 def judge_all(memory: dict, logic: list[dict]) -> list[dict]:
     """메모리의 모든 테스트를 판정한다."""
     return [judge(memory, logic, test) for test in memory["tests"]]
 
 
 def test_every_command_has_its_keys_and_can_be_run():
-    wide = {**COUNT, "commands": [command["name"] for command in COMMANDS]}
+    wide = {**COUNT, "commands": [command["id"] for command in COMMANDS]}
+    assert [command["id"] for command in COMMANDS] == ["move", "read", "write", "add", "skip"]
     for command in COMMANDS:
-        assert set(command) == {"name", "line", "cycles", "tip"}
+        assert set(command) == {"id", "args", "cycles", "ko"}
+        assert set(command["ko"]) == {"name", "line", "tip"}
         assert command["cycles"] in (2, 3)
-        assert command["line"].startswith(command["name"])
+        assert command["ko"]["line"].startswith(command["ko"]["name"])
         # 주소와 수 자리에 1을 넣어 실제로 실행한다. do_command에 갈래가 없으면 멈춘다.
-        line = command["line"].replace("주소", "01").replace(" 수", " 1")
+        line = command["ko"]["line"].replace("주소", "01").replace(" 수", " 1")
         frames = run(wide, parse_logic(wide, ["이동 00", "읽기", line]), [1] + [0] * 7)
         assert not frames[-1]["error"], frames[-1]["stop"]
 
@@ -68,10 +72,10 @@ def test_a_memory_with_a_bad_address_or_value_is_refused(tmp_path):
 
 def test_a_line_is_read_by_its_command():
     line = parse_command(COPY, "이동 07")
-    assert line == {"text": "이동 07", "name": "이동", "address": 7, "count": None, "cycles": 2}
+    assert line == {"text": "이동 07", "id": "move", "address": 7, "count": None, "cycles": 2}
     assert parse_command(COPY, "읽기")["address"] is None
     skip = parse_command(COUNT, "0이면  건너뛰기 12")
-    assert skip["name"] == "0이면 건너뛰기" and skip["count"] == 12
+    assert skip["id"] == "skip" and skip["count"] == 12
     assert skip["text"] == "0이면 건너뛰기 12"
     assert parse_command(COUNT, "더하기")["cycles"] == 3
 
@@ -124,7 +128,7 @@ def test_adding_needs_the_cursor_and_a_value():
 
 
 def test_subtracting_is_not_a_command():
-    assert "빼기" not in [command["name"] for command in COMMANDS]
+    assert "빼기" not in [command["ko"]["name"] for command in COMMANDS]
 
 
 def test_skip_jumps_over_lines_only_when_the_register_is_0():
@@ -239,15 +243,14 @@ def test_messages_are_counted_in_utf8_bytes():
 
 
 def test_messages_are_limited_by_count_and_bytes():
-    state = new_state(MEMORIES[0])
-    assert messages_left(state) == 3
-    check_message(state, "가" * 30)
+    memory = MEMORIES[0]
+    assert messages_left(memory, 0) == 3
+    check_message(memory, 0, "가" * 30)
     with pytest.raises(ValueError, match="93바이트라 .* 90바이트를 넘어요. 3바이트 줄여"):
-        check_message(state, "가" * 31)
-    check_message(state, "a" * 90)
-    state["messages_used"] = 3
+        check_message(memory, 0, "가" * 31)
+    check_message(memory, 0, "a" * 90)
     with pytest.raises(ValueError, match="메시지를 다 썼어요"):
-        check_message(state, "안녕")
+        check_message(memory, 3, "안녕")
 
 
 def test_a_run_stops_at_the_step_limit():
@@ -258,8 +261,13 @@ def test_a_run_stops_at_the_step_limit():
 
 
 def test_a_memory_without_limits_takes_any_message():
-    state = new_state(MEMORIES[0])
-    state["memory"] = {**state["memory"], "limits": None}
-    state["messages_used"] = 100
-    assert messages_left(state) is None
-    check_message(state, "가" * 1000)
+    memory = {**MEMORIES[0], "limits": None}
+    assert messages_left(memory, 100) is None
+    check_message(memory, 100, "가" * 1000)
+
+
+def test_the_language_runs_without_a_memory():
+    # memlang은 메모리를 모른다. 칸 수, 쓸 수 있는 명령, 칸 값만 받는다.
+    logic = parse.parse_logic(["이동 00", "읽기", "이동 01", "쓰기"], 2, ["move", "read", "write"])
+    frames = memlang_run.run(logic, [3, 0], readonly=[])
+    assert frames[-1]["cells"] == [3, 3] and len(frames) == 5

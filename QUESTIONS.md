@@ -45,7 +45,7 @@ D53~D59를 코드로 옮기며 결정에 적히지 않은 곳을 아래처럼 �
 - 2(건너뛰어 끝에 닿았을 때의 판정)와 3(테스트 목록의 꼴)은 답했다. 클리어 전에는 재생 막대가 꺼져 있어 건너뛸 수 없고([D121](docs/ARCHITECTURE.md)), 검증 도구가 시작값을 바꿔 가며 판정한다([D120](docs/ARCHITECTURE.md)).
 - **지금 코드(임시)**: 4의 정보 창은 아직 없다. 전체 화면에서는 정보 창을 열지 않는다([D70](docs/ARCHITECTURE.md)).
 
-- **영향**: `web/pages/memory.html`, `web/src/`, `python/aipygame/debugger.py`, `python/aipygame/cpu.py`, `memories/`, `tools/check_web.py`, [게임 설계](docs/GAME_DESIGN.md), [PLAY](docs/PLAY.md).
+- **영향**: `web/pages/memory.html`, `web/src/`, `python/aipygame/play.py`, `python/aipygame/rules.py`, `memories/`, `tools/check_web.py`, [게임 설계](docs/GAME_DESIGN.md), [PLAY](docs/PLAY.md).
 
 ---
 
@@ -67,7 +67,7 @@ D53~D59를 코드로 옮기며 결정에 적히지 않은 곳을 아래처럼 �
 
 지금 `다시 하기`는 몇 번이든 된다([D57](docs/ARCHITECTURE.md)). 사용자가 나중에 다시 정하기로 했다(2026-12-15).
 
-- **영향**: `python/aipygame/debugger.py`, `python/aipygame/cpu.py`, 메모리 파일의 `limits`, [게임 설계의 다시 하기](docs/GAME_DESIGN.md#다시-하기).
+- **영향**: `python/aipygame/play.py`, `python/aipygame/rules.py`, 메모리 파일의 `limits`, [게임 설계의 다시 하기](docs/GAME_DESIGN.md#다시-하기).
 
 ---
 
@@ -236,7 +236,7 @@ Chromium에서는 `'wasm-unsafe-eval'`만으로 Python이 켜지고 메모리를
 | 5 | 넓은 화면에서 보드의 메모리 줄을 8칸 단위로 채워 둘째 줄이 반만 찬다(`board.js`의 `BOARD_ROW`) | 16칸으로 채우면 보드 모양이 바뀐다 |
 | 6 | 마이페이지의 날짜를 한국 시간으로 보인다(`mypage.js`는 기기의 시간대를 쓴다) | 한국 밖의 사람에게 보이는 때가 바뀐다 |
 | 7 | 닉네임 규칙 글(2~12자, 24시간에 3번)을 화면 일곱 곳이 따로 적는다 | 규칙은 서버가 쥔다. 화면 글을 한 곳에서 만들지 정한다 |
-| 8 | 서버 검사의 다른 시작값 수(`settings.RANDOM_STARTS`)와 브라우저 판정의 수(`debugger.OTHERS`)가 둘 다 7이다 | 하나로 묶으면 서버의 기록 재검사가 게임 코드의 값에 따른다 |
+| 8 | 서버 검사의 다른 시작값 수(`settings.RANDOM_STARTS`)와 브라우저 판정의 수(`play.OTHERS`)가 둘 다 7이다 | 하나로 묶으면 서버의 기록 재검사가 게임 코드의 값에 따른다 |
 | 9 | `seed.py`의 메모리 해시를 `aipygame.memories.file_hash`로 쓴다 | 운영자가 `postgres`로 돌리는 명령이라 import 길을 더해야 한다. 해시의 꼴은 같다 |
 | 10 | `moderate.py`, `stats.py`, `seed.py`의 `dbname=aipygame`을 한 곳에 둔다 | `settings.DATABASE`는 환경 변수를 읽어, 주인 계정으로 도는 명령이 게임 역할로 이어질 수 있다 |
 | 11 | `keys.js`의 옛 저장 칸(`lock`)을 옮기는 코드를 지운다 | 옛 판에서 저장한 키를 더는 풀지 못한다 |
@@ -259,4 +259,4 @@ Chromium에서는 `'wasm-unsafe-eval'`만으로 Python이 켜지고 메모리를
 | 2 | `읽기`, `쓰기`, `더하기`를 커서 없이 쓰면 `커서가 없어요.`로 멈춘다 | 글에 `이동`을 먼저 쓰라고 덧붙일지 정한다. 지금 거절 글은 걸린 규칙만 말한다([D67](docs/ARCHITECTURE.md)) |
 | 3 | 게임 설계의 x86-64 짝은 Intel 문서로만 확인했고 AMD 문서는 읽지 못했다. Arm의 `CBZ`와 `STRB`는 2025-09 판에서 읽었다 | 다른 판이나 AMD 문서로 다시 볼지 정한다 |
 
-- **영향**: [게임 설계의 명령](docs/GAME_DESIGN.md#명령), `python/aipygame/cpu.py`, `web/src/` 로그인 판의 알림.
+- **영향**: [게임 설계의 명령](docs/GAME_DESIGN.md#명령), `python/aipygame/rules.py`, `web/src/` 로그인 판의 알림.

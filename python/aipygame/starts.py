@@ -7,7 +7,8 @@
 
 import random
 
-from aipygame import cpu
+from aipygame import rules
+from aipygame.memlang.parse import hex_address
 from aipygame.memories import BIGGEST_VALUE
 
 POOL = 32  # 메모리마다 만드는 테스트 수
@@ -29,15 +30,15 @@ def ranges_of(memory: dict, ranges: dict) -> dict:
     ranges는 파일 그대로({"00": [0, 127]})다."""
     chosen = {}
     for address in start_addresses(memory):
-        low, high = ranges.get(cpu.hex_address(address), [LOWEST, HIGHEST])
+        low, high = ranges.get(hex_address(address), [LOWEST, HIGHEST])
         chosen[address] = (low, high)
     return chosen
 
 
 def expected_for(memory: dict, solution: list[dict], start: dict) -> dict:
     """답을 그 시작값으로 돌렸을 때 목적지 칸에 남는 값."""
-    cells = cpu.start_cells(memory, {"start": start})
-    last = cpu.run(memory, solution, cells)[-1]
+    cells = rules.start_cells(memory, {"start": start})
+    last = rules.run_logic(memory, solution, cells)[-1]
     if last["error"]:
         raise ValueError(f"the solution stops: {last['stop']}")
     return {address: last["cells"][address] for address in memory["tests"][0]["expected"]}
@@ -45,7 +46,7 @@ def expected_for(memory: dict, solution: list[dict], start: dict) -> dict:
 
 def make_tests(memory: dict, solution_lines: list[str], ranges: dict, seed: int) -> list[dict]:
     """파일의 테스트에 임의의 시작값 테스트를 더해 POOL벌을 만든다. 같은 seed면 늘 같다."""
-    solution = cpu.parse_logic(memory, solution_lines)
+    solution = rules.parse_logic(memory, solution_lines)
     limits = ranges_of(memory, ranges)
     rng = random.Random(seed)  # noqa: S311 - 보안이 아니라 시작값을 고르는 데 쓴다
     tests = list(memory["tests"])
@@ -67,11 +68,9 @@ def tests_for_file(tests: list[dict]) -> list[dict]:
     for test in tests:
         written.append(
             {
-                "start": {
-                    cpu.hex_address(address): value for address, value in test["start"].items()
-                },
+                "start": {hex_address(address): value for address, value in test["start"].items()},
                 "expected": {
-                    cpu.hex_address(address): value for address, value in test["expected"].items()
+                    hex_address(address): value for address, value in test["expected"].items()
                 },
             }
         )

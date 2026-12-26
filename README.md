@@ -20,8 +20,8 @@
 | 번호 | 할 일 | 설명 |
 | :--- | :--- | :--- |
 | 1 | 내 컴퓨터에 받기 | 받기, 설치, 테스트, 띄우기를 차례로 한다. Windows와 macOS·Linux의 명령이 따로 있다([내 PC에서 따라 하기](docs/SETUP.md)) |
-| 2 | 규칙 읽기 | [cpu.py](python/aipygame/cpu.py)는 명령 읽기, 실행, 판정을, [memories.py](python/aipygame/memories.py)는 메모리와 명령 목록 읽기를, [ai_prompt.py](python/aipygame/ai_prompt.py)는 AI가 읽는 글과 쓸 수 있는 도구를 맡는다 |
-| 3 | 움직임 읽기 | [debugger.py](python/aipygame/debugger.py)는 로직을 사이클마다 재생하고, [chat.py](python/aipygame/chat.py)는 AI와의 대화를, [game.py](python/aipygame/game.py)는 페이지가 1초에 30번 부르는 게임 한 걸음을 맡는다 |
+| 2 | 메모리 언어 읽기 | [memlang/](python/aipygame/memlang/)은 명령이 하는 일, 명령 읽기, 실행, 파이썬 코드로 변환을 맡는다. 게임 코드를 모른다 |
+| 3 | 게임 읽기 | [rules.py](python/aipygame/rules.py)는 판정을, [debugger.py](python/aipygame/debugger.py)는 재생을, [ai_chat.py](python/aipygame/ai_chat.py)는 AI와의 대화를, [play.py](python/aipygame/play.py)와 [chat.py](python/aipygame/chat.py)는 게임 진행을, [game.py](python/aipygame/game.py)는 웹 화면 연결을 맡는다 |
 | 4 | 직접 고쳐 보기 | 메모리 하나를 JSON 파일로 만들어 `memories/`에 넣고 테스트로 검사한다([메모리](docs/PRACTICE.md#메모리)) |
 
 게임 규칙은 표준 라이브러리만 쓰는 평소의 Python이라, 화면 없이 내 컴퓨터의 Python과 pytest로 그대로 돌려 볼 수 있다.

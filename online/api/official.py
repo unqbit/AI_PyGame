@@ -2,7 +2,7 @@
 
 import secrets
 
-from aipygame import cpu, starts
+from aipygame import rules, starts
 from aipygame.memories import file_hash, load_memories, memory_files, read_json
 from api import settings
 
@@ -44,13 +44,13 @@ def recheck(memory, raw, lines):
     스텝은 기준 시작값으로 돌릴 때 실행한 명령 수다.
     """
     try:
-        logic = cpu.parse_logic(memory, lines)
+        logic = rules.parse_logic(memory, lines)
     except ValueError:
         return None
     tests = pick_tests(memory, raw)
     steps = None
     for test in tests:
-        result = cpu.judge(memory, logic, test)
+        result = rules.judge(memory, logic, test)
         if not result["matched"]:
             return None
         if steps is None:

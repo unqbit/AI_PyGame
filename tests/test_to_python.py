@@ -1,25 +1,26 @@
 import pytest
 
-from aipygame import real_code
-from aipygame.cpu import parse_logic, run, start_cells
-from aipygame.memories import COMMANDS, load_memories, memory_files, read_json
+from aipygame.memlang import to_python
+from aipygame.memlang.language import COMMANDS
+from aipygame.memories import load_memories, memory_files, read_json
+from aipygame.rules import parse_logic, run_logic, start_cells
 
 MEMORIES = load_memories()
 RAWS = [read_json(path) for path in memory_files()]
 # 모든 명령을 쓸 수 있는 넓은 메모리
-COUNT = {**MEMORIES[-1], "commands": [command["name"] for command in COMMANDS], "size": 32}
+COUNT = {**MEMORIES[-1], "commands": [command["id"] for command in COMMANDS], "size": 32}
 
 
 def code_of(lines: list[str], memory: dict = COUNT) -> list[str]:
-    return real_code.to_python(parse_logic(memory, lines))
+    return to_python.to_python(parse_logic(memory, lines))
 
 
-def same_as_cpu(memory: dict, lines: list[str], cells: list[int]) -> None:
-    """코드를 돌린 결과가 cpu.run의 마지막 프레임과 같은지 본다."""
+def same_as_rules(memory: dict, lines: list[str], cells: list[int]) -> None:
+    """코드를 실행한 결과가 규칙으로 실행한 마지막 프레임과 같은지 본다."""
     logic = parse_logic(memory, lines)
-    last = run(memory, logic, cells)[-1]
+    last = run_logic(memory, logic, cells)[-1]
     assert last["stop"] == ""
-    got = real_code.run_python(real_code.to_python(logic), cells)
+    got = to_python.run_python(to_python.to_python(logic), cells)
     assert got["memory"] == last["cells"]
     assert got["cursor"] == last["cursor"]
     assert got["register"] == last["register"]
@@ -27,10 +28,10 @@ def same_as_cpu(memory: dict, lines: list[str], cells: list[int]) -> None:
 
 
 @pytest.mark.parametrize("index", range(len(MEMORIES)))
-def test_every_solution_gives_the_same_result_as_the_cpu(index):
+def test_every_solution_gives_the_same_result_as_the_rules(index):
     memory = MEMORIES[index]
     for test in memory["tests"]:
-        same_as_cpu(memory, RAWS[index]["solution"], start_cells(memory, test))
+        same_as_rules(memory, RAWS[index]["solution"], start_cells(memory, test))
 
 
 def test_the_commands_become_the_lines_in_the_rules():
@@ -54,7 +55,7 @@ def test_helpers_come_only_when_used():
 def test_adding_wraps_at_256_with_the_carry(first, second):
     cells = [0] * COUNT["size"]
     cells[0], cells[1] = first, second
-    same_as_cpu(COUNT, ["이동 00", "읽기", "이동 01", "더하기", "이동 02", "쓰기"], cells)
+    same_as_rules(COUNT, ["이동 00", "읽기", "이동 01", "더하기", "이동 02", "쓰기"], cells)
 
 
 def test_a_skip_puts_the_skipped_lines_in_an_if_block():
@@ -68,19 +69,19 @@ def test_a_skip_puts_the_skipped_lines_in_an_if_block():
 
 
 @pytest.mark.parametrize("first", [0, 7])
-def test_nested_and_far_skips_give_the_same_result_as_the_cpu(first):
+def test_nested_and_far_skips_give_the_same_result_as_the_rules(first):
     cells = [0] * COUNT["size"]
     cells[0] = first
     skip = "0이면 건너뛰기"
     nested = ["이동 00", "읽기", f"{skip} 4", f"{skip} 2", "이동 01", "쓰기", "이동 02", "쓰기"]
-    same_as_cpu(COUNT, nested, cells)
+    same_as_rules(COUNT, nested, cells)
     past_the_end = ["이동 00", "읽기", f"{skip} 9", "이동 01", "쓰기"]
-    same_as_cpu(COUNT, past_the_end, cells)
+    same_as_rules(COUNT, past_the_end, cells)
     last_line = ["이동 00", "읽기", f"{skip} 1"]
-    same_as_cpu(COUNT, last_line, cells)
+    same_as_rules(COUNT, last_line, cells)
     assert code_of(last_line)[-1] == f"pass  # 3 {skip} 1"
 
 
 def test_the_time_is_for_one_run():
     code = code_of(["이동 00", "읽기", "이동 01", "쓰기"])
-    assert real_code.time_python(code, [0] * COUNT["size"], 10, 1.0) > 0
+    assert to_python.time_python(code, [0] * COUNT["size"], 10, 1.0) > 0

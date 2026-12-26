@@ -415,7 +415,7 @@ const page = {
     const action = actions.shift();
     return action === undefined ? null : toPython(action);
   },
-  // 화면에 보일 상태다. 키 목록은 Debugger.show(python/aipygame/debugger.py)에 있다.
+  // 화면에 보일 상태다. 키 목록은 Game.screen_values(python/aipygame/game.py)에 있다.
   show(json) {
     drawMemory(JSON.parse(json));
   },

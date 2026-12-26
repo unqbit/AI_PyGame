@@ -1,6 +1,6 @@
 # 대화 한 차례
 
-플레이어의 메시지 하나가 AI의 도구 호출이 되어 게임을 바꾸고 답으로 돌아오기까지를 따라간다. 대화는 `AnthropicChat`(Anthropic 형식)이나 `OpenAIChat`(OpenAI 호환 형식)이고 둘은 같은 함수로 같은 일을 한다. 도구는 로직을 적는 [AI 함수](../PRACTICE.md#ai-함수) `set_logic`, 검사는 `use_tool`, 한 차례에 도구를 부르는 응답의 상한은 16번(`MAX_TOOL_CALLS`)이다. 플레이어의 메시지는 보내기 전에 `Chat.player_says`가 메모리의 제한으로 검사하고, `/help`는 AI에게 보내지 않는다. 키를 처음 고르거나 다시 하기를 누르거나 `AI 바꾸기`를 하면 `Chat`이 `chat.new_session`으로 고른 제공사의 API 형식에 맞는 대화를 새로 만든다. `AI 바꾸기`는 메모리도 처음부터 한다. 메모리를 나가면 `Chat.end`가 대화를 닫아 그 뒤로는 아무것도 보내지 않는다. 따라간 코드는 `web/src/memory.js`, `web/src/chat.js`, `web/src/ai.js`, `python/aipygame/chat.py`의 `Chat.update`, `python/aipygame/anthropic_chat.py`, `python/aipygame/openai_chat.py`, `python/aipygame/ai_prompt.py`이고, 경계는 [WEB](../WEB.md), 결정은 [D8, D9](../ARCHITECTURE.md#결정-기록)다.
+플레이어의 메시지 하나가 AI의 도구 호출이 되어 게임을 바꾸고 답으로 돌아오기까지를 따라간다. 대화는 `ai_chat.py`의 `AIChat` 하나이고, 회사마다 다른 요청 형식, 답 읽기, 도구 결과만 어댑터(`AnthropicWay`, `OpenAIWay`)가 맡는다. AI가 로직을 적으면 `Chat`이 `Play.set_logic`으로 플레이에 넣는다. 도구는 로직을 적는 [AI 함수](../PRACTICE.md#ai-함수) `set_logic`, 검사는 `use_tool`, 한 차례에 도구를 부르는 응답의 상한은 16번(`MAX_TOOL_CALLS`)이다. 플레이어의 메시지는 보내기 전에 `Chat.player_says`가 메모리의 제한으로 검사하고, `/help`는 AI에게 보내지 않는다. 키를 처음 고르거나 다시 하기를 누르거나 `AI 바꾸기`를 하면 `Chat`이 `ai_chat.open_chat`으로 고른 제공사의 어댑터로 대화를 새로 연다. `AI 바꾸기`는 메모리도 처음부터 한다. 메모리를 나가면 `Chat.end`가 대화를 닫아 그 뒤로는 아무것도 보내지 않는다. 따라간 코드는 `web/src/memory.js`, `web/src/chat.js`, `web/src/ai.js`, `python/aipygame/chat.py`의 `Chat.update`, `python/aipygame/ai_chat.py`, `python/aipygame/ai_prompt.py`, `python/aipygame/play.py`이고, 경계는 [WEB](../WEB.md), 결정은 [D8, D9](../ARCHITECTURE.md#결정-기록)다.
 
 ## 누가 누구를 부르는가
 
@@ -9,13 +9,13 @@ sequenceDiagram
     actor P as 플레이어
     participant B as memory.js<br/>(대화창, 키)
     participant G as chat.py<br/>Chat.update
-    participant S as AnthropicChat, OpenAIChat<br/>(aipygame)
+    participant S as AIChat<br/>(ai_chat.py)
     participant A as AI 제공사
 
     P->>B: 메시지 입력
     G->>B: takePlayerMessage()
     B-->>G: JSON "00을 읽어서 01에 써 줘"
-    G->>G: check_message: 횟수와 토큰 검사
+    G->>G: Play.check_message: 횟수와 토큰 검사
     G->>B: say(JSON: "player", 메시지)
     G->>S: player_says(text)
     S-->>G: 요청 본문(프롬프트, 도구)
@@ -25,8 +25,9 @@ sequenceDiagram
     G->>B: takeResponse()
     B-->>G: 응답 JSON
     G->>S: on_response(message)
-    S->>S: use_tool: 명령 검사 후 로직 바꾸기
-    S-->>G: 다음 요청 본문(도구 결과)
+    S->>S: use_tool: 명령 검사 후 로직 만들기
+    S-->>G: 다음 요청 본문(도구 결과), 새 로직
+    G->>G: Play.set_logic: 판정하고 재생을 처음으로
     G->>B: request(json)
     B->>A: 도구 결과 전송
     A-->>B: 응답(답 텍스트, 끝)

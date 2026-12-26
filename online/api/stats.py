@@ -9,7 +9,8 @@ from datetime import datetime, timedelta
 from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import Response
 
-from aipygame.cpu import hex_address, is_ready
+from aipygame.memlang.parse import hex_address
+from aipygame.rules import is_ready
 from api import counts, db, members, ratelimit, settings, show
 
 router = APIRouter()

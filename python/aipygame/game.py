@@ -1,22 +1,25 @@
-"""메모리 페이지의 게임: 고른 메모리 하나를 받아 열고, 부를 때마다 디버거와 AI 대화를 한 번 돌린다.
+"""메모리 페이지와 게임을 잇는다: 고른 메모리 하나를 받아 열고, 부를 때마다 한 프레임을 돌린다.
 
-AI가 대화로 로직을 적고(chat.py), 페이지가 메모리와 로직, 실행 재생을 그린다(debugger.py).
-이 파일은 화면도 브라우저도 모른다. 페이지와는 Page가 받은 page 객체의 함수로만 이야기한다.
+화면의 버튼(동작)을 받아 플레이(play.py)와 재생기(debugger.py), AI 대화(chat.py)에 넘기고,
+화면에 보일 값을 모아 페이지에 보낸다. 이 파일은 화면도 브라우저도 모른다.
+페이지와는 Page가 받은 page 객체의 함수로만 이야기한다.
 페이지는 1초에 30번쯤 Game.update를 부른다. 재생 속도는 이 횟수로 센다.
 
 화면은 셋이다.
 
-    loading  페이지가 메모리를 보내기를 기다린다. 디버거도 대화도 없다
-    state    메모리를 하는 중이다. 디버거와 대화가 돈다
+    loading  페이지가 메모리를 보내기를 기다린다. 플레이도 대화도 없다
+    state    메모리를 하는 중이다. 플레이와 대화가 돈다
     done     메모리를 나갔거나 열지 못했다. 아무것도 하지 않는다
 """
 
 import json
 
-from aipygame import cpu
+from aipygame import rules
 from aipygame.chat import Chat
-from aipygame.debugger import Debugger
-from aipygame.memories import COMMANDS, memory_from_page
+from aipygame.debugger import SPEEDS
+from aipygame.memlang.language import COMMANDS
+from aipygame.memories import memory_from_page
+from aipygame.play import Play
 
 UPDATES_PER_SECOND = 30  # 페이지가 1초에 Game.update를 부르는 횟수
 
@@ -52,7 +55,7 @@ class Page:
         return from_page(self.page.takeMemory())
 
     def show_error(self, text: str) -> None:
-        """메모리를 열 수 없는 까닭을 보인다."""
+        """메모리를 열 수 없는 이유를 보인다."""
         self.page.showError(to_page(text))
 
     def leave(self) -> None:
@@ -112,8 +115,10 @@ class Game:
     def __init__(self, page):
         self.page = Page(page)
         self.screen = "loading"
-        self.debugger = None
+        self.play = None
         self.chat = None
+        self.notice = ""  # 거절된 동작의 이유. 다음 동작에서 지운다
+        self.last_shown = None  # 페이지에 마지막으로 보낸 화면 값
         self.page.ready()
 
     def update(self) -> None:
@@ -123,7 +128,7 @@ class Game:
             self.update_state()
 
     def load(self) -> None:
-        """페이지가 메모리를 보냈으면 연다. 열 수 없으면 그 까닭을 보인다."""
+        """페이지가 메모리를 보냈으면 연다. 열 수 없으면 그 이유를 보인다."""
         sent = self.page.take_memory()
         if sent is None:
             return
@@ -131,42 +136,146 @@ class Game:
             if not sent["ok"]:
                 raise ValueError(sent["error"])
             memory = memory_from_page(sent["memory"])
-            if not cpu.is_ready(memory):
+            if not rules.is_ready(memory):
                 raise ValueError("아직 열리지 않은 메모리예요.")
         except (ValueError, KeyError, TypeError) as err:
             self.page.show_error(str(err))
             self.screen = "done"
             return
-        self.debugger = Debugger(self.page, memory)
-        self.chat = Chat(self.page, self.debugger)
+        self.play = Play(memory)
+        self.chat = Chat(self.page, self.play)
         self.screen = "state"
+        self.show()
 
     def update_state(self) -> None:
+        """한 프레임: 눌린 버튼을 모두 하고, 재생과 대화를 한 번씩 돌리고, 화면을 보낸다.
+        대화가 재생을 처음으로 돌리면 그 첫 장면이 다음 재생 전에 화면에 간다."""
         action = self.page.take_action()
         while action is not None:
-            do = action.get("do")
-            if do == "leave":
+            if action.get("do") == "leave":
                 self.leave()
                 return
-            if do == "change_ai":
-                self.chat.change_ai()
-            elif do == "resend":
-                self.chat.resend()
-            elif do == "without_key":
-                # 키 없이 보면 메모리의 예시 로직이 있을 때 넣어 둔다.
-                self.debugger.handle({"do": "example"})
-            else:
-                self.debugger.handle(action)
+            self.handle(action)
             action = self.page.take_action()
+        self.play.debugger.tick()
         self.chat.update()
-        self.debugger.step()
+        self.show()
+
+    # ---- 버튼 ----
+
+    def handle(self, action: dict) -> None:
+        """동작 하나를 한다. 거절은 화면에 글로 보인다."""
+        self.notice = ""
+        try:
+            self.do_action(action)
+        except ValueError as err:
+            self.notice = str(err)
+
+    def do_action(self, action: dict) -> None:
+        """페이지가 보낸 동작 하나를 맡을 곳에 넘긴다. 모르는 동작은 하지 않는다."""
+        do = action.get("do")
+        debugger = self.play.debugger
+        if do == "retry":
+            self.new_play()
+        elif do == "change_ai":
+            self.chat.change_ai()
+            self.new_play()
+        elif do == "resend":
+            self.chat.resend()
+        elif do in ("example", "without_key"):
+            # 키 없이 보면 메모리의 예시 로직이 있을 때 넣어 둔다.
+            self.play.fill_logic(self.play.memory["example"])
+        elif do == "record":
+            # 로그인한 사람의 최고 기록 로직
+            self.play.fill_logic([str(line) for line in action["lines"]])
+        elif do == "real_run":
+            self.play.real_run()
+        elif do == "run":
+            debugger.play()
+        elif do == "stop":
+            debugger.pause()
+        elif do == "speed":
+            debugger.set_speed(action["value"])
+        elif do == "seek":
+            self.seek(int(action["to"]))
+        elif do == "line":
+            self.go_to_line(int(action["index"]))
+
+    def new_play(self) -> None:
+        """메모리를 처음부터 하고, 대화도 새로 연다."""
+        self.play.new_play()
+        self.chat.start_play()
+
+    def seek(self, position: int) -> None:
+        """그 사이클로 간다. 클리어 전에는 진행한 곳보다 멀리 가지 않는다."""
+        debugger = self.play.debugger
+        debugger.pause()
+        debugger.seek(min(position, max(self.play.limit(), debugger.position)))
+
+    def go_to_line(self, index: int) -> None:
+        """누른 줄의 첫 사이클로 간다. 클리어 전에 아직 가지 않은 줄이면 그대로다."""
+        debugger = self.play.debugger
+        position = debugger.first_cycle_of(index)
+        if position <= self.play.limit():
+            debugger.pause()
+            debugger.seek(position)
 
     def leave(self) -> None:
         """메모리를 나간다. 재생과 대화를 멈춰서, 나간 뒤에는 AI에게 아무것도 가지 않는다."""
-        self.debugger.stop()
+        self.play.stop()
         self.chat.end()
         self.screen = "done"
         self.page.leave()
+
+    # ---- 화면 ----
+
+    def show(self) -> None:
+        """화면 값이 바뀌었으면 페이지에 보낸다. 페이지는 이것만 보고 그린다."""
+        shown = self.screen_values()
+        if shown != self.last_shown:
+            self.page.show(shown)
+            self.last_shown = shown
+
+    def screen_values(self) -> dict:
+        """화면에 보일 지금 상태를 모두 모은다."""
+        play = self.play
+        debugger = play.debugger
+        frame = debugger.frame()
+        # 판정은 실행이 마지막 사이클에 닿은 뒤, 마지막 사이클에서만 보인다.
+        verdict = None
+        if debugger.ended and debugger.at_end():
+            verdict = "match" if play.matched else "mismatch"
+        return {
+            "readonly": play.memory["readonly"],
+            "expected_addresses": sorted(play.test["expected"]),
+            "limits": play.memory["limits"],
+            "left": play.messages_left(),
+            "used": play.messages_used,
+            "logic": debugger.line_cycles([line["text"] for line in play.logic]),
+            "position": debugger.position,
+            "total": debugger.last(),
+            "marks": debugger.marks,
+            "step": debugger.step_at(debugger.position),
+            "steps": debugger.steps(),
+            "cells": frame["cells"],
+            "cursor": frame["cursor"],
+            "register": frame["register"],
+            "carry": frame["carry"],
+            "aim": frame["aim"],
+            "move": frame["move"],
+            "line": frame["line"],
+            "footprints": debugger.footprints(),
+            "limit": play.limit(),
+            "cleared": play.cleared(),
+            "playing": debugger.playing,
+            "speed": debugger.speed,
+            "speeds": list(SPEEDS),
+            "verdict": verdict,
+            "other": verdict == "mismatch" and play.other_starts(),
+            "notice": self.notice,
+            "real_code": play.real_code,
+            "real_ns": play.real_ns,
+        }
 
 
 def self_check() -> bool:
@@ -177,9 +286,9 @@ def self_check() -> bool:
     memory = {
         "size": 4,
         "readonly": [],
-        "commands": [command["name"] for command in COMMANDS],
+        "commands": [command["id"] for command in COMMANDS],
         "limits": None,
     }
     lines = ["이동 00", "읽기", "이동 01", "쓰기", "더하기", "이동 02", "쓰기"]
     test = {"start": {0: 3}, "expected": {1: 3, 2: 6}}
-    return cpu.judge(memory, cpu.parse_logic(memory, lines), test)["matched"]
+    return rules.judge(memory, rules.parse_logic(memory, lines), test)["matched"]

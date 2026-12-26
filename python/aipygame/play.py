@@ -1,0 +1,135 @@
+"""메모리 하나의 플레이: 시작값 고르기, 판정, 클리어, 다시 하기, 클리어 후 코드 실행, 메시지 수.
+
+로직은 AI만 대화로 적는다(chat.py). 키 없이 볼 때는 메모리 파일의 예시 로직을,
+로그인 판에서 기록이 있으면 내 최고 기록의 로직을 비어 있을 때만 미리 넣는다.
+로직이 바뀔 때마다 검증한다: 화면의 시작값 한 벌과 다른 시작값 OTHERS벌로
+실행해 보고, 모두 맞아야 일치다. 화면에는 화면 시작값의 실행만 보인다(debugger.py).
+실행이 마지막 사이클에 한 번 닿았고 검증이 일치면 클리어다.
+빈 로직은 아무것도 실행하지 않고 판정하지도 않는다.
+
+깬 기록은 여기서 남기지 않는다. 기록은 로그인 판의 페이지가 서버에 낸다.
+"""
+
+import random
+
+from aipygame import rules
+from aipygame.debugger import Debugger
+from aipygame.memlang import to_python
+
+OTHERS = 7  # 화면의 시작값 말고 검증에 더 쓰는 시작값 수
+REAL_RUNS = 1000  # 실제 코드로 실행해 보기에서 많아야 이만큼 실행한다
+REAL_SECONDS = 0.2  # 이 시간이 지나면 그만 실행한다
+
+
+class Play:
+    """메모리 하나를 하는 동안의 로직, 판정, 메시지 수."""
+
+    def __init__(self, memory: dict, rng=None):
+        self.memory = memory
+        self.rng = rng or random.Random()  # noqa: S311 - 보안이 아니라 시작값을 고르는 데 쓴다
+        self.test = None  # 화면의 테스트(시작값과 기대값). 처음에는 메모리의 첫 테스트다
+        self.debugger = Debugger()
+        self.new_play()
+
+    def new_play(self) -> None:
+        """메모리를 처음부터: 빈 로직, 메시지 수 처음대로, 새 시작값."""
+        self.logic = []
+        self.messages_used = 0  # AI에게 보낸 플레이어 메시지 수
+        self.replayed = False  # 메시지를 다 쓴 뒤 실행을 처음부터 다시 보여 줬는가
+        self.choose_tests()
+        self.judge()
+
+    def choose_tests(self) -> None:
+        """화면의 테스트 하나와 검증에 더 쓸 다른 테스트를 고른다.
+        처음에는 메모리의 첫 테스트가 화면이고, 다시 할 때마다 다른 테스트로 바뀐다."""
+        tests = self.memory["tests"]
+        if self.test is None:
+            self.test = tests[0]
+        else:
+            others = [test for test in tests if test is not self.test]
+            if others:
+                self.test = self.rng.choice(others)
+        rest = [test for test in tests if test is not self.test]
+        self.others = self.rng.sample(rest, min(OTHERS, len(rest)))
+
+    # ---- 로직과 판정 ----
+
+    def set_logic(self, logic: list[dict]) -> None:
+        """로직을 바꾸고 다시 판정한다."""
+        self.logic = logic
+        self.judge()
+
+    def fill_logic(self, lines: list[str]) -> None:
+        """로직이 비어 있을 때만 이 줄들을 넣는다. 예시 로직과 최고 기록 로직에 쓴다."""
+        if lines and not self.logic:
+            self.set_logic(rules.parse_logic(self.memory, lines))
+
+    def judge(self) -> None:
+        """지금 로직을 화면의 시작값과 다른 시작값으로 검증하고, 재생을 처음으로 돌린다."""
+        self.result = rules.judge(self.memory, self.logic, self.test)  # 화면에 보이는 실행
+        others = [rules.judge(self.memory, self.logic, test) for test in self.others]
+        self.other_matched = all(result["matched"] for result in others)
+        self.matched = self.result["matched"] and self.other_matched  # 검증 결과
+        self.debugger.load(self.result["frames"])
+        self.reported = False  # 이 로직의 불일치를 AI에게 알렸는가
+        self.real_code = None  # 로직을 변환한 파이썬 코드 줄. 실제 코드로 실행해 보기 전에는 None
+        self.real_ns = None  # 그 코드를 한 번 실행한 시간(ns)
+
+    def cleared(self) -> bool:
+        """클리어했는가: 실행이 끝까지 한 번 닿았고 검증이 일치다."""
+        return self.debugger.ended and self.matched
+
+    def limit(self) -> int:
+        """앞뒤로 갈 수 있는 가장 먼 사이클. 클리어 전에는 진행한 곳까지다."""
+        return self.debugger.limit(self.cleared())
+
+    def take_mismatch(self) -> bool:
+        """실행이 끝까지 닿았는데 불일치면 로직마다 한 번만 True다. AI에게 이유를 묻는 데 쓴다."""
+        if self.reported or not self.debugger.ended:
+            return False
+        self.reported = True
+        return not self.matched
+
+    def other_starts(self) -> bool:
+        """화면의 시작값에서는 맞았고 다른 시작값에서만 틀렸는가."""
+        return self.result["matched"] and not self.other_matched
+
+    def stop(self) -> None:
+        """재생을 멈추고, 아직 알리지 않은 불일치도 버린다. 메모리를 나갈 때 쓴다."""
+        self.debugger.pause()
+        self.reported = True
+
+    def real_run(self) -> None:
+        """클리어한 로직을 파이썬 코드로 변환해 화면의 시작값으로 실행하고 걸린 시간을 잰다.
+        코드의 결과는 규칙이 실행한 결과와 같아야 한다."""
+        if not self.cleared():
+            raise ValueError("클리어한 뒤에 실제 코드로 실행해 볼 수 있어요.")
+        code = to_python.to_python(self.logic)
+        cells = rules.start_cells(self.memory, self.test)
+        if to_python.run_python(code, cells)["memory"] != self.result["frames"][-1]["cells"]:
+            raise ValueError("코드로 실행한 결과가 규칙과 달라요.")
+        self.real_code = code
+        self.real_ns = to_python.time_python(code, cells, REAL_RUNS, REAL_SECONDS)
+
+    # ---- 메시지 수 ----
+
+    def messages_left(self):
+        """더 보낼 수 있는 메시지 수. 제한이 없으면 None이다."""
+        return rules.messages_left(self.memory, self.messages_used)
+
+    def check_message(self, text: str) -> None:
+        """제한을 넘는 메시지면 ValueError다."""
+        rules.check_message(self.memory, self.messages_used, text)
+
+    def count_message(self) -> None:
+        self.messages_used += 1
+
+    def uncount_message(self) -> None:
+        """AI에게 닿지 못한 메시지를 메시지 수에서 뺀다."""
+        self.messages_used -= 1
+
+    def replay_after_last_message(self) -> None:
+        """마지막 메시지를 썼으면 실행을 처음부터 한 번 보여 결과를 알린다."""
+        if self.messages_left() == 0 and not self.replayed:
+            self.replayed = True
+            self.debugger.replay()

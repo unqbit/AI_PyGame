@@ -9,17 +9,18 @@ import re
 
 import pytest
 
-from aipygame.cpu import is_ready, judge, parse_command, parse_logic
+from aipygame.memlang.language import COMMANDS
 from aipygame.memories import (
     BIGGEST_VALUE,
-    COMMANDS,
     MEMORIES_DIR,
+    command_ids,
     load_memories,
     memory_files,
     memory_from_page,
     memory_from_raw,
     page_memories,
 )
+from aipygame.rules import is_ready, judge, parse_logic
 from aipygame.starts import POOL, page_tests, start_addresses
 
 FILES = memory_files()
@@ -221,7 +222,8 @@ def commands_used(name):
     raw = raw_of(name)
     lines = raw.get("solution", [])
     memory = memory_of(name)
-    return {parse_command(memory, line)["name"] for line in lines} | set(raw.get("needs", []))
+    used = {line["id"] for line in parse_logic(memory, lines)}
+    return used | set(command_ids(raw.get("needs", [])))
 
 
 @every_memory
@@ -237,7 +239,7 @@ def test_a_new_command_is_used_on_the_memory_that_introduces_it(name):
 def test_every_command_is_introduced_at_most_once():
     introduced = MEMORIES[-1]["commands"]
     assert len(set(introduced)) == len(introduced)
-    assert set(introduced) <= {command["name"] for command in COMMANDS}
+    assert set(introduced) <= {command["id"] for command in COMMANDS}
 
 
 def test_only_the_first_memory_introduces_more_than_one_command():

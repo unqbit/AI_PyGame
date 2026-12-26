@@ -1,6 +1,6 @@
 """메모리 게임에서 AI가 읽는 것과 할 수 있는 것.
 
-AI는 set_logic 도구로만 로직을 적고, 명령마다 cpu의 검사를 거친다.
+AI는 set_logic 도구로만 로직을 적고, 명령마다 rules의 검사를 거친다.
 규칙에 어긋나면 AI가 읽고 고칠 수 있는 오류로 거절한다.
 AI는 명령과 레지스터 하나만 알고, 메모리의 이름, 값, 테스트, 목적지는 보지 못한다.
 
@@ -8,9 +8,10 @@ AI는 명령과 레지스터 하나만 알고, 메모리의 이름, 값, 테스�
 AI는 같은 명령 목록을 시스템 프롬프트에서 읽는다.
 """
 
-from aipygame import cpu
-from aipygame.cpu import commands_for, hex_address, new_commands
+from aipygame import rules
+from aipygame.memlang.parse import hex_address
 from aipygame.memories import BIGGEST_VALUE
+from aipygame.rules import commands_for, new_commands
 
 HELP = "/help"  # 이 메시지는 AI에게 가지 않고 설명서를 다시 보여 준다
 # 대화 맨 위 알림의 하는 법. 모든 메모리에 같다.
@@ -52,7 +53,7 @@ def cut_reply(memory: dict, text: str) -> tuple[str, bool]:
     """AI의 말이 바이트 상한을 넘으면 글자가 깨지지 않는 자리까지만 남기고 …을 붙인다.
     (남긴 글, 잘랐는가)를 돌려준다."""
     limits = memory["limits"]
-    if limits is None or cpu.utf8_bytes(text) <= limits["reply_bytes"]:
+    if limits is None or rules.utf8_bytes(text) <= limits["reply_bytes"]:
         return text, False
     kept = text.encode("utf-8")[: limits["reply_bytes"]].decode("utf-8", errors="ignore")
     return kept.rstrip() + "…", True
@@ -91,13 +92,13 @@ def manual(memory: dict) -> str:
         "쓸 수 있는 명령 (로직 한 줄에 하나, 한 줄이 1스텝)",
     ]
     for command in commands_for(memory):
-        lines.append(f"- {command['line']}")
+        lines.append(f"- {command['ko']['line']}")
     tips = new_commands(memory)
     if tips:
         lines.append("")
         lines.append("새 명령 팁")
         for command in tips:
-            lines.append(f"- {command['name']}: {command['tip']}")
+            lines.append(f"- {command['ko']['name']}: {command['ko']['tip']}")
     lines.append("")
     lines.append(limits_text(memory))
     lines.append(f"{HELP}를 보내면 이 설명서를 다시 보여 줘요.")
@@ -114,7 +115,7 @@ def commands_for_ai(memory: dict) -> str:
     """시스템 프롬프트에 넣을 명령 목록."""
     lines = []
     for command in commands_for(memory):
-        lines.append(f'- "{command["line"]}": {command["tip"]}')
+        lines.append(f'- "{command["ko"]["line"]}": {command["ko"]["tip"]}')
     return "\n".join(lines)
 
 
@@ -176,19 +177,18 @@ TOOLS = [
 ]
 
 
-def use_tool(state: dict, name: str, arguments: dict) -> str:
-    """AI가 부른 도구를 플레이에 적용하고 결과를 글로 돌려준다. 거절은 ValueError다."""
+def use_tool(memory: dict, name: str, arguments: dict) -> tuple[list[dict], str]:
+    """AI가 부른 도구를 검사해 (새 로직, AI에게 돌려줄 결과 글)을 돌려준다. 거절은 ValueError다."""
     if name != "set_logic":
         raise ValueError(f"쓸 수 없는 도구예요: {name}")
     lines = arguments.get("lines")
     if not isinstance(lines, list) or not all(isinstance(line, str) for line in lines):
         raise ValueError("lines는 글줄의 목록이어야 해요.")
-    limits = state["memory"]["limits"]
+    limits = memory["limits"]
     if limits is not None and len(lines) > limits["lines"]:
         raise ValueError(f"로직은 {limits['lines']}줄까지 적을 수 있어요.")
-    logic = cpu.parse_logic(state["memory"], lines)
-    state["logic"] = logic
-    return f"로직을 {len(logic)}줄로 바꿨어요."
+    logic = rules.parse_logic(memory, lines)
+    return logic, f"로직을 {len(logic)}줄로 바꿨어요."
 
 
 def result_notice(other_starts: bool = False) -> str:

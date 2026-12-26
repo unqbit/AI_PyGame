@@ -28,8 +28,8 @@ sys.path.insert(0, str(ROOT / "python"))
 
 from fetch_runtime import read_lock, runtime_dir  # noqa: E402 - 같은 tools/ 폴더의 파일
 
-from aipygame import anthropic_chat  # noqa: E402 - 위의 경로를 더한 뒤에 읽는다
-from aipygame.cpu import hex_address, is_ready  # noqa: E402
+from aipygame import ai_chat  # noqa: E402 - 위의 경로를 더한 뒤에 읽는다
+from aipygame.memlang.parse import hex_address  # noqa: E402
 from aipygame.memories import (  # noqa: E402
     file_hash,
     load_memories,
@@ -37,6 +37,7 @@ from aipygame.memories import (  # noqa: E402
     page_memories,
     read_json,
 )
+from aipygame.rules import is_ready  # noqa: E402
 from aipygame.starts import page_tests  # noqa: E402
 
 WEB = ROOT / "web"
@@ -122,7 +123,7 @@ def bundle() -> None:
     """페이지마다 시작 파일 하나를 SDK와 함께 묶는다. 모델 목록은 Python에서 가져온다.
     LOGIN_EDITION이 false인 판에서는 서버에 묻는 코드가 묶음에서 빠진다."""
     esbuild = ESBUILD
-    models = json.dumps({anthropic_chat.PROVIDER: anthropic_chat.MODELS})
+    models = json.dumps({ai_chat.PROVIDER: ai_chat.MODELS})
     version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
     shutil.rmtree(WEB / "dist", ignore_errors=True)
     run(
@@ -167,10 +168,10 @@ def write_memories() -> None:
 def write_python() -> None:
     """게임의 Python 코드를 python.tar.gz 하나로 묶는다. 페이지가 이것을 받아 Pyodide 안에 푼다.
     .py 파일과 commands.json만 넣는다."""
-    files = sorted(PACKAGE.glob("*.py")) + [PACKAGE / "commands.json"]
+    files = sorted(PACKAGE.rglob("*.py")) + sorted(PACKAGE.rglob("*.json"))
     with tarfile.open(DIST / "python.tar.gz", "w:gz") as tar:
         for path in files:
-            tar.add(path, arcname=f"aipygame/{path.name}")
+            tar.add(path, arcname=f"aipygame/{path.relative_to(PACKAGE).as_posix()}")
 
 
 def write_pages() -> None:
