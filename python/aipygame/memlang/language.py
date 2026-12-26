@@ -52,34 +52,58 @@ def need_register(machine: dict) -> int:
     return machine["register"]
 
 
+def move(machine: dict, address: int) -> None:
+    """이동: 커서를 그 칸에 둔다."""
+    machine["cursor"] = address
+
+
+def read(machine: dict) -> None:
+    """읽기: 커서 칸의 값을 레지스터에 담는다."""
+    cursor = need_cursor(machine)
+    machine["register"] = machine["cells"][cursor]
+
+
+def write(machine: dict) -> None:
+    """쓰기: 레지스터의 값을 커서 칸에 적는다. 읽기 전용 칸에는 적지 못한다."""
+    cursor = need_cursor(machine)
+    value = need_register(machine)
+    if cursor in machine["readonly"]:
+        raise ValueError("읽기 전용 칸이에요.")
+    machine["cells"][cursor] = value
+
+
+def add(machine: dict) -> None:
+    """더하기: 커서 칸의 값을 레지스터에 더한다. 실제 1바이트 CPU처럼 255를 넘으면
+    0부터 다시 세고, 넘었다는 것을 올림으로 남긴다."""
+    cursor = need_cursor(machine)
+    total = need_register(machine) + machine["cells"][cursor]
+    machine["register"] = total % BYTE
+    machine["carry"] = total >= BYTE
+
+
+def skip(machine: dict, count: int) -> int:
+    """0이면 건너뛰기: 레지스터가 0이면 건너뛸 줄 수, 아니면 0이다."""
+    if need_register(machine) == 0:
+        return count
+    return 0
+
+
 def do_command(machine: dict, line: dict) -> int:
     """기계에 명령 하나를 하고, 그 뒤에 건너뛸 줄 수를 돌려준다. 보통은 0이다.
-    규칙이 거절하면 ValueError를 낸다.
-
-    거절 이유는 중단한 규칙만 말하고 로직이 무엇을 하려 했는지는 말하지 않는다.
-    로직을 읽는 것은 플레이어와 AI의 몫이다.
+    규칙이 거절하면 ValueError를 낸다. 거절 이유는 멈춘 규칙만 말하고,
+    로직이 무엇을 하려 했는지는 말하지 않는다. 로직을 읽는 것은 플레이어와 AI의 몫이다.
     """
     command = line["id"]
     if command == "move":
-        machine["cursor"] = line["address"]
+        move(machine, line["address"])
     elif command == "read":
-        cursor = need_cursor(machine)
-        machine["register"] = machine["cells"][cursor]
+        read(machine)
     elif command == "write":
-        cursor = need_cursor(machine)
-        value = need_register(machine)
-        if cursor in machine["readonly"]:
-            raise ValueError("읽기 전용 칸이에요.")
-        machine["cells"][cursor] = value
+        write(machine)
     elif command == "add":
-        # 실제 1바이트 CPU처럼 255를 넘으면 0부터 다시 세고, 넘었다는 것을 올림으로 남긴다.
-        cursor = need_cursor(machine)
-        total = need_register(machine) + machine["cells"][cursor]
-        machine["register"] = total % BYTE
-        machine["carry"] = total >= BYTE
+        add(machine)
     elif command == "skip":
-        if need_register(machine) == 0:
-            return line["count"]
+        return skip(machine, line["count"])
     else:
         raise ValueError(f"모르는 명령이에요: {command}")
     return 0
