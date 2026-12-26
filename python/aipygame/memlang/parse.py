@@ -57,13 +57,13 @@ def parse_command(text: str, size: int, allowed: list[str]) -> dict:
     rest = words[len(command["ko"]["name"].split()) :]
     if len(rest) != len(command["args"]):
         raise ValueError(f"'{command['ko']['line']}' 꼴로 써요.")
+    # 이름 뒤의 값은 많아야 하나다: 이동의 주소, 0이면 건너뛰기의 수.
     address = None
     count = None
-    for kind, word in zip(command["args"], rest, strict=True):
-        if kind == "address":
-            address = parse_address(word, size)
-        if kind == "count":
-            count = parse_count(word)
+    if command["args"] == ["address"]:
+        address = parse_address(rest[0], size)
+    if command["args"] == ["count"]:
+        count = parse_count(rest[0])
     return {
         "text": " ".join(words),
         "id": command["id"],
