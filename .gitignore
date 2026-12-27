@@ -30,3 +30,6 @@ dist-login/
 web/node_modules/
 web/dist/
 check_web.png
+
+# 만들어보기에서 받은 웹 화면
+make/web/

@@ -255,3 +255,14 @@ Chromium에서는 `'wasm-unsafe-eval'`만으로 Python이 켜지고 메모리를
 | 3 | 게임 설계의 x86-64 짝은 Intel 문서로만 확인했고 AMD 문서는 읽지 못했다. Arm의 `CBZ`와 `STRB`는 2025-09 판에서 읽었다 | 다른 판이나 AMD 문서로 다시 볼지 정한다 |
 
 - **영향**: [게임 설계의 명령](docs/GAME_DESIGN.md#명령), `python/aipygame/rules.py`, `web/src/` 로그인 판의 알림.
+
+## Q87. 만들어보기의 웹 화면을 어디서 받게 하는가
+
+[게임 직접 만들어보기](docs/MAKE.md)는 받은 웹 화면을 `make/web/`에 풀어 쓴다. Node.js 없이 바로 열리게 빌드한 `dist/`를 묶어 GitHub Releases에 올리는 안이 있다.
+
+| 할 일 | 막힌 곳 |
+| :--- | :--- |
+| 릴리스 만들기 | 지금 쓰는 저장소 전용 deploy key는 git push만 되고 릴리스를 만들 수 없다. 사람이 GitHub에서 올리거나, 태그를 push하면 도는 workflow에 `permissions: contents: write`를 주어 Actions가 올리게 해야 한다 |
+| 묶는 것 | 로그인 코드가 없는 공개 판 `dist/`를 그대로 묶을지, 만들어보기에 필요 없는 파일을 뺄지 정한다 |
+
+- **영향**: [MAKE의 받기](docs/MAKE.md#받기), `.github/workflows/`
