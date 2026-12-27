@@ -15,6 +15,7 @@ dist/에는 로그인 페이지도, 그 스크립트도, 그리로 가는 링크
 메모리 페이지(memory.html) 하나다.
 """
 
+import gzip
 import json
 import re
 import shutil
@@ -169,9 +170,25 @@ def write_python() -> None:
     """게임의 Python 코드를 python.tar.gz 하나로 묶는다. 페이지가 이것을 받아 Pyodide 안에 푼다.
     .py 파일과 JSON(명령 목록 commands.json, 제공사 명단 providers.json)만 넣는다."""
     files = sorted(PACKAGE.rglob("*.py")) + sorted(PACKAGE.rglob("*.json"))
-    with tarfile.open(DIST / "python.tar.gz", "w:gz") as tar:
+    with (
+        gzip.GzipFile(DIST / "python.tar.gz", "wb", mtime=0) as packed,
+        tarfile.open(fileobj=packed, mode="w") as tar,
+    ):
         for path in files:
-            tar.add(path, arcname=f"aipygame/{path.relative_to(PACKAGE).as_posix()}")
+            name = f"aipygame/{path.relative_to(PACKAGE).as_posix()}"
+            tar.add(path, arcname=name, filter=same_every_time)
+
+
+def same_every_time(info: tarfile.TarInfo) -> tarfile.TarInfo:
+    """묶을 때마다 같은 파일이 되게 시각, 주인, 권한을 고정한다.
+    없으면 코드가 그대로여도 빌드할 때마다 파일이 달라져, 배포할 때 바뀐 파일로 보인다."""
+    info.mtime = 0
+    info.uid = 0
+    info.gid = 0
+    info.uname = ""
+    info.gname = ""
+    info.mode = 0o644
+    return info
 
 
 def write_pages() -> None:

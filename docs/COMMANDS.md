@@ -203,6 +203,20 @@ sudo -u claude cat /home/claude/workspace/AI_PyGame/deploy/aipygame-publish
 sudo -u claude cat /home/claude/workspace/AI_PyGame/deploy/aipygame-publish | sudo install -o root -g root -m 755 /dev/stdin /usr/local/bin/aipygame-publish
 ```
 
+## 만들어보기의 웹 화면 내주기
+
+[게임 직접 만들어보기](MAKE.md#받기)가 받는 `web.zip`은 태그를 push하면 GitHub Actions가 만든다([D213](ARCHITECTURE.md)). main에 합친 커밋에 판 번호(`VERSION`)를 붙여 push한다. 태그 push는 사람이 하거나, 사람이 허락한 뒤 작업 계정이 한다.
+
+```bash
+git tag v$(cat VERSION) main
+```
+
+```bash
+git push origin v$(cat VERSION)
+```
+
+릴리스는 `https://github.com/unqbit/AI_PyGame/releases`에 태그 이름으로 생긴다. 같은 태그를 다시 쓰지 않는다. 고치면 판 번호를 올려 새 태그를 붙인다.
+
 ## DB 만들기
 
 로그인과 기록의 DB를 처음 만든다. 모두 `ubuntu`가 위에서부터 한 번씩 돌리고, 한 단계가 실패하면 다음으로 가지 않는다. 표와 권한은 [ONLINE의 표](ONLINE.md#표)와 `online/migrations/`에, 정한 까닭은 [D162](ARCHITECTURE.md)에 있다. 백업을 PC로 가져오는 길과 실패 알림은 서버 운영 문서가 쥐고([D163](ARCHITECTURE.md)), 복구 연습은 [Q75](../QUESTIONS.md)다.

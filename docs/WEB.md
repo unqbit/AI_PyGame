@@ -41,7 +41,7 @@
 | `web/runtime.lock` | 우리 서버가 내주는 Pyodide 런타임의 판과 core 묶음의 SHA-256([D20](ARCHITECTURE.md)) |
 | `web/favicon.png` | 탭의 아이콘. `tools/draw_icons.py`가 그린다 |
 
-`tools/build_web.py`가 esbuild로 시작 파일 셋(`memory.js`, `board.js`, `settings.js`)을 따로 묶는다. 로그인 판은 여섯(`start.js`, `login.js`, `welcome.js`, `terms.js`, `account-settings.js`, `mypage.js`)을 더 묶는다. Anthropic의 모델 목록은 Python의 `ai_chat.MODELS`를 빌드가 `AI_MODELS`로 넣어, 화면과 Python이 같은 목록을 쓴다. `LOGIN_EDITION`(로그인 판이면 `true`)과 `GAME_VERSION`(`VERSION`의 글)과 `PYODIDE_VERSION`(`web/runtime.lock`의 판)도 넣는다. Python 코드는 `python/aipygame/`의 `.py`와 `commands.json`만 `python.tar.gz`로 묶는다([D193](ARCHITECTURE.md)). 공개 판에서는 `LOGIN_EDITION`이 `false`라 서버에 묻는 코드가 묶음에서 빠진다. 메모리 파일(`memories/NN.json`)에는 저장소 파일의 해시(`hash`, [ONLINE](ONLINE.md))도 적는다.
+`tools/build_web.py`가 esbuild로 시작 파일 셋(`memory.js`, `board.js`, `settings.js`)을 따로 묶는다. 로그인 판은 여섯(`start.js`, `login.js`, `welcome.js`, `terms.js`, `account-settings.js`, `mypage.js`)을 더 묶는다. Anthropic의 모델 목록은 Python의 `ai_chat.MODELS`를 빌드가 `AI_MODELS`로 넣어, 화면과 Python이 같은 목록을 쓴다. `LOGIN_EDITION`(로그인 판이면 `true`)과 `GAME_VERSION`(`VERSION`의 글)과 `PYODIDE_VERSION`(`web/runtime.lock`의 판)도 넣는다. Python 코드는 `python/aipygame/`의 `.py`와 `commands.json`만 `python.tar.gz`로 묶는다([D193](ARCHITECTURE.md)). 묶음에는 파일의 시각과 주인을 넣지 않아, 코드가 같으면 몇 번을 빌드해도 같은 파일이 나온다 (2026-12-27). 공개 판에서는 `LOGIN_EDITION`이 `false`라 서버에 묻는 코드가 묶음에서 빠진다. 메모리 파일(`memories/NN.json`)에는 저장소 파일의 해시(`hash`, [ONLINE](ONLINE.md))도 적는다.
 
 ## 로그인 판
 

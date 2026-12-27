@@ -49,7 +49,7 @@ Explain It to Me의 메모리 화면을 파이썬으로 직접 만든다. 화면
 
 이 저장소를 받는다. Git이 없으면 GitHub 페이지의 **Code → Download ZIP**으로 받아 푼다. 받는 방법은 [내 PC에서 따라 하기의 받기](SETUP.md#2-받기)에도 있다.
 
-받은 웹 화면은 `make/web/`에 둔다. 웹 화면을 내려받는 곳은 아직 정하지 않았다([Q87](../QUESTIONS.md)). 저장소에서 웹 화면을 빌드했다면(`dist/`) `start.py`가 그것을 쓴다.
+웹 화면은 [GitHub의 최신 릴리스](https://github.com/unqbit/AI_PyGame/releases/latest)에서 `web.zip`을 받는다. 받은 `web.zip`을 `make` 폴더에 두고 그 자리에 푼다. Windows에서는 오른쪽 단추로 **압축 풀기**를 고르고 대상 폴더를 `make\web`으로 둔다. 풀고 나면 `make/web/memory.html`이 있어야 한다. 저장소에서 웹 화면을 빌드했다면(`dist/`) 받지 않아도 `start.py`가 그것을 쓴다.
 
 ### 켜기
 

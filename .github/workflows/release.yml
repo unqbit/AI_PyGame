@@ -1,0 +1,33 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - run: pip install -r requirements-dev.txt -e .
+      - run: npm ci
+        working-directory: web
+      - run: python tools/build_web.py
+      - name: Pack the public web page so it unzips into make/web/
+        working-directory: dist
+        run: zip -r -X ../web.zip .
+      - name: Make the release with the packed page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" web.zip --title "$GITHUB_REF_NAME" --notes "게임 직접 만들어보기의 웹 화면이다. make 폴더에서 풀어 make/web/이 되게 한다."
