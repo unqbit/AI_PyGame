@@ -103,8 +103,6 @@ AI 연결 설계([D16](docs/ARCHITECTURE.md), [D97](docs/ARCHITECTURE.md), [D99]
 
 ## Q51. 폴더를 더 나누는가
 
-터미널 판(`python -m aipygame.cli`)과 그 튜토리얼은 [D204](docs/ARCHITECTURE.md), [D205](docs/ARCHITECTURE.md)로 정했다. `python/` 폴더에서 설치 없이 돈다. 남은 것은 폴더 구조다.
-
 - **정할 것**: `memories/`를 `python/` 안으로 옮기는가. 지금은 서버의 기록 재검사와 빌드가 `memories/`를 저장소 맨 위에서 읽는다.
 - **영향**: `python/`, `memories/`, `tools/build_web.py`, `online/api/`, [COMMANDS](docs/COMMANDS.md).
 
@@ -238,7 +236,6 @@ Chromium에서는 `'wasm-unsafe-eval'`만으로 Python이 켜지고 메모리를
 | 12 | `keys.js`의 기본 키 읽기와 쓰기가 `localStorage`를 try 없이 쓴다 | 저장소를 막은 브라우저에서 기본 키를 정할 때 오류가 난다. 키 보호 코드라 손대지 않았다 |
 | 13 | nginx의 보안 헤더 다섯 줄이 location 넷에 되풀이된다 | 파일 하나로 빼면 서버에 넣을 파일이 늘어난다(사람이 넣는다). nginx는 location에 헤더가 있으면 위의 것을 물려받지 않아 지금은 꼭 필요하다 |
 | 14 | 배포 명령이 옛 `/opt/aipygame/game` 폴더도 지운다 | API를 한 번 새 판으로 넣은 뒤에는 지워도 된다 |
-| 15 | CI가 `online/tests`를 돌리지 않는다 | 임시 PostgreSQL 16이 있어야 한다 |
 | 16 | 화면을 그릴 때마다 SVG와 로직 목록을 다시 만든다 | 메모리 04를 끝까지 재생하는 4.56초 동안 페이지가 일한 시간은 177ms였다 (2026-12-26). 느리지 않아 쉬운 코드를 두었다. 칸이 많은 메모리를 만들면 다시 잰다 |
 
 - **영향**: 위 표의 파일들.

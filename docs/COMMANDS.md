@@ -88,7 +88,7 @@ python3 -m venv .venv
 
 포맷이 어긋났다고 나오면 `--check`를 빼고 돌려 고친다. `ruff check --fix .`는 고칠 수 있는 린트 오류를 고친다.
 
-API(`online/`)의 시험은 게임과 따로 `online/.venv/`에서 돌린다. 처음 한 번 가상환경을 만든다. 시험은 PostgreSQL 16의 `initdb`(`/usr/lib/postgresql/16/bin/`, 다른 곳이면 `AIPYGAME_PG_BIN`)로 임시 DB를 만들어 쓰고 끝나면 지운다. 운영 DB와 `/etc/aipygame/`은 쓰지 않는다. PostgreSQL이 없으면 건너뛴다.
+API(`online/`)의 시험은 게임과 따로 `online/.venv/`에서 돌린다. CI는 이 시험을 돌리지 않고 개발 서버의 `check_all.sh`만 돌린다([D215](ARCHITECTURE.md)). 처음 한 번 가상환경을 만든다. 시험은 PostgreSQL 16의 `initdb`(`/usr/lib/postgresql/16/bin/`, 다른 곳이면 `AIPYGAME_PG_BIN`)로 임시 DB를 만들어 쓰고 끝나면 지운다. 운영 DB와 `/etc/aipygame/`은 쓰지 않는다. PostgreSQL이 없으면 건너뛴다.
 
 ```bash
 python3 -m venv online/.venv && online/.venv/bin/pip install -r online/requirements-dev.txt
@@ -128,17 +128,6 @@ npm ci --prefix web
 
 내 PC에서 받기, 설치, 테스트, 띄우기를 처음부터 하는 순서는 Windows와 macOS·Linux로 나눠 [내 PC에서 따라 하기](SETUP.md)에 있다. 개발 서버에서는 [웹 빌드](#웹-빌드)를 한 뒤 같은 방법으로 `dist/`를 띄워 브라우저 검사가 통과한다 (2026-12-17).
 
-## 터미널 판 켜기
-
-터미널에서 하는 판은 표준 라이브러리만 쓴다. 저장소의 `python/` 폴더에서 켠다([D204](ARCHITECTURE.md#결정-기록)).
-
-```bash
-cd python
-python -m aipygame.cli
-```
-
-끝내려면 Ctrl+C를 누른다.
-
 ## 개발 서버에 배포
 
 준비는 작업 계정이, 배포는 관리 계정 `ubuntu`가 한다([D100](ARCHITECTURE.md)).
@@ -151,7 +140,7 @@ python -m aipygame.cli
 tools/check_all.sh
 ```
 
-린트, 포맷, 게임 테스트, API 테스트, 공개 판과 로그인 판의 빌드, `check_web.py`, `check_login.py`, `check_engine.py`(Chromium), `check_make.py`를 차례로 돌린다. 하나라도 실패하면 그 검사의 출력 끝부분과 `FAIL 이름`을 찍고 멈춘다. 검사마다의 전체 출력은 `.cache/check/`에 남는다. 검사용 서버는 `127.0.0.1`의 8090, 8091번에 띄우고, 그 포트를 다른 프로그램이 쓰고 있으면 멈춘다.
+린트, 포맷, 게임 테스트, 공개 판과 로그인 판의 빌드를 차례로 돌린 뒤, 서로 영향을 주지 않는 `check_web.py`, `check_login.py`, `check_engine.py`(Chromium), `check_make.py`, API 테스트를 함께 돌린다. 차례로 도는 검사가 실패하면 그 자리에서, 함께 도는 검사가 실패하면 모두 끝난 뒤에 실패한 검사의 출력 끝부분과 `FAIL 이름`을 찍고 멈춘다. 다 통과하면 걸린 시간을 찍는다. 개발 서버(CPU 2개)에서 모두 차례로 돌리면 약 400초였고, 함께 돌리니 312초다 (2026-12-27). 가장 긴 `check_web.py`가 끝나는 때가 전체 시간을 정한다. 검사마다의 전체 출력은 `.cache/check/`에 남는다. 검사용 서버는 `127.0.0.1`의 8090, 8091번에 띄우고, 그 포트를 다른 프로그램이 쓰고 있으면 멈춘다.
 
 ```bash
 tools/ship.sh
@@ -495,7 +484,7 @@ for p in / /memory.html /memory.js /board.json /memories/00.json /python.tar.gz 
 
 ## 브라우저 검사
 
-어디서든. CI도 같은 검사를 돌린다. AI는 가짜 응답이라 키가 필요 없다. 실제 키로 하는 시험은 사용자가 한다([D22](ARCHITECTURE.md)). 처음 한 번은 Playwright와 Chromium을 설치한다. 브라우저는 계정 홈의 `~/.cache/ms-playwright/`에 받아져 sudo가 필요 없다. Ubuntu에서 Chromium이 쓰는 시스템 라이브러리가 없으면 관리 계정이 `sudo .venv/bin/playwright install-deps chromium-headless-shell`을 한다. 개발 서버에는 이미 있어 작업 계정에서 검사가 통과한다 (2026-12-12).
+어디서든. CI도 같은 검사를 돌리지만 로그인 판의 `check_login.py`는 개발 서버의 `check_all.sh`에서만 돈다([D215](ARCHITECTURE.md)). AI는 가짜 응답이라 키가 필요 없다. 실제 키로 하는 시험은 사용자가 한다([D22](ARCHITECTURE.md)). 처음 한 번은 Playwright와 Chromium을 설치한다. 브라우저는 계정 홈의 `~/.cache/ms-playwright/`에 받아져 sudo가 필요 없다. Ubuntu에서 Chromium이 쓰는 시스템 라이브러리가 없으면 관리 계정이 `sudo .venv/bin/playwright install-deps chromium-headless-shell`을 한다. 개발 서버에는 이미 있어 작업 계정에서 검사가 통과한다 (2026-12-12).
 
 ```bash
 .venv/bin/pip install -r requirements-check.txt

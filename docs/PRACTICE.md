@@ -9,7 +9,6 @@
 | 층 | 파일 | 하는 일 |
 | :--- | :--- | :--- |
 | 화면 연결 | `python/aipygame/web.py` | 페이지가 보낸 메모리를 열고(불러오기, 플레이, 끝), 버튼 동작(`do_action`)을 `Play`, `Debugger`, `Chat`에 넘기고, 화면에 보일 값을 모아(`screen_values`) 바뀌었을 때만 보낸다. 페이지가 1초에 `UPDATES_PER_SECOND`번 `Game.update`를 부른다. `self_check`는 파이썬이 이 브라우저에서 제대로 도는지 보는 작은 로직이다 |
-| 화면 연결 | `python/aipygame/cli.py`, `python/aipygame/ai_send.py` | 터미널 판([D204](ARCHITECTURE.md#결정-기록)). `cli.py`는 시작 화면(AI, 키, 모델, 메모리 고르기)과 메모리 화면(칸, 커서, 기대값, 레지스터, 로직, 스텝, 판정)을 그리고, `TerminalPage`가 `Chat`에 웹 페이지 대신 대화창이 된다. `ai_send.py`는 키 확인(모델 목록), 요청 보내기, 연습용 AI의 가짜 답을 맡는다 |
 | 게임 진행 | `python/aipygame/play.py` | 메모리 하나의 플레이(`Play`). 시작값 고르기, 판정, 클리어, 다시 하기(`new_play`), 클리어 후 코드 실행(`real_run`), 메시지 수(`messages_used`)를 맡는다. 메시지 수는 여기서만 센다 |
 | 게임 진행 | `python/aipygame/chat.py` | 메모리 하나의 AI 대화 진행(`Chat`). 설명서, `/help`, 메시지 제한, 결과 알림, AI 바꾸기, 실패한 요청 다시 보내기를 대화창과 AI 사이에서 다룬다 |
 | 게임 기능 | `python/aipygame/ai_prompt.py` | AI 안내문과 도구: AI 함수(`set_logic`, `use_tool`), 시스템 프롬프트, 설명서, 결과 알림. 한 차례의 도구 호출 상한 `MAX_TOOL_CALLS`, 회사에 보내는 토큰 상한(`output_tokens`), 답 자르기(`cut_reply`) |
@@ -25,7 +24,7 @@
 | 문제 | `memories/` | 저장소 맨 위. 주제 폴더마다 메모리 파일이 있고, 파일 하나가 메모리 하나다. 폴더 이름, 파일 이름 차례대로 메모리 목록에 나온다([D53](ARCHITECTURE.md#결정-기록)) |
 | 화면 | `web/src/screen.js`, `web/src/memory.js` | `Game.screen_values`가 보낸 값을 SVG 메모리(목적지 칸의 색, 발자국), 레지스터 줄(레지스터 칸, 올림, 판정), 로직 목록과 탭, 두 줄 재생 막대(챕터 바, 스텝 글), 전체 화면의 로직 세 줄로 그리고, 읽기, 쓰기, 더하기의 주소 사이클에 건드릴 칸을 잠깐 드러내고 메모리 사이클에 값이 칸과 레지스터 사이를 옮겨 가는 모습을 보인다 |
 
-`python/aipygame/` 안의 것은 화면도 브라우저도 모른다. 테스트는 `tests/`에 파일마다 하나씩 있고(`test_memlang.py`, `test_run.py`, `test_memories.py`, `test_ai_prompt.py`, `test_ai_chat.py`, `test_debugger.py`, `test_play.py`, `test_chat.py`, `test_web.py`, `test_layers.py`, `test_cli.py`), 화면은 `tools/check_web.py`가 확인한다. [게임 직접 만들어보기](MAKE.md)의 예제(`examples/`)는 `tests/test_examples.py`가 실행해 문서의 결과와 같은지 본다.
+`python/aipygame/` 안의 것은 화면도 브라우저도 모른다. 테스트는 `tests/`에 파일마다 하나씩 있고(`test_memlang.py`, `test_run.py`, `test_memories.py`, `test_ai_prompt.py`, `test_ai_chat.py`, `test_debugger.py`, `test_play.py`, `test_chat.py`, `test_web.py`, `test_layers.py`), 화면은 `tools/check_web.py`가 확인한다. [게임 직접 만들어보기](MAKE.md)의 단계 파일(`make/steps/`)은 `tests/test_make.py`가 본다.
 
 ## 메모리
 
@@ -61,7 +60,7 @@
 
 ## 명령과 로직
 
-로직은 메모리 언어로 쓴 명령들의 묶음이다([D199](ARCHITECTURE.md#결정-기록)). 메모리 언어는 AI가 적고 게임이 실행하는 언어라, 로직은 영어 `id`로만 쓴다: `move 00`, `read`, `write`, `add`, `skip 4`([D207](ARCHITECTURE.md#결정-기록)). 메모리 파일의 `new`, `needs`, `example`, `solution`, 기록으로 내는 로직, 터미널 판에서 직접 쓰는 명령도 같다. 화면에 로직을 보일 때만 `ko`로 바꿔 `이동 00`, `0이면 건너뛰기 4`처럼 보인다(`parse.shown_line`). 설명서도 화면 이름으로 쓴다. 다른 말을 더하려면 `ko` 옆에 화면 글만 더하면 된다. 명령은 명령 목록(`memlang/commands.json`)에 있고, 명령마다 키가 아홉이다.
+로직은 메모리 언어로 쓴 명령들의 묶음이다([D199](ARCHITECTURE.md#결정-기록)). 메모리 언어는 AI가 적고 게임이 실행하는 언어라, 로직은 영어 `id`로만 쓴다: `move 00`, `read`, `write`, `add`, `skip 4`([D207](ARCHITECTURE.md#결정-기록)). 메모리 파일의 `new`, `needs`, `example`, `solution`, 기록으로 내는 로직도 같다. 화면에 로직을 보일 때만 `ko`로 바꿔 `이동 00`, `0이면 건너뛰기 4`처럼 보인다(`parse.shown_line`). 설명서도 화면 이름으로 쓴다. 다른 말을 더하려면 `ko` 옆에 화면 글만 더하면 된다. 명령은 명령 목록(`memlang/commands.json`)에 있고, 명령마다 키가 아홉이다.
 
 | 키 | 뜻 |
 | :--- | :--- |

@@ -15,8 +15,6 @@ LAYERS = {
     "play": 2,  # 게임 진행
     "chat": 2,
     "web": 3,  # 화면 연결
-    "cli": 3,
-    "ai_send": 3,
 }
 
 

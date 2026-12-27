@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# 린트, 테스트, 웹 빌드, 브라우저 검사를 처음부터 끝까지 차례로 돌린다.
-# 하나라도 실패하면 거기서 멈추고, 어느 검사에서 멈췄는지 찍고 종료 코드 1로 끝난다.
+# 린트, 테스트, 웹 빌드를 차례로 돌리고, 서로 영향을 주지 않는 API 테스트와 브라우저 검사는 함께 돌린다.
+# 하나라도 실패하면 어느 검사가 실패했는지 찍고 종료 코드 1로 끝난다.
 # 저장소 안 어디서 불러도 저장소 맨 위에서 돈다. 받는 인자는 없다.
 set -euo pipefail
+SECONDS=0
 
 cd "$(dirname "$0")/.."
 PY=.venv/bin/python
@@ -30,6 +31,36 @@ run() {
   tail -n 1 "$LOG/$name.log"
 }
 
+# 검사 하나를 뒤에서 시작한다. 끝나기를 기다리고 결과를 보는 것은 wait_all이 한다.
+names=()
+pids=()
+start() {
+  local name=$1
+  shift
+  echo "== $name (함께 돌려요)"
+  "$@" >"$LOG/$name.log" 2>&1 &
+  names+=("$name")
+  pids+=("$!")
+}
+
+# 뒤에서 돌린 검사가 모두 끝나기를 기다린다. 실패한 것이 있으면 모두 보이고 멈춘다.
+wait_all() {
+  local failed=()
+  for i in "${!pids[@]}"; do
+    local name=${names[$i]}
+    if wait "${pids[$i]}"; then
+      echo "ok $name: $(tail -n 1 "$LOG/$name.log")"
+    else
+      tail -n 30 "$LOG/$name.log"
+      failed+=("$name")
+    fi
+  done
+  if [ "${#failed[@]}" -gt 0 ]; then
+    echo "FAIL ${failed[*]} (전체 출력: $LOG/<이름>.log)"
+    exit 1
+  fi
+}
+
 # 포트가 비어 있어야 한다. 예전 서버가 남아 있으면 옛 빌드를 검사하게 된다.
 free_port() {
   if ! "$PY" -c "import socket; socket.socket().bind(('127.0.0.1', $1))" 2>/dev/null; then
@@ -48,14 +79,15 @@ serve() {
 run lint .venv/bin/ruff check .
 run format .venv/bin/ruff format --check .
 run tests "$PY" -m pytest -q -p no:cacheprovider
-run online-tests online/.venv/bin/python -m pytest -q -p no:cacheprovider online/tests
 run build "$PY" tools/build_web.py
 run build-login "$PY" tools/build_web.py --login
 serve "$WEB_PORT" dist
 serve "$LOGIN_PORT" dist-login
 sleep 1
-run check-web "$PY" tools/check_web.py "http://127.0.0.1:$WEB_PORT/" "$LOG/check_web.png"
-run check-login "$PY" tools/check_login.py "http://127.0.0.1:$LOGIN_PORT/"
-run check-engine "$PY" tools/check_engine.py "http://127.0.0.1:$WEB_PORT/" chromium
-run check-make "$PY" tools/check_make.py
-echo "ok 모든 검사를 통과했어요. 커밋 $(git rev-parse --short HEAD)"
+start check-web "$PY" tools/check_web.py "http://127.0.0.1:$WEB_PORT/" "$LOG/check_web.png"
+start check-login "$PY" tools/check_login.py "http://127.0.0.1:$LOGIN_PORT/"
+start check-engine "$PY" tools/check_engine.py "http://127.0.0.1:$WEB_PORT/" chromium
+start check-make "$PY" tools/check_make.py
+start online-tests online/.venv/bin/python -m pytest -q -p no:cacheprovider online/tests
+wait_all
+echo "ok 모든 검사를 통과했어요. 커밋 $(git rev-parse --short HEAD), 걸린 시간 ${SECONDS}초"
