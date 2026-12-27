@@ -88,7 +88,8 @@ sleep 1
 start check-web "$PY" tools/check_web.py "http://127.0.0.1:$WEB_PORT/" "$LOG/check_web.png"
 start check-login "$PY" tools/check_login.py "http://127.0.0.1:$LOGIN_PORT/"
 start check-engine "$PY" tools/check_engine.py "http://127.0.0.1:$WEB_PORT/" chromium
-start check-make "$PY" tools/check_make.py
 start online-tests online/.venv/bin/python -m pytest -q -p no:cacheprovider online/tests
 wait_all
+# 단계마다 페이지를 새로 켜 기다리는 시간이 짧다. 다른 검사와 함께 돌면 CPU가 모자라 늦게 켜진다.
+run check-make "$PY" tools/check_make.py
 echo "ok 모든 검사를 통과했어요. 커밋 $(git rev-parse --short HEAD), 걸린 시간 ${SECONDS}초"
