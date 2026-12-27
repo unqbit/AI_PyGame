@@ -47,6 +47,8 @@ jobs:
           python -m http.server 8091 --bind 127.0.0.1 --directory dist-login &
           sleep 1
           python tools/check_login.py http://127.0.0.1:8091/
+      - name: Check the make-it-yourself steps on the built page
+        run: python tools/check_make.py
       - run: python -m playwright install --with-deps webkit
       - name: Check that Python runs in WebKit at PC and phone sizes
         run: python tools/check_engine.py http://127.0.0.1:8090/ webkit

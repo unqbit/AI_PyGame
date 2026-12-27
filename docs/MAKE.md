@@ -81,7 +81,7 @@ def screen(memory):
 
 ### 바뀐 화면
 
-<img src="images/make-web-step0.png" alt="메모리 화면. 칸이 하나도 없고 로직도 비어 있다." width="640">
+<img src="images/make-web-step0_ready.png" alt="메모리 화면. 칸이 하나도 없고 로직도 비어 있다." width="640">
 
 `game.py`를 고치고 저장한 뒤 브라우저를 새로고침하면 고친 코드로 다시 그린다. 고친 코드에서 오류가 나면 메모리 화면의 로직 칸과 대화창에 `game.py 3줄: NameError: name 'celss' is not defined`처럼 파일 이름, 줄 번호, 오류가 보인다. 문법 오류는 검은 창에도 `game.py 1줄: 문법 오류 (expected ':')`처럼 보인다.
 
@@ -119,7 +119,7 @@ def screen(memory):
 
 ### 바뀐 화면
 
-<img src="images/make-web-step1.png" alt="메모리 화면. 여덟 칸이 있고 0번 칸에 3, 나머지는 0이다. 1번 칸은 파랗게 칠해져 있다." width="640">
+<img src="images/make-web-step1_memory.png" alt="메모리 화면. 여덟 칸이 있고 0번 칸에 3, 나머지는 0이다. 1번 칸은 파랗게 칠해져 있다." width="640">
 
 1번 칸이 파란 것은 판정하는 칸(`expected`의 `"01"`)이라서다. 이것은 `link.py`가 메모리 파일에서 채운다.
 
@@ -163,7 +163,7 @@ def screen(memory):
 
 ### 바뀐 화면
 
-<img src="images/make-web-step2.png" alt="메모리 화면. 3번 칸에 초록 커서 괄호가 있고, 오른쪽 로직 칸에 1 move 03이 보인다." width="640">
+<img src="images/make-web-step2_cursor.png" alt="메모리 화면. 3번 칸에 초록 커서 괄호가 있고, 오른쪽 로직 칸에 1 move 03이 보인다." width="640">
 
 ## 3. 읽기와 쓰기
 
@@ -209,6 +209,8 @@ def screen(memory):
 - `return {**machine, "lines": LOGIC}` `**machine`은 기계의 `cells`, `cursor`, `register`를 그대로 펼쳐 넣는다. 화면 값의 이름과 기계의 이름이 같아서 된다.
 
 ### 바뀐 화면
+
+<img src="images/make-web-step3_read_write.png" alt="메모리 화면. 0번과 1번 칸이 3이고 커서는 1번 칸에 있다. 아래 레지스터 칸에 3이 보인다. 로직 칸에 move 00, read, move 01, write 네 줄이 있다." width="640">
 
 0번과 1번 칸이 3이고, 커서는 1번 칸에, 레지스터에 3이 보인다. 로직이 끝난 뒤의 모습 하나만 보인다.
 
@@ -275,6 +277,8 @@ def play():
 
 ### 바뀐 화면
 
+<img src="images/make-web-step4_play.png" alt="메모리 화면. 재생 막대가 스텝 2 / 4에 있다. 커서는 0번 칸에 있고 레지스터에 3이 담겼으며 1번 칸은 아직 0이다." width="640">
+
 처음에는 시작값만 보이고 `스텝 0 / 4`다. ▶를 누르면 커서가 0번 칸으로, 레지스터에 3이, 1번 칸에 3이 차례로 생기고, 로직 칸에서 지금 줄이 밝아진다. ◀▶로 한 스텝씩 오간다.
 
 ## 5. 클리어
@@ -313,6 +317,8 @@ def matched(memory, cells):
 - 화면 값에 `verdict`와 `cleared`를 더한다.
 
 ### 바뀐 화면
+
+<img src="images/make-web-step5_clear.png" alt="메모리 화면. 스텝 4 / 4에서 레지스터 줄 오른쪽에 초록 체크와 일치, 스텝 4 · 메시지 0이 보인다." width="640">
 
 메모리 00에서 끝까지 재생하면 `일치`와 `스텝 4 · 메시지 0`이 보인다. 같은 코드로 메모리 04를 열면 2번 칸이 비어 있어 `불일치`다.
 
@@ -370,6 +376,8 @@ def check(machine, words):
 
 ### 바뀐 화면
 
+<img src="images/make-web-step6_commands.png" alt="메모리 04의 화면. 0번 칸 3, 1번 칸 4, 2번 칸 7이고 일치가 보인다. 로직 칸에 add가 든 여섯 줄이 있다." width="640">
+
 메모리 04에서 끝까지 재생하면 2번 칸이 3 + 4 = 7이 되고 `일치`다. 건너뛴 줄은 로직 칸에서 스텝이 없는 줄로 보인다.
 
 ## 7. AI에게 말하기
@@ -426,6 +434,8 @@ def answer(message):
 
 ### 바뀐 화면
 
+<img src="images/make-web-step7_ai.png" alt="메모리 화면. 대화창에 0번 칸의 값을 1번 칸에 옮겨 줘라는 메시지와 AI가 답한 네 줄의 로직이 있고, 로직 칸에도 같은 네 줄이 채워져 일치가 보인다. 남은 메시지는 2 / 3이다." width="640">
+
 대화창에 `0번 칸의 값을 1번 칸에 옮겨 줘`처럼 쓰면 AI의 답이 대화창에 보이고, 로직 칸에 그 줄이 채워진 뒤 재생된다. 남은 메시지 수가 하나 준다.
 
 ## 파이썬 코드로 모으기
@@ -479,6 +489,8 @@ def time_code(code, cells):
 - `screen`은 `real_code`(코드 줄)와 `real_ns`(걸린 시간)를 더 보낸다.
 
 ### 바뀐 화면
+
+<img src="images/make-web-more_python_code.png" alt="로직 칸 아래에 실제 코드로 실행해 보기 옆에 걸린 시간이 있고, cursor = None부터 memory[cursor] = register까지 일곱 줄의 파이썬 코드가 보인다." width="640">
 
 로직 아래에 파이썬 코드가 줄마다 보이고, 한 번 돌리는 데 걸린 시간이 `0.00005ms (50ns)` 꼴로 보인다.
 

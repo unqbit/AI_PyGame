@@ -151,7 +151,7 @@ python -m aipygame.cli
 tools/check_all.sh
 ```
 
-린트, 포맷, 게임 테스트, API 테스트, 공개 판과 로그인 판의 빌드, `check_web.py`, `check_login.py`, `check_engine.py`(Chromium)를 차례로 돌린다. 하나라도 실패하면 그 검사의 출력 끝부분과 `FAIL 이름`을 찍고 멈춘다. 검사마다의 전체 출력은 `.cache/check/`에 남는다. 검사용 서버는 `127.0.0.1`의 8090, 8091번에 띄우고, 그 포트를 다른 프로그램이 쓰고 있으면 멈춘다.
+린트, 포맷, 게임 테스트, API 테스트, 공개 판과 로그인 판의 빌드, `check_web.py`, `check_login.py`, `check_engine.py`(Chromium), `check_make.py`를 차례로 돌린다. 하나라도 실패하면 그 검사의 출력 끝부분과 `FAIL 이름`을 찍고 멈춘다. 검사마다의 전체 출력은 `.cache/check/`에 남는다. 검사용 서버는 `127.0.0.1`의 8090, 8091번에 띄우고, 그 포트를 다른 프로그램이 쓰고 있으면 멈춘다.
 
 ```bash
 tools/ship.sh
@@ -505,6 +505,13 @@ for p in / /memory.html /memory.js /board.json /memories/00.json /python.tar.gz 
 
 ```bash
 .venv/bin/python tools/check_engine.py http://127.0.0.1:8090/ chromium
+```
+
+[게임 직접 만들어보기](MAKE.md)는 `check_make.py`로 본다. 빌드한 `dist/`를 웹 화면으로 쓰고, 단계 파일마다 `make/start.py`를 켜서 확인한다. 서버를 따로 띄우지 않는다. 폴더를 주면 단계마다의 화면 그림(1280×800, 2배)을 그 폴더에 남긴다. MAKE의 그림은 이것으로 찍는다.
+
+```bash
+.venv/bin/python tools/check_make.py
+.venv/bin/python tools/check_make.py .cache/make-shots
 ```
 
 로그인 화면을 바꿨으면 [로그인 판](#웹-빌드)도 띄워 검사한다. 두 번째 인자를 주면 화면마다 PNG를 그 폴더에 남긴다.

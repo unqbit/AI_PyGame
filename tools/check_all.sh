@@ -57,4 +57,5 @@ sleep 1
 run check-web "$PY" tools/check_web.py "http://127.0.0.1:$WEB_PORT/" "$LOG/check_web.png"
 run check-login "$PY" tools/check_login.py "http://127.0.0.1:$LOGIN_PORT/"
 run check-engine "$PY" tools/check_engine.py "http://127.0.0.1:$WEB_PORT/" chromium
+run check-make "$PY" tools/check_make.py
 echo "ok 모든 검사를 통과했어요. 커밋 $(git rev-parse --short HEAD)"
