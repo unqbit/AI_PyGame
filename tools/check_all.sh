@@ -62,8 +62,9 @@ wait_all() {
 }
 
 # 포트가 비어 있어야 한다. 예전 서버가 남아 있으면 옛 빌드를 검사하게 된다.
+# http.server처럼 SO_REUSEADDR를 켜고 본다. 끄면 방금 끝난 검사의 연결이 남은 동안 실패한다.
 free_port() {
-  if ! "$PY" -c "import socket; socket.socket().bind(('127.0.0.1', $1))" 2>/dev/null; then
+  if ! "$PY" -c "import socket; s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(('127.0.0.1', $1))" 2>/dev/null; then
     echo "FAIL 포트 $1을 다른 프로그램이 쓰고 있어요. 그 프로그램을 끄고 다시 돌려 주세요."
     exit 1
   fi
