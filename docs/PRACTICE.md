@@ -9,7 +9,7 @@
 | 층 | 파일 | 하는 일 |
 | :--- | :--- | :--- |
 | 화면 연결 | `python/aipygame/web.py` | 페이지가 보낸 메모리를 열고(불러오기, 플레이, 끝), 버튼 동작(`do_action`)을 `Play`, `Debugger`, `Chat`에 넘기고, 화면에 보일 값을 모아(`screen_values`) 바뀌었을 때만 보낸다. 페이지가 1초에 `UPDATES_PER_SECOND`번 `Game.update`를 부른다. `self_check`는 파이썬이 이 브라우저에서 제대로 도는지 보는 작은 로직이다 |
-| 화면 연결 | `python/aipygame/cli.py`, `python/aipygame/terminal_ai.py` | 터미널 판([D204](ARCHITECTURE.md#결정-기록)). `cli.py`는 시작 화면(AI, 키, 모델, 메모리 고르기)과 메모리 화면(칸, 커서, 기대값, 레지스터, 로직, 스텝, 판정)을 그리고, `TerminalPage`가 `Chat`에 웹 페이지 대신 대화창이 된다. `terminal_ai.py`는 키 확인(모델 목록), 요청 보내기, 연습용 AI의 가짜 답을 맡는다 |
+| 화면 연결 | `python/aipygame/cli.py`, `python/aipygame/ai_send.py` | 터미널 판([D204](ARCHITECTURE.md#결정-기록)). `cli.py`는 시작 화면(AI, 키, 모델, 메모리 고르기)과 메모리 화면(칸, 커서, 기대값, 레지스터, 로직, 스텝, 판정)을 그리고, `TerminalPage`가 `Chat`에 웹 페이지 대신 대화창이 된다. `ai_send.py`는 키 확인(모델 목록), 요청 보내기, 연습용 AI의 가짜 답을 맡는다 |
 | 게임 진행 | `python/aipygame/play.py` | 메모리 하나의 플레이(`Play`). 시작값 고르기, 판정, 클리어, 다시 하기(`new_play`), 클리어 후 코드 실행(`real_run`), 메시지 수(`messages_used`)를 맡는다. 메시지 수는 여기서만 센다 |
 | 게임 진행 | `python/aipygame/chat.py` | 메모리 하나의 AI 대화 진행(`Chat`). 설명서, `/help`, 메시지 제한, 결과 알림, AI 바꾸기, 실패한 요청 다시 보내기를 대화창과 AI 사이에서 다룬다 |
 | 게임 기능 | `python/aipygame/ai_prompt.py` | AI 안내문과 도구: AI 함수(`set_logic`, `use_tool`), 시스템 프롬프트, 설명서, 결과 알림. 한 차례의 도구 호출 상한 `MAX_TOOL_CALLS`, 회사에 보내는 토큰 상한(`output_tokens`), 답 자르기(`cut_reply`) |

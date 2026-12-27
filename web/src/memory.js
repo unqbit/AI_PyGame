@@ -15,7 +15,7 @@
 // 로그인 판은 누른 동작을 세어 서버에 보낸다(ping.js). 로그인하지 않았으면 세지 않는다.
 
 import { errorText, me, myRecords, submitRecord } from "./account.js";
-import { apiFormatOf, askAI, describeError, errorKind } from "./ai.js";
+import { apiFormatOf, askAI, describeError, errorKind } from "./ai_send.js";
 import { clearLog, giveBack, lockChat, openChat, playerMessages, setBusy, show, showTrouble } from "./chat.js";
 import { markCleared } from "./guest.js";
 import { addServerMark, forgetMarks, markOffline, offlineMarks } from "./marks.js";

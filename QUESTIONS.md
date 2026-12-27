@@ -129,7 +129,7 @@ AI 연결 설계([D16](docs/ARCHITECTURE.md), [D97](docs/ARCHITECTURE.md), [D99]
 OpenAI 호환 형식은 이미 브라우저 기본 `fetch`로 보내고, Anthropic 형식만 공식 JavaScript SDK를 쓴다([D9](docs/ARCHITECTURE.md)). SDK를 묶은 `dist/memory.js`는 약 435KB다 (2026-12-18). SDK를 빼면 esbuild와 Node.js도 빌드에서 뺄 수 있는지 함께 본다.
 
 - **고를 것**: SDK를 그대로 둔다(공식 방식, 다시 시도와 오류 나누기를 SDK가 한다) / `fetch`로 바꾼다(내려받기가 줄고 두 형식이 같은 방식이 된다. D9를 바꾸고 다시 시도와 오류 나누기를 직접 적는다).
-- **영향**: `web/src/ai.js`, `web/package.json`, `tools/build_web.py`, [WEB](docs/WEB.md).
+- **영향**: `web/src/ai_send.js`, `web/package.json`, `tools/build_web.py`, [WEB](docs/WEB.md).
 
 ## Q56. 브라우저 검사를 줄이는가
 

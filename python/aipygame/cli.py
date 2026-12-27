@@ -11,7 +11,7 @@ Enter를 누를 때마다 명령 하나씩 실행하고, 끝에서 기대값과 
 
 import getpass
 
-from aipygame import rules, terminal_ai
+from aipygame import ai_send, rules
 from aipygame.ai_chat import MODELS
 from aipygame.ai_prompt import HOW_TO
 from aipygame.chat import Chat
@@ -69,7 +69,7 @@ def choose_ai() -> tuple[dict, str]:
         else:
             key = ask_key()
         try:
-            models = terminal_ai.list_models(chosen, key)
+            models = ai_send.list_models(chosen, key)
         except ValueError as err:
             print(err)
             continue
@@ -157,7 +157,7 @@ class TerminalPage:
             print("AI의 답을 기다려요...")
 
     def send(self, body: dict) -> None:
-        self.response = terminal_ai.send(self.chosen, self.key, body)
+        self.response = ai_send.send(self.chosen, self.key, body)
 
     def take_response(self):
         response, self.response = self.response, None

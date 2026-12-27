@@ -31,13 +31,13 @@
 | `web/src/chat.js` | 대화창, 키가 없을 때의 잠금, 폰에서 입력하는 동안 재생 막대 숨기기 |
 | `web/src/keydialog.js` | 키 고르기 창. 기억한 키와 모델 고르기(OpenAI 호환 형식은 모델 이름을 넣거나 `불러오기`), `새 키 추가`(내 컴퓨터는 키 대신 포트와 안내), 기본 키 풀기 |
 | `web/src/keys.js` | 기억한 키의 저장소와 기본 키([키를 지키는 방식](#키를-지키는-방식)) |
-| `web/src/ai.js` | 고른 제공사의 API 형식으로 AI에 보낸다. Anthropic은 공식 SDK로, OpenAI 호환 형식은 `fetch`로 `/chat/completions`에 보내고, 모델 목록은 `/models`에서 받는다. 오류는 화면 글과 고칠 길(`retry`, `change`)로 바꾼다([D110](ARCHITECTURE.md)) |
+| `web/src/ai_send.js` | 고른 제공사의 API 형식으로 AI에 보낸다. Anthropic은 공식 SDK로, OpenAI 호환 형식은 `fetch`로 `/chat/completions`에 보내고, 모델 목록은 `/models`에서 받는다. 오류는 화면 글과 고칠 길(`retry`, `change`)로 바꾼다([D110](ARCHITECTURE.md)) |
 | `web/css/` | `design.css`(색, 글꼴, 둥글기 규칙. 색 값은 여기에만 있다, [D132](ARCHITECTURE.md)), `base.css`(공통), `screen.css`(재생 화면), `chat.css`(대화창), `memory.css`(메모리 페이지의 배치와 탭), `keys.css`(키 고르기 창과 설정 페이지의 목록), `start.css`(시작 페이지), `pages.css`(설정 페이지), `login.css`([로그인 판](#로그인-판)) |
 | `web/images/start.svg` | 시작 화면의 배경 그림. `start.css`가 칩의 크기(화면 긴 변의 108%의 3/16과 240px 가운데 작은 쪽)를 정하고 그림을 칩의 16/3배로 놓으며, 칩의 크기로 로고와 글자의 자리를 정한다. 그림이 덮지 못하는 곳은 페이지 바탕색이다([D170](ARCHITECTURE.md)) |
 | `web/fonts/` | IBM Plex Sans KR의 Regular와 Bold, 라이선스 글([D133](ARCHITECTURE.md)). 로그인 판에만 Google 버튼의 Google Sans Medium(라틴 글자만)과 그 라이선스 글([D169](ARCHITECTURE.md)) |
 | `python/aipygame/` | 게임의 Python 코드 전부. 화면 연결(`web.py`), 게임 진행(`play.py`, `chat.py`), 게임 기능(`ai_prompt.py`, `ai_chat.py`, `rules.py`, `debugger.py`, `memories.py`), 메모리 언어(`memlang/`)의 세 층이다. 화면도 브라우저도 모른다. 구조는 [메모리 게임 구조](PRACTICE.md)에 있다 |
 | `web/manifest.json`, `web/icons/` | 폰의 홈 화면에 추가할 때 쓰는 이름, 여는 방식(`standalone`), 아이콘([D84](ARCHITECTURE.md)). 홈 화면에서 열면 시작 페이지가 뜬다. 이름을 `.webmanifest`가 아니라 `.json`으로 두어 nginx가 설정을 바꾸지 않고도 JSON으로 내준다 |
-| `web/providers.json` | AI 제공사 명단([D111](ARCHITECTURE.md)). 제공사마다 `name`(화면 이름), `api_format`(`anthropic`이나 `openai`), `url`(보낼 주소, 내 컴퓨터는 `{port}` 자리), `connect`(CSP에 넣을 주소). 빌드가 메모리 페이지의 CSP에, `ai.js`가 보낼 주소에, 키 고르기 창과 설정 페이지가 제공사 이름에 쓴다. 제공사는 여기에만 더한다([아래](#ai-연결에서-바꿀-곳)) |
+| `web/providers.json` | AI 제공사 명단([D111](ARCHITECTURE.md)). 제공사마다 `name`(화면 이름), `api_format`(`anthropic`이나 `openai`), `url`(보낼 주소, 내 컴퓨터는 `{port}` 자리), `connect`(CSP에 넣을 주소). 빌드가 메모리 페이지의 CSP에, `ai_send.js`가 보낼 주소에, 키 고르기 창과 설정 페이지가 제공사 이름에 쓴다. 제공사는 여기에만 더한다([아래](#ai-연결에서-바꿀-곳)) |
 | `web/runtime.lock` | 우리 서버가 내주는 Pyodide 런타임의 판과 core 묶음의 SHA-256([D20](ARCHITECTURE.md)) |
 | `web/favicon.png` | 탭의 아이콘. `tools/draw_icons.py`가 그린다 |
 
@@ -127,7 +127,7 @@
 - 저장은 브라우저 잠금이다([D103](ARCHITECTURE.md)). IndexedDB `aipygame-keys`의 `crypto_key`에 꺼낼 수 없는 AES-GCM 256 암호화 키 하나를, `keys`에 키마다 `{id, name, provider, iv, data}`를 둔다. 데이터베이스를 판 2로 열 때 예전 칸 `lock`이 있으면 그 암호화 키를 `crypto_key`로 옮기고 `lock`을 지워, 먼저 저장한 키도 그대로 풀린다. 내 컴퓨터의 AI는 키가 없어 `{id, name, provider: "local", port}`만 둔다. `data`는 암호문이고 원래 키 글자는 저장하지 않는다. 목록을 읽을 때 데이터베이스가 없으면 열지 않아, 키를 처음 저장하기 전에는 저장소가 생기지 않는다. 키를 하나 지운 뒤 `keys`가 비면 데이터베이스를 통째로 지워 암호화 키도 없앤다. `전부 지우기`도 데이터베이스를 통째로 지운다. 코드는 `keys.js`다.
 - 키를 지우는 곳은 설정 페이지뿐이다. 설정 페이지는 엔진도 AI 연결도 없다(`connect-src 'none'`).
 - 키 없이 들어가면(`키 없이 보기`) 키를 받지 않고 AI 요청도 하지 않는다.
-- 키는 `Authorization: Bearer` 헤더에 넣어 명단에 있는 그 제공사의 주소로만 보낸다. Anthropic은 SDK 1.x가, OpenAI 호환 형식은 `ai.js`가 넣는다. 내 컴퓨터의 AI에는 키가 없어 이 헤더도 없다. 플레이어가 주소를 넣는 곳은 없다([D111](ARCHITECTURE.md)).
+- 키는 `Authorization: Bearer` 헤더에 넣어 명단에 있는 그 제공사의 주소로만 보낸다. Anthropic은 SDK 1.x가, OpenAI 호환 형식은 `ai_send.js`가 넣는다. 내 컴퓨터의 AI에는 키가 없어 이 헤더도 없다. 플레이어가 주소를 넣는 곳은 없다([D111](ARCHITECTURE.md)).
 - [CSP](#csp)가 스크립트를 우리 서버 것으로 묶고, 메모리 페이지의 네트워크 연결을 우리 서버와 AI 제공사로 묶는다. 우리 서버는 정적 파일만 내주고 요청 기록을 남기지 않는다. 로그인과 기록의 `/api/`가 생겨도 키와 AI 요청은 그리로 가지 않는다([로그인과 기록](ONLINE.md#받는-것과-받지-않는-것)).
 - 페이지는 HTTPS로만 내준다. 80 포트로 오면 HTTPS로 넘긴다. nginx는 요청 로그를 남기지 않는다(`access_log off`).
 

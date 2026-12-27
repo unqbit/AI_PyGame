@@ -6,7 +6,7 @@
 // 모델은 Anthropic이면 목록에서 고르고, OpenAI 호환 방식이면 이름을 넣거나 그 AI의
 // 모델 목록(/models)에서 불러온다. 설정에서 정한 기본 키가 있으면 미리 골라 둔다.
 
-import { describeError, listModels, apiFormatOf } from "./ai.js";
+import { describeError, listModels, apiFormatOf } from "./ai_send.js";
 import { PROVIDER_NAMES, defaultChoice, openKey, saveKey, saveLocal, savedKeys } from "./keys.js";
 import { $ } from "./util.js";
 

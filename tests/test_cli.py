@@ -4,7 +4,7 @@ import urllib.error
 
 import pytest
 
-from aipygame import cli, terminal_ai
+from aipygame import ai_send, cli
 
 KEY = "sk-test-not-a-real-key"
 
@@ -62,13 +62,13 @@ def test_the_practice_ai_writes_the_logic_without_a_key(monkeypatch, capsys):
     out = run_cli(
         monkeypatch, capsys, ["1", "0", "2", "move 00, read, move 01, write", "", "", "", ""]
     )
-    assert terminal_ai.FAKE_DONE in out and "클리어! 4스텝" in out
+    assert ai_send.FAKE_DONE in out and "클리어! 4스텝" in out
     assert sent == []
 
 
 def test_the_practice_ai_explains_itself_when_it_cannot_read(monkeypatch, capsys):
     out = run_cli(monkeypatch, capsys, ["1", "0", "2", "01에 복사해 줘"])
-    assert terminal_ai.FAKE_HELP in out
+    assert ai_send.FAKE_HELP in out
 
 
 def test_wrong_numbers_ask_again_without_an_error(monkeypatch, capsys):

@@ -16,7 +16,7 @@ LAYERS = {
     "chat": 2,
     "web": 3,  # 화면 연결
     "cli": 3,
-    "terminal_ai": 3,
+    "ai_send": 3,
 }
 
 

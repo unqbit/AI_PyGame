@@ -666,7 +666,7 @@ def ask_key() -> str:
         print("키를 넣어 주세요.")
 ```
 
-<!-- 코드: python/aipygame/terminal_ai.py -->
+<!-- 코드: python/aipygame/ai_send.py -->
 ```python
 def list_models(chosen: dict, key: str) -> list[str]:
     """고를 수 있는 모델. 모델 목록은 돈이 들지 않는 요청이라 키 확인도 이것으로 한다."""
@@ -685,7 +685,7 @@ def list_models(chosen: dict, key: str) -> list[str]:
 - `[model.get("id", "") for model in ...]` **리스트 내포**다. 목록의 값마다 식을 계산해 새 리스트를 만든다. `get`은 키가 없으면 둘째 값을 준다.
 - `sorted(...)` 이름 순으로 늘어놓는다.
 
-연습용 AI는 아무 데도 보내지 않는다. `terminal_ai.fake_answer`가 플레이어의 말을 쉼표로 나눠 그대로 로직으로 적는다. 그래서 예제는 키 없이 돌고, 말도 로직처럼 영어 id로 한다. 진짜 AI는 시스템 프롬프트(`ai_prompt.system_prompt`)에서 명령의 영어 꼴과 화면 이름을 함께 읽고, 로직은 영어 id로 적고 플레이어에게는 화면 이름으로 말한다.
+연습용 AI는 아무 데도 보내지 않는다. `ai_send.fake_answer`가 플레이어의 말을 쉼표로 나눠 그대로 로직으로 적는다. 그래서 예제는 키 없이 돌고, 말도 로직처럼 영어 id로 한다. 진짜 AI는 시스템 프롬프트(`ai_prompt.system_prompt`)에서 명령의 영어 꼴과 화면 이름을 함께 읽고, 로직은 영어 id로 적고 플레이어에게는 화면 이름으로 말한다.
 
 ### ④ 실행
 
@@ -707,7 +707,7 @@ AI는 `set_logic` 도구를 불러 로직을 적는다. `on_response`가 돌려�
 
 ### ⑥ 전체 코드
 
-[ai_prompt.py](../python/aipygame/ai_prompt.py), [ai_chat.py](../python/aipygame/ai_chat.py), [chat.py](../python/aipygame/chat.py), [terminal_ai.py](../python/aipygame/terminal_ai.py), [cli.py](../python/aipygame/cli.py), [tutorial/step8_ai.py](../python/tutorial/step8_ai.py)
+[ai_prompt.py](../python/aipygame/ai_prompt.py), [ai_chat.py](../python/aipygame/ai_chat.py), [chat.py](../python/aipygame/chat.py), [ai_send.py](../python/aipygame/ai_send.py), [cli.py](../python/aipygame/cli.py), [tutorial/step8_ai.py](../python/tutorial/step8_ai.py)
 
 ## 9. 파이썬 코드로 모으기
 
