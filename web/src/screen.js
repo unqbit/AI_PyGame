@@ -12,6 +12,8 @@
 import { $, clamp, hex, phone } from "./util.js";
 
 let board = null; // 지금 그린 화면 상태
+// ◀, ▶로 보냈지만 아직 화면에 오지 않은 자리. 없으면 여러 번 빨리 누를 때 같은 자리를 또 보낸다.
+let sent = null;
 // 페이지가 준 버튼의 할 일: run, stop, seek(to), line(index), speed(), cell(index), runLabel
 let actions = null;
 // 메모리 높이 손잡이를 잡고 있는가. 잡고 있는 동안은 페이지가 움직이지 않는다.
@@ -725,24 +727,34 @@ function marks() {
   return all;
 }
 
+// ◀, ▶가 떠나는 자리. 보낸 자리가 아직 화면에 오지 않았으면 그 자리다.
+function here() {
+  return sent ?? board.position;
+}
+
 // 한 명령 앞뒤의 자리. 명령 중간이면 ◀는 그 명령의 시작으로 간다. 갈 곳이 없으면 null이다.
 function previousMark() {
-  const before = marks().filter((mark) => mark < board.position && mark >= firstStep());
+  const before = marks().filter((mark) => mark < here() && mark >= firstStep());
   return before.length > 0 ? before[before.length - 1] : null;
 }
 
 function nextMark() {
-  return marks().find((mark) => mark > board.position && mark <= lastStep()) ?? null;
+  return marks().find((mark) => mark > here() && mark <= lastStep()) ?? null;
 }
 
 function stepBack() {
   const to = board ? previousMark() : null;
-  if (to !== null) actions.seek(to);
+  if (to !== null) seekBy(to);
 }
 
 function stepForward() {
   const to = board ? nextMark() : null;
-  if (to !== null) actions.seek(to);
+  if (to !== null) seekBy(to);
+}
+
+function seekBy(to) {
+  sent = to;
+  actions.seek(to);
 }
 
 function setupSeek() {
@@ -945,6 +957,7 @@ export function setupScreen(given) {
 export function drawScreen(state) {
   const before = board;
   board = state;
+  sent = null; // Python이 보낸 동작을 모두 가져가고 그린 화면이다
   drawMemory(state);
   drawRegisters(state);
   $("logic").replaceChildren(...state.logic.map((line, index) => drawLine(line, index, state)));

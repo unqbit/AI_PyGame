@@ -32,15 +32,22 @@ import sys
 from pathlib import Path
 from urllib.parse import urlsplit
 
+import fake_ai
 from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import async_playwright, expect
 
 ROOT = Path(__file__).resolve().parent.parent
 SIZES = {"pc": (1280, 800), "phone": (390, 844), "small": (320, 568)}
 VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
-# 보드 번호 04의 메모리: 예시 로직이 클리어한다.
+# 보드 번호 04의 메모리: 가짜 AI가 적는 ADD_RIGHT가 클리어한다.
 MEMORY_04 = sorted((ROOT / "memories").glob("*/*.json"))[4]
 VERSION_04 = json.loads(MEMORY_04.read_text(encoding="utf-8"))["version"]  # 메모리 04의 지금 버전
+ADD_RIGHT = ["move 00", "read", "move 01", "add", "move 02", "write"]
+PROVIDERS = json.loads(
+    (ROOT / "python" / "aipygame" / "providers.json").read_text(encoding="utf-8")
+)
+AI = PROVIDERS["anthropic"]["url"] + "/"  # 가짜 AI가 받는 주소
+FAKE_KEY = "sk-ant-fake-key-for-checking-0000"
 
 
 def need(right: bool, problem: str) -> None:
@@ -282,7 +289,7 @@ class FakeServer:
             body.get("memory_hash"),
             body.get("game_version"),
         )
-        if sent != (5, VERSION_04, hash_04, VERSION) or body.get("questions") != 0:
+        if sent != (5, VERSION_04, hash_04, VERSION) or body.get("questions") != 1:
             self.problems.append(f"record sent with wrong memory or version: {sent}")
         logic = body.get("logic")
         record = {
@@ -363,12 +370,33 @@ async def check_offline(context, base: str, size: str, shots: Path | None) -> No
     await context.unroute("**/api/**")
 
 
+async def answer_logic(route) -> None:
+    """가짜 AI. 검사의 부탁에 메모리 04를 푸는 로직을 적는다."""
+    if route.request.method == "OPTIONS":
+        await route.fulfill(status=204, headers=fake_ai.CORS)
+        return
+    body = fake_ai.answer(route.request.post_data, ADD_RIGHT)
+    await route.fulfill(status=200, headers=fake_ai.HEADERS, body=body)
+
+
 async def clear_memory_04(page, base: str) -> None:
-    """메모리 04를 키 없이 예시 로직으로 4배속에 클리어한다."""
+    """메모리 04에서 가짜 AI에게 로직을 받아 4배속에 클리어한다. 메시지는 하나 쓴다.
+    키는 처음 한 번 저장하고, 그 뒤로는 기억한 키로 들어간다."""
     await page.goto(base + "memory.html?memory=04")
     await page.wait_for_selector("#login[open]")
-    await page.click("#no-key")
-    await page.wait_for_selector("#logic li", state="attached", timeout=60_000)
+    if not await page.locator("#saved-list li").count():
+        await page.click("#add-key")
+        await page.fill("#key", FAKE_KEY)
+        await page.fill("#key-name", "검사")
+        await page.click("#save-key")
+        await page.wait_for_selector("#new-key", state="hidden", timeout=10_000)
+    await page.click("#start")
+    await page.wait_for_selector("#login", state="hidden", timeout=10_000)
+    await page.wait_for_selector(".msg.hint", state="attached", timeout=60_000)
+    await page.fill("#message", fake_ai.ASK)
+    await page.click("#send")
+    await page.wait_for_selector("#logic li >> nth=5", state="attached", timeout=20_000)
+    await page.wait_for_selector(f".msg.ai:has-text('{fake_ai.WROTE}')", timeout=30_000)
     need(not await page.is_visible("#real-run"), "the real run shows before a clear")
     while await page.eval_on_selector("#speed", "e => e.textContent") != "4×":
         await page.eval_on_selector("#speed", "e => e.click()")
@@ -693,7 +721,7 @@ async def check_quit(page, server: FakeServer, base: str, size: str, shots: Path
 
 
 async def check_record(page, server: FakeServer, base: str, shots: Path | None) -> None:
-    """메모리 04를 키 없이 예시 로직으로 클리어하면 기록을 낸다. 로그인한 동안 보드에는 서버의
+    """메모리 04를 가짜 AI가 적은 로직으로 클리어하면 기록을 낸다. 로그인한 동안 보드에는 서버의
     기록만 붙고, 로그인하기 전에 이 브라우저에 남긴 깬 표시는 쓰지 않는다."""
     need(await cleared_lines(page, base) == [], "the board shows guest clears while logged in")
     await clear_memory_04(page, base)
@@ -861,13 +889,14 @@ async def main(base: str, shots: Path | None) -> int:
             )
 
             def watch(request):
-                if not request.url.startswith((base, "data:")):
+                if not request.url.startswith((base, "data:", AI)):
                     problems.append(f"request to {request.url}")
 
             context.on("request", watch)
             await check_offline(context, base, size, shots)
             server = FakeServer(base)
             await context.route("**/api/**", server.handle)
+            await context.route(AI + "**", answer_logic)
             page = await context.new_page()
             page.on("pageerror", lambda e: problems.append(f"page error: {e}"))
             page.on("console", lambda m: watch_console(m, problems))

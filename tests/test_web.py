@@ -11,7 +11,6 @@ PACKAGE = Path(__file__).resolve().parent.parent / "python" / "aipygame"
 SOLUTION = ["move 00", "read", "move 01", "write"]
 WRONG = ["move 00", "read", "move 02", "write"]
 COPY = load_memories()[0]
-COPY_EXAMPLE = COPY["example"]
 
 
 class FakeBrowserPage:
@@ -269,11 +268,16 @@ def test_an_unknown_action_is_ignored():
     assert shown(game)["cells"][0] == 3 and shown(game)["notice"] == ""
 
 
-def test_the_example_fills_only_an_empty_logic():
-    game = game_after([], {"do": "example"})
-    assert shown(game)["lines"] == COPY_EXAMPLE
-    kept = game_after(WRONG, {"do": "example"})
-    assert shown(kept)["lines"] == WRONG
+def test_a_memory_starts_with_an_empty_logic():
+    # 완성된 로직을 미리 보이지 않는다. 키 없이 볼 때도 로직 칸은 비어 있다.
+    opened = 0
+    for memory in page_memories():
+        game = Game(FakeBrowserPage(memory))
+        game.update()
+        if game.screen == "state":
+            opened += 1
+            assert shown(game)["lines"] == [] and shown(game)["logic"] == []
+    assert opened == len(page_memories())
 
 
 def test_the_logic_is_shown_by_its_korean_names():
@@ -360,9 +364,7 @@ def test_a_memory_from_the_page_opens_and_plays():
     game.update()
     assert game.screen == "state"
     assert page.shown[-1]["expected_addresses"] == [1]
-    page.actions.append({"do": "without_key"})
-    game.update()
-    assert [line["text"] for line in page.shown[-1]["logic"]]
+    assert page.shown[-1]["logic"] == []
     page.actions.append({"do": "leave"})
     game.update()
     assert game.screen == "done" and page.left

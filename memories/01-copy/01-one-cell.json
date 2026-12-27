@@ -11,9 +11,6 @@
     {"start": {"00": 3}, "expected": {"01": 3}},
     {"start": {"00": 120}, "expected": {"01": 120}}
   ],
-  "example": [
-    "move 00", "read", "move 01", "write"
-  ],
   "solution": [
     "move 00", "read", "move 01", "write"
   ]

@@ -182,7 +182,6 @@ def test_without_a_key_only_the_notice_and_the_manual_are_said():
     page = FakePage()
     play = Play(COPY)
     chat = Chat(page, play)
-    play.fill_logic(COPY["example"])
     chat.update()
     assert page.said == [("ai", memory_notice(COPY)), ("ai", manual(COPY))]
     assert page.sent == []

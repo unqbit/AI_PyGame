@@ -32,7 +32,6 @@
                    reply_bytes    AI 답 하나(보이는 말)의 UTF-8 바이트 상한. 넘으면 잘라 보인다
     tests        [{"start": {주소: 시작값}, "expected": {주소: 기대값}}, ...]
                  "start"에 없는 칸은 0이다. "expected"의 칸만 맞춰 본다
-    example      키 없이 볼 때 미리 넣어 두는 로직. 일치하지 않아도 된다. 없으면 뺀다
     solution     메모리를 푸는 로직. 메모리 테스트와, 빌드가 검증용 시작값의 기대값을 셈하는 데
                  쓴다(starts.py). 메모리가 잠겨 있는 동안은 뺀다
     ranges       {주소: [가장 작은 값, 가장 큰 값]}. 검증용 시작값을 고르는 범위. 없으면 뺀다
@@ -122,7 +121,6 @@ def memory_from_raw(raw: dict, where: str) -> dict:
         "intro": raw["intro"],
         "new": raw.get("new", []),
         "needs": raw.get("needs", []),
-        "example": raw.get("example", []),
         "size": size,
         "readonly": readonly,
         "limits": raw["limits"],

@@ -183,9 +183,6 @@ class Game:
             self.new_play()
         elif do == "resend":
             self.chat.resend()
-        elif do in ("example", "without_key"):
-            # 키 없이 보면 메모리의 예시 로직이 있을 때 넣어 둔다.
-            self.play.fill_logic(self.play.memory["example"])
         elif do == "record":
             # 로그인한 사람의 최고 기록 로직
             self.play.fill_logic([str(line) for line in action["lines"]])

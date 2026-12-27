@@ -106,10 +106,9 @@ function askForKey() {
   openKeyDialog(enter, () => {}, "키 없이 보기");
 }
 
-// 키 없이 보기. Python이 메모리에 예시 로직이 있으면 넣어 두고 대화창에 알린다.
+// 키 없이 보기. 문제만 보이고 로직은 비어 있다. 대화하려 하면 키를 다시 묻는다.
 function withoutKey() {
   lockChat(askForKey);
-  actions.push({ do: "without_key" });
 }
 
 // AI 바꾸기 창에서 새 키를 골랐다. 게임이 돌고 있으면 Python에 알려 메모리를 처음부터

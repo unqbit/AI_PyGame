@@ -1,27 +1,58 @@
-"""메모리 페이지의 Python이 고른 브라우저에서 켜지고 도는지 본다. 가짜 AI도 키도 쓰지 않는다.
+"""메모리 페이지의 Python이 고른 브라우저에서 켜지고 도는지 본다. 진짜 AI에는 보내지 않는다.
 
-PC 크기와 폰 크기에서 메모리 04를 키 없이 열어, 예시 로직을 끝까지 재생하고 일치가 나오는지 본다.
+PC 크기와 폰 크기에서 메모리 04를 가짜 키로 열어, 가짜 AI가 적은 로직을 끝까지 재생하고
+일치가 나오는지 본다.
 check_web.py는 Chromium으로 화면 전체를 보고, 이 파일은 다른 브라우저(WebKit 등)에서
 Python이 도는지만 본다.
 
     python tools/check_engine.py http://127.0.0.1:8090/ webkit
 """
 
+import json
 import sys
+from pathlib import Path
 
+import fake_ai
 from playwright.sync_api import sync_playwright
 
+ROOT = Path(__file__).resolve().parent.parent
+PROVIDERS = json.loads(
+    (ROOT / "python" / "aipygame" / "providers.json").read_text(encoding="utf-8")
+)
+AI = PROVIDERS["anthropic"]["url"] + "/"
+ADD_RIGHT = ["move 00", "read", "move 01", "add", "move 02", "write"]  # 메모리 04를 푼다
 SIZES = {"pc": {"width": 1280, "height": 800}, "phone": {"width": 390, "height": 844}}
+
+
+def answer_logic(route) -> None:
+    """가짜 AI. 검사의 부탁에 메모리 04를 푸는 로직을 적는다."""
+    if route.request.method == "OPTIONS":
+        route.fulfill(status=204, headers=fake_ai.CORS)
+        return
+    body = fake_ai.answer(route.request.post_data, ADD_RIGHT)
+    route.fulfill(status=200, headers=fake_ai.HEADERS, body=body)
 
 
 def check(browser, base: str, size: str) -> list[str]:
     failures = []
     page = browser.new_page(viewport=SIZES[size])
     page.on("pageerror", lambda e: failures.append(f"{size}: page error {e}"))
+    page.route(AI + "**", answer_logic)
     page.goto(base + "memory.html?memory=04")
     page.wait_for_selector("#login[open]")
-    page.click("#no-key")
-    page.wait_for_selector("#logic li", state="attached", timeout=120_000)
+    page.click("#add-key")
+    page.fill("#key", "sk-ant-fake-key-for-checking-0000")
+    page.fill("#key-name", "검사")
+    page.click("#save-key")
+    page.wait_for_selector("#new-key", state="hidden", timeout=10_000)
+    page.click("#start")
+    page.wait_for_selector(".msg.hint", state="attached", timeout=120_000)
+    page.fill("#message", fake_ai.ASK)
+    page.click("#send")
+    page.wait_for_selector("#logic li >> nth=5", state="attached", timeout=30_000)
+    page.wait_for_selector(f".msg.ai:has-text('{fake_ai.WROTE}')", timeout=30_000)
+    # 폰에서는 입력칸에 커서가 있는 동안 재생 막대가 접힌다.
+    page.evaluate("document.activeElement.blur()")
     if page.is_visible("#python-note"):
         failures.append(f"{size}: a note is shown: {page.inner_text('#python-text')!r}")
     page.click("#run")

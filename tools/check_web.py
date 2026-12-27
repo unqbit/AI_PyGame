@@ -21,8 +21,9 @@ AI 제공사(Anthropic, OpenAI, 내 컴퓨터)로 가는 요청은 이 스크립
   명령 한 줄이 한 구간인 챕터 바, 글자 버튼, 고정 안내 문장 없음, 메시지 수 제한,
   다시 하기, 나가기, 전체 화면의 세 줄 로직,
   휠과 마우스로 보드 움직이기. 넓은 화면은 한 열이다.
-- 키 없이 보기: 로직을 쓸 수 없고 AI에 아무것도 보내지 않는다. 예시 로직이 있는 메모리는
-  그것을 재생해 레지스터 칸과 발자국, 판정이 보인다. 더하기와 0이면 건너뛰기를 쓰는 메모리도 열린다.
+- 키 없이 보기: 로직 칸은 비어 있고, 로직을 쓸 수 없고 AI에 아무것도 보내지 않는다.
+- 재생: 가짜 AI가 적은 로직을 재생해 레지스터 칸과 발자국, 판정, 클리어가 보인다.
+  ◀, ▶를 빨리 여러 번 눌러도 누른 만큼 간다. 더하기와 0이면 건너뛰기를 쓰는 메모리도 열린다.
 - 휴대폰(390px, 터치): 화면 순서와 겹치지 않음, 탭, 손잡이, 손가락으로 확대와 이동,
   페이지가 움직이지 않음, 전체 화면의 막대, 홈 화면용 manifest와 아이콘.
 - API 키는 AI 제공자에게 보내는 Authorization 헤더 말고는 어디에도 없다.
@@ -51,6 +52,7 @@ import traceback
 from pathlib import Path
 from urllib.parse import urlsplit
 
+import fake_ai
 from playwright.async_api import TimeoutError as PlaywrightTimeout
 from playwright.async_api import async_playwright
 
@@ -84,6 +86,9 @@ WORKING_NOTE = "Copy 00 to 01. One call."
 REQUIREMENT = "00에 있는 값을 01에도 똑같이 만들어라"  # AI에게만 가고 화면에는 없다
 WRONG = ["move 00", "read", "move 02", "write"]
 RIGHT = ["move 00", "read", "move 01", "write"]
+# ▶를 화면이 바뀌기 전에 네 번 누른다.
+FOUR_CLICKS = "() => { for (let i = 0; i < 4; i++) document.getElementById('forward').click(); }"
+ADD_RIGHT = ["move 00", "read", "move 01", "add", "move 02", "write"]  # 메모리 04를 푼다
 # 화면은 로직 줄을 명령의 한국어 이름으로 보인다.
 WRONG_SHOWN = ["이동 00", "읽기", "이동 02", "쓰기"]
 RIGHT_SHOWN = ["이동 00", "읽기", "이동 01", "쓰기"]
@@ -784,7 +789,7 @@ async def say(page, text: str) -> None:
 
 
 async def check_without_key(browser, base: str, failures: list[str]) -> None:
-    """키 없이 보기만 한다. 예시 로직이 없는 메모리는 실행을 눌러도 아무것도 돌지 않는다."""
+    """키 없이 보기만 한다. 로직 칸은 비어 있고, 실행을 눌러도 아무것도 돌지 않는다."""
     page = await browser.new_page(viewport=PC)
     page.on("pageerror", lambda e: failures.append(f"page error (no key): {e}"))
     asked_ai = []
@@ -847,31 +852,57 @@ async def check_without_key(browser, base: str, failures: list[str]) -> None:
     if asked_ai:
         failures.append("no-key mode sent a request to the AI")
     await page.close()
+    # 완성된 로직은 미리 보이지 않는다. 키 없이 열면 어느 메모리든 로직 칸이 비어 있다.
+    for number in ["00", "01", "04"]:
+        page = await browser.new_page(viewport=PC)
+        page.on("pageerror", lambda e: failures.append(f"page error (no key): {e}"))
+        await page.goto(base + f"memory.html?memory={number}")
+        await page.wait_for_selector("#login[open]")
+        await page.click("#no-key")
+        await page.wait_for_selector(".msg.ai >> nth=1", timeout=60_000)
+        await page.wait_for_timeout(500)
+        if await page.locator("#logic li").count():
+            failures.append(f"memory {number} shows a logic without a key")
+        await page.close()
 
 
-async def keyless_memory(browser, base: str, number: str, failures: list[str]):
-    """메모리 하나를 키 없이 연다. 예시 로직이 들어올 때까지 기다린다."""
+async def answer_logic(route, lines: list[str]) -> None:
+    """가짜 AI. 검사의 부탁에 `lines`를 로직으로 적는다."""
+    if route.request.method == "OPTIONS":
+        await route.fulfill(status=204, headers=fake_ai.CORS)
+        return
+    body = fake_ai.answer(route.request.post_data, lines)
+    await route.fulfill(status=200, headers=fake_ai.HEADERS, body=body)
+
+
+async def logic_memory(browser, base: str, number: str, lines: list[str], failures, prepare=None):
+    """메모리 하나를 가짜 키로 열고, 가짜 AI가 `lines`를 로직으로 적을 때까지 기다린다.
+    `prepare`가 있으면 페이지를 열기 전에 그것으로 페이지를 손본다."""
     page = await browser.new_page(viewport=PC)
-    page.on("pageerror", lambda e: failures.append(f"page error (example {number}): {e}"))
+    page.on("pageerror", lambda e: failures.append(f"page error (memory {number}): {e}"))
+    await page.route(API + "**", lambda route: answer_logic(route, lines))
+    if prepare:
+        await prepare(page)
     await page.goto(base + f"memory.html?memory={number}")
     await page.wait_for_selector("#login[open]")
-    await page.click("#no-key")
-    await page.wait_for_selector("#logic li", state="attached", timeout=60_000)
+    await add_key(page, "검사")
+    await go_in(page)
+    await say(page, fake_ai.ASK)
+    await page.wait_for_selector(f".msg.ai:has-text('{fake_ai.WROTE}')", timeout=20_000)
+    await page.wait_for_selector(f"#logic li >> nth={len(lines) - 1}", state="attached")
     return page
 
 
-async def check_examples(browser, base: str, failures: list[str]) -> None:
-    """키 없이 예시 로직을 재생한다. 레지스터 칸이 바뀌고, 발자국과 판정이 보인다. 목적지 칸은
+async def check_played(browser, base: str, failures: list[str]) -> None:
+    """가짜 AI가 적은 로직을 재생한다. 레지스터 칸이 바뀌고, 발자국과 판정이 보인다. 목적지 칸은
     늘 칠해져 있고 기대값과 틀린 칸은 보이지 않는다. 진행바는 명령마다 한 구간이고,
     구간에 마우스를 올리면 그 명령이 보인다."""
-    asked_ai = []
-    # 01의 예시는 02를 빠뜨려 불일치한다.
-    page = await keyless_memory(browser, base, "01", failures)
-    page.on("request", lambda r: asked_ai.append(r.url) if r.url.startswith(API) else None)
+    # 01에서 02를 빠뜨린 로직은 불일치한다.
+    page = await logic_memory(browser, base, "01", RIGHT, failures)
     if sorted(await judged(page)) != ["01 cell goal zero", "02 cell goal zero"]:
-        failures.append(f"example 01 goals not painted before the run: {await judged(page)}")
+        failures.append(f"memory 01 goals not painted before the run: {await judged(page)}")
     if await registers(page) != ["r0:"] or not await page.is_visible("#registers"):
-        failures.append(f"example 01 register line not open and empty: {await registers(page)}")
+        failures.append(f"memory 01 register line not open and empty: {await registers(page)}")
     # 레지스터 줄은 늘 펴져 있다. "레지스터"는 누를 수 없는 이름표다.
     name = await page.evaluate(
         "() => { const n = document.querySelector('#reg-name');"
@@ -884,25 +915,20 @@ async def check_examples(browser, base: str, failures: list[str]) -> None:
     # 판정 글이 마지막 칸 그림보다 먼저 올 수 있어, 커서가 01에 닿을 때까지 잠깐 기다린다.
     await page.wait_for_selector("#memory g.pointed[data-address='01']", timeout=5_000)
     if await page.inner_text("#verdict") != "불일치":
-        failures.append(f"example 01 verdict wrong: {await page.inner_text('#verdict')!r}")
+        failures.append(f"memory 01 verdict wrong: {await page.inner_text('#verdict')!r}")
     if sorted(await judged(page)) != ["01 cell pointed goal", "02 cell goal zero"]:
-        failures.append(f"example 01 cells wrong: {await judged(page)}")
+        failures.append(f"memory 01 cells wrong: {await judged(page)}")
     if await registers(page) != ["r0:5"] or await page.is_visible("#carry"):
-        failures.append(f"example 01 register wrong: {await registers(page)}")
+        failures.append(f"memory 01 register wrong: {await registers(page)}")
     if await footprints(page) != {"00": "1", "01": "2"}:
-        failures.append(f"example 01 footprints wrong: {await footprints(page)}")
+        failures.append(f"memory 01 footprints wrong: {await footprints(page)}")
     marks = await page.locator("#memory .wish, #memory .mismatch, #memory .stopped").count()
     if marks or await page.locator("#verdict .check").count():
         failures.append("a mismatch showed an expected value, a red cell or the clear check")
-    if asked_ai:
-        failures.append("an example sent a request to the AI")
     await page.close()
 
-    # 00의 예시는 맞는 로직이다. 페이지가 받는 메모리 파일에서 첫 테스트 말고는 기대값을
+    # 00에 맞는 로직이다. 페이지가 받는 메모리 파일에서 첫 테스트 말고는 기대값을
     # 틀리게 바꾸면, 화면의 값은 맞아도 다른 시작값에서 틀려 그 한 줄만 보인다.
-    page = await browser.new_page(viewport=PC)
-    page.on("pageerror", lambda e: failures.append(f"page error (other starts): {e}"))
-
     async def wrong_others(route):
         answer = await route.fetch()
         memory = await answer.json()
@@ -910,11 +936,10 @@ async def check_examples(browser, base: str, failures: list[str]) -> None:
             test["expected"] = {"01": (test["start"]["00"] + 1) % 256}
         await route.fulfill(response=answer, body=json.dumps(memory))
 
-    await page.route("**/memories/00.json", wrong_others)
-    await page.goto(base + "memory.html?memory=00")
-    await page.wait_for_selector("#login[open]")
-    await page.click("#no-key")
-    await page.wait_for_selector("#logic li", state="attached", timeout=60_000)
+    async def prepare(page):
+        await page.route("**/memories/00.json", wrong_others)
+
+    page = await logic_memory(browser, base, "00", RIGHT, failures, prepare)
     await set_speed(page, "4×")
     await page.click("#run")
     await page.wait_for_selector("#verdict.mismatch", timeout=15_000)
@@ -925,10 +950,10 @@ async def check_examples(browser, base: str, failures: list[str]) -> None:
         failures.append("a run wrong on other starts counted as a clear")
     await page.close()
 
-    # 04의 예시는 더하기를 쓴다. 구간은 사이클 수에 비례한다
+    # 04는 더하기를 쓴다. 구간은 사이클 수에 비례한다
     # (이동 2, 읽기 3, 이동 2, 더하기 3, 이동 2, 쓰기 3).
-    page = await keyless_memory(browser, base, "04", failures)
-    await check_bar(page, failures, 6, "example 04")
+    page = await logic_memory(browser, base, "04", ADD_RIGHT, failures)
+    await check_bar(page, failures, 6, "memory 04")
     widths = await page.eval_on_selector_all(
         "#seek .chapters span", "ss => ss.map(s => s.getBoundingClientRect().width)"
     )
@@ -978,18 +1003,18 @@ async def check_examples(browser, base: str, failures: list[str]) -> None:
     await page.click("#run")
     await page.wait_for_selector("#verdict.match", timeout=15_000)
     if await judged(page) != ["02 cell pointed won"]:
-        failures.append(f"example 04 cells wrong: {await judged(page)}")
+        failures.append(f"memory 04 cells wrong: {await judged(page)}")
     if await page.locator("#seek.pending").count() or await page.is_enabled("#forward"):
         failures.append("after the clear the bar is not green or ▶ is on at the end")
     # 클리어: 큰 체크, 일치, 쓴 스텝 수와 메시지 수. 발자국은 거쳐 간 차례대로 남는다.
     verdict = " ".join((await page.inner_text("#verdict")).split())
-    if verdict != "일치 스텝 6 · 메시지 0" or not await page.is_visible("#verdict .check"):
-        failures.append(f"example 04 clear display wrong: {verdict!r}")
+    if verdict != "일치 스텝 6 · 메시지 1" or not await page.is_visible("#verdict .check"):
+        failures.append(f"memory 04 clear display wrong: {verdict!r}")
     check = await page.locator("#verdict .check").bounding_box()
     if check["height"] < 28:
         failures.append(f"the clear check is not big: {check}")
     if await footprints(page) != {"00": "1", "01": "2", "02": "3"}:
-        failures.append(f"example 04 footprints wrong: {await footprints(page)}")
+        failures.append(f"memory 04 footprints wrong: {await footprints(page)}")
     # 챕터 바는 사이클 단위로 간다. 읽기와 더하기의 주소 사이클에는 건드릴 칸이 드러난다.
     for ratio, address in [(3.5 / 15, "00"), (8.5 / 15, "01")]:
         await click_seek(page, ratio)
@@ -1000,8 +1025,8 @@ async def check_examples(browser, base: str, failures: list[str]) -> None:
             failures.append(f"the address cycle did not show cell {address}: {aimed}")
     await click_seek(page, 0)
     await wait_where(page, "스텝 0 / 6")
-    for _ in range(4):
-        await page.click("#forward")
+    # 화면이 바뀌기 전에 ▶를 네 번 눌러도 네 명령을 간다.
+    await page.evaluate(FOUR_CLICKS)
     await wait_where(page, "스텝 4 / 6")
     if await registers(page) != ["r0:7"]:
         failures.append(f"adding did not change the register: {await registers(page)}")
@@ -1030,7 +1055,7 @@ async def check_examples(browser, base: str, failures: list[str]) -> None:
     await wait_where(page, "스텝 6 / 6")
     await page.close()
 
-    # 07은 0이면 건너뛰기를 쓰는 메모리다. 예시는 없지만 열려서 플레이할 수 있다.
+    # 07은 0이면 건너뛰기를 쓰는 메모리다. 열려서 플레이할 수 있다.
     page = await browser.new_page(viewport=PC)
     page.on("pageerror", lambda e: failures.append(f"page error (memory 07): {e}"))
     await page.goto(base + "memory.html?memory=07")
@@ -2795,7 +2820,7 @@ async def main(base: str, shot: str | None) -> int:
             await check_old_key_store(browser, base, failures)
             await check_default_and_change(browser, base, failures)
             await check_without_key(browser, base, failures)
-            await check_examples(browser, base, failures)
+            await check_played(browser, base, failures)
             await check_openai(browser, base, failures)
             await check_local(browser, base, failures)
             await check_leave(browser, base, failures)

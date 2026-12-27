@@ -29,7 +29,7 @@ RAWS = [json.loads(path.read_text(encoding="utf-8")) for path in FILES]
 READY = [name for name, memory in zip(NAMES, MEMORIES, strict=True) if is_ready(memory)]
 
 ALWAYS = {"id", "version", "title", "memo", "intro", "size", "limits", "tests"}
-SOMETIMES = {"new", "needs", "example", "solution", "ranges", "readonly"}
+SOMETIMES = {"new", "needs", "solution", "ranges", "readonly"}
 
 # 답 로직의 스텝 수는 앞 메모리들 가운데 가장 긴 답의 이 배수를 넘지 않는다.
 BIGGEST_JUMP = 2
@@ -188,13 +188,6 @@ def test_the_solution_makes_the_expected_in_every_test(name):
     for test in memory_of(name)["tests"]:
         result = judge(memory_of(name), logic, test)
         assert result["matched"], f"{result['mismatched']} {result['frames'][-1]['stop']}"
-
-
-@pytest.mark.parametrize("name", [name for name in NAMES if "example" in raw_of(name)])
-def test_an_example_is_open_and_reads_as_logic(name):
-    # 키 없이 볼 때 재생하는 로직이다. 일치하지 않아도 되지만 읽을 수는 있어야 한다.
-    assert name in READY
-    assert parse_logic(memory_of(name), raw_of(name)["example"])
 
 
 @every_ready_memory
