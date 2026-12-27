@@ -17,7 +17,7 @@
     title        화면에 보이는 메모리 이름
     memo         메모리를 쓰는 사람을 위한 메모. 게임은 보여 주지 않는다
     intro        플레이어에게 하는 메모. 해요체로 쓴다. 대화 맨 위 알림에 보인다
-    new          이 메모리에서 처음 나오는 명령의 한글 이름. 이 메모리와 뒤 메모리들이 쓸 수 있다.
+    new          이 메모리에서 처음 나오는 명령의 id. 이 메모리와 뒤 메모리들이 쓸 수 있다.
                  없으면 뺀다
     needs        이것 없이는 풀 수 없는 명령. 기본 명령으로 되면 뺀다.
                  commands.json에 모두 있어야 메모리가 열린다
@@ -38,15 +38,14 @@
     ranges       {주소: [가장 작은 값, 가장 큰 값]}. 검증용 시작값을 고르는 범위. 없으면 뺀다
 
 주소는 파일에서는 16진수 두 자리 글("0F"), 코드에서는 정수다.
-값은 0~255의 정수(1바이트)다. 명령은 파일에서는 한글 이름("이동"), 코드에서는 바뀌지 않는
-id("move")다. 명령 목록은 memlang/commands.json에 있다.
+값은 0~255의 정수(1바이트)다. 명령은 파일에서도 코드에서도 바뀌지 않는 영어 id("move")로
+쓴다. 명령 목록은 memlang/commands.json에 있다. needs에 commands.json에 없는 id가 있으면
+그 명령이 생길 때까지 메모리가 잠긴다.
 """
 
 import hashlib
 import json
 from pathlib import Path
-
-from aipygame.memlang.language import command_named
 
 HERE = Path(__file__).parent  # 이 파일이 있는 폴더
 MEMORIES_DIR = HERE.parent.parent / "memories"  # 저장소의 memories/. 검사, 빌드, 서버가 읽는다
@@ -88,16 +87,6 @@ def readonly_cells(area, size: int, where: str) -> list[int]:
     return list(range(first, last + 1))
 
 
-def command_ids(names: list[str]) -> list[str]:
-    """파일의 한글 명령 이름을 id로 바꾼다. commands.json에 없는 이름은 그대로 두어,
-    needs에 그런 이름이 있으면 메모리가 잠긴다."""
-    ids = []
-    for name in names:
-        command = command_named(name)
-        ids.append(name if command is None else command["id"])
-    return ids
-
-
 def file_hash(path: Path) -> str:
     """메모리 파일 내용 그대로의 SHA-256. 빌드가 페이지에 적고, 서버가 DB의 해시와 맞춰 본다."""
     return "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
@@ -131,8 +120,8 @@ def memory_from_raw(raw: dict, where: str) -> dict:
         "version": raw["version"],
         "title": raw["title"],
         "intro": raw["intro"],
-        "new": command_ids(raw.get("new", [])),
-        "needs": command_ids(raw.get("needs", [])),
+        "new": raw.get("new", []),
+        "needs": raw.get("needs", []),
         "example": raw.get("example", []),
         "size": size,
         "readonly": readonly,

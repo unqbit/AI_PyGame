@@ -21,7 +21,7 @@ TUTORIAL = ROOT / "python" / "tutorial"
 RUNS = re.findall(
     r"<!-- 실행: (\w+)(?: 입력: (\[.*?\]))? -->\n```\w*\n.*?```\n+```text\n(.*?)```", MAKE, re.S
 )
-CODES = re.findall(r"<!-- 코드: ([\w/.]+) -->\n```python\n(.*?)```", MAKE, re.S)
+CODES = re.findall(r"<!-- 코드: ([\w/.]+) -->\n```(?:python|json)\n(.*?)```", MAKE, re.S)
 
 
 def run_example(module: str, answers: list[str], monkeypatch) -> str:

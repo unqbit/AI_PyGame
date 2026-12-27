@@ -27,11 +27,11 @@ def test_anthropic_runs_tools_and_shows_only_the_final_reply():
     assert body["max_tokens"] == 150 + TOOL_ROOM_TOKENS == output_tokens(COPY)
     content = [
         {"type": "text", "text": "Working note."},
-        {"type": "tool_use", "id": "t1", "name": "set_logic", "input": {"lines": ["이동 00"]}},
+        {"type": "tool_use", "id": "t1", "name": "set_logic", "input": {"lines": ["move 00"]}},
     ]
     step = session.on_response({"stop_reason": "tool_use", "content": content})
     assert step["say"] == []
-    assert [line["text"] for line in step["logic"]] == ["이동 00"]
+    assert [line["text"] for line in step["logic"]] == ["move 00"]
     done = {"stop_reason": "end_turn", "content": [{"type": "text", "text": "적었어요."}]}
     step = session.on_response(done)
     assert step == {"say": [("ai", "적었어요.")], "request": None, "logic": None}
@@ -135,12 +135,12 @@ def test_openai_tool_calls_change_the_logic_and_only_the_final_reply_shows():
     session = openai()
     session.player_says("00을 01에 복사해 줘")
     step = session.on_response(
-        reply({"content": "note", "tool_calls": [call(["이동 00"])]}, "tool_calls")
+        reply({"content": "note", "tool_calls": [call(["move 00"])]}, "tool_calls")
     )
     assert step["say"] == []
-    assert [line["text"] for line in step["logic"]] == ["이동 00"]
+    assert [line["text"] for line in step["logic"]] == ["move 00"]
     sent = step["request"]["messages"]
-    assert sent[2] == {"role": "assistant", "content": "note", "tool_calls": [call(["이동 00"])]}
+    assert sent[2] == {"role": "assistant", "content": "note", "tool_calls": [call(["move 00"])]}
     assert sent[3]["role"] == "tool" and sent[3]["tool_call_id"] == "c1"
     step = session.on_response(reply({"content": "적었어요."}))
     assert step == {"say": [("ai", "적었어요.")], "request": None, "logic": None}
@@ -149,7 +149,7 @@ def test_openai_tool_calls_change_the_logic_and_only_the_final_reply_shows():
 def test_tool_calls_run_even_when_the_finish_reason_says_stop():
     session = openai()
     session.player_says("적어 줘")
-    step = session.on_response(reply({"content": None, "tool_calls": [call(["이동 00"])]}))
+    step = session.on_response(reply({"content": None, "tool_calls": [call(["move 00"])]}))
     assert step["request"] is not None and step["logic"]
 
 

@@ -5,6 +5,7 @@
     python -m aipygame.cli
 
 AI를 고르고, 메모리를 고르고, 명령을 직접 쓰거나 AI에게 말해서 로직을 만든다.
+명령은 AI가 쓰는 것과 같이 영어 id로 쓰고("move 00", "read"), 화면에는 "이동 00"처럼 보인다.
 Enter를 누를 때마다 명령 하나씩 실행하고, 끝에서 기대값과 같으면 클리어다.
 """
 
@@ -14,7 +15,8 @@ from aipygame import rules, terminal_ai
 from aipygame.ai_chat import MODELS
 from aipygame.ai_prompt import HOW_TO
 from aipygame.chat import Chat
-from aipygame.memlang.parse import hex_address
+from aipygame.memlang.language import form_of
+from aipygame.memlang.parse import hex_address, shown_line
 from aipygame.memories import load_memories
 from aipygame.play import Play
 
@@ -199,7 +201,7 @@ def draw_logic(logic: list[dict], line) -> None:
         print("  (비어 있어요)")
     for index, command in enumerate(logic):
         mark = ">" if index == line else " "
-        print(f" {mark}{index + 1} {command['text']}")
+        print(f" {mark}{index + 1} {shown_line(command)}")
 
 
 def draw(play: Play) -> None:
@@ -236,7 +238,9 @@ def step_forward(play: Play) -> None:
 
 def write_logic(play: Play) -> None:
     """명령을 한 줄씩 받아 로직으로 만든다. 빈 줄이면 끝이다."""
-    print("명령을 한 줄에 하나씩 쓰세요. 다 쓰면 빈 줄에서 Enter.")
+    print("명령을 영어로 한 줄에 하나씩 쓰세요. 다 쓰면 빈 줄에서 Enter.")
+    for command in rules.commands_for(play.memory):
+        print(f"  {form_of(command):<14}{command['ko']['name']}")
     lines = []
     while True:
         line = input(f"{len(lines) + 1}: ").strip()

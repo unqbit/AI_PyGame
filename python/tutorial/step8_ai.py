@@ -9,7 +9,7 @@ memory = load_memories()[0]
 chosen = AIS[0][1]  # 연습용 AI
 session = open_chat(memory, chosen)
 
-request = session.player_says("이동 00, 읽기, 이동 01, 쓰기")
+request = session.player_says("move 00, read, move 01, write")
 while request is not None:
     answer = terminal_ai.send(chosen, "", request)  # 연습용 AI는 아무 데도 보내지 않는다
     step = session.on_response(answer["message"])

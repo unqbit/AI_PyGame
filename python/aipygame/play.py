@@ -14,7 +14,7 @@ import random
 
 from aipygame import rules
 from aipygame.debugger import Debugger
-from aipygame.memlang import to_python
+from aipygame.memlang import run
 
 OTHERS = 7  # 화면의 시작값 말고 검증에 더 쓰는 시작값 수
 REAL_RUNS = 1000  # 실제 코드로 실행해 보기에서 많아야 이만큼 실행한다
@@ -72,7 +72,7 @@ class Play:
         self.matched = self.result["matched"] and self.other_matched  # 검증 결과
         self.debugger.load(self.result["frames"])
         self.reported = False  # 이 로직의 불일치를 AI에게 알렸는가
-        self.real_code = None  # 로직을 변환한 파이썬 코드 줄. 실제 코드로 실행해 보기 전에는 None
+        self.real_code = None  # 로직의 파이썬 줄을 모은 코드. 실제 코드로 실행해 보기 전에는 None
         self.real_ns = None  # 그 코드를 한 번 실행한 시간(ns)
 
     def cleared(self) -> bool:
@@ -100,16 +100,16 @@ class Play:
         self.reported = True
 
     def real_run(self) -> None:
-        """클리어한 로직을 파이썬 코드로 변환해 화면의 시작값으로 실행하고 걸린 시간을 잰다.
-        코드의 결과는 규칙이 실행한 결과와 같아야 한다."""
+        """클리어한 로직의 파이썬 줄을 모아 화면의 시작값으로 한 번에 실행하고 걸린 시간을 잰다.
+        한 줄씩 실행한 결과와 같아야 한다."""
         if not self.cleared():
             raise ValueError("클리어한 뒤에 실제 코드로 실행해 볼 수 있어요.")
-        code = to_python.to_python(self.logic)
+        code = run.python_code(self.logic)
         cells = rules.start_cells(self.memory, self.test)
-        if to_python.run_python(code, cells)["memory"] != self.result["frames"][-1]["cells"]:
+        if run.run_python(code, cells)["memory"] != self.result["frames"][-1]["cells"]:
             raise ValueError("코드로 실행한 결과가 규칙과 달라요.")
         self.real_code = code
-        self.real_ns = to_python.time_python(code, cells, REAL_RUNS, REAL_SECONDS)
+        self.real_ns = run.time_python(code, cells, REAL_RUNS, REAL_SECONDS)
 
     # ---- 메시지 수 ----
 

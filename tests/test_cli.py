@@ -51,7 +51,7 @@ def test_commands_clear_the_first_memory(monkeypatch, capsys):
     out = run_cli(
         monkeypatch,
         capsys,
-        ["1", "0", "1", "이동 00", "읽기", "이동 01", "쓰기", "", "", "", "", ""],
+        ["1", "0", "1", "move 00", "read", "move 01", "write", "", "", "", "", ""],
     )
     assert "스텝 4 / 4" in out and "클리어! 4스텝" in out
     assert out.rstrip().endswith("끝낼게요.")
@@ -60,7 +60,7 @@ def test_commands_clear_the_first_memory(monkeypatch, capsys):
 def test_the_practice_ai_writes_the_logic_without_a_key(monkeypatch, capsys):
     sent = fake_network(monkeypatch, lambda request: pytest.fail("보내면 안 된다"))
     out = run_cli(
-        monkeypatch, capsys, ["1", "0", "2", "이동 00, 읽기, 이동 01, 쓰기", "", "", "", ""]
+        monkeypatch, capsys, ["1", "0", "2", "move 00, read, move 01, write", "", "", "", ""]
     )
     assert terminal_ai.FAKE_DONE in out and "클리어! 4스텝" in out
     assert sent == []

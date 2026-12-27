@@ -2,7 +2,7 @@ from aipygame.debugger import FRAMES_PER_CYCLE, SPEEDS, Debugger, cycle_frames, 
 from aipygame.memlang.parse import parse_logic
 from aipygame.memlang.run import run
 
-SOLUTION = ["이동 00", "읽기", "이동 01", "쓰기"]
+SOLUTION = ["move 00", "read", "move 01", "write"]
 ALL = ["move", "read", "write", "add", "skip"]
 
 
@@ -91,12 +91,12 @@ def test_only_known_speeds_are_kept():
 def test_the_speed_stays_with_a_new_run():
     debugger = loaded(SOLUTION)
     debugger.set_speed(2)
-    debugger.load(frames_of(["이동 01"]))
+    debugger.load(frames_of(["move 01"]))
     assert debugger.speed == 2 and debugger.position == 0
 
 
 def test_footprints_follow_the_cursor_up_to_the_furthest_cycle():
-    debugger = loaded(["이동 00", "읽기", "이동 02", "이동 01", "쓰기"])
+    debugger = loaded(["move 00", "read", "move 02", "move 01", "write"])
     debugger.seek(7)
     assert debugger.footprints() == [0, 2]
     debugger.seek(1)
@@ -104,7 +104,7 @@ def test_footprints_follow_the_cursor_up_to_the_furthest_cycle():
 
 
 def test_next_step_goes_one_command_at_a_time():
-    debugger = loaded(["이동 00", "읽기"])
+    debugger = loaded(["move 00", "read"])
     debugger.next_step()
     assert debugger.step_at(debugger.position) == 1
     debugger.next_step()

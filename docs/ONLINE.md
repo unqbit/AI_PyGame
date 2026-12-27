@@ -576,10 +576,10 @@ erDiagram
 - 보내는 것:
 
 ```json
-{"memory": 3, "memory_version": 2, "memory_hash": "sha256:9f2c…", "game_version": "0.7.0", "logic": ["이동 00", "읽기", "이동 01", "더하기", "이동 02", "쓰기"], "questions": 3}
+{"memory": 3, "memory_version": 2, "memory_hash": "sha256:9f2c…", "game_version": "0.7.0", "logic": ["move 00", "read", "move 01", "add", "move 02", "write"], "questions": 3}
 ```
 
-  `memory`는 메모리 번호다. 메모리 JSON에 적힌 바뀌지 않는 수(`id`)이고, 화면의 `메모리 00`과 다를 수 있다([D145](ARCHITECTURE.md#결정-기록)). `memory_version`은 메모리 JSON에 적힌 그 메모리의 버전, `game_version`은 게임 판 번호, `memory_hash`는 빌드가 페이지용 메모리 파일에 적어 둔 그 메모리 파일의 SHA-256이다. `logic`은 로직 탭에 보이는 명령 줄 그대로다. `questions`는 이 클리어까지 AI에게 보낸 질문 수이고, AI 없이 풀었으면 0이다.
+  `memory`는 메모리 번호다. 메모리 JSON에 적힌 바뀌지 않는 수(`id`)이고, 화면의 `메모리 00`과 다를 수 있다([D145](ARCHITECTURE.md#결정-기록)). `memory_version`은 메모리 JSON에 적힌 그 메모리의 버전, `game_version`은 게임 판 번호, `memory_hash`는 빌드가 페이지용 메모리 파일에 적어 둔 그 메모리 파일의 SHA-256이다. `logic`은 영어 id로 쓴 로직 줄 그대로다(`move 00`). 로직 탭에는 같은 줄이 화면 이름(`이동 00`)으로 보인다([D207](ARCHITECTURE.md#결정-기록)). `questions`는 이 클리어까지 AI에게 보낸 질문 수이고, AI 없이 풀었으면 0이다.
 - 받는 것(`200`), 클리어면:
 
 ```json
@@ -599,7 +599,7 @@ erDiagram
 - 받는 것:
 
 ```json
-{"records": [{"memory": 3, "memory_version": 2, "current": true, "steps": 6, "logic": ["이동 00", "…"], "first_cleared": "2027-01-05", "best_at": "2027-01-07", "fewest_questions": 3, "fewest_questions_at": "2027-01-05", "hidden": null}]}
+{"records": [{"memory": 3, "memory_version": 2, "current": true, "steps": 6, "logic": ["move 00", "…"], "first_cleared": "2027-01-05", "best_at": "2027-01-07", "fewest_questions": 3, "fewest_questions_at": "2027-01-05", "hidden": null}]}
 ```
 
   깬 메모리 버전마다 한 줄이고 보드의 차례로 준다. `current`는 그 버전이 지금 버전인지다. 수정 전에 깬 기록은 `current`가 `false`다. `hidden`은 운영자가 숨겼으면 `{"at": "2027-01-09", "reason": "…", "inquiry": 7, "appeal_by": "2027-02-08", "appeal": null}`, 아니면 `null`이다. `inquiry`는 [문의 번호](#문의-번호), `appeal_by`는 이의 기한(숨긴 날부터 30일)의 마지막 날이고, `appeal`은 이의를 다루는 중이면 `pending`, 아니면 `null`이다. 숨긴 기록은 통계에 들지 않는다. 숨긴 뒤 더 나은 기록을 내도 숨김은 그대로다.

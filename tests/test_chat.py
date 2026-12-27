@@ -194,7 +194,7 @@ def test_a_new_play_during_a_turn_waits_for_the_answer():
     chat.play.new_play()
     chat.start_play()
     assert chat.waiting and page.said[-1] == ("player", "00을 01에 써 줘")
-    tool = {"type": "tool_use", "id": "t1", "name": "set_logic", "input": {"lines": ["이동 00"]}}
+    tool = {"type": "tool_use", "id": "t1", "name": "set_logic", "input": {"lines": ["move 00"]}}
     page.responses.append({"ok": True, "message": {"stop_reason": "tool_use", "content": [tool]}})
     chat.update()
     # 지난 차례의 답은 새 플레이에 들어가지 않고, 깨끗한 대화창으로 새로 연다.
@@ -205,8 +205,8 @@ def test_a_new_play_during_a_turn_waits_for_the_answer():
 def test_the_ai_logic_goes_into_the_play():
     page = FakePage()
     chat = started(page)
-    tool = {"type": "tool_use", "id": "t1", "name": "set_logic", "input": {"lines": ["이동 00"]}}
+    tool = {"type": "tool_use", "id": "t1", "name": "set_logic", "input": {"lines": ["move 00"]}}
     page.responses.append({"ok": True, "message": {"stop_reason": "tool_use", "content": [tool]}})
     chat.update()
-    assert [line["text"] for line in chat.play.logic] == ["이동 00"]
+    assert [line["text"] for line in chat.play.logic] == ["move 00"]
     assert len(page.sent) == 2  # 도구 결과를 보냈다

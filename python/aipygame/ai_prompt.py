@@ -5,10 +5,12 @@ AI는 set_logic 도구로만 로직을 적고, 명령마다 rules의 검사를 �
 AI는 명령과 레지스터 하나만 알고, 메모리의 이름, 값, 테스트, 목적지는 보지 못한다.
 
 설명서는 메모리와 commands.json으로 만든다. 플레이어는 이것을 AI의 첫 메시지로 보고,
-AI는 같은 명령 목록을 시스템 프롬프트에서 읽는다.
+AI는 같은 명령 목록을 시스템 프롬프트에서 읽는다. AI는 로직을 영어 id로 적고, 플레이어에게
+말할 때는 화면에 보이는 이름("이동", "읽기")으로 말한다. 설명서는 화면 이름으로 쓴다.
 """
 
 from aipygame import rules
+from aipygame.memlang.language import form_of
 from aipygame.memlang.parse import hex_address
 from aipygame.memories import BIGGEST_VALUE
 from aipygame.rules import commands_for, new_commands
@@ -112,10 +114,12 @@ def memory_notice(memory: dict) -> str:
 
 
 def commands_for_ai(memory: dict) -> str:
-    """시스템 프롬프트에 넣을 명령 목록."""
+    """시스템 프롬프트에 넣을 명령 목록: 로직에 쓰는 꼴, 플레이어가 보는 이름, 설명."""
     lines = []
     for command in commands_for(memory):
-        lines.append(f'- "{command["ko"]["line"]}": {command["ko"]["tip"]}')
+        lines.append(
+            f'- "{form_of(command)}" (the player sees "{command["ko"]["name"]}"): {command["tip"]}'
+        )
     return "\n".join(lines)
 
 
@@ -133,12 +137,13 @@ only by calling set_logic. The machine has a cursor and one register, r0.
 Addresses are 2-digit hexadecimal, 00 to {last}. Each cell holds one byte, 0 to {top}.
 
 The logic is a list of commands, one per line. Write each command exactly like
-its form below, with a real 2-digit hex address in place of 주소
-and a decimal number in place of 수:
+its form below, with a real 2-digit hex address in place of address
+and a decimal number in place of count:
 {commands_for_ai(memory)}
-There is no cursor until 이동 puts it on a cell. 읽기 copies the cell under
-the cursor into r0, and 쓰기 copies r0 into that cell.
+There is no cursor until move puts it on a cell. read copies the cell under
+the cursor into r0, and write copies r0 into that cell.
 Values wrap like a real byte: above {top} they start again from 0.
+The player sees the commands by those names, like "이동 00" for move 00.
 
 You do not know the cell values or what the player has to make. The player tells you.
 The player presses 재생 to run the logic.
@@ -148,6 +153,7 @@ Rules:
 - Write only what the player describes. Do not guess values or goals.
 - set_logic replaces the whole logic. Only say it worked if its result says so.
 - Do not write any text before or between tool calls. Call the tools first.
+- When you talk to the player about a command, use the name the player sees, not its id.
 - {reply_rule(memory)}
 - Always reply in the same language as the player's latest message."""
 
@@ -155,7 +161,7 @@ Rules:
 # set_logic이 받는 줄 목록의 모양 (JSON Schema)
 LINES = {
     "type": "array",
-    "items": {"type": "string", "description": 'One command, like "이동 00".'},
+    "items": {"type": "string", "description": 'One command, like "move 00".'},
     "description": "Every command, top to bottom. An empty list clears the logic.",
 }
 

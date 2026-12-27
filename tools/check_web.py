@@ -81,8 +81,11 @@ EXPLAIN_TEXT = "02로 옮겨서 01이 그대로 0이에요."
 # AI가 도구 호출 옆에 쓰는 글이다. 대화창에 나오면 안 된다.
 WORKING_NOTE = "Copy 00 to 01. One call."
 REQUIREMENT = "00에 있는 값을 01에도 똑같이 만들어라"  # AI에게만 가고 화면에는 없다
-WRONG = ["이동 00", "읽기", "이동 02", "쓰기"]
-RIGHT = ["이동 00", "읽기", "이동 01", "쓰기"]
+WRONG = ["move 00", "read", "move 02", "write"]
+RIGHT = ["move 00", "read", "move 01", "write"]
+# 화면은 로직 줄을 명령의 한국어 이름으로 보인다.
+WRONG_SHOWN = ["이동 00", "읽기", "이동 02", "쓰기"]
+RIGHT_SHOWN = ["이동 00", "읽기", "이동 01", "쓰기"]
 
 
 def call(n, name, **arguments):
@@ -2212,7 +2215,7 @@ async def check_openai(browser, base: str, failures: list[str]) -> None:
         failures.append(f"the AI in use is not shown: {await page.inner_text('#ai-name')!r}")
     await say(page, PLAYER_TEXT)
     await page.wait_for_selector(".msg.ai:has-text('적었어요.')", timeout=20_000)
-    if await logic_shown(page) != [f"{n}{text}" for n, text in enumerate(RIGHT, 1)]:
+    if await logic_shown(page) != [f"{n}{text}" for n, text in enumerate(RIGHT_SHOWN, 1)]:
         failures.append(f"the tool call did not set the logic: {await logic_shown(page)}")
     urls = [url for url, _, _ in sent]
     chat = OPENAI + "/chat/completions"
@@ -2618,7 +2621,7 @@ async def main(base: str, shot: str | None) -> int:
             await check_tab(page, failures, "chat", "after the AI wrote the logic")
             lines = await logic_shown(page)
             # 로직 줄에는 줄 번호와 명령만 있고 스텝 범위는 없다.
-            if lines != [f"{n}{text}" for n, text in enumerate(WRONG, 1)]:
+            if lines != [f"{n}{text}" for n, text in enumerate(WRONG_SHOWN, 1)]:
                 failures.append(f"logic lines wrong: {lines}")
             if await page.evaluate("window.blinks") != 1:
                 failures.append(f"▶ did not blink once: {await page.evaluate('window.blinks')}")
@@ -2819,7 +2822,7 @@ async def main(base: str, shot: str | None) -> int:
             failures.append("tools or reply cap wrong")
         if "00에 있는 값을 01에도" in first["system"] or "복사하기" in first["system"]:
             failures.append("the system prompt still carries the memory's task or name")
-        if "one register, r0" not in first["system"] or "읽기" not in first["system"]:
+        if "one register, r0" not in first["system"] or "read" not in first["system"]:
             failures.append("the system prompt does not carry the commands and the register")
         result = second["messages"][-1]["content"][0]
         if result["is_error"] or result["content"] != "로직을 4줄로 바꿨어요.":

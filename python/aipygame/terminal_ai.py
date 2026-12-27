@@ -18,7 +18,7 @@ WAIT_SECONDS = 120  # 답을 이만큼 기다린다
 
 KEY_WRONG = "키가 맞지 않아요."
 KEY_DENIED = "이 키로는 쓸 수 없어요."
-FAKE_HELP = "연습용 AI는 명령만 알아들어요. 예: 이동 00, 읽기"
+FAKE_HELP = "연습용 AI는 로직에 쓰는 영어 명령만 알아들어요. 예: move 00, read"
 FAKE_DONE = "말한 명령을 로직에 적었어요."
 
 

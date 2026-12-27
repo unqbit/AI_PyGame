@@ -1,18 +1,17 @@
-"""3단계: "읽기"와 "쓰기"로 00의 3을 01에 복사한다."""
+"""3단계: read와 write로 00의 3을 01에 복사한다."""
 
 from aipygame.cli import draw_machine
-from aipygame.memlang.language import move, new_machine, read, write
+from aipygame.memlang.parse import parse_logic
+from aipygame.memlang.run import python_line, run
 
-machine = new_machine([3, 0, 0, 0], readonly=[])
+lines = ["move 00", "read", "move 01", "write"]
+logic = parse_logic(lines, size=4, allowed=["move", "read", "write"])
+frames = run(logic, [3, 0, 0, 0], readonly=[])
 
-print("이동 00")
-move(machine, 0)
-print("읽기")
-read(machine)
-draw_machine(machine, {})
+for step in (2, 4):  # read 뒤와 write 뒤
+    print(lines[step - 1], "→", python_line(logic[step - 1]))
+    draw_machine(frames[step], {})
+    print()
 
-print("\n이동 01")
-move(machine, 1)
-print("쓰기")
-write(machine)
-draw_machine(machine, {})
+stopped = run(parse_logic(["read"], size=4, allowed=["read"]), [3, 0, 0, 0], readonly=[])
+print("커서 없이 read:", stopped[-1]["stop"])

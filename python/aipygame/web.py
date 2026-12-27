@@ -18,6 +18,7 @@ from aipygame import rules
 from aipygame.chat import Chat
 from aipygame.debugger import SPEEDS
 from aipygame.memlang.language import COMMANDS
+from aipygame.memlang.parse import shown_line
 from aipygame.memories import memory_from_page
 from aipygame.play import Play
 
@@ -251,7 +252,8 @@ class Game:
             "limits": play.memory["limits"],
             "left": play.messages_left(),
             "used": play.messages_used,
-            "logic": debugger.line_cycles([line["text"] for line in play.logic]),
+            "logic": debugger.line_cycles([shown_line(line) for line in play.logic]),
+            "lines": [line["text"] for line in play.logic],
             "position": debugger.position,
             "total": debugger.last(),
             "marks": debugger.marks,
@@ -289,6 +291,6 @@ def self_check() -> bool:
         "commands": [command["id"] for command in COMMANDS],
         "limits": None,
     }
-    lines = ["이동 00", "읽기", "이동 01", "쓰기", "더하기", "이동 02", "쓰기"]
+    lines = ["move 00", "read", "move 01", "write", "add", "move 02", "write"]
     test = {"start": {0: 3}, "expected": {1: 3, 2: 6}}
     return rules.judge(memory, rules.parse_logic(memory, lines), test)["matched"]

@@ -8,7 +8,7 @@
 
 다 만들면 이런 구조가 된다. 화살표는 쓰는 쪽에서 쓰이는 쪽으로 간다. 위층만 아래층을 쓰고, 아래층은 위층을 모른다.
 
-<img src="images/make-structure.svg" alt="게임 구조. 맨 위 점선 상자는 화면 연결인 web.py(웹)와 cli.py(터미널)이다. 그 아래 게임 진행 층에 play.py(판정, 클리어, 다시 하기)와 chat.py(대화 진행)가, 게임 기능 층에 ai_prompt와 ai_chat(AI 안내문, 대화), rules.py(판정, 제한), debugger.py(재생), memories.py(메모리 불러오기)가, 맨 아래 memlang 층에 language.py(명령이 하는 일), parse.py(읽기와 검사), run.py(실행과 기록), to_python.py(파이썬으로 변환)가 있다. 화살표는 위층에서 아래층으로 간다. 점선 상자 memories/*.json(문제 파일)은 memories.py가 읽는다.">
+<img src="images/make-structure.svg" alt="게임 구조. 맨 위 점선 상자는 화면 연결인 web.py(웹)와 cli.py(터미널)이다. 그 아래 게임 진행 층에 play.py(판정, 클리어, 다시 하기)와 chat.py(대화 진행)가, 게임 기능 층에 ai_prompt와 ai_chat(AI 안내문, 대화), rules.py(판정, 제한), debugger.py(재생), memories.py(메모리 불러오기)가, 맨 아래 memlang 층에 점선 상자 commands.json(명령과 파이썬 줄의 표), language.py(명령 목록 읽기), parse.py(읽기, 검사, 화면 글), run.py(파이썬 줄로 실행)가 있다. 화살표는 위층에서 아래층으로 간다. 점선 상자 memories/*.json(문제 파일)은 memories.py가 읽는다.">
 
 게임은 이 순서로 진행된다.
 
@@ -18,14 +18,14 @@
 | :--- | :--- | :--- |
 | [0](#0-개발환경) | 준비됐다는 두 줄 | — |
 | [1](#1-메모리-그리기) | 칸과 값 | `memories.py` |
-| [2](#2-커서-이동) | 커서 `^` | `memlang/language.py` |
-| [3](#3-값-복사) | 00의 3이 01에 생긴다 | `memlang/language.py` |
+| [2](#2-커서-이동) | 커서 `^` | `memlang/commands.json`, `memlang/run.py` |
+| [3](#3-값-복사) | 00의 3이 01에 생긴다 | `memlang/run.py` |
 | [4](#4-한-단계씩-보기) | Enter마다 명령 하나 | `memlang/run.py`, `debugger.py` |
 | [5](#5-클리어) | `클리어!` | `rules.py` |
 | [6](#6-직접-명령-쓰기) | 명령을 써서 푸는 게임 | `memlang/parse.py`, `play.py` |
-| [7](#7-나머지-명령) | 더하기와 올림, 건너뛰기 | `memlang/language.py` |
+| [7](#7-나머지-명령) | 더하기와 올림, 건너뛰기 | `memlang/commands.json`, `memlang/run.py` |
 | [8](#8-ai에게-말하기) | AI 고르기와 대화 | `ai_prompt.py`, `ai_chat.py`, `chat.py` |
-| [9](#9-파이썬-코드로-변환) | 같은 일을 하는 파이썬 코드 | `memlang/to_python.py` |
+| [9](#9-파이썬-코드로-모으기) | 실행한 파이썬 줄을 모은 코드 | `memlang/run.py` |
 
 단계마다 모양이 같다. ① 무엇을 만드나, ② 핵심 코드, ③ 줄마다 설명, ④ 실행하는 방법과 결과, ⑤ 직접 해 보기, ⑥ 전체 코드.
 
@@ -75,7 +75,7 @@ python -m tutorial.step0_ready
 
 ### ⑤ 직접 해 보기
 
-`python -m aipygame.cli`로 완성된 게임을 먼저 해 본다. `1`(연습용 AI), `0`(메모리 00)을 고르고, `1`을 눌러 `이동 00`, `읽기`, `이동 01`, `쓰기`를 한 줄씩 쓴 뒤 Enter를 여러 번 누른다. 끝내려면 Ctrl+C를 누른다.
+`python -m aipygame.cli`로 완성된 게임을 먼저 해 본다. `1`(연습용 AI), `0`(메모리 00)을 고르고, `1`을 눌러 `move 00`, `read`, `move 01`, `write`를 한 줄씩 쓴 뒤 Enter를 여러 번 누른다. 쓴 명령은 화면에 `이동 00`, `읽기`처럼 보인다. 끝내려면 Ctrl+C를 누른다.
 
 ### ⑥ 전체 코드
 
@@ -149,41 +149,48 @@ python -m tutorial.step1_memory
 
 ### ① 무엇을 만드나
 
-명령 "이동"으로 커서를 옮긴다. 커서는 지금 다루는 칸이다. 화면에서는 `^`로 보인다.
+명령 `move`로 커서를 옮긴다. 커서는 지금 다루는 칸이다. 화면에서는 `^`로 보인다.
 
-<img src="images/make-run.svg" alt="메모리 00이 실행되는 모습. 1 이동 00: 커서가 00에 가고 파이썬은 cursor = 0x00. 2 읽기: 00의 3이 레지스터에 담기고 register = memory[cursor]. 3 이동 01: 커서가 01에 가고 cursor = 0x01. 4 쓰기: 레지스터의 3이 01에 적히고 memory[cursor] = register. 00의 3이 01에 복사되어 기대값과 같아 클리어다.">
+로직은 AI가 적고 게임이 실행하는 언어라, 명령을 영어 id(`move`, `read`, `write`, `add`, `skip`)로만 쓴다. 사람이 보는 화면에서만 `commands.json`의 한국어 이름으로 바꿔 `이동 01`처럼 보인다. 명령마다 하는 일은 파이썬 한 줄이고, 게임은 그 줄을 실제로 실행한다.
+
+<img src="images/make-run.svg" alt="메모리 00이 실행되는 모습. 1 이동 00(move 00): 커서가 00에 가고 파이썬은 cursor = 0x00. 2 읽기(read): 00의 3이 레지스터에 담기고 register = memory[cursor]. 3 이동 01(move 01): 커서가 01에 가고 cursor = 0x01. 4 쓰기(write): 레지스터의 3이 01에 적히고 memory[cursor] = register. 00의 3이 01에 복사되어 기대값과 같아 클리어다.">
 
 이 단계는 그림의 1번과 3번 줄이다. 그림의 값은 이 저장소의 코드로 메모리 00을 실제로 실행한 결과다.
 
 ### ② 핵심 코드
 
-<!-- 코드: python/aipygame/memlang/language.py -->
-```python
-def new_machine(cells: list[int], readonly: list[int]) -> dict:
-    """칸의 복사본으로 새 기계를 만든다. 커서와 레지스터는 비어 있다."""
-    return {
-        "cells": list(cells),
-        "cursor": None,
-        "register": None,
-        "carry": False,
-        "readonly": readonly,
-    }
+<!-- 코드: python/aipygame/memlang/commands.json -->
+```json
+  {"id": "move", "args": ["address"], "cycles": 2, "needs": [], "flow": null,
+   "python": "cursor = {address}", "block": false,
 ```
 
-<!-- 코드: python/aipygame/memlang/language.py -->
+<!-- 코드: python/aipygame/memlang/run.py -->
 ```python
-def move(machine: dict, address: int) -> None:
-    """이동: 커서를 그 칸에 둔다."""
-    machine["cursor"] = address
+def python_line(line: dict) -> str:
+    """명령 하나의 파이썬 줄. skip은 조건(register != 0)이다."""
+    address = None
+    if line["address"] is not None:
+        address = f"0x{line['address']:02X}"
+    return command_of(line["id"])["python"].format(address=address)
+```
+
+<!-- 코드: python/aipygame/memlang/run.py -->
+```python
+    code = python_line(line)
+    if not command_of(line["id"])["block"]:
+        exec(code, machine)  # noqa: S102 - 정해진 꼴로 만든 줄만
+        return 0
 ```
 
 ### ③ 줄마다 설명
 
-- `new_machine` 기계를 딕셔너리 하나로 만든다. 칸(`cells`), 커서, 레지스터, 올림, 읽기 전용 칸이 들어 있다.
-- `list(cells)` 받은 칸의 복사본을 만든다. 복사본이라 기계가 칸을 바꿔도 원래 목록은 그대로다.
-- `"cursor": None` **None**은 '아직 없음'을 뜻하는 값이다. 처음에는 커서가 없다.
-- `return {...}` 만든 딕셔너리를 함수 밖으로 돌려준다.
-- `machine["cursor"] = address` 이동은 이 한 줄이다. 커서 자리에 주소를 넣는다.
+- `commands.json` 명령 목록이다. **JSON**은 글로 적은 딕셔너리와 리스트다. 명령마다 id, 이름 뒤에 쓰는 값(`args`), 하는 일을 적은 파이썬 한 줄(`python`)이 있다. 화면 이름은 같은 줄의 `ko`에 있다.
+- `"cursor = {address}"` move가 하는 일이다. `{address}` 자리에 진짜 주소가 들어간다.
+- `line["address"]` 읽은 명령의 주소다. `move 01`을 읽으면 정수 1이다. 주소가 없는 명령은 **None**('아직 없음'을 뜻하는 값)이다.
+- `f"0x{...:02X}"` 주소를 16진수 두 자리로 쓴다. 파이썬에서 `0x01`은 16진수 1이다.
+- `.format(address=address)` 글의 `{address}` 자리에 값을 넣는다. 그래서 `move 01`은 `cursor = 0x01`이 된다.
+- `exec(code, machine)` 파이썬 줄을 실제로 실행한다. `machine`은 그 줄이 읽고 쓰는 이름(`memory`, `cursor`, `register`, `carry`)을 담은 딕셔너리다. 줄은 `commands.json`의 꼴에 주소와 수만 넣어 만들므로, AI가 적은 글이 그대로 실행되지는 않는다. `# noqa: S102`는 린트 도구에게 알고 쓴 것이라고 알리는 표시다.
 
 ### ④ 실행
 
@@ -198,64 +205,53 @@ python -m tutorial.step2_move
 커서
 레지스터 -   올림 꺼짐
 
-이동 01
+move 01 → cursor = 0x01
 주소     00  01  02  03
 값        3   0   0   0
 커서          ^
 레지스터 -   올림 꺼짐
 ```
 
+예제는 4단계에서 만들 `run`으로 로직 한 줄을 실행하고, 실행 전(`frames[0]`)과 뒤(`frames[1]`)를 그린다.
+
 ### ⑤ 직접 해 보기
 
-`move(machine, 1)`의 `1`을 `3`으로 바꾸면 커서가 03 아래로 간다.
+`"move 01"`을 `"move 03"`으로 바꾸면 커서가 03 아래로 가고 파이썬 줄은 `cursor = 0x03`이 된다.
 
 ### ⑥ 전체 코드
 
-[memlang/language.py](../python/aipygame/memlang/language.py), [tutorial/step2_move.py](../python/tutorial/step2_move.py)
+[memlang/commands.json](../python/aipygame/memlang/commands.json), [memlang/run.py](../python/aipygame/memlang/run.py), [tutorial/step2_move.py](../python/tutorial/step2_move.py)
 
 ## 3. 값 복사
 
 ### ① 무엇을 만드나
 
-"읽기"와 "쓰기"로 00의 3을 01에 복사한다. 읽기는 커서 칸의 값을 레지스터에 담고, 쓰기는 레지스터의 값을 커서 칸에 적는다. 레지스터는 값 하나를 잠깐 들고 있는 곳이다. [그림](#2-커서-이동)의 2번과 4번 줄이다.
+`read`와 `write`로 00의 3을 01에 복사한다. read는 커서 칸의 값을 레지스터에 담고(`register = memory[cursor]`), write는 레지스터의 값을 커서 칸에 적는다(`memory[cursor] = register`). 레지스터는 값 하나를 잠깐 들고 있는 곳이다. [그림](#2-커서-이동)의 2번과 4번 줄이다.
+
+파이썬 줄을 실행하기 전에 규칙을 먼저 본다. 커서 없이 읽거나, 값 없이 쓰거나, 읽기 전용 칸에 쓰면 실행하지 않고 멈춘다.
 
 ### ② 핵심 코드
 
-<!-- 코드: python/aipygame/memlang/language.py -->
+<!-- 코드: python/aipygame/memlang/run.py -->
 ```python
-def need_cursor(machine: dict) -> int:
-    """커서가 있는 칸의 주소. 커서가 없으면 거절한다."""
-    if machine["cursor"] is None:
+    command = command_of(line["id"])
+    if "cursor" in command["needs"] and machine["cursor"] is None:
         raise ValueError("커서가 없어요.")
-    return machine["cursor"]
-```
-
-<!-- 코드: python/aipygame/memlang/language.py -->
-```python
-def read(machine: dict) -> None:
-    """읽기: 커서 칸의 값을 레지스터에 담는다."""
-    cursor = need_cursor(machine)
-    machine["register"] = machine["cells"][cursor]
-```
-
-<!-- 코드: python/aipygame/memlang/language.py -->
-```python
-def write(machine: dict) -> None:
-    """쓰기: 레지스터의 값을 커서 칸에 적는다. 읽기 전용 칸에는 적지 못한다."""
-    cursor = need_cursor(machine)
-    value = need_register(machine)
-    if cursor in machine["readonly"]:
+    if "register" in command["needs"] and machine["register"] is None:
+        raise ValueError("레지스터에 값이 없어요.")
+    if command["flow"] == "write" and machine["cursor"] in readonly:
         raise ValueError("읽기 전용 칸이에요.")
-    machine["cells"][cursor] = value
 ```
 
 ### ③ 줄마다 설명
 
-- `if machine["cursor"] is None:` **if**는 조건이 맞을 때만 아래 줄을 실행한다. `is None`은 '아직 없으면'이다.
-- `raise ValueError("커서가 없어요.")` **예외**를 낸다. 예외는 '여기서 더 갈 수 없다'는 신호이고, 이유 글을 함께 들고 함수 밖으로 나간다. 커서 없이 읽으면 게임은 이 글을 보여 주고 실행을 멈춘다.
-- `machine["cells"][cursor]` 칸 목록에서 커서 자리의 값을 꺼낸다.
-- `if cursor in machine["readonly"]:` **in**은 목록 안에 그 값이 있는지 본다. 읽기 전용 칸에는 쓰지 못한다.
-- `machine["cells"][cursor] = value` 커서 칸을 레지스터의 값으로 바꾼다.
+- `command_of(line["id"])` `commands.json`에서 그 명령의 줄을 찾는다.
+- `command["needs"]` 실행하기 전에 있어야 하는 것이다. read는 `["cursor"]`, write는 `["cursor", "register"]`다. **in**은 목록 안에 그 값이 있는지 본다.
+- `if ... is None:` **if**는 조건이 맞을 때만 아래 줄을 실행한다. `is None`은 '아직 없으면'이다.
+- `raise ValueError("커서가 없어요.")` **예외**를 낸다. 예외는 '여기서 더 갈 수 없다'는 신호이고, 이유 글을 함께 들고 함수 밖으로 나간다. 게임은 이 글을 보여 주고 실행을 멈춘다.
+- `command["flow"] == "write"` 값이 레지스터에서 칸으로 가는 명령(write)이다. 커서 칸이 읽기 전용이면 쓰지 못한다.
+
+명령마다 갈래를 두지 않고 `commands.json`의 값으로 본다. 그래서 명령을 더할 때 이 함수는 고치지 않는다.
 
 ### ④ 실행
 
@@ -265,28 +261,28 @@ python -m tutorial.step3_copy
 ```
 
 ```text
-이동 00
-읽기
+read → register = memory[cursor]
 주소     00  01  02  03
 값        3   0   0   0
 커서      ^
 레지스터 3   올림 꺼짐
 
-이동 01
-쓰기
+write → memory[cursor] = register
 주소     00  01  02  03
 값        3   3   0   0
 커서          ^
 레지스터 3   올림 꺼짐
+
+커서 없이 read: 커서가 없어요.
 ```
 
 ### ⑤ 직접 해 보기
 
-예제에서 `move(machine, 0)` 줄을 지우고 돌려 본다. 커서가 없어 `ValueError: 커서가 없어요.`가 나온다.
+첫 `run`의 `readonly=[]`를 `readonly=[1]`로 바꿔 01을 읽기 전용 칸으로 만든다. write 뒤에도 01은 0이고, 기록의 그 장에 멈춘 이유 `읽기 전용 칸이에요.`가 남는다(`frames[4]["stop"]`).
 
 ### ⑥ 전체 코드
 
-[memlang/language.py](../python/aipygame/memlang/language.py), [tutorial/step3_copy.py](../python/tutorial/step3_copy.py)
+[memlang/run.py](../python/aipygame/memlang/run.py), [tutorial/step3_copy.py](../python/tutorial/step3_copy.py)
 
 ## 4. 한 단계씩 보기
 
@@ -298,7 +294,7 @@ python -m tutorial.step3_copy
 
 <!-- 코드: python/aipygame/memlang/run.py -->
 ```python
-    machine = new_machine(cells, readonly)
+    machine = new_machine(cells)
     frames = [frame(machine, None)]
     index = 0
     while index < len(logic):
@@ -307,7 +303,7 @@ python -m tutorial.step3_copy
             frames.append(frame(machine, index, line, f"스텝 상한 {most_steps}에 닿아 멈췄어요"))
             break
         try:
-            skipped = do_command(machine, line)
+            skipped = do_line(machine, line, readonly)
         except ValueError as err:
             frames.append(frame(machine, index, line, str(err)))
             break
@@ -330,12 +326,13 @@ python -m tutorial.step3_copy
 - `frames = [frame(machine, None)]` 기록(프레임 목록)의 첫 장은 아무 명령도 하기 전의 모습이다.
 - `while index < len(logic):` **while**은 조건이 맞는 동안 되풀이한다. `len`은 목록의 길이다. 로직의 끝까지 간다.
 - `most_steps` 스텝 상한이다. 끝나지 않는 로직은 여기서 멈춘다.
+- `do_line(machine, line, readonly)` 2, 3단계의 규칙 검사와 파이썬 줄 실행이다. 명령 하나를 할 때마다 `frame`이 커서, 레지스터, 칸을 기록한다.
 - `try:` … `except ValueError as err:` **try**는 예외가 날 수 있는 줄을 감싸고, 예외가 나면 **except** 아래를 실행한다. 거절된 명령은 이유를 기록하고 실행을 멈춘다(`break`).
 - `index += 1 + skipped` 다음 줄로 간다. 건너뛰기가 있으면 그만큼 더 간다(7단계).
 - `def next_step(self)` **클래스**(`Debugger`) 안의 함수(**메서드**)다. 클래스는 값과 그 값을 다루는 함수를 한데 묶은 것이고, `self`는 그 묶음 자신이다.
 - `self.marks[step + 1]` 다음 명령이 끝나는 곳으로 건너뛴다.
 
-예제의 `input("…")`은 글을 보이고 플레이어가 Enter를 누를 때까지 기다린다.
+예제의 `input("…")`은 글을 보이고 플레이어가 Enter를 누를 때까지 기다린다. `shown_line`은 읽은 명령을 화면에 보일 한국어(`이동 00`)로 쓴다.
 
 ### ④ 실행
 
@@ -347,7 +344,6 @@ python -m tutorial.step4_steps
 ```
 
 ```text
-
 Enter: 다음 명령
 스텝 1: 이동 00
 주소     00  01  02  03
@@ -379,7 +375,7 @@ Enter: 다음 명령
 
 ### ⑤ 직접 해 보기
 
-`lines`의 `"읽기"`를 지우고 돌려 본다. 3스텝에서 `레지스터에 값이 없어요.`로 멈춘다. 기록의 마지막 장에 멈춘 이유가 있다(`frames[-1]["stop"]`).
+`lines`의 `"read"`를 지우고 돌려 본다. 3스텝에서 `레지스터에 값이 없어요.`로 멈춘다. 기록의 마지막 장에 멈춘 이유가 있다(`frames[-1]["stop"]`).
 
 ### ⑥ 전체 코드
 
@@ -422,9 +418,9 @@ python -m tutorial.step5_clear
 
 ```text
 기대값: {1: 3}
-이동 00, 읽기, 이동 01, 쓰기
+move 00, read, move 01, write
   클리어!
-이동 00, 읽기, 이동 02, 쓰기
+move 00, read, move 02, write
   기대값과 다른 칸: [1]
 ```
 
@@ -432,7 +428,7 @@ python -m tutorial.step5_clear
 
 ### ⑤ 직접 해 보기
 
-두 번째 로직의 `"이동 02"`를 `"이동 01"`로 고쳐 두 줄 모두 클리어가 되게 한다.
+두 번째 로직의 `"move 02"`를 `"move 01"`로 고쳐 두 줄 모두 클리어가 되게 한다.
 
 ### ⑥ 전체 코드
 
@@ -442,7 +438,7 @@ python -m tutorial.step5_clear
 
 ### ① 무엇을 만드나
 
-명령을 직접 써서 메모리 00을 푼다. 여기까지 만든 것으로 이미 할 수 있는 게임이다. 글로 쓴 명령은 `parse.py`가 읽고 검사하고, 메모리 하나의 플레이(로직, 판정, 클리어)는 `play.py`가 맡는다. [게임 진행 순서](#완성된-모습)의 3과 4다.
+명령을 직접 써서 메모리 00을 푼다. 여기까지 만든 것으로 이미 할 수 있는 게임이다. 명령은 AI가 쓰는 것과 같이 영어 id로 쓰고, 로직에는 한국어 이름으로 보인다. 글로 쓴 명령은 `parse.py`가 읽고 검사하고, 메모리 하나의 플레이(로직, 판정, 클리어)는 `play.py`가 맡는다. [게임 진행 순서](#완성된-모습)의 3과 4다.
 
 ### ② 핵심 코드
 
@@ -450,7 +446,9 @@ python -m tutorial.step5_clear
 ```python
 def write_logic(play: Play) -> None:
     """명령을 한 줄씩 받아 로직으로 만든다. 빈 줄이면 끝이다."""
-    print("명령을 한 줄에 하나씩 쓰세요. 다 쓰면 빈 줄에서 Enter.")
+    print("명령을 영어로 한 줄에 하나씩 쓰세요. 다 쓰면 빈 줄에서 Enter.")
+    for command in rules.commands_for(play.memory):
+        print(f"  {form_of(command):<14}{command['ko']['name']}")
     lines = []
     while True:
         line = input(f"{len(lines) + 1}: ").strip()
@@ -465,6 +463,7 @@ def write_logic(play: Play) -> None:
 
 ### ③ 줄마다 설명
 
+- `rules.commands_for(play.memory)` 이 메모리에서 쓸 수 있는 명령이다. 쓰는 꼴(`form_of`, `move address`)과 화면 이름을 나란히 보인다. `:<14`는 14칸에 왼쪽으로 맞춘다.
 - `while True:` 끝없이 되풀이하다가 `break`에서 나온다.
 - `input(...).strip()` 플레이어가 쓴 한 줄에서 앞뒤 빈칸을 뺀다.
 - `if not line: break` 빈 줄이면 다 쓴 것이다.
@@ -476,7 +475,7 @@ def write_logic(play: Play) -> None:
 
 명령 네 줄과 빈 줄을 쓰고, Enter를 네 번 누른다.
 
-<!-- 실행: step6_play 입력: ["이동 00", "읽기", "이동 01", "쓰기", "", "", "", "", ""] -->
+<!-- 실행: step6_play 입력: ["move 00", "read", "move 01", "write", "", "", "", "", ""] -->
 ```bash
 python -m tutorial.step6_play
 ```
@@ -491,11 +490,14 @@ python -m tutorial.step6_play
 로직
   (비어 있어요)
 스텝 0 / 0
-명령을 한 줄에 하나씩 쓰세요. 다 쓰면 빈 줄에서 Enter.
-1: 이동 00
-2: 읽기
-3: 이동 01
-4: 쓰기
+명령을 영어로 한 줄에 하나씩 쓰세요. 다 쓰면 빈 줄에서 Enter.
+  move address  이동
+  read          읽기
+  write         쓰기
+1: move 00
+2: read
+3: move 01
+4: write
 5:
 
 Enter: 한 단계
@@ -558,7 +560,7 @@ Enter: 한 단계
 
 ### ⑤ 직접 해 보기
 
-첫 줄에 `점프`를 써 본다. `1줄: 이 메모리에서 쓸 수 없는 명령이에요: 점프`가 나오고 다시 쓰게 된다.
+첫 줄에 화면 이름인 `이동 00`을 써 본다. 로직은 영어 id로만 쓰므로 `1줄: 이 메모리에서 쓸 수 없는 명령이에요: 이동 00. 쓸 수 있는 명령: move, read, write`가 나오고 다시 쓰게 된다.
 
 ### ⑥ 전체 코드
 
@@ -568,35 +570,44 @@ Enter: 한 단계
 
 ### ① 무엇을 만드나
 
-남은 명령 둘을 더한다. "더하기"는 커서 칸의 값을 레지스터에 더하고, "0이면 건너뛰기"는 레지스터가 0이면 다음 줄을 그 수만큼 건너뛴다. 이것으로 명령이 다섯 개가 된다.
+남은 명령 둘을 더한다. `add`(더하기)는 커서 칸의 값을 레지스터에 더하고, `skip`(0이면 건너뛰기)은 레지스터가 0이면 다음 줄을 그 수만큼 건너뛴다. 이것으로 명령이 다섯 개가 된다. 둘 다 `commands.json`에 한 줄씩이다.
 
 ### ② 핵심 코드
 
-<!-- 코드: python/aipygame/memlang/language.py -->
+<!-- 코드: python/aipygame/memlang/commands.json -->
+```json
+   "python": "register, carry = add(register, memory[cursor])", "block": false,
+```
+
+<!-- 코드: python/aipygame/memlang/run.py -->
 ```python
-def add(machine: dict) -> None:
-    """더하기: 커서 칸의 값을 레지스터에 더한다. 실제 1바이트 CPU처럼 255를 넘으면
-    0부터 다시 세고, 넘었다는 것을 올림으로 남긴다."""
-    cursor = need_cursor(machine)
-    total = need_register(machine) + machine["cells"][cursor]
-    machine["register"] = total % BYTE
-    machine["carry"] = total >= BYTE
+ADD = [
+    "def add(register, value):",
+    "    total = register + value",
+    f"    return total % {BYTE}, total >= {BYTE}",
+]
+```
 
+<!-- 코드: python/aipygame/memlang/commands.json -->
+```json
+   "python": "register != 0", "block": true,
+```
 
-def skip(machine: dict, count: int) -> int:
-    """0이면 건너뛰기: 레지스터가 0이면 건너뛸 줄 수, 아니면 0이다."""
-    if need_register(machine) == 0:
-        return count
-    return 0
+<!-- 코드: python/aipygame/memlang/run.py -->
+```python
+    if eval(code, machine):  # noqa: S307 - 정해진 꼴로 만든 조건만
+        return 0
+    return line["count"]
 ```
 
 ### ③ 줄마다 설명
 
+- `add(register, memory[cursor])` add의 파이썬 줄은 함수 `add`를 부른다. 함수는 `ADD`의 세 줄이고, 기계를 만들 때(`new_machine`) 한 번 실행해 둔다.
 - `BYTE` 256이다. 한 칸에는 0~255만 담긴다.
 - `total % BYTE` `%`는 나눈 나머지다. 300을 256으로 나눈 나머지는 44다.
-- `total >= BYTE` 256 이상이면 True가 되어 올림이 켜진다.
-- `== 0` 같으면이다. 레지스터가 0이면 건너뛸 줄 수를 돌려준다.
-- `return 0` 0이 아니면 건너뛰지 않는다. 4단계의 `index += 1 + skipped`가 이 값을 쓴다.
+- `total >= BYTE` 256 이상이면 True가 되어 올림이 켜진다. 함수는 두 값을 함께 돌려주고, `register, carry = ...`가 둘을 나눠 받는다.
+- `"register != 0", "block": true` skip의 파이썬 줄은 조건이다. `block`이 참인 명령은 조건을 계산만 한다.
+- `eval(code, machine)` **eval**은 식 하나를 계산해 값을 돌려준다. 레지스터가 0이 아니면 참이라 건너뛰지 않고(`return 0`), 0이면 건너뛸 줄 수를 돌려준다. 4단계의 `index += 1 + skipped`가 이 값을 쓴다.
 
 ### ④ 실행
 
@@ -606,23 +617,26 @@ python -m tutorial.step7_more
 ```
 
 ```text
-이동 00, 읽기, 이동 01, 더하기
+move 00, read, move 01, add
+add → register, carry = add(register, memory[cursor])
 주소     00  01  02  03
 값      200 100   0   0
 커서          ^
 레지스터 44   올림 켜짐
 
-이동 02, 읽기, 0이면 건너뛰기 3
-건너뛸 줄: 3
+move 02, read, skip 1, move 03, write
+skip → if register != 0:
+레지스터가 0이라 조건이 거짓이고 4줄을 건너뛴다
+실행한 줄: [1, 2, 3, 5]
 ```
 
 ### ⑤ 직접 해 보기
 
-`new_machine`의 `100`을 `50`으로 바꾼다. 200 + 50 = 250이라 레지스터가 250이 되고 올림은 꺼진다.
+첫 `run`의 `100`을 `50`으로 바꾼다. 200 + 50 = 250이라 레지스터가 250이 되고 올림은 꺼진다.
 
 ### ⑥ 전체 코드
 
-[memlang/language.py](../python/aipygame/memlang/language.py), [memlang/commands.json](../python/aipygame/memlang/commands.json), [tutorial/step7_more.py](../python/tutorial/step7_more.py)
+[memlang/commands.json](../python/aipygame/memlang/commands.json), [memlang/run.py](../python/aipygame/memlang/run.py), [tutorial/step7_more.py](../python/tutorial/step7_more.py)
 
 ## 8. AI에게 말하기
 
@@ -671,7 +685,7 @@ def list_models(chosen: dict, key: str) -> list[str]:
 - `[model.get("id", "") for model in ...]` **리스트 내포**다. 목록의 값마다 식을 계산해 새 리스트를 만든다. `get`은 키가 없으면 둘째 값을 준다.
 - `sorted(...)` 이름 순으로 늘어놓는다.
 
-연습용 AI는 아무 데도 보내지 않는다. `terminal_ai.fake_answer`가 플레이어의 말을 쉼표로 나눠 그대로 로직으로 적는다. 그래서 예제는 키 없이 돈다.
+연습용 AI는 아무 데도 보내지 않는다. `terminal_ai.fake_answer`가 플레이어의 말을 쉼표로 나눠 그대로 로직으로 적는다. 그래서 예제는 키 없이 돌고, 말도 로직처럼 영어 id로 한다. 진짜 AI는 시스템 프롬프트(`ai_prompt.system_prompt`)에서 명령의 영어 꼴과 화면 이름을 함께 읽고, 로직은 영어 id로 적고 플레이어에게는 화면 이름으로 말한다.
 
 ### ④ 실행
 
@@ -681,7 +695,7 @@ python -m tutorial.step8_ai
 ```
 
 ```text
-AI가 적은 로직: ['이동 00', '읽기', '이동 01', '쓰기']
+AI가 적은 로직: ['move 00', 'read', 'move 01', 'write']
 ai: 말한 명령을 로직에 적었어요.
 ```
 
@@ -689,48 +703,49 @@ AI는 `set_logic` 도구를 불러 로직을 적는다. `on_response`가 돌려�
 
 ### ⑤ 직접 해 보기
 
-`python -m aipygame.cli`에서 `1`(연습용 AI)을 고르고, 메모리 00에서 `2`를 눌러 `이동 00, 읽기, 이동 01, 쓰기`라고 말해 본다. 진짜 AI를 쓰려면 `2`나 `3`을 고르고 내 키를 넣는다. 키 없이 이 컴퓨터의 AI(Ollama 등)를 쓰려면 `4`를 고른다.
+`python -m aipygame.cli`에서 `1`(연습용 AI)을 고르고, 메모리 00에서 `2`를 눌러 `move 00, read, move 01, write`라고 말해 본다. 진짜 AI를 쓰려면 `2`나 `3`을 고르고 내 키를 넣는다. 키 없이 이 컴퓨터의 AI(Ollama 등)를 쓰려면 `4`를 고른다.
 
 ### ⑥ 전체 코드
 
 [ai_prompt.py](../python/aipygame/ai_prompt.py), [ai_chat.py](../python/aipygame/ai_chat.py), [chat.py](../python/aipygame/chat.py), [terminal_ai.py](../python/aipygame/terminal_ai.py), [cli.py](../python/aipygame/cli.py), [tutorial/step8_ai.py](../python/tutorial/step8_ai.py)
 
-## 9. 파이썬 코드로 변환
+## 9. 파이썬 코드로 모으기
 
 ### ① 무엇을 만드나
 
-클리어한 로직을 같은 일을 하는 파이썬 코드로 바꾸고 실행한다. 명령 한 줄이 코드 한 줄이 된다. [그림](#2-커서-이동)의 오른쪽 줄이다.
+클리어한 로직의 파이썬 줄을 모아 한 번에 실행한다. 게임은 이미 명령마다 파이썬 한 줄을 실행해 왔다(2~7단계). 그 줄들을 차례대로 모으면 같은 일을 하는 파이썬 코드가 된다. 웹 판의 "실제 코드로 실행해 보기"가 이 코드를 보이고, 한 번 돌리는 데 걸린 시간을 잰다. [그림](#2-커서-이동)의 오른쪽 줄이다.
 
 ### ② 핵심 코드
 
-<!-- 코드: python/aipygame/memlang/to_python.py -->
+<!-- 코드: python/aipygame/memlang/run.py -->
 ```python
-def command_code(line: dict) -> str:
-    """명령 하나의 코드. 0이면 건너뛰기는 따로 만든다."""
-    command = line["id"]
-    if command == "move":
-        return f"cursor = 0x{line['address']:02X}"
-    if command == "read":
-        return "register = memory[cursor]"
-    if command == "write":
-        return "memory[cursor] = register"
-    if command == "add":
-        return "register, carry = add(register, memory[cursor])"
-    raise ValueError(f"모르는 명령이에요: {command}")
+    for index, line in enumerate(logic):
+        while ends and ends[-1] < index:
+            ends.pop()
+        indent = "    " * len(ends)
+        text = python_line(line)
+        if command_of(line["id"])["block"]:
+            if index == len(logic) - 1:
+                text = "pass"  # 건너뛸 줄이 없다
+            else:
+                text = f"if {text}:"
+                ends.append(min(index + line["count"], len(logic) - 1))
+        code.append(f"{indent}{text}  # {index + 1} {shown_line(line)}")
 ```
 
 ### ③ 줄마다 설명
 
-- `line["id"]` 명령의 바뀌지 않는 이름이다: `move`, `read`, `write`, `add`, `skip`. 화면의 한글 이름은 `commands.json`의 `ko`에 따로 있다.
-- `f"cursor = 0x{...:02X}"` 주소를 16진수 두 자리로 쓴다. 파이썬에서 `0x01`은 16진수 1이다.
-- `memory[cursor]` 2단계의 `machine["cells"][cursor]`와 같은 일이다.
-- `0이면 건너뛰기`는 `if register != 0:` 블록이 되고, 건너뛰는 줄이 그 안으로 들어간다(`to_python`).
+- `python_line(line)` 2단계에서 실행한 것과 같은 줄이다. 줄은 한 곳(`commands.json`)에만 있으므로, 한 줄씩 실행한 결과와 모아 돌린 결과가 같다.
+- `ends` 아직 열려 있는 `if` 블록의 마지막 줄 번호들이다. 블록 안의 줄은 그만큼 들여 쓴다(`"    " * len(ends)`).
+- `f"if {text}:"` skip은 `if register != 0:` 블록이 되고, 건너뛰는 줄이 그 안으로 들어간다. 레지스터가 0이 아닐 때만 그 줄들을 실행하므로 skip과 같은 일이다.
+- `"pass"` 마지막 줄의 skip은 건너뛸 줄이 없어 아무것도 하지 않는 `pass`다.
+- `# {index + 1} {shown_line(line)}` 줄 끝의 주석에 로직의 줄 번호와 화면 이름을 적는다.
 
 ### ④ 실행
 
-<!-- 실행: step9_to_python -->
+<!-- 실행: step9_python_code -->
 ```bash
-python -m tutorial.step9_to_python
+python -m tutorial.step9_python_code
 ```
 
 ```text
@@ -745,7 +760,7 @@ memory[cursor] = register  # 4 쓰기
 실행한 뒤: {'memory': [3, 3, 0, 0], 'cursor': 1, 'register': 3, 'carry': False}
 ```
 
-메모리 언어로 실행한 결과(3단계)와 같다.
+한 줄씩 실행한 결과(3단계)와 같다.
 
 ### ⑤ 직접 해 보기
 
@@ -753,17 +768,17 @@ memory[cursor] = register  # 4 쓰기
 
 ### ⑥ 전체 코드
 
-[memlang/to_python.py](../python/aipygame/memlang/to_python.py), [tutorial/step9_to_python.py](../python/tutorial/step9_to_python.py)
+[memlang/run.py](../python/aipygame/memlang/run.py), [tutorial/step9_python_code.py](../python/tutorial/step9_python_code.py)
 
 ## 정리
 
 만든 것을 다시 그림으로 본다.
 
-<img src="images/make-structure.svg" alt="게임 구조. 맨 위 점선 상자는 화면 연결인 web.py(웹)와 cli.py(터미널)이다. 그 아래 게임 진행 층에 play.py(판정, 클리어, 다시 하기)와 chat.py(대화 진행)가, 게임 기능 층에 ai_prompt와 ai_chat(AI 안내문, 대화), rules.py(판정, 제한), debugger.py(재생), memories.py(메모리 불러오기)가, 맨 아래 memlang 층에 language.py(명령이 하는 일), parse.py(읽기와 검사), run.py(실행과 기록), to_python.py(파이썬으로 변환)가 있다. 화살표는 위층에서 아래층으로 간다. 점선 상자 memories/*.json(문제 파일)은 memories.py가 읽는다.">
+<img src="images/make-structure.svg" alt="게임 구조. 맨 위 점선 상자는 화면 연결인 web.py(웹)와 cli.py(터미널)이다. 그 아래 게임 진행 층에 play.py(판정, 클리어, 다시 하기)와 chat.py(대화 진행)가, 게임 기능 층에 ai_prompt와 ai_chat(AI 안내문, 대화), rules.py(판정, 제한), debugger.py(재생), memories.py(메모리 불러오기)가, 맨 아래 memlang 층에 점선 상자 commands.json(명령과 파이썬 줄의 표), language.py(명령 목록 읽기), parse.py(읽기, 검사, 화면 글), run.py(파이썬 줄로 실행)가 있다. 화살표는 위층에서 아래층으로 간다. 점선 상자 memories/*.json(문제 파일)은 memories.py가 읽는다.">
 
 | 층 | 만든 단계 | 하는 일 |
 | :--- | :--- | :--- |
-| memlang | 2, 3, 4, 7, 9 | 명령이 하는 일, 읽기와 검사, 실행과 기록, 파이썬으로 변환. 게임을 모른다 |
+| memlang | 2, 3, 4, 7, 9 | 명령과 그 파이썬 줄의 표, 읽기와 검사, 파이썬 줄로 실행과 기록, 줄을 모은 코드. 게임을 모른다 |
 | 게임 기능 | 1, 4, 5, 8 | 메모리 불러오기, 재생, 판정, AI와의 대화 |
 | 게임 진행 | 6, 8 | 플레이(판정, 클리어, 다시 하기)와 대화 진행 |
 | 화면 연결 | 6, 8 | `cli.py`는 터미널을, `web.py`는 웹 페이지를 잇는다. 아래 층은 둘이 똑같이 쓴다 |

@@ -251,7 +251,7 @@ async function sendRecord(state) {
     memory_version: memoryInfo.version,
     memory_hash: memoryInfo.hash,
     game_version: GAME_VERSION,
-    logic: state.logic.map((line) => line.text),
+    logic: state.lines,
     questions: state.used,
   });
   if (status !== 200) {
@@ -303,7 +303,7 @@ function drawRecord(state) {
     return;
   }
   if (!member) return;
-  const text = logicText(state);
+  const text = state.lines.join("\n");
   if (text === lastSent) return;
   lastSent = text;
   sendRecord(state);

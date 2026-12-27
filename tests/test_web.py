@@ -8,8 +8,8 @@ from aipygame.rules import parse_logic
 from aipygame.web import Game, self_check
 
 PACKAGE = Path(__file__).resolve().parent.parent / "python" / "aipygame"
-SOLUTION = ["이동 00", "읽기", "이동 01", "쓰기"]
-WRONG = ["이동 00", "읽기", "이동 02", "쓰기"]
+SOLUTION = ["move 00", "read", "move 01", "write"]
+WRONG = ["move 00", "read", "move 02", "write"]
 COPY = load_memories()[0]
 COPY_EXAMPLE = COPY["example"]
 
@@ -156,7 +156,7 @@ def test_a_command_shows_its_cycles_one_by_one():
 
 
 def test_add_takes_one_step_and_its_value_comes_from_the_cursor_cell():
-    game = game_after(["이동 00", "읽기", "이동 01", "더하기"], number=4)
+    game = game_after(["move 00", "read", "move 01", "add"], number=4)
     assert shown(game)["steps"] == 4 and shown(game)["marks"] == [0, 2, 5, 7, 10]
     game.handle({"do": "run"})
     play_to_the_end(game)
@@ -167,7 +167,7 @@ def test_add_takes_one_step_and_its_value_comes_from_the_cursor_cell():
 
 
 def test_a_stopped_command_takes_one_cycle():
-    game = game_after(["읽기"])
+    game = game_after(["read"])
     assert shown(game)["marks"] == [0, 1] and shown(game)["total"] == 1
 
 
@@ -271,14 +271,21 @@ def test_an_unknown_action_is_ignored():
 
 def test_the_example_fills_only_an_empty_logic():
     game = game_after([], {"do": "example"})
-    assert [line["text"] for line in shown(game)["logic"]] == COPY_EXAMPLE
+    assert shown(game)["lines"] == COPY_EXAMPLE
     kept = game_after(WRONG, {"do": "example"})
-    assert [line["text"] for line in shown(kept)["logic"]] == WRONG
+    assert shown(kept)["lines"] == WRONG
+
+
+def test_the_logic_is_shown_by_its_korean_names():
+    # 화면에는 화면 이름을, 기록으로 낼 때는 영어 id로 쓴 로직 그대로를 보낸다.
+    game = game_after(SOLUTION, {"do": "stop"})
+    assert [line["text"] for line in shown(game)["logic"]] == ["이동 00", "읽기", "이동 01", "쓰기"]
+    assert shown(game)["lines"] == SOLUTION
 
 
 def test_footprints_stay_up_to_the_furthest_cycle_reached():
     # 00, 01, 02로 가는 로직: 커서 00 → 읽기 → 이동 02 → 이동 01 → 쓰기. 이동 02는 사이클 7에 끝난다
-    footsteps = ["이동 00", "읽기", "이동 02", "이동 01", "쓰기"]
+    footsteps = ["move 00", "read", "move 02", "move 01", "write"]
     fresh = game_after(footsteps)
     assert shown(fresh)["footprints"] == []
     game = played_to(footsteps, 7)
@@ -314,9 +321,9 @@ def test_the_screen_shows_how_many_messages_were_used():
 
 def test_the_best_record_fills_only_an_empty_logic():
     game = game_after([], {"do": "record", "lines": SOLUTION})
-    assert [line["text"] for line in shown(game)["logic"]] == SOLUTION
+    assert shown(game)["lines"] == SOLUTION
     kept = game_after(WRONG, {"do": "record", "lines": SOLUTION})
-    assert [line["text"] for line in shown(kept)["logic"]] == WRONG
+    assert shown(kept)["lines"] == WRONG
 
 
 def test_the_real_run_is_timed_only_after_a_clear():
@@ -394,7 +401,7 @@ def test_a_replay_from_the_chat_shows_the_first_cycle():
     page = FakeBrowserPage(page_memories()[0])
     game = Game(page)
     game.update()
-    game.play.set_logic(parse_logic(game.play.memory, ["이동 00", "읽기"]))
+    game.play.set_logic(parse_logic(game.play.memory, ["move 00", "read"]))
     play_to_the_end(game)
     game.chat.update = game.play.debugger.replay  # 마지막 메시지의 답이 온 프레임 대신이다
     game.update()

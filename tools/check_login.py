@@ -40,6 +40,7 @@ SIZES = {"pc": (1280, 800), "phone": (390, 844), "small": (320, 568)}
 VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 # 보드 번호 04의 메모리: 예시 로직이 클리어한다.
 MEMORY_04 = sorted((ROOT / "memories").glob("*/*.json"))[4]
+VERSION_04 = json.loads(MEMORY_04.read_text(encoding="utf-8"))["version"]  # 메모리 04의 지금 버전
 
 
 def need(right: bool, problem: str) -> None:
@@ -281,10 +282,16 @@ class FakeServer:
             body.get("memory_hash"),
             body.get("game_version"),
         )
-        if sent != (5, 2, hash_04, VERSION) or body.get("questions") != 0:
+        if sent != (5, VERSION_04, hash_04, VERSION) or body.get("questions") != 0:
             self.problems.append(f"record sent with wrong memory or version: {sent}")
         logic = body.get("logic")
-        record = {"memory": 5, "memory_version": 2, "current": True, "steps": 6, "logic": logic}
+        record = {
+            "memory": 5,
+            "memory_version": VERSION_04,
+            "current": True,
+            "steps": 6,
+            "logic": logic,
+        }
         self.records = [record]
         answer = {
             "cleared": True,
@@ -693,7 +700,7 @@ async def check_record(page, server: FakeServer, base: str, shots: Path | None) 
     await expect(page.locator("#record-note")).to_have_text("기록을 남겼어요. 스텝 6")
     need(len(server.records) == 1, f"records sent: {len(server.records)}")
     need(
-        server.records[0]["logic"] == ["이동 00", "읽기", "이동 01", "더하기", "이동 02", "쓰기"],
+        server.records[0]["logic"] == ["move 00", "read", "move 01", "add", "move 02", "write"],
         "record logic",
     )
     await page.click("#real-run")
@@ -757,8 +764,8 @@ async def check_moderation(
     """운영자의 일이 본인에게 보이는 곳: 보드의 내 알림, 정지 중의 설정, 닉네임 바꾸기 요구."""
     hidden = {"at": "2026-12-25", "reason": "남의 로직을 그대로 냈어요", "inquiry": 7,
               "appeal_by": "2027-01-24", "appeal": None}  # fmt: skip
-    server.records = [{"memory": 5, "memory_version": 2, "current": True, "steps": 6,
-                       "logic": ["이동 00"], "hidden": hidden}]  # fmt: skip
+    server.records = [{"memory": 5, "memory_version": VERSION_04, "current": True, "steps": 6,
+                       "logic": ["move 00"], "hidden": hidden}]  # fmt: skip
     await page.goto(base + "board.html")
     notices = page.locator("#notices")
     await expect(notices).to_contain_text("메모리 04의 기록을 숨겼어요")

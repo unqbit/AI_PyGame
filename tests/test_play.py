@@ -7,8 +7,8 @@ from aipygame.memories import load_memories
 from aipygame.play import OTHERS, Play
 from aipygame.rules import parse_logic
 
-SOLUTION = ["이동 00", "읽기", "이동 01", "쓰기"]
-WRONG = ["이동 00", "읽기", "이동 02", "쓰기"]
+SOLUTION = ["move 00", "read", "move 01", "write"]
+WRONG = ["move 00", "read", "move 02", "write"]
 COPY = load_memories()[0]
 
 

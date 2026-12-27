@@ -13,7 +13,6 @@ from aipygame.memlang.language import COMMANDS
 from aipygame.memories import (
     BIGGEST_VALUE,
     MEMORIES_DIR,
-    command_ids,
     load_memories,
     memory_files,
     memory_from_page,
@@ -223,7 +222,7 @@ def commands_used(name):
     lines = raw.get("solution", [])
     memory = memory_of(name)
     used = {line["id"] for line in parse_logic(memory, lines)}
-    return used | set(command_ids(raw.get("needs", [])))
+    return used | set(raw.get("needs", []))
 
 
 @every_memory
