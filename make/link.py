@@ -4,6 +4,15 @@
 screen(memory)가 돌려준 화면 값에, 빠진 값을 채워 웹 화면에 보낸다. 그래서 game.py는
 지금 그릴 값만 돌려주면 된다. game.py에서 오류가 나면 파일 이름과 줄 번호를 화면에 보인다.
 
+game.py에 있으면 부르는 함수가 둘 더 있다.
+
+    press(action)              재생 막대의 버튼을 눌렀다. 나가기는 이 파일이 한다
+    ask(text, memory, chosen)  대화창의 메시지를 AI에게 보낼 요청으로 만든다
+    answer(message)            AI의 답을 읽고, 대화창에 보일 글을 돌려준다
+
+AI에게 보내는 것은 웹 화면이 한다. 화면 값 "ran"은 웹 화면에 보내지 않고, 로직 줄마다
+실행한 스텝을 셀 때만 쓴다.
+
 배우는 사람은 이 파일을 고치지 않는다.
 """
 
@@ -29,14 +38,28 @@ def addresses(memory: dict) -> dict:
     return {"readonly": readonly, "expected_addresses": expected, "limits": memory.get("limits")}
 
 
-def filled(values: dict, memory: dict) -> dict:
-    """game.py가 준 값에 빠진 값을 채운다. 웹 화면은 이 값을 모두 받아야 그린다."""
+def logic_rows(lines: list, ran: list) -> list:
+    """로직 줄마다 실행에서 차지한 스텝. ran[k]는 스텝 k+1에서 한 줄의 번호다."""
+    rows = []
+    for index, line in enumerate(lines):
+        steps = [step + 1 for step, done in enumerate(ran) if done == index]
+        first = steps[0] if steps else None
+        last = steps[-1] if steps else None
+        rows.append({"text": line, "from": first, "to": last})
+    return rows
+
+
+def filled(values: dict, memory: dict, used: int = 0) -> dict:
+    """game.py가 준 값에 빠진 값을 채운다. 웹 화면은 이 값을 모두 받아야 그린다.
+    used는 AI에게 보낸 메시지 수다."""
+    values = dict(values)
     lines = values.get("lines", [])
+    ran = values.pop("ran", [])
     limits = memory.get("limits")
     shown = {
-        "left": limits["messages"] if limits else 0,
-        "used": 0,
-        "logic": [{"text": line, "from": None, "to": None} for line in lines],
+        "left": limits["messages"] - used if limits else 0,
+        "used": used,
+        "logic": logic_rows(lines, ran),
         "lines": lines,
         "position": 0,
         "total": 0,
@@ -78,6 +101,19 @@ def where(err: Exception) -> str:
     return name
 
 
+NO_AI_YET = "AI에게 말하는 코드는 아직 없어요. 7단계에서 만들어요."
+NO_KEY = "AI 키를 먼저 넣어 주세요."
+ANTHROPIC_ONLY = "만들어보기는 Anthropic 키로만 AI에게 말해요."
+NO_ANSWER = "AI가 로직을 적지 않았어요."
+
+
+def learner():
+    """배우는 사람의 코드(game.py). 처음 부를 때 한 번 읽는다."""
+    import game
+
+    return game
+
+
 class Game:
     """웹 화면이 만드는 게임. 메모리를 받으면 game.py로 화면 값을 만들어 보낸다."""
 
@@ -86,6 +122,8 @@ class Game:
         self.memory = None
         self.stopped = False  # 오류가 나면 더 부르지 않는다
         self.last = None  # 마지막으로 보낸 화면 값
+        self.waiting = False  # AI의 답을 기다리는 중인가
+        self.used = 0  # AI에게 보낸 메시지 수
         page.ready()
 
     def update(self) -> None:
@@ -94,9 +132,13 @@ class Game:
         if self.memory is None:
             self.take_memory()
             return
-        self.take_actions()
-        if not self.stopped:
-            self.show()
+        try:
+            self.take_actions()
+            if not self.stopped:
+                self.talk()
+                self.show()
+        except Exception as err:
+            self.stop(where(err))
 
     def take_memory(self) -> None:
         sent = self.page.takeMemory()
@@ -109,26 +151,71 @@ class Game:
         self.memory = sent["memory"]
 
     def take_actions(self) -> None:
-        """누른 버튼을 받는다. 지금은 나가기만 한다."""
+        """누른 버튼을 받는다. 나가기는 여기서 하고, 나머지는 game.py에 press가 있으면 넘긴다."""
         action = self.page.takeAction()
         while action:
-            if json.loads(action).get("do") == "leave":
+            action = json.loads(action)
+            if action.get("do") == "leave":
                 self.stopped = True
                 self.page.leave()
                 return
+            if hasattr(learner(), "press"):
+                learner().press(action)
             action = self.page.takeAction()
 
-    def show(self) -> None:
-        try:
-            import game  # 배우는 사람의 코드. 처음 부를 때 한 번 읽는다
+    def say(self, speaker: str, text: str) -> None:
+        self.page.say(json.dumps({"speaker": speaker, "text": text}, ensure_ascii=True))
 
-            values = filled(game.screen(self.memory), self.memory)
-        except Exception as err:
-            self.stop(where(err))
+    def set_busy(self, busy: bool) -> None:
+        self.page.setBusy(json.dumps(busy))
+
+    def talk(self) -> None:
+        """대화창의 메시지를 game.py의 ask로 AI에게 보내고, 온 답을 answer에 넘긴다."""
+        if self.waiting:
+            self.take_answer()
             return
-        if values != self.last:
-            self.page.show(json.dumps(values, ensure_ascii=True))
-            self.last = values
+        text = self.page.takePlayerMessage()
+        if not text:
+            return
+        text = json.loads(text)
+        self.say("player", text)
+        settings = self.page.settings()
+        chosen = json.loads(settings) if settings else None
+        if not hasattr(learner(), "ask"):
+            self.say("system", NO_AI_YET)
+        elif chosen is None:
+            self.say("system", NO_KEY)
+        elif chosen.get("api_format") != "anthropic":
+            self.say("system", ANTHROPIC_ONLY)
+        else:
+            body = learner().ask(text, self.memory, chosen)
+            self.used += 1
+            self.waiting = True
+            self.set_busy(True)
+            self.page.request(json.dumps(body, ensure_ascii=True))
+
+    def take_answer(self) -> None:
+        result = self.page.takeResponse()
+        if not result:
+            return
+        result = json.loads(result)
+        self.waiting = False
+        self.set_busy(False)
+        if not result["ok"]:
+            self.say("system", result["error"])
+            return
+        text = learner().answer(result["message"])
+        if text.strip():
+            self.say("ai", text.strip())
+        else:
+            self.say("system", NO_ANSWER)
+
+    def show(self) -> None:
+        values = filled(learner().screen(self.memory), self.memory, self.used)
+        text = json.dumps(values, ensure_ascii=True)
+        if text != self.last:
+            self.page.show(text)
+            self.last = text
 
     def stop(self, text: str) -> None:
         """까닭을 화면에 보이고 멈춘다."""

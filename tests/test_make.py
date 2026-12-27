@@ -17,9 +17,11 @@ from aipygame.web import Game
 ROOT = Path(__file__).resolve().parent.parent
 MAKE = ROOT / "make"
 DOC = (ROOT / "docs" / "MAKE.md").read_text(encoding="utf-8")
-STEPS = sorted((MAKE / "steps").glob("step*.py"))
+STEPS = sorted((MAKE / "steps").glob("*.py"))
 CODES = re.findall(r"<!-- 코드: ([\w/.]+) -->\n```python\n(.*?)```", DOC, re.S)
-MEMORY_00 = json.loads(sorted((ROOT / "memories").glob("*/*.json"))[0].read_text("utf-8"))
+MEMORY_FILES = sorted((ROOT / "memories").glob("*/*.json"))
+MEMORY_00 = json.loads(MEMORY_FILES[0].read_text("utf-8"))
+MEMORY_04 = json.loads(MEMORY_FILES[4].read_text("utf-8"))
 
 
 def load(path: Path, name: str):
@@ -43,6 +45,32 @@ class FakePage:
         self.shown = []
         self.errors = []
         self.left = False
+        self.chosen = None  # 키 고르기 창에서 고른 것
+        self.messages = []  # 대화창에 적은 메시지
+        self.said = []  # 대화창에 보인 (누가, 글)
+        self.requests = []  # AI에게 보내라고 받은 요청
+        self.response = None  # AI의 답
+        self.busy = []
+
+    def settings(self):
+        return json.dumps(self.chosen) if self.chosen else None
+
+    def takePlayerMessage(self):
+        return json.dumps(self.messages.pop(0)) if self.messages else None
+
+    def say(self, text):
+        sent = json.loads(text)
+        self.said.append((sent["speaker"], sent["text"]))
+
+    def setBusy(self, text):
+        self.busy.append(json.loads(text))
+
+    def request(self, text):
+        self.requests.append(json.loads(text))
+
+    def takeResponse(self):
+        sent, self.response = self.response, None
+        return sent
 
     def ready(self):
         pass
@@ -64,14 +92,40 @@ class FakePage:
         self.left = True
 
 
-def played(step: Path, monkeypatch) -> FakePage:
-    """단계 파일을 game.py로 두고 메모리 00을 연다."""
+def opened(step: Path, monkeypatch, memory=MEMORY_00):
+    """단계 파일을 game.py로 두고 메모리를 연다. 웹 화면과 게임을 돌려준다."""
     monkeypatch.setitem(sys.modules, "game", load(step, "game"))
-    page = FakePage(MEMORY_00)
+    page = FakePage(memory)
     game = link.Game(page)
     game.update()
     game.update()
-    return page
+    return page, game
+
+
+def played(step: Path, monkeypatch) -> FakePage:
+    """단계 파일을 game.py로 두고 메모리 00을 연다."""
+    return opened(step, monkeypatch)[0]
+
+
+def press(page, game, action: dict, updates: int = 1) -> dict:
+    """버튼 하나를 누르고 몇 번 그린 뒤의 화면 값."""
+    page.actions.append(json.dumps(action))
+    for _ in range(updates):
+        game.update()
+    return page.shown[-1]
+
+
+def step(name: str) -> Path:
+    return MAKE / "steps" / name
+
+
+def anthropic_answer(text: str) -> str:
+    """Anthropic Messages API의 답 모양. 생각 블록 뒤에 글이 온다."""
+    content = [
+        {"type": "thinking", "thinking": "", "signature": "x"},
+        {"type": "text", "text": text},
+    ]
+    return json.dumps({"ok": True, "message": {"content": content, "stop_reason": "end_turn"}})
 
 
 def test_the_link_fills_every_value_the_game_shows():
@@ -98,8 +152,155 @@ def test_step2_moves_the_cursor(monkeypatch):
     assert page.shown[-1]["logic"] == [{"text": "move 03", "from": None, "to": None}]
 
 
+def test_step3_copies_a_value_through_the_register(monkeypatch):
+    shown = played(step("step3_read_write.py"), monkeypatch).shown[-1]
+    assert shown["cells"][:2] == [3, 3] and shown["register"] == 3 and shown["cursor"] == 1
+
+
+def test_step4_starts_at_the_first_step_and_plays(monkeypatch):
+    page, game = opened(step("step4_play.py"), monkeypatch)
+    shown = page.shown[-1]
+    assert shown["position"] == 0 and shown["steps"] == 4 and shown["cells"][:2] == [3, 0]
+    assert shown["logic"][1] == {"text": "read", "from": 2, "to": 2}
+    shown = press(page, game, {"do": "run"}, updates=15)
+    assert shown["position"] == 1 and shown["cursor"] == 0 and shown["line"] == 0
+    shown = press(page, game, {"do": "speed", "value": 4}, updates=40)
+    assert shown["position"] == 4 and not shown["playing"] and shown["cells"][:2] == [3, 3]
+
+
+def test_step4_moves_back_and_to_a_line(monkeypatch):
+    page, game = opened(step("step4_play.py"), monkeypatch)
+    assert press(page, game, {"do": "seek", "to": 3})["register"] == 3
+    shown = press(page, game, {"do": "line", "index": 0})
+    assert shown["position"] == 1 and shown["register"] is None
+    assert press(page, game, {"do": "seek", "to": 99})["position"] == 4
+
+
+def test_step5_matches_only_at_the_end(monkeypatch):
+    page, game = opened(step("step5_clear.py"), monkeypatch)
+    assert page.shown[-1]["verdict"] is None
+    shown = press(page, game, {"do": "seek", "to": 4})
+    assert shown["verdict"] == "match" and shown["cleared"]
+    shown = press(page, game, {"do": "seek", "to": 2})
+    assert shown["verdict"] is None and shown["cleared"]
+    assert not press(page, game, {"do": "retry"})["cleared"]
+
+
+def test_step5_tells_a_mismatch(monkeypatch):
+    page, game = opened(step("step5_clear.py"), monkeypatch, MEMORY_04)
+    assert press(page, game, {"do": "seek", "to": 4})["verdict"] == "mismatch"
+
+
+def test_step6_adds_two_cells(monkeypatch):
+    page, game = opened(step("step6_commands.py"), monkeypatch, MEMORY_04)
+    shown = press(page, game, {"do": "seek", "to": 6})
+    assert shown["cells"][:3] == [3, 4, 7] and shown["verdict"] == "match"
+
+
+def test_step6_adds_past_255_with_a_carry():
+    module = load(step("step6_commands.py"), "step6")
+    machine = {"cells": [200, 100], "cursor": 1, "register": 200, "carry": False}
+    module.do(machine, "add")
+    assert machine["register"] == 44 and machine["carry"]
+
+
+def test_step6_skips_lines_when_the_register_is_zero(monkeypatch):
+    module = load(step("step6_commands.py"), "step6")
+    monkeypatch.setattr(module, "LOGIC", ["move 05", "read", "skip 1", "write", "move 00"])
+    frames, ran, stop = module.run(MEMORY_00)
+    assert ran == [0, 1, 2, 4] and stop == ""
+    assert link.logic_rows(module.LOGIC, ran)[3] == {"text": "write", "from": None, "to": None}
+
+
+def test_step6_stops_when_a_command_cannot_run(monkeypatch):
+    module = load(step("step6_commands.py"), "step6")
+    monkeypatch.setattr(module, "LOGIC", ["move 00", "write"])
+    assert module.run(MEMORY_00)[2] == "2줄에서 멈췄어요. 레지스터에 값이 없어요."
+    monkeypatch.setitem(sys.modules, "game", module)
+    page = FakePage(MEMORY_00)
+    game = link.Game(page)
+    game.update()
+    game.update()
+    shown = press(page, game, {"do": "seek", "to": 1})
+    assert shown["notice"] == "2줄에서 멈췄어요. 레지스터에 값이 없어요."
+    assert shown["verdict"] == "mismatch"
+
+
+def test_before_step7_the_chat_says_it_is_not_made_yet(monkeypatch):
+    page, game = opened(step("step6_commands.py"), monkeypatch)
+    page.messages.append("00을 01에 옮겨 줘")
+    game.update()
+    assert page.said[-1] == ("system", link.NO_AI_YET) and page.requests == []
+
+
+def test_step7_needs_an_anthropic_key(monkeypatch):
+    page, game = opened(step("step7_ai.py"), monkeypatch)
+    page.messages.append("00을 01에 옮겨 줘")
+    game.update()
+    assert page.said[-1] == ("system", link.NO_KEY)
+    page.chosen = {"provider": "openai", "api_format": "openai", "model": "gpt"}
+    page.messages.append("00을 01에 옮겨 줘")
+    game.update()
+    assert page.said[-1] == ("system", link.ANTHROPIC_ONLY) and page.requests == []
+
+
+def test_step7_asks_the_ai_and_plays_its_logic(monkeypatch):
+    page, game = opened(step("step7_ai.py"), monkeypatch)
+    page.chosen = {"provider": "anthropic", "api_format": "anthropic", "model": "claude-opus-5-5"}
+    page.messages.append("00을 01에 옮겨 줘")
+    game.update()
+    body = page.requests[-1]
+    assert body["model"] == "claude-opus-5-5" and "00 to 07" in body["system"]
+    assert body["messages"] == [{"role": "user", "content": "00을 01에 옮겨 줘"}]
+    assert page.busy == [True] and page.shown[-1]["used"] == 1 and page.shown[-1]["left"] == 2
+    page.response = anthropic_answer("move 00\nread\nmove 01\nwrite")
+    game.update()
+    assert page.busy == [True, False]
+    assert page.said[-1] == ("ai", "move 00\nread\nmove 01\nwrite")
+    assert page.shown[-1]["lines"] == ["move 00", "read", "move 01", "write"]
+    assert page.shown[-1]["playing"]
+    for _ in range(80):
+        game.update()
+    assert page.shown[-1]["verdict"] == "match"
+    page.messages.append("한 번 더")
+    game.update()
+    sent = page.requests[-1]["messages"]
+    assert [message["role"] for message in sent] == ["user", "assistant", "user"]
+    assert sent[1]["content"][0]["type"] == "thinking"
+
+
+def test_step7_tells_a_failed_request(monkeypatch):
+    page, game = opened(step("step7_ai.py"), monkeypatch)
+    page.chosen = {"provider": "anthropic", "api_format": "anthropic", "model": "claude-opus-5-5"}
+    page.messages.append("안녕")
+    game.update()
+    page.response = json.dumps({"ok": False, "error": "키가 맞지 않아요."})
+    game.update()
+    assert page.said[-1] == ("system", "키가 맞지 않아요.") and page.busy == [True, False]
+
+
+def test_the_python_code_runs_the_cleared_logic(monkeypatch):
+    page, game = opened(step("more_python_code.py"), monkeypatch)
+    module = sys.modules["game"]
+    monkeypatch.setattr(module, "LOGIC", ["move 00", "read", "move 01", "write"])
+    shown = press(page, game, {"do": "real_run"})
+    assert shown["real_code"] == [
+        "cursor = None",
+        "register = None",
+        "carry = False",
+        "cursor = 0x00  # move 00",
+        "register = memory[cursor]  # read",
+        "cursor = 0x01  # move 01",
+        "memory[cursor] = register  # write",
+    ]
+    assert shown["real_ns"] > 0
+    space = {"memory": [3, 0]}
+    exec("\n".join(shown["real_code"]), space)  # noqa: S102 - 시험에서 만든 코드만
+    assert space["memory"] == [3, 3]
+
+
 def test_the_starting_game_is_step0():
-    assert (MAKE / "game.py").read_text("utf-8") == STEPS[0].read_text("utf-8")
+    assert (MAKE / "game.py").read_text("utf-8") == step("step0_ready.py").read_text("utf-8")
 
 
 def test_an_error_shows_the_file_and_line(monkeypatch, tmp_path):
@@ -118,7 +319,7 @@ def test_a_syntax_error_is_told_by_file_and_line(tmp_path):
 
 
 def test_leaving_tells_the_page(monkeypatch):
-    monkeypatch.setitem(sys.modules, "game", load(STEPS[1], "game"))
+    monkeypatch.setitem(sys.modules, "game", load(step("step1_memory.py"), "game"))
     page = FakePage(MEMORY_00)
     game = link.Game(page)
     game.update()
