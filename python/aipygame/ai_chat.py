@@ -118,7 +118,7 @@ class AnthropicWay:
 
 class OpenAIWay:
     """OpenAI 호환 Chat Completions API의 요청과 응답 모양. 이 방식을 따르는 제공사는
-    web/providers.json에 더하기만 하면 이 어댑터를 같이 쓴다."""
+    providers.json에 더하기만 하면 이 어댑터를 같이 쓴다."""
 
     def __init__(self, model: str, provider: str):
         model = model.strip()

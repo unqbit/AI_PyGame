@@ -8,7 +8,7 @@
 // "기본"으로 고른 키는 그 키의 id와 모델 이름만 localStorage에 둔다. 키 값은 두지 않는다.
 // 내 컴퓨터의 AI는 키가 없다. 이름표, 제공사, 포트만 같은 목록에 둔다.
 
-import PROVIDERS from "../providers.json";
+import PROVIDERS from "../../python/aipygame/providers.json";
 
 const KEY_DB = "aipygame-keys";
 const DEFAULT_ITEM = "aipygame-default";

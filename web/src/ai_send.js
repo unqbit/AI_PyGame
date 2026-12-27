@@ -7,7 +7,7 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 // 제공사마다의 이름, 방식, 주소다. 빌드는 메모리 페이지가 이 주소에만 연결하게 한다.
-import PROVIDERS from "../providers.json";
+import PROVIDERS from "../../python/aipygame/providers.json";
 
 // OpenAI 호환 방식의 응답이 실패했다. status가 0이면 닿지 못했다(연결, CORS).
 class RequestError extends Error {

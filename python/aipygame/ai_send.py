@@ -8,11 +8,12 @@
 import json
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 from aipygame.ai_chat import MODELS
-from aipygame.memories import HERE
 
-PROVIDERS = json.loads((HERE.parent.parent / "web" / "providers.json").read_text(encoding="utf-8"))
+# AI 제공사 명단. 웹 페이지와 같은 파일을 읽는다.
+PROVIDERS = json.loads((Path(__file__).parent / "providers.json").read_text(encoding="utf-8"))
 ANTHROPIC_VERSION = "2023-06-01"  # Anthropic API가 요청마다 받는 판 이름
 WAIT_SECONDS = 120  # 답을 이만큼 기다린다
 

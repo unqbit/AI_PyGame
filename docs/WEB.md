@@ -37,7 +37,7 @@
 | `web/fonts/` | IBM Plex Sans KR의 Regular와 Bold, 라이선스 글([D133](ARCHITECTURE.md)). 로그인 판에만 Google 버튼의 Google Sans Medium(라틴 글자만)과 그 라이선스 글([D169](ARCHITECTURE.md)) |
 | `python/aipygame/` | 게임의 Python 코드 전부. 화면 연결(`web.py`), 게임 진행(`play.py`, `chat.py`), 게임 기능(`ai_prompt.py`, `ai_chat.py`, `rules.py`, `debugger.py`, `memories.py`), 메모리 언어(`memlang/`)의 세 층이다. 화면도 브라우저도 모른다. 구조는 [메모리 게임 구조](PRACTICE.md)에 있다 |
 | `web/manifest.json`, `web/icons/` | 폰의 홈 화면에 추가할 때 쓰는 이름, 여는 방식(`standalone`), 아이콘([D84](ARCHITECTURE.md)). 홈 화면에서 열면 시작 페이지가 뜬다. 이름을 `.webmanifest`가 아니라 `.json`으로 두어 nginx가 설정을 바꾸지 않고도 JSON으로 내준다 |
-| `web/providers.json` | AI 제공사 명단([D111](ARCHITECTURE.md)). 제공사마다 `name`(화면 이름), `api_format`(`anthropic`이나 `openai`), `url`(보낼 주소, 내 컴퓨터는 `{port}` 자리), `connect`(CSP에 넣을 주소). 빌드가 메모리 페이지의 CSP에, `ai_send.js`가 보낼 주소에, 키 고르기 창과 설정 페이지가 제공사 이름에 쓴다. 제공사는 여기에만 더한다([아래](#ai-연결에서-바꿀-곳)) |
+| `python/aipygame/providers.json` | AI 제공사 명단([D111](ARCHITECTURE.md)). 제공사마다 `name`(화면 이름), `api_format`(`anthropic`이나 `openai`), `url`(보낼 주소, 내 컴퓨터는 `{port}` 자리), `connect`(CSP에 넣을 주소). 빌드가 메모리 페이지의 CSP에, `ai_send.js`가 보낼 주소에, 키 고르기 창과 설정 페이지가 제공사 이름에 쓴다. 제공사는 여기에만 더한다([아래](#ai-연결에서-바꿀-곳)) |
 | `web/runtime.lock` | 우리 서버가 내주는 Pyodide 런타임의 판과 core 묶음의 SHA-256([D20](ARCHITECTURE.md)) |
 | `web/favicon.png` | 탭의 아이콘. `tools/draw_icons.py`가 그린다 |
 
@@ -79,7 +79,7 @@
 | 설정 페이지 | `'self'` | `'none'`(로그인 판은 `'self'`) | `'self'` |
 | 보드 페이지 | `'self'` | `'self'` | `'self'` |
 | 로그인 판의 페이지 다섯(로그인, 첫 로그인, 약관 둘, 마이페이지) | `'self'` | `'self'` | `'self'` |
-| 메모리 페이지 | `'self' 'unsafe-eval' 'wasm-unsafe-eval'` | `'self'`와 `web/providers.json`의 `connect`(지금은 `https://api.anthropic.com https://api.openai.com http://localhost:* http://127.0.0.1:*`) | `'self'` |
+| 메모리 페이지 | `'self' 'unsafe-eval' 'wasm-unsafe-eval'` | `'self'`와 `python/aipygame/providers.json`의 `connect`(지금은 `https://api.anthropic.com https://api.openai.com http://localhost:* http://127.0.0.1:*`) | `'self'` |
 
 메모리 페이지의 `'wasm-unsafe-eval'`은 Pyodide의 WebAssembly를 컴파일하는 데 쓴다. `'unsafe-eval'`을 빼도 Chromium에서는 Python이 켜지고 메모리를 푼다 (2026-12-26). 그래도 두는 것은 `'wasm-unsafe-eval'`을 모르는 Safari 15가 `'unsafe-eval'` 없이는 WebAssembly를 만들지 못하기 때문이다([D21](ARCHITECTURE.md)). 둘 다 없으면 Pyodide가 오류 없이 멈춰, `python.js`가 먼저 빈 WebAssembly 모듈을 만들어 보고 안 되면 바로 안내를 띄운다 (2026-12-26). 각 페이지의 정책은 브라우저 검사가 읽어 확인한다 (2026-12-18).
 
@@ -170,7 +170,7 @@
 
 ### 제공사를 더하는 법
 
-명단 `web/providers.json`에 한 줄을 더하면 된다([D97](ARCHITECTURE.md), [D111](ARCHITECTURE.md)). 코드는 고치지 않는다.
+명단 `python/aipygame/providers.json`에 한 줄을 더하면 된다([D97](ARCHITECTURE.md), [D111](ARCHITECTURE.md)). 코드는 고치지 않는다.
 
 1. 그 회사가 OpenAI 호환 API 형식(`POST {url}/chat/completions`, 도구 호출, `GET {url}/models`)을 말하는지 공식 문서로 본다.
 2. 브라우저에서 온 요청을 받아 주는지 본다. 공식 문서를 읽고, 키 없이 사전 요청(`OPTIONS`, `Origin`과 `Access-Control-Request-Headers: authorization,content-type`)을 보내 `access-control-allow-origin`이 오는지 본다.

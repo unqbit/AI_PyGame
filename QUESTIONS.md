@@ -99,7 +99,7 @@ AI 연결 설계([D16](docs/ARCHITECTURE.md), [D97](docs/ARCHITECTURE.md), [D99]
 | 4 | 로직을 받는 글 형식의 꼴, 형식이 어긋났을 때 다시 묻는 횟수. 지금은 도구 호출로 받아, 도구를 부르지 못하는 로컬 모델은 로직을 적지 못한다 | 다시 물을 때마다 플레이어의 비용이 든다. 지금 한 차례 상한은 16번이다 |
 | 6 | 맨 위 안내([D94](docs/ARCHITECTURE.md))를 AI마다 다르게 적는가 | "워크스페이스"는 Anthropic의 말이다. `내 컴퓨터`에는 키가 없고, 지금은 새 키 칸에서 내 컴퓨터를 고를 때만 따로 안내가 나온다 |
 
-- **영향**: `web/pages/memory.html`, `web/src/`, `web/providers.json`, `tools/build_web.py`, `tools/check_web.py`, `python/aipygame/web.py`, `python/aipygame/`, [WEB](docs/WEB.md), [PLAY](docs/PLAY.md).
+- **영향**: `web/pages/memory.html`, `web/src/`, `python/aipygame/providers.json`, `tools/build_web.py`, `tools/check_web.py`, `python/aipygame/web.py`, `python/aipygame/`, [WEB](docs/WEB.md), [PLAY](docs/PLAY.md).
 
 ## Q51. 폴더를 더 나누는가
 

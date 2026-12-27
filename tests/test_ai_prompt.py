@@ -20,7 +20,7 @@ from aipygame.memories import load_memories
 
 MEMORIES = load_memories()
 COPY = MEMORIES[0]
-PROVIDERS_FILE = Path(__file__).parent.parent / "web" / "providers.json"
+PROVIDERS_FILE = Path(__file__).parent.parent / "python" / "aipygame" / "providers.json"
 
 
 def use(name, **arguments):

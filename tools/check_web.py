@@ -60,7 +60,8 @@ PHONE = {"width": 390, "height": 844}  # 폰 크기 화면
 GREEN = "rgb(31, 143, 90)"
 FAKE_KEY = "sk-ant-fake-key-for-checking-0000"
 OTHER_KEY = "sk-ant-other-fake-key-for-checking-1111"
-PROVIDERS = json.loads((Path(__file__).parent.parent / "web" / "providers.json").read_text())
+PROVIDERS_FILE = Path(__file__).parent.parent / "python" / "aipygame" / "providers.json"
+PROVIDERS = json.loads(PROVIDERS_FILE.read_text(encoding="utf-8"))
 API = PROVIDERS["anthropic"]["url"] + "/"
 OPENAI = PROVIDERS["openai"]["url"]
 LOCAL_PORT = 11434

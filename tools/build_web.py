@@ -59,8 +59,8 @@ if LOGIN:
     ]
 
 # AI 제공사의 명단. 메모리 페이지는 여기 적힌 곳(connect)에만 연결할 수 있다. 페이지도 같은
-# 파일로 보내므로, 새 제공사는 web/providers.json에만 더한다.
-PROVIDERS = json.loads((WEB / "providers.json").read_text(encoding="utf-8"))
+# 파일로 보내므로, 새 제공사는 python/aipygame/providers.json에만 더한다.
+PROVIDERS = json.loads((PACKAGE / "providers.json").read_text(encoding="utf-8"))
 AI_HOSTS = [host for provider in PROVIDERS.values() for host in provider["connect"]]
 
 
@@ -167,7 +167,7 @@ def write_memories() -> None:
 
 def write_python() -> None:
     """게임의 Python 코드를 python.tar.gz 하나로 묶는다. 페이지가 이것을 받아 Pyodide 안에 푼다.
-    .py 파일과 commands.json만 넣는다."""
+    .py 파일과 JSON(명령 목록 commands.json, 제공사 명단 providers.json)만 넣는다."""
     files = sorted(PACKAGE.rglob("*.py")) + sorted(PACKAGE.rglob("*.json"))
     with tarfile.open(DIST / "python.tar.gz", "w:gz") as tar:
         for path in files:
