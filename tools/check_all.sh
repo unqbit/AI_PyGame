@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# 린트, 테스트, 웹 빌드, 브라우저 검사를 처음부터 끝까지 차례로 돌린다.
+# 하나라도 실패하면 거기서 멈추고, 어느 검사에서 멈췄는지 찍고 종료 코드 1로 끝난다.
+# 저장소 안 어디서 불러도 저장소 맨 위에서 돈다. 받는 인자는 없다.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+PY=.venv/bin/python
+WEB_PORT=8090
+LOGIN_PORT=8091
+LOG=.cache/check
+mkdir -p "$LOG"
+servers=()
+
+stop_servers() {
+  for pid in "${servers[@]}"; do kill "$pid" 2>/dev/null || true; done
+}
+trap stop_servers EXIT
+
+# 검사 하나를 돌린다. 출력은 .cache/check/<이름>.log에 남기고, 실패하면 끝부분을 보이고 멈춘다.
+run() {
+  local name=$1
+  shift
+  echo "== $name"
+  if ! "$@" >"$LOG/$name.log" 2>&1; then
+    tail -n 30 "$LOG/$name.log"
+    echo "FAIL $name (전체 출력: $LOG/$name.log)"
+    exit 1
+  fi
+  tail -n 1 "$LOG/$name.log"
+}
+
+# 포트가 비어 있어야 한다. 예전 서버가 남아 있으면 옛 빌드를 검사하게 된다.
+free_port() {
+  if ! "$PY" -c "import socket; socket.socket().bind(('127.0.0.1', $1))" 2>/dev/null; then
+    echo "FAIL 포트 $1을 다른 프로그램이 쓰고 있어요. 그 프로그램을 끄고 다시 돌려 주세요."
+    exit 1
+  fi
+}
+
+# 빌드한 폴더를 이 컴퓨터에서만 내준다.
+serve() {
+  free_port "$1"
+  "$PY" -m http.server "$1" --bind 127.0.0.1 --directory "$2" >/dev/null 2>&1 &
+  servers+=("$!")
+}
+
+run lint .venv/bin/ruff check .
+run format .venv/bin/ruff format --check .
+run tests "$PY" -m pytest -q -p no:cacheprovider
+run online-tests online/.venv/bin/python -m pytest -q -p no:cacheprovider online/tests
+run build "$PY" tools/build_web.py
+run build-login "$PY" tools/build_web.py --login
+serve "$WEB_PORT" dist
+serve "$LOGIN_PORT" dist-login
+sleep 1
+run check-web "$PY" tools/check_web.py "http://127.0.0.1:$WEB_PORT/" "$LOG/check_web.png"
+run check-login "$PY" tools/check_login.py "http://127.0.0.1:$LOGIN_PORT/"
+run check-engine "$PY" tools/check_engine.py "http://127.0.0.1:$WEB_PORT/" chromium
+echo "ok 모든 검사를 통과했어요. 커밋 $(git rev-parse --short HEAD)"

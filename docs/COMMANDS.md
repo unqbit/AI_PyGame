@@ -145,6 +145,20 @@ python -m aipygame.cli
 
 **1. 준비 — 작업 계정.** main에 합친 커밋에서 한다([D26](ARCHITECTURE.md)). [린트와 테스트](#린트와-테스트)를 통과시키고, [웹 빌드](#웹-빌드)로 `dist/`를 만들어 [브라우저 검사](#브라우저-검사)를 통과시킨 뒤 준비 폴더에 복사한다. 판 번호와 바뀌는 파일을 사용자에게 알린다.
 
+이 차례는 스크립트 둘로 돈다. 받는 인자는 없고, 검사를 건너뛰는 길도 없다.
+
+```bash
+tools/check_all.sh
+```
+
+린트, 포맷, 게임 테스트, API 테스트, 공개 판과 로그인 판의 빌드, `check_web.py`, `check_login.py`, `check_engine.py`(Chromium)를 차례로 돌린다. 하나라도 실패하면 그 검사의 출력 끝부분과 `FAIL 이름`을 찍고 멈춘다. 검사마다의 전체 출력은 `.cache/check/`에 남는다. 검사용 서버는 `127.0.0.1`의 8090, 8091번에 띄우고, 그 포트를 다른 프로그램이 쓰고 있으면 멈춘다.
+
+```bash
+tools/ship.sh
+```
+
+지금 브랜치를 올린다. 커밋하지 않은 변경이 있거나, 이 컴퓨터의 main이 GitHub의 main과 다르거나, main이 이 브랜치보다 앞서 있으면 멈춘다. `check_all.sh`가 통과해야 main을 이 브랜치까지 앞으로만 옮겨(fast-forward) push한다. 강제 push는 하지 않는다. 그 커밋의 GitHub 검사(CI)를 30분까지 기다려, 통과하면 검사한 `dist/`, `dist-login/`을 아래 두 폴더에 복사하고 판 번호와 웹 루트와 다른 파일을 찍는다. 실패하면 어디서 멈췄는지 찍고, 준비 폴더는 건드리지 않는다. 손으로 할 때의 명령은 아래와 같다.
+
 ```bash
 rsync -a --delete --chmod=D755,F644 dist/ ~/aipygame-ready/ && git rev-parse main > ~/aipygame-ready/.commit
 ```
