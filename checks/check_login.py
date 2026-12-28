@@ -685,7 +685,7 @@ async def check_rename(page, server: FakeServer, base: str, size: str, shots: Pa
     await page.click("#start-login")
     await page.click("#github")
     await page.wait_for_url(base)
-    await expect(page.locator("#player-name")).to_have_text("포인터")
+    await expect(page.locator("#player-name")).to_have_text("새포인터")
 
 
 async def check_changed_terms(
