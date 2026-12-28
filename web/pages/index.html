@@ -19,18 +19,30 @@
     <!--/LOGIN-->
 </head>
 <!-- 시작 화면. 배경의 칩 위에 로고, 그 아래 제목과 시작 버튼이 있다. 엔진은 없다.
-     공개 판은 스크립트가 없다. 로그인 판은 오른쪽 위에 `로그인`(로그인한 뒤에는 `마이페이지`)이
-     있고, 시작 버튼 아래로 전체 통계가 이어진다. 로그인하지 않았으면 시작을 누를 때 안내 창을 띄운다. -->
+     공개 판은 스크립트가 없다. 로그인 판은 시작 화면이 곧 대시보드다. 제목 아래에는 처음 온
+     사람의 버튼 둘이나, 로그인한 사람과 로그인 없이 시작한 사람의 닉네임과 `보드로 가기`가 있고,
+     그 아래로 전체 통계가 이어진다. -->
 <body data-page="start">
     <main id="start">
-        <!--LOGIN-->
-        <a id="top-account" class="button plain" href="login.html">{{page.common.login}}</a>
-        <!--/LOGIN-->
         <div id="stage">
             <div id="logo"><img src="icons/icon.svg" alt=""></div>
             <div id="words">
                 <h1 id="title">Explain It to Me</h1>
+                <!--PUBLIC-->
                 <a id="start-game" class="button" href="board.html">{{page.start.start}}</a>
+                <!--/PUBLIC-->
+                <!--LOGIN-->
+                <div id="choose" class="start-choice" hidden>
+                    <a id="start-login" class="button start-button" href="login.html">{{page.start.login_start}}</a>
+                    <button type="button" id="start-guest" class="start-button second">{{page.start.guest_start}}</button>
+                    <p class="start-note">{{page.start.guest_note}}</p>
+                </div>
+                <div id="player" class="start-choice" hidden>
+                    <p id="player-name"></p>
+                    <a id="to-board" class="button start-button" href="board.html">{{page.start.to_board}}</a>
+                    <a id="side-link" class="start-link" href="login.html"></a>
+                </div>
+                <!--/LOGIN-->
             </div>
         </div>
         <!--LOGIN-->
@@ -56,12 +68,6 @@
         <!--/LOGIN-->
     </main>
     <!--LOGIN-->
-    <dialog id="guest-ask" class="ask" aria-labelledby="guest-ask-title">
-        <h2 id="guest-ask-title">{{page.start.guest_title}}</h2>
-        <p>{{page.start.guest_text}}</p>
-        <button type="button" id="guest-login">{{page.start.guest_login}}</button>
-        <button type="button" id="guest-go" class="plain">{{page.start.guest_go}}</button>
-    </dialog>
     <script type="module" src="start.js"></script>
     <!--/LOGIN-->
 </body>

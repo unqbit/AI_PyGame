@@ -133,10 +133,11 @@
       "sort_most": "많이 깬 순",
       "sort_least": "적게 깬 순",
       "sort_number": "번호순",
-      "guest_title": "로그인 없이 시작할까요?",
-      "guest_text": "깬 기록은 서버에 남지 않고 이 브라우저에만 남아요. 기록을 서버에 남기고 전체 통계에도 더하고 싶으면 로그인해 주세요.",
-      "guest_login": "로그인하기",
-      "guest_go": "그냥 시작"
+      "login_start": "로그인하고 시작",
+      "guest_start": "로그인 없이 시작",
+      "guest_note": "로그인하지 않으면 기록이 이 브라우저에만 남아요",
+      "to_board": "보드로 가기",
+      "log_in": "로그인하기"
     },
     "board": {
       "list": "메모리 목록",

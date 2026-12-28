@@ -33,7 +33,7 @@ def test_stats_count_logins_signups_and_visits(client, database):
     assert stats["members"] == 1 and stats["visitors"]["today"] == 1
     assert sum(stats["visitors"]["hours"]) == 1 and stats["logins"]["today"] == {}
     client.post("/api/logout")
-    assert log_in(client) == "/board.html"
+    assert log_in(client) == "/"
     stats = client.get("/api/stats").json()
     assert stats["logins"]["today"] == {"github": 1} == stats["logins"]["days30"]
     assert stats["visitors"]["days7"] == 1  # 같은 날 다시 와도 한 번이다

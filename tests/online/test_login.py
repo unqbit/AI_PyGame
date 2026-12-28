@@ -50,10 +50,10 @@ def test_new_person_goes_to_welcome_then_signs_up(client):
         assert "77" not in json.dumps(me)  # 회사의 사용자 번호는 보내지 않는다
 
 
-def test_member_logs_in_again_to_board(client):
+def test_member_logs_in_again_to_start(client):
     sign_up(client)
     client.post("/api/logout")
-    assert log_in(client) == "/board.html"
+    assert log_in(client) == "/"
     assert client.get("/api/me").json()["nickname"] == "메모리왕"
 
 
@@ -78,8 +78,9 @@ def test_signup_nickname_rules(client):
     for bad in ["a", "열세글자가넘는아주긴닉네임이야", "공 백", "이모지😀", "기호!", "ㅤㅤx"]:
         response = client.post("/api/signup", json={"nickname": bad, "agree": agree})
         assert response.json() == {"error": "nickname"}, bad
-    response = client.post("/api/signup", json={"nickname": "ADMIN", "agree": agree})
-    assert response.json() == {"error": "nickname_reserved"}
+    for reserved in ["ADMIN", "Guest", "게스트"]:
+        response = client.post("/api/signup", json={"nickname": reserved, "agree": agree})
+        assert response.json() == {"error": "nickname_reserved"}, reserved
     response = client.post(
         "/api/signup", json={"nickname": "열두글자까지되는닉네임_", "agree": agree}
     )

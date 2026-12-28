@@ -148,7 +148,7 @@ def client(app, database):
         database,
         "DELETE FROM records; DELETE FROM agreements; DELETE FROM members;"
         " DELETE FROM blocked_accounts; DELETE FROM stat_counts;"
-        " DELETE FROM reserved_names WHERE name_key NOT IN ('admin', '운영자');",
+        " DELETE FROM reserved_names WHERE name_key NOT IN ('admin', '운영자', 'guest', '게스트');",
     )
     ratelimit.forget_all()
     counts.forget_all()

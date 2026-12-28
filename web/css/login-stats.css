@@ -1,10 +1,22 @@
 /* 로그인 판에만 있는 통계 화면: 시작 화면 아래의 전체 통계와 마이페이지. */
 
-/* 시작 화면. 오른쪽 위에 로그인(또는 마이페이지)이 있고, 첫 화면 아래 끝에 통계 제목이 살짝
-   보여 내려 보면 통계가 이어진다는 것을 알린다. */
-#start { position: relative; }
-#top-account { position: absolute; top: 10px; right: 12px; z-index: 1; min-height: 44px; display: grid; place-items: center; padding: 0 14px; }
-#start #stage { height: calc(100% - 56px); }
+/* 시작 화면. 제목 아래 가운데에 버튼 둘, 또는 닉네임과 `보드로 가기`가 있다. 첫 화면 아래 끝에
+   통계 제목이 살짝 보여 내려 보면 통계가 이어진다는 것을 알린다. */
+#start #stage { height: calc(100% - 56px); min-height: calc(var(--chip) + 320px); }
+.start-choice { display: grid; justify-items: center; gap: 10px; padding: 0 16px; }
+.start-choice[hidden] { display: none; }
+/* a.button의 칸과 여백보다 앞서게 .start-choice를 붙인다. 없으면 링크 버튼의 글이 왼쪽에 붙는다. */
+.start-choice .start-button {
+    --height: 44px;
+    height: var(--height); min-width: 200px; padding: 0 24px; display: grid; place-items: center;
+    border-radius: calc(var(--height) * var(--round)); font-size: 16px;
+}
+/* 둘째 버튼은 흰 바탕에 테두리만 있어, 초록 버튼이 먼저 눈에 든다. */
+.start-choice .start-button.second { background: var(--white); color: var(--text); border: 1px solid var(--line); }
+.start-note, #player-name { margin: 0; padding: 0 8px; background: var(--bg); text-align: center; }
+.start-note { color: var(--muted); font-size: 13px; }
+#player-name { font-size: 17px; font-weight: 600; }
+.start-link { padding: 6px 10px; background: var(--bg); color: var(--text); font-size: 14px; text-underline-offset: 3px; }
 #stats { max-width: 640px; margin: 0 auto; padding: 16px 16px 40px; display: grid; gap: 14px; }
 #stats h2 { font-size: 18px; text-align: center; }
 #stats h3 { margin: 0; font-size: 15px; }

@@ -162,9 +162,12 @@ class FakeServer:
             headers = await request.all_headers()
             if headers.get("origin") != self.origin:
                 self.problems.append(f"{method} {path} without our Origin")
+        # 로그인하지 않은 사람의 이름과 표시는 서버로 가지 않는다.
+        if "Guest" in request.url + (request.post_data or ""):
+            self.problems.append(f"{method} {path} carried the guest name")
         body = json.loads(request.post_data or "{}") if method in ("POST", "PATCH") else {}
         status, answer, go = self.answer(method, path, body)
-        if go:
+        if go is not None:
             await route.fulfill(status=302, headers={"Location": self.base + go})
         elif status == 204:
             await route.fulfill(status=204)
@@ -185,7 +188,7 @@ class FakeServer:
                 return 302, None, "welcome.html"
             self.session = True
             ok = not self.member["leaving"] and self.member["agreed"] == self.terms
-            return 302, None, "board.html" if ok else "login.html"
+            return 302, None, "" if ok else "login.html"  # ""는 시작 화면이다
         if method == "GET" and path == "/api/terms":
             return 200, {"terms": self.terms_list()}, None
         if method == "GET" and path.startswith("/api/terms/"):
@@ -342,15 +345,20 @@ async def check_offline(context, base: str, size: str, shots: Path | None) -> No
     for company in ("google", "github", "discord"):
         await expect(page.locator(f"#{company}")).to_be_disabled()
     await look(page, f"{size}-offline", shots)
+    # 로그인 없이 시작은 서버 없이도 시작 화면의 Guest 모습으로 간다.
     await page.click("#as-guest")
-    await page.wait_for_url("**/board.html*")
+    await page.wait_for_url(base)
+    await expect(page.locator("#player-name")).to_have_text("Guest")
+    await expect(page.locator("#stats-error")).to_be_visible()
+    await page.click("#to-board")
+    await page.wait_for_url("**/board.html")
     await expect(page.locator("#logic li").first).to_be_visible()
     await expect(page.locator("#notices")).to_be_hidden()
+    # 처음 온 사람의 `로그인 없이 시작`도 서버 없이 된다.
+    await page.evaluate("localStorage.removeItem('guest')")
     await page.goto(base)
-    await expect(page.locator("#stats-error")).to_be_visible()
-    await page.click("#start-game")
-    await page.click("#guest-go")
-    await page.wait_for_url("**/board.html")
+    await page.click("#start-guest")
+    await expect(page.locator("#player-name")).to_have_text("Guest")
     await page.goto(base + "settings.html")
     await expect(page.locator("#saved")).to_be_visible()
     await page.goto(base + "mypage.html")
@@ -430,35 +438,47 @@ async def check_start_stats(page, size: str, shots: Path | None) -> None:
 
 
 async def check_guest(page, server: FakeServer, base: str, size: str, shots: Path | None) -> None:
-    """시작 화면의 버튼과 통계, 로그인 없이 하는 사람의 안내 창과 깬 표시."""
+    """시작 화면의 세 모습 가운데 처음 온 사람과 로그인 없이 시작한 사람, 아래의 통계, 깬 표시."""
     await page.goto(base)
-    await expect(page.locator("#start-game")).to_have_text("시작")
-    need(await page.locator("#start-login, #as-guest").count() == 0, "the old start buttons stay")
-    await expect(page.locator("#top-account")).to_have_text("로그인")
+    await page.evaluate("localStorage.removeItem('guest')")
+    await page.reload()
+    # 처음 온 사람: 버튼 둘과 작은 글. 오른쪽 위 링크와 안내 창은 없다.
+    await expect(page.locator("#choose")).to_be_visible()
+    await expect(page.locator("#start-login")).to_have_text("로그인하고 시작")
     need(
-        await page.get_attribute("#top-account", "href") == "login.html",
-        "로그인 does not go to login",
+        await page.get_attribute("#start-login", "href") == "login.html",
+        "로그인하고 시작 does not go to login",
     )
+    await expect(page.locator("#start-guest")).to_have_text("로그인 없이 시작")
+    await expect(page.locator(".start-note")).to_have_text(
+        "로그인하지 않으면 기록이 이 브라우저에만 남아요"
+    )
+    await expect(page.locator("#player")).to_be_hidden()
+    gone = await page.locator("#start-game, #top-account, #guest-ask").count()
+    need(gone == 0, "the old start button, top link or guest dialog stays")
     await expect(page.locator("#stat-online")).to_have_text("3")
     await look(page, f"{size}-start", shots)
     await check_start_stats(page, size, shots)
-    # 시작할 때마다 안내 창이 뜬다. 그냥 시작은 보드로 간다.
-    for _ in range(2):
-        await page.goto(base)
-        await page.click("#start-game")
-        await expect(page.locator("#guest-ask")).to_be_visible()
-        await expect(page.locator("#guest-ask h2")).to_have_text("로그인 없이 시작할까요?")
-        await expect(page.locator("#guest-ask p")).to_have_text(
-            "깬 기록은 서버에 남지 않고 이 브라우저에만 남아요. "
-            "기록을 서버에 남기고 전체 통계에도 더하고 싶으면 로그인해 주세요."
-        )
-        await page.click("#guest-go")
-        await page.wait_for_url("**/board.html")
-    await page.goto(base)
-    await page.click("#start-game")
-    await look(page, f"{size}-guest-ask", shots)
-    await page.click("#guest-login")
-    await page.wait_for_url("**/login.html")
+    # 로그인 없이 시작: 페이지를 옮기지 않고 그 자리에 Guest가 보인다. 표시만 남는다.
+    await page.click("#start-guest")
+    await expect(page.locator("#player-name")).to_have_text("Guest")
+    await expect(page.locator("#choose")).to_be_hidden()
+    await expect(page.locator("#to-board")).to_have_text("보드로 가기")
+    await expect(page.locator("#side-link")).to_have_text("로그인하기")
+    need(page.url == base, "로그인 없이 시작 left the start page")
+    need(
+        await page.get_attribute("#side-link", "href") == "login.html",
+        "로그인하기 does not go to login",
+    )
+    mark = await page.evaluate("localStorage.getItem('guest')")
+    named = await page.evaluate("Object.values(localStorage).some((v) => v.includes('Guest'))")
+    need(mark == "1" and not named, f"the guest keeps more than one mark: {mark}, {named}")
+    await look(page, f"{size}-start-guest", shots)
+    # 다음에 와도 바로 이 모습이다.
+    await page.reload()
+    await expect(page.locator("#player-name")).to_have_text("Guest")
+    await page.click("#to-board")
+    await page.wait_for_url("**/board.html")
     if size == "pc":
         # 깨면 기록이 서버에 남는다고 알린다. 서버에는 보내지 않고 보드에 클리어가 붙는다.
         await clear_memory_04(page, base)
@@ -493,7 +513,7 @@ async def check_blocked(page, base: str, size: str, shots: Path | None) -> None:
 
 async def check_first_login(page, base: str, size: str, shots: Path | None) -> None:
     await page.goto(base)
-    await page.click("#top-account")
+    await page.click("#side-link")
     await page.wait_for_url("**/login.html")
     await expect(page.locator("h1")).to_have_text("로그인")
     await expect(page.locator("#providers button")).to_have_count(3)
@@ -511,9 +531,12 @@ async def check_first_login(page, base: str, size: str, shots: Path | None) -> N
         "이미 로그인되어 있어서 모두 로그아웃했어요. 다시 로그인해 주세요."
     )
 
-    # 로그인 없이 시작하면 보드로 가고, 공지가 글로만 보인다.
+    # 로그인 없이 시작하면 시작 화면의 Guest로 가고, 보드에는 공지가 글로만 보인다.
     await page.click("#as-guest")
-    await page.wait_for_url("**/board.html*")
+    await page.wait_for_url(base)
+    await expect(page.locator("#player-name")).to_have_text("Guest")
+    await page.click("#to-board")
+    await page.wait_for_url("**/board.html")
     await expect(page.locator("#notices .notice")).to_have_count(2)
     await expect(page.locator("#notices .maintenance p")).to_have_text("<b>새벽</b>에 잠시 멈춰요.")
     await look(page, f"{size}-board-notices", shots)
@@ -566,19 +589,20 @@ async def check_first_login(page, base: str, size: str, shots: Path | None) -> N
             await terms.click("#back")
     await expect(join).to_be_enabled()
     await join.click()
-    await page.wait_for_url("**/board.html*")
-    # 로그인한 사람은 로그인 화면을 건너뛴다.
-    await page.goto(base + "login.html")
-    await page.wait_for_url("**/board.html*")
-    # 시작 화면의 오른쪽 위는 마이페이지이고, 시작은 안내 창 없이 보드로 간다.
-    await page.goto(base)
-    await expect(page.locator("#top-account")).to_have_text("마이페이지")
+    # 가입하면 시작 화면으로 돌아와 내 닉네임과 마이페이지가 보인다. 비로그인 표시는 지운다.
+    await page.wait_for_url(base)
+    await expect(page.locator("#player-name")).to_have_text("포인터")
+    await expect(page.locator("#side-link")).to_have_text("마이페이지")
     need(
-        await page.get_attribute("#top-account", "href") == "mypage.html",
+        await page.get_attribute("#side-link", "href") == "mypage.html",
         "마이페이지 does not go to the my page",
     )
+    need(await page.evaluate("localStorage.getItem('guest')") is None, "the guest mark stays")
     await look(page, f"{size}-start-member", shots)
-    await page.click("#start-game")
+    # 로그인한 사람은 로그인 화면을 건너뛴다.
+    await page.goto(base + "login.html")
+    await page.wait_for_url(base)
+    await page.click("#to-board")
     await page.wait_for_url("**/board.html")
 
 
@@ -637,10 +661,11 @@ async def check_rename(page, server: FakeServer, base: str, size: str, shots: Pa
     await page.goto(base + "mypage.html")
     await page.click("#logout")
     await page.wait_for_url("**/index.html")
-    await expect(page.locator("#top-account")).to_have_text("로그인")
-    await page.click("#top-account")
+    await expect(page.locator("#choose")).to_be_visible()
+    await page.click("#start-login")
     await page.click("#github")
-    await page.wait_for_url("**/board.html*")
+    await page.wait_for_url(base)
+    await expect(page.locator("#player-name")).to_have_text("포인터")
 
 
 async def check_changed_terms(
@@ -676,7 +701,7 @@ async def check_changed_terms(
     await expect(page.locator("#agreed")).to_be_visible()
     await look(page, f"{size}-agreed", shots)
     await page.click("#agreed-close")
-    await page.wait_for_url("**/board.html*")
+    await page.wait_for_url(base)
     need(server.member["agreed"]["terms"] == 2, "agreeing did not reach the server")
 
 
@@ -711,7 +736,7 @@ async def check_quit(page, server: FakeServer, base: str, size: str, shots: Path
     await page.click("#google")
     await page.wait_for_url("**/login.html")
     await page.click("#leaving-cancel")
-    await page.wait_for_url("**/board.html*")
+    await page.wait_for_url(base)
     need(not server.member["leaving"], "cancelling the leave did not reach the server")
 
 
@@ -823,7 +848,7 @@ async def check_moderation(
     server.ban = None
     server.records = []
 
-    # 닉네임 바꾸기 요구는 새 닉네임을 정해야 보드로 간다.
+    # 닉네임 바꾸기 요구는 새 닉네임을 정해야 시작 화면으로 간다.
     server.rename = {"at": "2026-12-25", "reason": "다른 사람을 흉내 낸 이름이에요"}
     await page.goto(base + "board.html")
     await page.wait_for_url("**/login.html")
@@ -836,7 +861,7 @@ async def check_moderation(
     await page.fill("#must-rename-name", "새이름")
     await look(page, f"{size}-must-rename", shots)
     await page.click("#must-rename-yes")
-    await page.wait_for_url("**/board.html*")
+    await page.wait_for_url(base)
     need(server.rename is None and server.member["nickname"] == "새이름", "the forced rename")
 
 

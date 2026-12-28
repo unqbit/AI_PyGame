@@ -39,7 +39,7 @@ def test_second_login_logs_both_out(client, other):
     assert log_in(other) == "/login.html?error=both"
     assert client.get("/api/me").status_code == 401
     assert other.get("/api/me").status_code == 401
-    assert log_in(other) == "/board.html"
+    assert log_in(other) == "/"
     assert other.get("/api/me").status_code == 200
     assert client.get("/api/me").status_code == 401
 
@@ -47,7 +47,7 @@ def test_second_login_logs_both_out(client, other):
 def test_expired_session_is_no_login(client, other, database):
     sign_up(client)
     admin(database, "UPDATE sessions SET expires_at = now() - interval '1 minute';")
-    assert log_in(other) == "/board.html"
+    assert log_in(other) == "/"
     assert other.get("/api/me").status_code == 200
 
 
@@ -66,7 +66,7 @@ def test_logins_at_the_same_time(client, other, app):
             run.start()
         for run in runs:
             run.join()
-        assert sorted(places) == ["/board.html", "/login.html?error=both"]
+        assert sorted(places) == ["/", "/login.html?error=both"]
         assert other.get("/api/me").status_code == 401
         assert third.get("/api/me").status_code == 401
 
@@ -98,7 +98,7 @@ def test_moderate_logs_one_member_out(client, other, database):
     assert code == 0 and "로그아웃시켰어요" in text
     assert client.get("/api/me").status_code == 401
     assert other.get("/api/me").status_code == 200
-    assert log_in(client) == "/board.html"
+    assert log_in(client) == "/"
 
 
 def test_moderate_logs_everyone_out(client, other, database):

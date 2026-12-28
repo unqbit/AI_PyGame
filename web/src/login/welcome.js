@@ -77,7 +77,7 @@ $("welcome").onsubmit = async (event) => {
   $("join").disabled = true;
   const { status, data } = await signUp(goodNickname($("nickname").value), terms);
   if (status === 201) {
-    location.replace("board.html");
+    location.replace("./");
     return;
   }
   // 그사이 약관이 바뀌었으면 새 목록으로 다시 묻는다.

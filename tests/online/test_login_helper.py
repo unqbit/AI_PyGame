@@ -98,7 +98,7 @@ def test_helper_answers_with_the_user_id(client, helper):
     assert client.post("/api/signup", json=body).status_code == 201
     client.post("/api/logout")
     helper("ok")
-    assert come_back(client) == "/board.html"
+    assert come_back(client) == "/"
 
 
 @pytest.mark.parametrize("way", ["no", "close", "silent", "odd", "number"])

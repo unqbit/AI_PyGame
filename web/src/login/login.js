@@ -1,15 +1,17 @@
 // 로그인 페이지의 시작점이다. 회사를 고르면 서버가 그 회사의 로그인 화면으로 보낸다.
 //
-// 회사에서 돌아오면 서버가 이 페이지나 보드로 보낸다. 이 페이지는 내 정보를 보고
+// 회사에서 돌아오면 서버가 이 페이지나 시작 화면으로 보낸다. 이 페이지는 내 정보를 보고
 // 탈퇴를 기다리는 사람에게는 탈퇴 취소를, 약관이 바뀐 사람에게는 새 약관 동의를 먼저 묻는다.
-// 운영자가 닉네임을 바꾸라고 했으면 새 닉네임을 정해야 보드로 간다. 정지 중에는 바꿀 수 없으니
-// 묻지 않고 보드로 보낸다. 보드가 정지의 까닭을 보인다.
-// 서버에 닿지 않으면 로그인 버튼을 끄고 로그인 없이 시작만 남긴다.
+// 운영자가 닉네임을 바꾸라고 했으면 새 닉네임을 정해야 시작 화면으로 간다. 정지 중에는 바꿀 수
+// 없으니 묻지 않고 시작 화면으로 보낸다. 보드가 정지의 까닭을 보인다.
+// 서버에 닿지 않으면 로그인 버튼을 끄고 로그인 없이 시작만 남긴다. 로그인 없이 시작은 서버에
+// 묻지 않고 그 표시를 이 브라우저에 두고 시작 화면으로 간다. 로그인하면 그 표시를 지운다.
 // 영구 정지로 다시 가입을 막은 계정이면 서버가 막은 번호를 붙여 이 페이지로 보낸다.
 
 import { agree, cancelLeave, errorText, goodNickname, logout, me, rename, startLogin, termsList } from "./account.js";
 import { fillContact } from "../contact.js";
 import { forgetMarks } from "./cleared.js";
+import { forgetGuest, markGuest } from "./guest.js";
 import * as lang from "../lang.js";
 import { $, longDay } from "../util.js";
 
@@ -17,7 +19,7 @@ import { $, longDay } from "../util.js";
 const PAGES = { terms: "terms.html", privacy: "privacy.html" };
 
 // 뒤로 가기로 로그인 페이지에 다시 오지 않게 지금 페이지를 바꿔 넣는다.
-const goToBoard = () => location.replace("board.html");
+const goToStart = () => location.replace("./");
 
 let terms = []; // 지금 약관 목록. 바뀐 약관에 동의할 때 보낸다
 
@@ -73,7 +75,7 @@ function next(member) {
     $("must-rename-why").textContent = lang.text("page.login.rename_why", { reason: member.rename.reason });
     $("must-rename").showModal();
   } else {
-    goToBoard();
+    goToStart();
   }
 }
 
@@ -94,6 +96,7 @@ async function start() {
   setProviders(false);
   const { status, data } = await me();
   if (status === 200) {
+    forgetGuest();
     next(data);
     return;
   }
@@ -166,6 +169,9 @@ $("must-rename-form").onsubmit = async (event) => {
   $("must-rename-note").textContent = errorText(data);
 };
 $("agreed-close").onclick = () => $("agreed").close();
-$("agreed").onclose = goToBoard;
+$("agreed").onclose = goToStart;
+
+// 링크가 시작 화면으로 가기 전에 표시를 남긴다. 그래야 시작 화면이 바로 그 모습이다.
+$("as-guest").onclick = markGuest;
 
 start();

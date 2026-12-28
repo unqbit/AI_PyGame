@@ -126,8 +126,8 @@ def first_visit(conn, company, user):
 
 
 def member_login(conn, company, member):
-    """회원: 새 로그인을 열고 보드로 보낸다. 탈퇴를 기다리거나 약관이 바뀌었으면 로그인 페이지로
-    보내 페이지가 물을 것을 띄우게 한다."""
+    """회원: 새 로그인을 열고 시작 화면으로 보낸다. 탈퇴를 기다리거나 약관이 바뀌었으면
+    로그인 페이지로 보내 페이지가 물을 것을 띄우게 한다."""
     token = members.new_session(conn, member["id"])
     if token is None:
         # 다른 곳에 살아 있던 로그인과 함께 이 로그인도 끝냈다
@@ -139,7 +139,7 @@ def member_login(conn, company, member):
     counts.visit(conn, member)
     loginlog.note(company, member["id"], loginlog.SUCCESS)
     if member["leave_at"] is None and terms.terms_ok(conn, member["id"]):
-        response = go("/board.html")
+        response = go("/")
     else:
         response = go("/login.html")
     members.set_session_cookie(response, token)
