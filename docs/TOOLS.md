@@ -57,14 +57,14 @@
 ```
 
 ```bash
-graphify update .
+~/.local/share/uv/tools/graphifyy/bin/graphify update .
 ```
 
 ```bash
-graphify query "<질문>"
+~/.local/share/uv/tools/graphifyy/bin/graphify query "<질문>"
 ```
 
-`--update`는 바뀐 파일만 다시 뽑는다(문서는 LLM이 다시 읽는다). `graphify update .`는 코드만 AST로 다시 읽어 토큰이 들지 않는다. 둘 다 큰 작업을 올린 직후에만 한 번 돌리고, 작업마다 돌리지 않는다. `path "A" "B"`로 두 개념 사이의 길을, `explain "<노드>"`로 한 노드의 설명을 받는다.
+`graphify` 명령은 `uv tool`이 설치한 자리(`~/.local/share/uv/tools/graphifyy/bin/`)에 있다. 개발 서버의 작업 계정에서는 이 자리가 PATH에 없어 위처럼 전체 경로로 부른다 (2026-12-28). `--update`는 바뀐 파일만 다시 뽑는다(문서는 LLM이 다시 읽는다). `graphify update .`는 코드만 AST로 다시 읽어 토큰이 들지 않는다. 둘 다 `ship.sh`로 올린 뒤 사용자가 하라고 할 때만 한 번 돌리고, 작업마다 돌리지 않는다. `path "A" "B"`로 두 개념 사이의 길을, `explain "<노드>"`로 한 노드의 설명을 받는다.
 
 ### 설치
 

@@ -134,7 +134,15 @@ npm ci --prefix web
 
 **1. 준비 — 작업 계정.** main에 합친 커밋에서 한다([D26](ARCHITECTURE.md)). [린트와 테스트](#린트와-테스트)를 통과시키고, [웹 빌드](#웹-빌드)로 `dist/`를 만들어 [브라우저 검사](#브라우저-검사)를 통과시킨 뒤 준비 폴더에 복사한다. 판 번호와 바뀌는 파일을 사용자에게 알린다.
 
-이 차례는 스크립트 둘로 돈다. 받는 인자는 없고, 검사를 건너뛰는 길도 없다.
+커밋하기 전에는 고친 곳 하나만 본다. 이름 하나만 받고(`game`, `login`, `server`), 다른 인자를 주면 멈춘다.
+
+```bash
+tools/check_part.sh game
+```
+
+`game`은 공개 판을 빌드해 `127.0.0.1:8092`에 띄우고 `check_web.py`를, `login`은 로그인 판을 빌드해 `127.0.0.1:8093`에 띄우고 `check_login.py`를 돌린 뒤 띄운 서버를 끈다. `server`는 `tests/online`을 `online/.venv`로 돌린다. 셋 다 작업 계정에서 통과한다 (2026-12-28). 전체 검사는 아래 `ship.sh` 안에서 한 번만 돈다.
+
+올리는 차례는 스크립트 둘로 돈다. `ship.sh`가 `check_all.sh`를 부르므로 `check_all.sh`를 따로 돌리지 않는다. 받는 인자는 없고, 검사를 건너뛰는 길도 없다.
 
 ```bash
 tools/check_all.sh
@@ -146,7 +154,7 @@ tools/check_all.sh
 tools/ship.sh
 ```
 
-지금 브랜치를 올린다. 커밋하지 않은 변경이 있거나, 이 컴퓨터의 main이 GitHub의 main과 다르거나, main이 이 브랜치보다 앞서 있으면 멈춘다. `check_all.sh`가 통과해야 main을 이 브랜치까지 앞으로만 옮겨(fast-forward) push한다. 강제 push는 하지 않는다. 그 커밋의 GitHub 검사(CI)를 30분까지 기다려, 통과하면 검사한 `dist/`, `dist-login/`을 아래 두 폴더에 복사하고 판 번호와 웹 루트와 다른 파일을 찍는다. 실패하면 어디서 멈췄는지 찍고, 준비 폴더는 건드리지 않는다. 손으로 할 때의 명령은 아래와 같다.
+지금 브랜치를 올린다. 커밋하지 않은 변경이 있거나, 이 컴퓨터의 main이 GitHub의 main과 다르거나, main이 이 브랜치보다 앞서 있으면 멈춘다. 다음으로 `tools/find_secrets.py`가 GitHub의 main에 없는 커밋마다 새로 더한 줄과 새 파일의 이름을 보고, 키, 토큰, 비밀번호, 개인 키처럼 보이는 것이나 `.env`, `.pem` 같은 이름이 있으면 커밋, 파일, 줄 번호, 종류만 찍고 멈춘다. 값은 찍지 않는다. 앞 커밋에 더하고 뒤 커밋에서 지운 것도 잡는다. `fake`가 든 값(검사의 가짜 키)과 `http`로 시작하는 주소는 비밀값으로 보지 않는다. 임시 저장소에서 가짜 Anthropic·OpenAI 키, GitHub 토큰, 주소 속 비밀번호, 비밀번호 대입, 개인 키 머리글, ntfy 토큰, `.env` 파일이 모두 막히고, 이 저장소의 커밋 184개는 하나도 걸리지 않았다 (2026-12-28). 그 다음 `check_all.sh`가 통과해야 main을 이 브랜치까지 앞으로만 옮겨(fast-forward) push한다. 강제 push는 하지 않는다. 그 커밋의 GitHub 검사(CI)를 30분까지 기다려, 통과하면 검사한 `dist/`, `dist-login/`을 아래 두 폴더에 복사하고 판 번호와 웹 루트와 다른 파일을 찍는다. 실패하면 어디서 멈췄는지 찍고, 준비 폴더는 건드리지 않는다. 손으로 할 때의 명령은 아래와 같다.
 
 ```bash
 rsync -a --delete --chmod=D755,F644 dist/ ~/aipygame-ready/ && git rev-parse main > ~/aipygame-ready/.commit

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 작업 브랜치를 main에 합쳐 올리고 배포 준비 폴더를 채운다. 받는 인자는 없다.
 #
-# 1. 커밋하지 않은 변경이 있으면 멈춘다.
+# 1. 커밋하지 않은 변경이 있으면 멈추고, 올라갈 커밋들에 비밀값처럼 보이는 것이 있으면 멈춘다.
 # 2. check_all.sh로 모든 검사를 돌린다. 하나라도 실패하면 아무것도 올리지 않는다.
 # 3. main을 지금 브랜치까지 앞으로만 옮겨(fast-forward) push한다. 강제 push는 하지 않는다.
 # 4. 그 커밋의 GitHub 검사(CI)를 기다린다. 실패하면 준비 폴더를 건드리지 않는다.
@@ -38,6 +38,11 @@ git fetch -q origin main || fail "GitHub에서 main을 받지 못했어요."
   fail "이 컴퓨터의 main과 GitHub의 main이 달라요. 먼저 맞춰야 해요."
 git merge-base --is-ancestor main "$commit" ||
   fail "main이 이 브랜치보다 앞서 있어요. 브랜치를 main 위로 옮긴 뒤 다시 돌려 주세요."
+
+# 올라갈 커밋들에 키, 토큰, 비밀번호처럼 보이는 것이 있으면 멈춘다. 값은 찍지 않는다.
+echo "== 비밀값을 찾아요"
+.venv/bin/python tools/find_secrets.py "origin/main..$commit" ||
+  fail "비밀값처럼 보이는 것이 있어 아무것도 올리지 않았어요."
 
 # 2. 검사
 tools/check_all.sh || fail "검사를 통과하지 못해 아무것도 올리지 않았어요."

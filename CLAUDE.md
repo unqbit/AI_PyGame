@@ -49,7 +49,14 @@
 
 - 코드, 문서, 서버 관리, GitHub `unqbit/AI_PyGame`은 AI가 처음부터 만들고 다룬다. 사람은 흐름과 뼈대를 알려 주고 피드백한다. 따로 지시가 없으면 다루는 저장소는 이것 하나다([D14](docs/ARCHITECTURE.md)).
 - 개발 서버에서는 sudo가 없는 작업 계정 `claude`로 일한다([D23](docs/ARCHITECTURE.md)). 의존성은 저장소 안(`.venv`, `web/node_modules`)에만 설치한다. 자기 홈 밖에는 쓰지 않는다. 웹 루트 `/var/www/aipygame/`([D25](docs/ARCHITECTURE.md)), nginx 설정, 인증서, `/var/www/acme`, 방화벽, 시스템 패키지, 다른 계정의 파일은 사람이 관리한다. sudo나 권한 변경이 필요하면 하지 말고, 명령과 이유를 정리해 사람에게 요청한다.
-- **main에 합치고 배포를 준비하는 것까지 AI가 맡고, 배포는 `ubuntu`가 한다**([D26](docs/ARCHITECTURE.md), [D100](docs/ARCHITECTURE.md)). 작업은 브랜치에서 하고, 린트·테스트·웹 빌드·브라우저 검사가 통과하면 AI가 main에 합쳐 push한다. 검사는 `tools/check_all.sh`로, 합치기와 push와 준비 폴더 복사는 `tools/ship.sh`로만 한다([D212](docs/ARCHITECTURE.md)). PR은 열지 않고, 합치는 데 허락을 묻지 않는다. 합친 main이 다시 같은 검사를 통과하면 AI가 `dist/`를 `~/aipygame-ready/`에 복사하고 판 번호와 바뀌는 파일을 알린다. 사용자가 `aipygame-publish`로 배포했다고 알리면 AI가 공개 주소에서 브라우저 검사를 한 번 더 돌린다([COMMANDS](docs/COMMANDS.md#개발-서버에-배포)). 검사가 하나라도 실패하면 합치지도 준비하지도 않는다. 문서만 바꿨으면 린트와 테스트만 돌려 main에 합쳐 push하고, 웹 빌드와 브라우저 검사, 배포 준비는 하지 않는다.
+- **main에 합치고 배포를 준비하는 것까지 AI가 맡고, 배포는 `ubuntu`가 한다**([D26](docs/ARCHITECTURE.md), [D100](docs/ARCHITECTURE.md)). 작업은 브랜치에서 하고, 린트·테스트·웹 빌드·브라우저 검사가 통과하면 AI가 main에 합쳐 push한다. 순서는 이렇다([D212](docs/ARCHITECTURE.md), [D221](docs/ARCHITECTURE.md)).
+  1. 저장소로 `cd`한 뒤 `git switch -c`로 브랜치를 만든다. git 명령에 `-C`를 붙이지 않는다.
+  2. 파일은 Edit와 Write로만 고친다. `sed -i`나 파이썬 명령으로 고치지 않는다.
+  3. 커밋 전에는 고친 곳만 `tools/check_part.sh`(`game`, `login`, `server` 가운데 하나)로 본다. `check_all.sh`는 따로 돌리지 않는다.
+  4. `git add`, `git commit` 뒤 `tools/ship.sh`로 올린다. 전체 검사(`check_all.sh`)와 비밀값 찾기는 그 안에서 한 번만 돈다. 합치기와 push와 준비 폴더 복사는 `ship.sh`로만 한다.
+  5. graphify는 배포한 뒤 사용자가 하라고 할 때만 한 번 돌린다.
+
+  PR은 열지 않고, 합치는 데 허락을 묻지 않는다. 합친 main이 다시 같은 검사를 통과하면 AI가 `dist/`를 `~/aipygame-ready/`에 복사하고 판 번호와 바뀌는 파일을 알린다. 사용자가 `aipygame-publish`로 배포했다고 알리면 AI가 공개 주소에서 브라우저 검사를 한 번 더 돌린다([COMMANDS](docs/COMMANDS.md#개발-서버에-배포)). 검사가 하나라도 실패하면 합치지도 준비하지도 않는다. 문서만 바꿨으면 린트와 테스트만 돌려 main에 합쳐 push하고, 웹 빌드와 브라우저 검사, 배포 준비는 하지 않는다.
 - 자동 검사는 가짜 AI로만 한다. 실제 API 키로 하는 시험은 사용자가 직접 한다([D22](docs/ARCHITECTURE.md)).
 - 게임은 정적 파일로 돈다. 서버에 더하는 것은 로그인과 기록을 맡는 `/api/` 하나뿐이고, 서버가 받는 것은 [ONLINE](docs/ONLINE.md)에 적은 것만이다([D33](docs/ARCHITECTURE.md)). 서버 쪽은 `online/`에 있다. 로그인 판(`dist-login/`)은 배포 준비 폴더에 넣지 않고 `~/aipygame-ready-login/`에 준비하며, 배포 준비 폴더로 옮기는 것은 사람이 한다([D135](docs/ARCHITECTURE.md), [D172](docs/ARCHITECTURE.md)).
 - GitHub에는 이 저장소 전용 deploy key와 별칭 호스트 `github-ai-pygame`으로 접근한다([D24](docs/ARCHITECTURE.md)). 키 파일의 내용은 어디에도 옮겨 적지 않는다.
@@ -70,7 +77,7 @@
 
 - **Mermaid에는 전용 명령이 없다.** 그려 달라고 하면 `docs/diagrams/`에 `.md`를 쓰고 ` ```mermaid ` 블록을 넣는다. 올려 보여 줄 때는 임시 HTML로 띄우고 파일로 남기지 않는다.
 - **graphify는 그래프가 있으면 먼저 본다.** `graphify-out/graph.json`이 있으면 코드를 묻는 질문에 grep이나 파일 읽기보다 그래프를 먼저 쓴다(`graphify query`, `graphify explain`, `graphify path`). 하위 에이전트에게 코드를 찾게 할 때도 이 규칙을 넘긴다.
-- **그래프는 큰 작업을 `ship.sh`로 올린 직후에만 한 번 `graphify update .`로 새로 고친다.** 작업마다 돌리지 않는다. AST만 다시 읽어 토큰이 들지 않는다. 문서까지 다시 뽑을 때도 그때 `/graphify --update`를 쓴다.
+- **그래프는 `ship.sh`로 올린 뒤 사용자가 하라고 할 때만 한 번 `graphify update .`로 새로 고친다.** 작업마다 돌리지 않는다. 개발 서버에서 부르는 경로는 [TOOLS](docs/TOOLS.md)에 있다. AST만 다시 읽어 토큰이 들지 않는다. 문서까지 다시 뽑을 때도 그때 `/graphify --update`를 쓴다.
 - **graphify 결과(`graphify-out/`)는 git에 올리지 않는다.** 훅도 이 서버의 `.claude/settings.local.json`에만 두고 커밋하지 않는다.
 - 둘은 하는 일이 다르다. graphify는 자동이고 넓다(무엇이 있고 무엇과 이어지나), Mermaid는 수동이고 깊다(그래서 어떻게 흐르나).
 
