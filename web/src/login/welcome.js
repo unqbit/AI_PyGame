@@ -3,7 +3,7 @@
 // 로그인한 회사에서 돌아온 사람만 온다. 그 사람인지는 서버가 가입 쿠키로 본다.
 
 import { errorText, goodNickname, signUp, termsList } from "./account.js";
-import { $ } from "./util.js";
+import { $ } from "../util.js";
 
 // 약관 종류마다 동의 줄에 보일 이름. 없는 종류는 서버가 알려 준 이름을 쓴다.
 const LABELS = { privacy: "개인정보 수집·이용" };

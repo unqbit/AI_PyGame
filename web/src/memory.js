@@ -12,17 +12,18 @@
 // 서버에 기록으로 낸다. 키와 AI 대화는 서버에 보내지 않는다. 로그인하지 않았으면 깬 메모리를
 // 이 브라우저에만 남기고, 로그인하면 기록이 서버에 남는다고 알린다. 로그인한 적이 있는데 서버에
 // 닿지 않으면 그대로 하게 두고, 그때 깬 것은 올리지 않고 이 브라우저에 따로 적는다.
-// 로그인 판은 누른 동작을 세어 서버에 보낸다(ping.js). 로그인하지 않았으면 세지 않는다.
+// 로그인 판은 로그인했으면 열린 동안 접속 신호를 보낸다(login/ping.js).
 
-import { errorText, me, myRecords, submitRecord } from "./account.js";
-import { apiFormatOf, askAI, describeError, errorKind } from "./ai_send.js";
+import { errorText, me, myRecords, submitRecord } from "./login/account.js";
+import { apiFormatOf, askAI, describeError, errorKind } from "./ai.js";
 import { clearLog, giveBack, lockChat, openChat, playerMessages, setBusy, show, showTrouble } from "./chat.js";
-import { markCleared } from "./guest.js";
-import { addServerMark, forgetMarks, markOffline, offlineMarks } from "./marks.js";
+import { addServerMark, forgetMarks, markGuestCleared, markOffline, offlineMarks } from "./login/cleared.js";
 import { defaultPick, openKeyDialog, setupKeyDialog } from "./keydialog.js";
-import { startPing } from "./ping.js";
+import { startPing } from "./login/ping.js";
 import { startPython } from "./python.js";
-import { blinkRun, drawScreen, leaveFull, setupScreen, startFollowing } from "./screen.js";
+import { drawScreen, setupScreen } from "./screen/draw.js";
+import { blinkRun } from "./screen/player.js";
+import { leaveFull, startFollowing } from "./screen/view.js";
 import { $ } from "./util.js";
 
 const asked = new URLSearchParams(location.search).get("memory") ?? "";
@@ -292,7 +293,7 @@ function drawRecord(state) {
   if ((guest || offline) && !state.cleared) recordNote("");
   if (!state.cleared || !memoryInfo) return;
   if (guest) {
-    markCleared(memoryInfo.id);
+    markGuestCleared(memoryInfo.id);
     recordNote("로그인하면 이런 기록이 서버에 남아요");
     return;
   }
@@ -447,7 +448,7 @@ $("python-retry").onclick = () => location.reload();
 
 const memoryReady = fetchMemory();
 if (LOGIN_EDITION) loadRecord(memoryReady);
-if (LOGIN_EDITION) startPing("memory");
+if (LOGIN_EDITION) startPing();
 setupKeyDialog();
 // 키 고르기 창을 띄우거나 기본 키로 들어간 뒤에 Python을 켠다. Python을 켜는 동안은 페이지가 바빠서,
 // 함께 시작하면 창이 Python보다 늦게 뜨고 그동안 화면이 비어 있을 수 있다.

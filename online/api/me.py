@@ -124,7 +124,6 @@ def change_nickname(request: Request, body: dict = Body(...)):  # noqa: B008
                 " nickname = %s, nickname_set_at = now() WHERE id = %s",
                 (settings.NICKNAME_HOLD_DAYS, name, member["id"]),
             )
-            counts.add(conn, "action", "rename")
             return me_body(conn, reload(conn, member["id"]))
         # 규칙을 어긴 이름은 보류하지 않는다. 그 이름은 운영자가 예약어로 막아 두었다
         conn.execute(
@@ -132,7 +131,6 @@ def change_nickname(request: Request, body: dict = Body(...)):  # noqa: B008
             " rename_at = NULL, rename_reason = NULL WHERE id = %s",
             (name, member["id"]),
         )
-        counts.add(conn, "action", "rename")
         return me_body(conn, reload(conn, member["id"]))
 
 

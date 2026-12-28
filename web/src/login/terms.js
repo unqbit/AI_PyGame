@@ -3,7 +3,7 @@
 // 설정에서 오면 주소에 ?mine이 붙고, 내가 언제 동의했는지 한 줄로 알린다.
 
 import { me, termsList, termsText } from "./account.js";
-import { $, longDay } from "./util.js";
+import { $, longDay } from "../util.js";
 
 const query = new URLSearchParams(location.search);
 // 종류 이름은 영어 소문자와 밑줄뿐이다. 다른 글이면 이 페이지의 종류를 보인다.

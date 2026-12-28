@@ -647,9 +647,7 @@ def test_stats_count_logins_signups_and_visits(client, database):
     assert stats["visitors"]["days7"] == 1  # 같은 날 다시 와도 한 번이다
     assert stat(database, "signup_start", None) == 2 and stat(database, "signup", "github") == 1
     # 운영 숫자와 로그인 실패, 가입과 탈퇴는 API로 내보내지 않는다
-    assert set(stats) == {
-        "online", "logins", "visitors", "members", "memories", "total", "actions"
-    }  # fmt: skip
+    assert set(stats) == {"online", "logins", "visitors", "members", "memories", "total"}
     client.get("/api/auth/github/callback", params={"code": "x", "state": "y"})
     assert stat(database, "login_failed", "github") == 1
 
@@ -662,18 +660,16 @@ def test_return_is_counted_on_day_1_7_30(client, database):
     assert stat(database, "return", "7") == 1
 
 
-def test_ping_counts_actions_and_online(client, database):
-    body = {"actions": {"play": 2, "board_enter": 1}}
-    assert client.post("/api/stats/ping", json=body).json() == {"error": "login"}
+def test_ping_counts_online(client, database):
+    assert client.post("/api/stats/ping", json={}).json() == {"error": "login"}
     sign_up(client)
-    for bad in [{"actions": {"talk": 1}}, {"actions": {"play": 0}}, {"actions": {"play": "2"}},
-                {"actions": {"play": 1001}}, {"actions": []}]:  # fmt: skip
-        assert client.post("/api/stats/ping", json=bad).status_code == 400, bad
-    assert client.post("/api/stats/ping", json=body).status_code == 204
     assert client.post("/api/stats/ping", json={}).status_code == 204
+    # 예전 페이지가 보내던 동작 횟수는 읽지 않고 세지도 않는다
+    old = {"actions": {"play": 2, "board_enter": 1}}
+    assert client.post("/api/stats/ping", json=old).status_code == 204
     stats = client.get("/api/stats").json()
-    assert stats["actions"]["today"] == {"board_enter": 1, "play": 2}
     assert stats["online"] == {"now": 1, "today_peak": 1}
+    assert admin_value(database, "SELECT count(*) FROM stat_counts WHERE what = 'action'") == "0"
     codes = [client.post("/api/stats/ping", json={}).status_code for _ in range(5)]
     assert codes[-1] == 429
     # 탈퇴를 요청하면 세지 않고 온 날도 바로 지운다
@@ -682,16 +678,15 @@ def test_ping_counts_actions_and_online(client, database):
     assert stat(database, "leave") == 1
 
 
-def test_server_counts_rename_logout_and_terms(client, database):
+def test_rename_logout_and_terms_are_not_counted(client, database):
     client.get("/api/terms/terms")
     sign_up(client)
     unlock(database)
-    client.patch("/api/me", json={"nickname": "새이름"})
-    client.get("/api/terms/privacy")
-    client.get("/api/terms/nothing")
-    client.post("/api/logout")
-    actions = client.get("/api/stats").json()["actions"]["days7"]
-    assert actions == {"logout": 1, "rename": 1, "terms_view": 1}
+    assert client.patch("/api/me", json={"nickname": "새이름"}).status_code == 200
+    assert client.get("/api/terms/privacy").status_code == 200
+    assert client.get("/api/terms/nothing").status_code == 404
+    assert client.post("/api/logout").status_code == 204
+    assert admin_value(database, "SELECT count(*) FROM stat_counts WHERE what = 'action'") == "0"
 
 
 def test_game_stats(client, database):

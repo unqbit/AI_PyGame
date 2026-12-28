@@ -6,7 +6,7 @@
 
 from datetime import datetime, timedelta
 
-from fastapi import APIRouter, Body, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 
 from aipygame.memlang.parse import hex_address
@@ -15,56 +15,17 @@ from api import counts, db, members, ratelimit, settings, show
 
 router = APIRouter()
 
-# 페이지가 세어 보내는 동작. 이 이름만 받는다. 닉네임 바꾸기, 로그아웃, 약관 보기는 서버가 센다
-ACTIONS = {
-    "board_choose",  # 보드: 칸을 눌러 메모리 고르기
-    "board_explain",  # 보드: 목록의 메모리 설명 줄 누르기
-    "board_enter",  # 보드: 들어가기
-    "play",
-    "stop",
-    "step_back",
-    "step_forward",
-    "speed",
-    "full",
-    "to_cursor",
-    "retry",
-    "leave",
-    "tab_logic",
-    "tab_chat",
-    "change_ai",
-    "resend",
-}
-MOST_PER_ACTION = 1000  # 신호 하나에 동작 하나를 이만큼까지 받는다
-
-
-def read_actions(body):
-    """{동작: 횟수}. 모르는 이름이나 정수가 아닌 횟수가 있으면 400이다."""
-    actions = body.get("actions", {})
-    if not isinstance(actions, dict):
-        raise HTTPException(400, "body")
-    for name, times in actions.items():
-        if name not in ACTIONS:
-            raise HTTPException(400, "body")
-        if not isinstance(times, int) or isinstance(times, bool):
-            raise HTTPException(400, "body")
-        if not 1 <= times <= MOST_PER_ACTION:
-            raise HTTPException(400, "body")
-    return actions
-
 
 @router.post("/api/stats/ping", status_code=204)
-def ping(request: Request, body: dict = Body(...)):  # noqa: B008
-    """로그인한 회원의 열린 페이지가 1분마다 보낸다. 그동안 누른 동작의 횟수를 함께 보낸다."""
+def ping(request: Request):
+    """로그인한 회원의 열린 페이지가 1분마다 보낸다. 보낸 글은 읽지 않는다."""
     with db.connect() as conn:
         member = members.find_member(conn, request)
         if member is None or member["leave_at"] is not None:
             raise HTTPException(401, "login")
-        actions = read_actions(body)
         if not ratelimit.allow("ping", member["id"], settings.PINGS_PER_MINUTE, 60):
             raise HTTPException(429, "slow")
         counts.visit(conn, member)
-        for name, times in actions.items():
-            counts.add(conn, "action", name, times)
         counts.peak(conn, "online", counts.seen(member["id"]))
     return Response(status_code=204)
 
@@ -223,7 +184,6 @@ def public_stats(request: Request):
             "members": joined["n"],
             "memories": memories,
             "total": total,
-            "actions": {name: summed(conn, "action", days) for name, days in PERIODS.items()},
         }
 
 

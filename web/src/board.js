@@ -1,7 +1,7 @@
 // 보드 페이지의 시작점이다. 엔진은 없다.
 //
 // 빌드가 memories/에서 만든 메모리 목록(board.json: 번호, 이름, 열림)만 읽는다. 메모리 내용은
-// 받지 않는다. 메모리 페이지와 같은 코드(screen.js)로, 칸 하나가 메모리 하나인 보드를
+// 받지 않는다. 메모리 페이지와 같은 코드(screen/)로, 칸 하나가 메모리 하나인 보드를
 // 그린다. 레지스터 줄에는 레지스터 없이 고른 메모리의 이름만 보인다. 칸은 00번부터 있고 값은 그 칸의 번호이며, 메모리가 없는 번호와 열리지 않은
 // 메모리는 읽기 전용 칸처럼 회색이다. 칸, 줄, 재생 막대는 커서만 옮기고, ▶는 커서 아래
 // 메모리가 열려 있으면 그 메모리 페이지로 간다. 챕터 바는 메모리 하나가 한 구간이다.
@@ -12,14 +12,14 @@
 // 로그인한 적이 없어 어느 쪽인지 모르면 붙이지 않는다.
 // 로그인했으면 공지 아래에 내 알림을 띄운다: 영구 정지, 숨긴 기록, 서버에 닿지 않을 때 깬 것.
 // 운영자가 닉네임을 바꾸라고 했으면 로그인 페이지로 보내 새 닉네임을 정하게 한다.
-// 로그인 판은 누른 동작을 세어 서버에 보낸다(ping.js). 로그인하지 않았으면 세지 않는다.
+// 로그인 판은 로그인했으면 열린 동안 접속 신호를 보낸다(login/ping.js).
 
-import { me, myRecords, notices } from "./account.js";
-import { clearedIds } from "./guest.js";
-import { forgetMarks, keepServerMarks, offlineMarks } from "./marks.js";
+import { me, myRecords, notices } from "./login/account.js";
+import { forgetMarks, guestCleared, keepServerMarks, offlineMarks } from "./login/cleared.js";
 import { fillContact } from "./contact.js";
-import { startPing } from "./ping.js";
-import { blinkRun, drawScreen, setupScreen } from "./screen.js";
+import { startPing } from "./login/ping.js";
+import { drawScreen, setupScreen } from "./screen/draw.js";
+import { blinkRun } from "./screen/player.js";
 import { $, clamp, hex, longDay } from "./util.js";
 
 const BOARD_ROW = 8; // 보드는 한 줄을 이만큼의 칸으로 꽉 채운다
@@ -187,7 +187,7 @@ async function loadCleared() {
     for (const record of data.records) if (record.hidden) myNotices.push(hiddenNotice(record));
   } else if (status === 401) {
     forgetMarks();
-    cleared = new Set(clearedIds());
+    cleared = new Set(guestCleared());
   } else {
     // 서버에 닿지 않거나 정지되었으면 베껴 둔 표시를 보인다
     cleared = new Set(offlineMarks() ?? []);
@@ -212,4 +212,4 @@ setupScreen({
 const listed = load();
 if (LOGIN_EDITION) showNotices();
 if (LOGIN_EDITION) loadCleared();
-if (LOGIN_EDITION) startPing("board");
+if (LOGIN_EDITION) startPing();

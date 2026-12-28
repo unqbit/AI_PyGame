@@ -108,7 +108,7 @@ AI 연결 설계([D16](docs/ARCHITECTURE.md), [D97](docs/ARCHITECTURE.md), [D99]
 
 ## Q52. 확정한 웹 화면을 어디까지 단순하게 하는가
 
-웹 코드는 `web/src/`와 `web/css/`를 합쳐 2250줄이고 그 가운데 `screen.js`가 737줄이다 (2026-12-19). 12-17 단순화 안이 줄일 수 있다고 본 곳은 모두 이미 확정한 화면 결정을 되돌리는 일이다. 줄 수는 그때 다른 파일 구조에서 어림한 것이다.
+웹 코드는 `web/src/`와 `web/css/`를 합쳐 2250줄이고 그 가운데 재생 화면(그때 한 파일 `screen.js`, 지금 `web/src/screen/`)이 737줄이었다 (2026-12-19). 12-17 단순화 안이 줄일 수 있다고 본 곳은 모두 이미 확정한 화면 결정을 되돌리는 일이다. 줄 수는 그때 다른 파일 구조에서 어림한 것이다.
 
 | | 줄일 것 | 대신 | 되돌리는 결정 |
 | :--- | :--- | :--- | :--- |
@@ -127,7 +127,7 @@ AI 연결 설계([D16](docs/ARCHITECTURE.md), [D97](docs/ARCHITECTURE.md), [D99]
 OpenAI 호환 형식은 이미 브라우저 기본 `fetch`로 보내고, Anthropic 형식만 공식 JavaScript SDK를 쓴다([D9](docs/ARCHITECTURE.md)). SDK를 묶은 `dist/memory.js`는 약 435KB다 (2026-12-18). SDK를 빼면 esbuild와 Node.js도 빌드에서 뺄 수 있는지 함께 본다.
 
 - **고를 것**: SDK를 그대로 둔다(공식 방식, 다시 시도와 오류 나누기를 SDK가 한다) / `fetch`로 바꾼다(내려받기가 줄고 두 형식이 같은 방식이 된다. D9를 바꾸고 다시 시도와 오류 나누기를 직접 적는다).
-- **영향**: `web/src/ai_send.js`, `web/package.json`, `tools/build_web.py`, [WEB](docs/WEB.md).
+- **영향**: `web/src/ai.js`, `web/package.json`, `tools/build_web.py`, [WEB](docs/WEB.md).
 
 ## Q56. 브라우저 검사를 줄이는가
 
@@ -165,7 +165,7 @@ AI는 플레이어의 말을 명령으로 옮기는 일을 뒤에서 한다([D12
 | :--- | :--- | :--- |
 | 1 | 이용약관의 조항 내용을 확정하는가, 두 문서의 시행일, 법 검토 | 개인정보 처리방침은 내용을 채웠다([D150](docs/ARCHITECTURE.md)). 이용약관은 사용자가 맡겨(2026-12-24) AI가 **초안**을 `online/terms/terms.json`에 썼다(아홉 조항, `"draft": true`). 사람이 읽고 확인하기 전에는 확정이 아니고, 초안은 `seed.py`가 `--draft` 없이는 넣지 않는다. 시행일은 비워 두었고 DB에 넣을 때 정한다. 법에 맞는지는 사람이 확인해야 한다. 같은 파일의 꺼 둔 유료 조항(`off`, [D168](docs/ARCHITECTURE.md))은 표준약관의 요약만 보고 짰으니, 쓰게 될 때 조항 번호와 내용을 원문으로 다시 확인한다 |
 
-- **영향**: `web/pages/`, `web/src/account.js`, [로그인과 기록](docs/ONLINE.md).
+- **영향**: `web/pages/`, `web/src/login/account.js`, [로그인과 기록](docs/ONLINE.md).
 
 ## Q75. 백업 복구 연습을 어떻게 하는가
 
@@ -197,9 +197,8 @@ AI는 플레이어의 말을 명령으로 옮기는 일을 뒤에서 한다([D12
 | 규칙을 어긴 닉네임 | DB `reserved_names`(이름 키만, 누구 것인지는 남기지 않는다) | 운영자가 지울 때까지 | 개인정보로 보고 적을지 |
 | 로그인한 사람의 깬 메모리 id 목록, 서버에 닿지 않을 때 깬 메모리 id 목록 | 브라우저 `localStorage`의 `member-cleared`, `member-offline-cleared` | 로그아웃, 탈퇴 요청, 로그인이 끝날 때까지 | 지금의 `모으지 않는 정보`(비로그인의 브라우저 저장)에 함께 적을지 |
 | 온 날(회원 번호와 날짜) | DB `visits`([D183](docs/ARCHITECTURE.md)) | 31일. 탈퇴를 요청하면 바로 지운다 | 모으는 정보와 목적(오늘, 7일, 30일에 온 사람과 다시 온 사람 세기), 두는 기간 |
-| 회원 번호 없는 시간별 횟수(로그인, 가입, 동작, 요청 들) | DB `stat_counts` | 계속 | 누구 것인지 남지 않는 통계라는 것을 적을지 |
-| 열린 페이지의 신호와 누른 동작의 횟수(정한 이름만) | API 메모리(최근 2분, 회원 번호와 마지막 때), 숫자는 `stat_counts`([D184](docs/ARCHITECTURE.md)) | 메모리는 API가 다시 켜질 때까지, 숫자는 계속 | 로그인한 사람의 페이지가 1분마다 신호를 보낸다는 것, 세는 동작과 세지 않는 것(질문 수, AI와 모델, 대화, 토큰, IP, 지역, 기기) |
-| 떠날 때 보내지 못한 동작 횟수 | 브라우저 `sessionStorage`의 `ping-left` | 다음 페이지의 첫 신호까지, 탭을 닫으면 사라진다 | `모으지 않는 정보`의 브라우저 저장에 함께 적을지 |
+| 회원 번호 없는 시간별 횟수(로그인, 가입, 요청 들) | DB `stat_counts` | 계속 | 누구 것인지 남지 않는 통계라는 것을 적을지 |
+| 열린 페이지의 접속 신호 | API 메모리(최근 2분, 회원 번호와 마지막 때), 시간별 최고 동시 접속은 `stat_counts`([D184](docs/ARCHITECTURE.md), [D216](docs/ARCHITECTURE.md)) | 메모리는 API가 다시 켜질 때까지, 숫자는 계속 | 로그인한 사람의 페이지가 1분마다 빈 신호를 보낸다는 것, 누른 버튼과 질문 수, AI와 모델, 대화, 토큰, IP, 지역, 기기는 세지 않는다는 것 |
 | 지난번에 게임을 켜다가 멈췄는지의 표시(값 `1`뿐) | 브라우저 `localStorage`의 `python-starting`([D197](docs/ARCHITECTURE.md)) | 게임이 켜지거나 켜지 못했다고 알릴 때까지. 켜는 동안 탭을 닫으면 다음에 들어올 때까지 남는다 | `모으지 않는 정보`의 브라우저 저장에 함께 적을지. 로그인하지 않아도 남는다 |
 | 기록의 낸 판과 마지막으로 깬 때 | DB `records`의 `game_version`, `last_cleared_at` | 기록과 같다 | 기록 항목(42행)에 더할지 |
 | 14세 미만 계정을 지울 때의 약관 동의 | DB `agreements` | 탈퇴처럼 옛 번호로 남는다(게임 기록은 함께 지운다, [D181](docs/ARCHITECTURE.md)) | 동의도 함께 지울지. 지우려면 `moderate.py child`를 고친다 |
@@ -252,3 +251,10 @@ Chromium에서는 `'wasm-unsafe-eval'`만으로 Python이 켜지고 메모리를
 | 3 | 게임 설계의 x86-64 짝은 Intel 문서로만 확인했고 AMD 문서는 읽지 못했다. Arm의 `CBZ`와 `STRB`는 2025-09 판에서 읽었다 | 다른 판이나 AMD 문서로 다시 볼지 정한다 |
 
 - **영향**: [게임 설계의 명령](docs/GAME_DESIGN.md#명령), `python/aipygame/rules.py`, `web/src/` 로그인 판의 알림.
+
+## Q88. DB에 남은 옛 동작 횟수를 지우는가
+
+버튼 횟수를 세지 않게 되어([D216](docs/ARCHITECTURE.md)) 서버는 `stat_counts`에 `action`을 더 적지 않는다. 이미 적힌 `action` 줄은 그대로 남고, `online/stats.py`는 그 이름을 한국어 이름 없이 `action`으로 보인다. 로그인 판은 아직 공개하지 않았다.
+
+- **고를 것**: 그대로 둔다 / 운영 DB에서 `what = 'action'` 줄을 지운다(사람이 한다).
+- **영향**: 운영 DB의 `stat_counts`, `online/stats.py`.

@@ -173,7 +173,6 @@ def logout(request: Request):
             conn, request, leaving_ok=True, old_terms_ok=True, stopped_ok=True, rename_ok=True
         )
         members.delete_session(conn, request)
-        counts.add(conn, "action", "logout")
     response = Response(status_code=204)
     members.clear_session_cookie(response)
     return response

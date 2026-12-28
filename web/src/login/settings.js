@@ -6,7 +6,7 @@
 
 import { me } from "./account.js";
 import { startPing } from "./ping.js";
-import { $ } from "./util.js";
+import { $ } from "../util.js";
 
 async function load() {
   const { status, data } = await me();
@@ -21,4 +21,4 @@ async function load() {
 }
 
 load();
-startPing("settings");
+startPing();

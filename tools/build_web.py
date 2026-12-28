@@ -46,18 +46,19 @@ LOGIN = "--login" in sys.argv
 DIST = ROOT / ("dist-login" if LOGIN else "dist")
 PACKAGE = ROOT / "python" / "aipygame"
 
-# 페이지마다 묶을 시작 파일. 공개 판의 첫 페이지는 스크립트가 없다.
-ENTRIES = ["memory.js", "board.js", "settings.js"]
+# 페이지마다 묶을 시작 파일: 묶은 파일의 이름 → web/src/ 안의 시작 파일. 공개 판의 첫 페이지는
+# 스크립트가 없다. 로그인 판에만 있는 것은 web/src/login/에 있다.
+ENTRIES = {"memory": "memory.js", "board": "board.js", "settings": "settings.js"}
 LOGIN_PAGES = ["login.html", "welcome.html", "terms.html", "privacy.html", "mypage.html"]
 if LOGIN:
-    ENTRIES += [
-        "start.js",
-        "login.js",
-        "welcome.js",
-        "terms.js",
-        "account-settings.js",
-        "mypage.js",
-    ]
+    ENTRIES |= {
+        "start": "login/start.js",
+        "login": "login/login.js",
+        "welcome": "login/welcome.js",
+        "terms": "login/terms.js",
+        "account-settings": "login/settings.js",
+        "mypage": "login/mypage.js",
+    }
 
 # AI 제공사의 명단. 메모리 페이지는 여기 적힌 곳(connect)에만 연결할 수 있다. 페이지도 같은
 # 파일로 보내므로, 새 제공사는 python/aipygame/providers.json에만 더한다.
@@ -129,7 +130,7 @@ def bundle() -> None:
     shutil.rmtree(WEB / "dist", ignore_errors=True)
     run(
         str(esbuild),
-        *[f"src/{name}" for name in ENTRIES],
+        *[f"{name}=src/{path}" for name, path in ENTRIES.items()],
         "--bundle",
         "--format=esm",
         "--minify",
@@ -230,7 +231,7 @@ def main() -> int:
     write_pages()
     write_memories()
     for name in ENTRIES:
-        shutil.copy2(WEB / "dist" / name, DIST / name)
+        shutil.copy2(WEB / "dist" / f"{name}.js", DIST / f"{name}.js")
     # 이름이 login으로 시작하는 CSS와 그림은 로그인 판에만 넣는다.
     skip = None if LOGIN else shutil.ignore_patterns("login*")
     for name in ("css", "fonts", "images"):

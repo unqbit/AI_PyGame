@@ -8,9 +8,9 @@
 // 영구 정지로 다시 가입을 막은 계정이면 서버가 막은 번호를 붙여 이 페이지로 보낸다.
 
 import { agree, cancelLeave, errorText, goodNickname, logout, me, rename, startLogin, termsList } from "./account.js";
-import { fillContact } from "./contact.js";
-import { forgetMarks } from "./marks.js";
-import { $, longDay } from "./util.js";
+import { fillContact } from "../contact.js";
+import { forgetMarks } from "./cleared.js";
+import { $, longDay } from "../util.js";
 
 // 종류마다 전문을 보이는 페이지.
 const PAGES = { terms: "terms.html", privacy: "privacy.html" };

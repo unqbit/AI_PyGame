@@ -7,7 +7,7 @@
 import { me } from "./account.js";
 import { startPing } from "./ping.js";
 import { drawStats } from "./stats.js";
-import { $ } from "./util.js";
+import { $ } from "../util.js";
 
 const goToBoard = () => {
   location.href = "board.html";
@@ -32,4 +32,4 @@ $("guest-login").onclick = () => {
 $("guest-go").onclick = goToBoard;
 
 drawStats();
-startPing("start");
+startPing();

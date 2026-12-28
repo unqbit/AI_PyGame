@@ -1,8 +1,8 @@
 """로그인 없이 보는 것: 지금 약관 목록(바뀐 점 요약과 함께)과 본문, 공지와 점검 안내."""
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException
 
-from api import counts, db, members, show, terms
+from api import db, show, terms
 
 router = APIRouter()
 
@@ -26,12 +26,10 @@ def terms_list():
 
 
 @router.get("/api/terms/{kind}")
-def terms_text(kind: str, request: Request):
+def terms_text(kind: str):
     with db.connect() as conn:
         now = terms.current_terms(conn)
         found = [row for row in now if row["kind"] == kind]
-        if found and members.find_member(conn, request) is not None:
-            counts.add(conn, "action", "terms_view")
     if not found:
         raise HTTPException(404, "terms")
     row = found[0]

@@ -2,13 +2,13 @@
 
 로그인한 플레이어가 깬 로직을 서버에 내 기록으로 남기고, 서버는 회원 번호 없는 전체 통계를 센다. 순위는 미뤘고 설계만 [순위](#순위)에 둔다. 범위와 까닭은 결정 기록 [D33](ARCHITECTURE.md#결정-기록), D140~D149, D183~D188에 있고, 이 문서는 그 결정대로 서버가 할 일과 API 목록을 적는다.
 
-**서버 쪽은 아직 없다.** 이 문서의 API, 표, 서버 도구는 코드에도 서버에도 아직 없다. 그때까지 로그인은 화면만 있고 공개하지 않는다([D135](ARCHITECTURE.md#결정-기록)). 화면이 부르는 함수는 `web/src/account.js` 하나에 모여 있고, 서버가 생기면 이 파일 안을 아래 API를 부르게 바꾼다. 로그인과 기록을 여는 차례는 [STATUS](STATUS.md#다음에-할-것)에 있다.
+**서버 쪽은 아직 없다.** 이 문서의 API, 표, 서버 도구는 코드에도 서버에도 아직 없다. 그때까지 로그인은 화면만 있고 공개하지 않는다([D135](ARCHITECTURE.md#결정-기록)). 화면이 부르는 함수는 `web/src/login/account.js` 하나에 모여 있고, 서버가 생기면 이 파일 안을 아래 API를 부르게 바꾼다. 로그인과 기록을 여는 차례는 [STATUS](STATUS.md#다음에-할-것)에 있다.
 
 ## 받는 것과 받지 않는 것
 
 | 구분 | 무엇 |
 | :--- | :--- |
-| 페이지가 보내는 것 | 메모리 번호와 버전, 게임 판 번호, 메모리 해시, 로직(명령 줄 목록), 질문 수, 닉네임, 약관 동의. 로그인한 사람의 열린 페이지는 1분마다 신호와 그동안 누른 동작의 횟수(정해진 이름만)를 보낸다 |
+| 페이지가 보내는 것 | 메모리 번호와 버전, 게임 판 번호, 메모리 해시, 로직(명령 줄 목록), 질문 수, 닉네임, 약관 동의. 로그인한 사람의 열린 페이지는 1분마다 빈 접속 신호를 보낸다 |
 | 소셜 회사에서 받는 것 | 회사의 사용자 번호뿐이다. 이메일, 실명, 사진은 받지 않는다 |
 | 서버가 스스로 정하는 것 | 클리어인지, 스텝, 처음 깬 때, 최고 기록을 낸 때 |
 | 페이지가 센 것(서버가 확인하지 못함) | 질문 수. 내 기록에서 나만 보고, 통계에는 쓰지 않는다([D148](ARCHITECTURE.md#결정-기록)) |
@@ -353,7 +353,6 @@ erDiagram
 | `check_pass`, `check_fail` | 메모리 id | 기록 제출의 서버 검사를 통과했을 때, 못 했을 때 |
 | `new_best` | 메모리 id | 이미 있던 내 기록보다 스텝이 적어졌을 때 |
 | `first_clear_days` | 날 수 | 회원이 처음으로 기록을 낼 때, 가입한 날부터 지난 날 수 |
-| `action` | 동작 이름 | 페이지가 센 동작과, 서버가 센 `rename`, `logout`, `terms_view`(로그인한 사람이 약관을 읽음) |
 | `online` | | 그 시간의 가장 많은 동시 접속(최근 2분 안에 신호를 보낸 회원 수) |
 | `requests`, `refused` | `2xx`~`5xx`, `403`·`413`·`429` | 모든 요청의 상태, 막은 요청. API가 메모리에 모았다가 1분마다 적는다 |
 | `response_ms`, `response_ms_max` | | 응답 시간의 합과 가장 긴 것(ms). 평균은 합을 요청 수로 나눈다 |
@@ -454,7 +453,7 @@ erDiagram
 | 공지와 점검 안내 | `GET /api/notices` | 아니요 |
 | 기록 제출과 서버 재검사 | `POST /api/records` | 예 |
 | 내 기록 | `GET /api/records/me` | 예 |
-| 신호와 누른 동작 | `POST /api/stats/ping` | 예 |
+| 접속 신호 | `POST /api/stats/ping` | 예 |
 | 전체 통계 | `GET /api/stats` | 아니요 |
 | 내 스텝 | `GET /api/stats/me` | 예 |
 | 탈퇴 요청 | `POST /api/me/leave` | 예 |
@@ -608,10 +607,9 @@ erDiagram
 
 `POST /api/stats/ping` — 로그인 판에서 로그인한 사람의 열린 페이지(시작, 보드, 메모리, 설정, 마이페이지)가 열 때와 그 뒤 1분마다 보낸다([D184](ARCHITECTURE.md#결정-기록)).
 
-- 보내는 것: `{"actions": {"play": 3, "board_enter": 1}}`. 그동안 누른 동작의 횟수이고 없으면 `{}`다. 떠난 페이지에서 보내지 못한 횟수는 그 탭의 `sessionStorage`(`ping-left`)에 두었다가 다음 페이지의 첫 신호에 담는다.
-- 받는 이름: `board_choose`(보드의 칸 누르기), `board_explain`(보드 목록의 메모리 줄 누르기), `board_enter`(들어가기), `play`, `stop`, `step_back`, `step_forward`, `speed`, `full`, `to_cursor`, `retry`, `leave`(나가기), `tab_logic`, `tab_chat`, `change_ai`, `resend`. 이름마다 1~1000의 정수만 받는다. 닉네임 바꾸기(`rename`), 로그아웃(`logout`), 약관 보기(`terms_view`)는 페이지가 아니라 서버가 그 API에서 센다.
-- 서버가 하는 일: 오늘 처음이면 온 날을 적고, 동작 횟수를 더하고, 이 회원을 지금 접속에 넣어 그 시간의 가장 많은 동시 접속을 적는다.
-- 받는 것: `204`. 오류: `401 login`(로그인하지 않음, 탈퇴를 기다림), `400 body`(모르는 이름이나 틀린 횟수), `429 slow`.
+- 보내는 것: `{}`. 서버는 보낸 글을 읽지 않는다. 버튼이나 동작은 세지 않는다([D216](ARCHITECTURE.md#결정-기록)).
+- 서버가 하는 일: 오늘 처음이면 온 날을 적고, 이 회원을 지금 접속에 넣어 그 시간의 가장 많은 동시 접속을 적는다.
+- 받는 것: `204`. 오류: `401 login`(로그인하지 않음, 탈퇴를 기다림), `429 slow`.
 
 ### 전체 통계
 
@@ -623,8 +621,7 @@ erDiagram
  "visitors": {"today": 7, "days7": 12, "days30": 20, "hours": [0, 0, 1, "… 24칸"]},
  "members": 1234,
  "memories": [{"memory": 1, "number": "00", "title": "한 칸 옮기기", "clearers": 2, "today": 1, "fewest": 4, "average": 4.5, "steps": {"4": 1, "5": 1}, "checks": {"passed": 3, "failed": 1}, "new_best": 1}],
- "total": {"clearers": 9, "today": 3, "checks": {"passed": 30, "failed": 6}, "new_best": 4, "reached": {"1": 5, "2": 4}, "all_cleared": 0, "days_to_first_clear": {"0": 6, "3": 1}},
- "actions": {"today": {"play": 4}, "days7": {"play": 20}, "days30": {"play": 40}}}
+ "total": {"clearers": 9, "today": 3, "checks": {"passed": 30, "failed": 6}, "new_best": 4, "reached": {"1": 5, "2": 4}, "all_cleared": 0, "days_to_first_clear": {"0": 6, "3": 1}}}
 ```
 
 - `online.now`는 최근 2분 안에 신호를 보낸 회원 수, `today_peak`는 오늘 시간마다 적은 가장 큰 값이다. `logins`는 회사별 로그인 수, `visitors`는 그 기간에 온 회원 수와 오늘의 시간대별 처음 온 수, `members`는 탈퇴를 기다리지 않는 회원 수다. 기간은 오늘을 넣은 1일, 7일, 30일(한국 시간)이다.

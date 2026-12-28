@@ -1,14 +1,14 @@
 // 로그인 판 마이페이지의 시작점이다. 로그인한 사람만 본다.
 //
 // 내 기록: 깬 메모리 수, 마지막으로 깬 날, 메모리마다 내 스텝과 모든 회원의 평균과 최소.
-// 아직 깨지 않은 메모리도 줄로 보인다. 누른 동작의 횟수는 누구 것인지 적지 않으므로 여기 없다.
+// 아직 깨지 않은 메모리도 줄로 보인다.
 // 계정: 닉네임 바꾸기, 로그아웃, 탈퇴하기. 이용이 정지되어도 여기 머물러 탈퇴할 수 있다.
 // 로그인하지 않았으면 로그인 페이지로 보낸다. 서버에 닿지 않으면 한 줄로 알린다.
 
 import { errorText, goodNickname, leave, logout, me, myStats, rename } from "./account.js";
-import { forgetMarks } from "./marks.js";
+import { forgetMarks } from "./cleared.js";
 import { startPing } from "./ping.js";
-import { $, longDay } from "./util.js";
+import { $, longDay } from "../util.js";
 
 let member = null; // 내 정보
 
@@ -142,4 +142,4 @@ $("quit-yes").onclick = async () => {
 };
 
 load();
-startPing("mypage");
+startPing();

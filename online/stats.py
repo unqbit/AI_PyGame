@@ -31,7 +31,6 @@ NAMES = {
     "check_fail": "서버 검사 실패(메모리 id별)",
     "new_best": "최고 기록 갱신(메모리 id별)",
     "first_clear_days": "가입 뒤 처음 깨기까지(날 수별)",
-    "action": "누른 동작",
     "hide": "숨긴 기록",
     "ban": "영구 정지",
     "requests": "요청(상태별)",

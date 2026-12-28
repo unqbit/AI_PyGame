@@ -15,7 +15,7 @@
 - 약관 페이지는 본문을 서버에서 받는다. 설정에서 오면 내가 동의한 때를 보인다.
 - 마이페이지의 내 기록, 닉네임(바꾼 뒤 24시간 잠김), 로그아웃, 탈퇴와 탈퇴 취소. 설정에는
   키와 약관만 있다. 바뀐 약관 동의.
-- 로그인한 사람의 페이지만 서버에 신호를 보내고, 누른 동작의 횟수를 담는다.
+- 로그인한 사람의 페이지만 서버에 신호를 보내고, 신호에는 아무것도 담지 않는다.
 - 메모리 페이지: 클리어하면 기록을 내고 결과를 보이며, 실제 코드로 돌려 볼 수 있다.
   다시 열면 내 최고 기록의 로직이 들어 있다.
 - 우리 주소 밖으로 연결하지 않고, 옆으로 넘치는 화면이 없고, 버튼의 둥글기는 높이의 6/64다.
@@ -83,7 +83,6 @@ STATS = {
         {"memory": 5, "number": "04", "title": "두 수 더하기", "clearers": 9, "today": 2},
     ],
     "total": {"clearers": 9, "today": 3},
-    "actions": {"today": {}, "days7": {}, "days30": {"play": 40, "board_enter": 12}},
 }
 
 
@@ -103,7 +102,7 @@ class FakeServer:
         self.stopped = False  # 이용이 정지되었는가
         self.rename = None  # 운영자의 닉네임 바꾸기 요구
         self.down = False  # 서버에 닿지 않는 흉내
-        self.pings = []  # 받은 신호의 동작 횟수
+        self.pings = []  # 받은 신호의 본문
         self.problems = []
 
     def me(self) -> dict:
@@ -138,14 +137,6 @@ class FakeServer:
         ]  # fmt: skip
         last = "2026-12-25" if mine else None
         return {"cleared": 1 if mine else 0, "total": 2, "last_cleared": last, "memories": memories}
-
-    def actions(self) -> dict:
-        """받은 신호의 동작 횟수를 모두 더한 것."""
-        found = {}
-        for actions in self.pings:
-            for name, times in actions.items():
-                found[name] = found.get(name, 0) + times
-        return found
 
     def terms_list(self) -> list:
         names = {"terms": "이용약관", "privacy": "개인정보 처리방침"}
@@ -208,7 +199,7 @@ class FakeServer:
         if method == "POST" and path == "/api/stats/ping":
             if not self.session:
                 return login
-            self.pings.append(body.get("actions", {}))
+            self.pings.append(body)
             return 204, None, None
         if method == "GET" and path == "/api/notices":
             notices = [
@@ -432,10 +423,8 @@ async def check_start_stats(page, size: str, shots: Path | None) -> None:
         "aria-pressed", "true"
     )
     await page.click("#memory-sort [data-sort=most]")
-    actions = page.locator("#action-counts li")
-    await expect(actions.first).to_contain_text("재생")
-    await expect(actions.first).to_contain_text("40")
-    await page.locator("#action-counts").scroll_into_view_if_needed()
+    need(await page.locator("#action-counts").count() == 0, "the start screen still shows actions")
+    await page.locator("#memory-clearers").scroll_into_view_if_needed()
     await look(page, f"{size}-start-stats", shots)
     await page.evaluate("document.getElementById('start').scrollTo(0, 0)")
 
@@ -765,25 +754,17 @@ async def check_record(page, server: FakeServer, base: str, shots: Path | None) 
 
 
 async def check_pings(page, server: FakeServer, base: str) -> None:
-    """로그인한 사람의 페이지는 신호를 보내고, 떠난 페이지에서 누른 동작의 횟수는 다음 페이지의
-    첫 신호에 담는다."""
-    actions = server.actions()
-    need(actions.get("play", 0) >= 1, f"memory actions were not sent: {actions}")
-    need(actions.get("speed", 0) >= 1, f"speed clicks were not counted: {actions}")
-    need(set(actions) <= {"play", "speed", "stop"}, f"unexpected actions: {actions}")
+    """로그인한 사람의 페이지는 열 때마다 신호를 보내고, 신호에는 아무것도 담지 않는다."""
+    before = len(server.pings)
+    need(before >= 1, "a member page sent no ping")
     await page.goto(base + "board.html")
     await expect(page.locator("#logic li").first).to_be_visible()
-    await page.locator("#logic button.line").nth(1).click()
-    await page.locator("#memory g.choosable").nth(2).click()
-    await page.click("#run")
-    await page.wait_for_url(re.compile(r"/memory\.html\?"))
     for _ in range(50):
-        if "board_enter" in server.actions():
+        if len(server.pings) > before:
             break
         await page.wait_for_timeout(100)
-    actions = server.actions()
-    for name in ("board_explain", "board_choose", "board_enter"):
-        need(actions.get(name) == 1, f"{name} was not counted once: {actions}")
+    need(len(server.pings) > before, "the board sent no ping")
+    need(all(body == {} for body in server.pings), f"a ping carried something: {server.pings}")
 
 
 async def check_moderation(
