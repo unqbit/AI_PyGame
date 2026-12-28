@@ -200,6 +200,14 @@ async def add_key(page, name: str, key: str = FAKE_KEY, provider: str = "anthrop
     await page.wait_for_function(
         "n => document.querySelectorAll('#saved-list li').length === n", arg=rows + 1
     )
+    if by_button:
+        # 키가 생기면 페이지가 입력칸 자리의 버튼을 치우거나 `AI 고르기`로 바꾼다. 그 전에
+        # 다음 일을 하면 사라지는 버튼을 누르게 된다.
+        await page.wait_for_function(
+            "text => document.getElementById('need-key').hidden"
+            " || document.getElementById('get-key').textContent !== text",
+            arg=ADD_KEY_TEXT,
+        )
 
 
 async def go_in(page) -> None:
