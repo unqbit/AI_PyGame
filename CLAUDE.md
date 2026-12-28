@@ -56,7 +56,7 @@
   4. `git add`, `git commit` 뒤 `tools/ship.sh`로 올린다. 전체 검사(`check_all.sh`)와 비밀값 찾기는 그 안에서 한 번만 돈다. 합치기와 push와 준비 폴더 복사는 `ship.sh`로만 한다.
   5. graphify는 배포한 뒤 사용자가 하라고 할 때만 한 번 돌린다.
 
-  PR은 열지 않고, 합치는 데 허락을 묻지 않는다. 합친 main이 다시 같은 검사를 통과하면 AI가 `dist/`를 `~/aipygame-ready/`에 복사하고 판 번호와 바뀌는 파일을 알린다. 사용자가 `aipygame-publish`로 배포했다고 알리면 AI가 공개 주소에서 브라우저 검사를 한 번 더 돌린다([COMMANDS](docs/COMMANDS.md#개발-서버에-배포)). 검사가 하나라도 실패하면 합치지도 준비하지도 않는다. 문서만 바꿨으면 린트와 테스트만 돌려 main에 합쳐 push하고, 웹 빌드와 브라우저 검사, 배포 준비는 하지 않는다.
+  PR은 열지 않고, 합치는 데 허락을 묻지 않는다. 합친 main이 다시 같은 검사를 통과하면 AI가 `dist/`를 `~/aipygame-ready/`에 복사하고 판 번호와 바뀌는 파일을 알린다. 사용자가 `aipygame-publish`로 배포했다고 알리면 AI가 공개 주소에서 브라우저 검사를 한 번 더 돌린다([COMMANDS](docs/COMMANDS.md#개발-서버에-배포)). 검사가 하나라도 실패하면 합치지도 준비하지도 않는다. 문서만 바꿨어도 `ship.sh`로 올린다.
 - 자동 검사는 가짜 AI로만 한다. 실제 API 키로 하는 시험은 사용자가 직접 한다([D22](docs/ARCHITECTURE.md)).
 - 게임은 정적 파일로 돈다. 서버에 더하는 것은 로그인과 기록을 맡는 `/api/` 하나뿐이고, 서버가 받는 것은 [ONLINE](docs/ONLINE.md)에 적은 것만이다([D33](docs/ARCHITECTURE.md)). 서버 쪽은 `online/`에 있다. 로그인 판(`dist-login/`)은 배포 준비 폴더에 넣지 않고 `~/aipygame-ready-login/`에 준비하며, 배포 준비 폴더로 옮기는 것은 사람이 한다([D135](docs/ARCHITECTURE.md), [D172](docs/ARCHITECTURE.md)).
 - GitHub에는 이 저장소 전용 deploy key와 별칭 호스트 `github-ai-pygame`으로 접근한다([D24](docs/ARCHITECTURE.md)). 키 파일의 내용은 어디에도 옮겨 적지 않는다.

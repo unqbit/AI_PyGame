@@ -15,7 +15,7 @@ sequenceDiagram
     P->>B: 메시지 입력
     G->>B: takePlayerMessage()
     B-->>G: JSON "00을 읽어서 01에 써 줘"
-    G->>G: Play.check_message: 횟수와 토큰 검사
+    G->>G: Play.check_message: 횟수와 바이트 검사
     G->>B: say(JSON: "player", 메시지)
     G->>S: player_says(text)
     S-->>G: 요청 본문(프롬프트, 도구)

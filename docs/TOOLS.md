@@ -68,10 +68,10 @@
 
 ### 설치
 
-작업 계정에 sudo 없이 둔다. `uv tool install graphifyy`(y 두 개)로 설치하고 `graphify install`로 Claude Code skill을 넣는다. 저장소에서 `graphify claude install`을 돌리면 CLAUDE.md 끝에 영어 절을 붙이고 `.claude/settings.json`에 훅을 만드는데, 둘 다 그대로 두지 않는다. 절은 지우고 CLAUDE.md의 도구 절에 한국어로 적어 두었고, 훅은 개인 경로가 들어 있어 `.claude/settings.local.json`으로 옮긴다(git이 무시한다). 훅은 Bash, Grep, Read, Glob을 쓰기 전에 그래프를 먼저 보라고 알린다.
+작업 계정에 sudo 없이 둔다. `uv tool install graphifyy`(y 두 개)로 설치하고 `graphify install`로 Claude Code skill을 넣는다. 저장소에서 `graphify claude install`을 돌리면 CLAUDE.md 끝에 영어 절을 붙이고 `.claude/settings.json`에 훅을 만든다. 절은 지운다(CLAUDE.md의 도구 절이 같은 일을 한다). 훅은 개인 경로가 들어 있어 `.claude/settings.local.json`으로 옮긴다(git이 무시한다). 훅은 Bash, Grep, Read, Glob을 쓰기 전에 그래프를 먼저 보라고 알린다.
 
 ### 조심할 것
 
-- **문서 여러 개를 한 묶음에 넣으면 덜 뽑힌다.** 긴 문서는 한 묶음에 하나로 둔다. 실측으로 문서 다섯을 묶어 돌렸을 때 133노드, 따로따로 돌렸을 때 697노드였다.
+- **문서 여러 개를 한 묶음에 넣으면 덜 뽑힌다.** 긴 문서는 한 묶음에 하나로 둔다. 문서 다섯을 한 묶음에 넣으면 따로 넣을 때의 5분의 1쯤만 뽑혔다.
 - **다시 뽑으면 같은 사실이 다른 id를 받을 수 있다.** 그때 "저장된 노드가 사라졌다"며 쓰기를 거절한다. 그 경고를 그냥 넘기지 말고, 사라졌다는 id마다 **후계 노드가 있는지** 확인한 뒤에 통과시킨다. 확인 없이 밀면 진짜 손실과 구분되지 않는다.
 - **그래프는 저장소를 설명하지 않는다.** 무엇이 무엇과 이어졌는지를 보여 줄 뿐이다. "그래서 어떻게 흐르는가"는 사람이 읽고 Mermaid로 그린다.

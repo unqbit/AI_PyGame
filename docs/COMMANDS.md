@@ -68,7 +68,7 @@ python3 -m venv .venv
 .venv/bin/pip install -r requirements-dev.txt -e .
 ```
 
-`.venv/`가 생기고 `aipygame`(`python/aipygame/`)이 편집 가능 모드로 설치된다. 게임의 Python 코드는 표준 라이브러리만 쓰므로 개발 의존성은 pytest와 ruff뿐이다. 설치하지 않아도 pytest는 `python/`을 import 길에 더한다. Ubuntu에서 `venv` 모듈이 없다고 나오면 관리 계정이 `python3-venv` 패키지를 설치한다. 개발 서버의 작업 계정에서 이 두 줄로 설치되고 린트와 테스트가 통과한다 (2026-12-12).
+`.venv/`가 생기고 `aipygame`(`python/aipygame/`)이 편집 가능 모드로 설치된다. 게임의 Python 코드는 표준 라이브러리만 쓰므로 개발 의존성은 pytest와 ruff뿐이다. 설치하지 않아도 pytest는 `python/`을 import 길에 더한다. Ubuntu에서 `venv` 모듈이 없다고 나오면 관리 계정이 `python3-venv` 패키지를 설치한다.
 
 ## 린트와 테스트
 
@@ -100,7 +100,7 @@ online/.venv/bin/python -m pytest -q -p no:cacheprovider tests/online
 
 ## 웹 빌드
 
-Node.js(npm)가 있는 기계. CI와 개발 서버 모두 Node 24를 쓴다. 개발 서버는 작업 계정에만 nodejs.org의 공식 바이너리 v24.24.0을 `~/.local/lib/`에 풀고 `~/.local/bin/`에 `node`, `npm`, `npx`를 이어 두었다. 받을 때 같은 곳의 `SHASUMS256.txt`로 체크섬을 확인했고, 시스템의 Node v18.19.1은 그대로다 (2026-12-26, [D192](ARCHITECTURE.md#결정-기록)). 로그인 셸은 `~/.profile`이 `~/.local/bin`을 PATH 앞에 둔다. 그렇지 않은 셸에서는 `export PATH=$HOME/.local/bin:$PATH`를 먼저 한다. 처음 한 번은 SDK와 esbuild를 `web/node_modules/`에 설치한다.
+Node.js(npm)가 있는 기계. CI와 개발 서버 모두 Node 24를 쓴다. 개발 서버는 작업 계정에만 nodejs.org의 공식 바이너리 v24.24.0을 `~/.local/lib/`에 풀고 `~/.local/bin/`에 `node`, `npm`, `npx`를 이어 두었다. 받을 때는 같은 곳의 `SHASUMS256.txt`로 체크섬을 확인한다. 시스템의 Node v18은 쓰지 않는다([D192](ARCHITECTURE.md#결정-기록)). 로그인 셸은 `~/.profile`이 `~/.local/bin`을 PATH 앞에 둔다. 그렇지 않은 셸에서는 `export PATH=$HOME/.local/bin:$PATH`를 먼저 한다. 처음 한 번은 SDK와 esbuild를 `web/node_modules/`에 설치한다.
 
 ```bash
 npm ci --prefix web
@@ -110,7 +110,7 @@ npm ci --prefix web
 .venv/bin/python tools/build_web.py
 ```
 
-먼저 모든 메모리 파일을 검사하고([D92](ARCHITECTURE.md)), 틀린 파일이 있으면 빌드하지 않고 멈춘다. `dist/`에 페이지 넷과 시작 페이지를 뺀 세 페이지의 묶은 스크립트, CSS, 글꼴, 그림, 메모리 목록(`board.json`), 플레이할 수 있는 메모리(`memories/NN.json`), 게임의 Python 코드 묶음(`python.tar.gz`), Pyodide 런타임(`cdn/pyodide-<판>/`)이 생긴다(약 13.7MB, 대부분 런타임) (2026-12-26). esbuild는 `web/node_modules/.bin/esbuild`를 바로 부른다. 런타임은 처음에 GitHub 릴리스에서 core 묶음을 받아 `.cache/`에 두고, `web/runtime.lock`의 해시와 다르면 `MISMATCH`를 찍고 멈춘다. 맞으면 페이지가 쓰는 파일만 `.cache/runtime/pyodide-<판>/`에 꺼낸다. Pyodide를 올릴 때는 `web/runtime.lock`의 판, 해시, 묶음 이름을 함께 고친다. 해시는 GitHub 릴리스 화면의 그 묶음 digest와 맞춰 본다.
+먼저 모든 메모리 파일을 검사하고([D92](ARCHITECTURE.md)), 틀린 파일이 있으면 빌드하지 않고 멈춘다. `dist/`에 페이지 넷과 시작 페이지를 뺀 세 페이지의 묶은 스크립트, CSS, 글꼴, 그림, 메모리 목록(`board.json`), 플레이할 수 있는 메모리(`memories/NN.json`), 게임의 Python 코드 묶음(`python.tar.gz`), Pyodide 런타임(`cdn/pyodide-<판>/`)이 생긴다(약 13.8MB, 대부분 런타임) (2026-12-28). esbuild는 `web/node_modules/.bin/esbuild`를 바로 부른다. 런타임은 처음에 GitHub 릴리스에서 core 묶음을 받아 `.cache/`에 두고, `web/runtime.lock`의 해시와 다르면 `MISMATCH`를 찍고 멈춘다. 맞으면 페이지가 쓰는 파일만 `.cache/runtime/pyodide-<판>/`에 꺼낸다. Pyodide를 올릴 때는 `web/runtime.lock`의 판, 해시, 묶음 이름을 함께 고친다. 해시는 GitHub 릴리스 화면의 그 묶음 digest와 맞춰 본다.
 
 로그인 화면까지 넣은 판은 `dist-login/`에 따로 만든다. 공개하지 않는 판이라 준비 폴더에 복사하지 않는다([D135](ARCHITECTURE.md)).
 
@@ -126,7 +126,7 @@ npm ci --prefix web
 
 ## 내 컴퓨터에 띄우기
 
-내 PC에서 받기, 설치, 테스트, 띄우기를 처음부터 하는 순서는 Windows와 macOS·Linux로 나눠 [내 PC에서 따라 하기](SETUP.md)에 있다. 개발 서버에서는 [웹 빌드](#웹-빌드)를 한 뒤 같은 방법으로 `dist/`를 띄워 브라우저 검사가 통과한다 (2026-12-17).
+내 PC에서 받기, 설치, 테스트, 띄우기를 처음부터 하는 순서는 Windows와 macOS·Linux로 나눠 [내 PC에서 따라 하기](SETUP.md)에 있다. 개발 서버에서는 [웹 빌드](#웹-빌드)를 한 뒤 같은 방법으로 `dist/`를 띄운다.
 
 ## 개발 서버에 배포
 
@@ -140,7 +140,7 @@ npm ci --prefix web
 tools/check_part.sh game
 ```
 
-`game`은 공개 판을 빌드해 `127.0.0.1:8092`에 띄우고 `check_web.py`를, `login`은 로그인 판을 빌드해 `127.0.0.1:8093`에 띄우고 `check_login.py`를 돌린 뒤 띄운 서버를 끈다. `server`는 `tests/online`을 `online/.venv`로 돌린다. 셋 다 작업 계정에서 통과한다 (2026-12-28). 전체 검사는 아래 `ship.sh` 안에서 한 번만 돈다.
+`game`은 공개 판을 빌드해 `127.0.0.1:8092`에 띄우고 `check_web.py`를, `login`은 로그인 판을 빌드해 `127.0.0.1:8093`에 띄우고 `check_login.py`를 돌린 뒤 띄운 서버를 끈다. `server`는 `tests/online`을 `online/.venv`로 돌린다. 전체 검사는 아래 `ship.sh` 안에서 한 번만 돈다.
 
 올리는 차례는 스크립트 둘로 돈다. `ship.sh`가 `check_all.sh`를 부르므로 `check_all.sh`를 따로 돌리지 않는다. 받는 인자는 없고, 검사를 건너뛰는 길도 없다.
 
@@ -148,13 +148,13 @@ tools/check_part.sh game
 tools/check_all.sh
 ```
 
-린트, 포맷, 게임 테스트, 공개 판과 로그인 판의 빌드를 차례로 돌린 뒤, 서로 영향을 주지 않는 `check_web.py`, `check_login.py`, `check_engine.py`(Chromium), API 테스트를 함께 돌리고, 끝나면 `check_make.py`를 혼자 돌린다. `check_make.py`는 단계마다 페이지를 새로 켜 10초를 기다리는데, 함께 돌리면 CPU가 모자라 시간을 넘긴 적이 있다 (2026-12-27). 차례로 도는 검사가 실패하면 그 자리에서, 함께 도는 검사가 실패하면 모두 끝난 뒤에 실패한 검사의 출력 끝부분과 `FAIL 이름`을 찍고 멈춘다. 다 통과하면 걸린 시간을 찍는다. 개발 서버(CPU 2개)에서 모두 차례로 돌리면 약 400초였고, 다섯을 함께 돌리면 312초였다 (2026-12-27). 가장 긴 `check_web.py`가 끝나는 때가 전체 시간을 정한다. 검사마다의 전체 출력은 `.cache/check/`에 남는다. 검사용 서버는 `127.0.0.1`의 8090, 8091번에 띄우고, 그 포트를 다른 프로그램이 쓰고 있으면 멈춘다.
+린트, 포맷, 게임 테스트, 공개 판과 로그인 판의 빌드를 차례로 돌린 뒤, 서로 영향을 주지 않는 `check_web.py`, `check_login.py`, `check_engine.py`(Chromium), API 테스트를 함께 돌리고, 끝나면 `check_make.py`를 혼자 돌린다. `check_make.py`는 단계마다 페이지를 새로 켜 10초를 기다려, 함께 돌리면 CPU가 모자라 시간을 넘긴다. 차례로 도는 검사가 실패하면 그 자리에서, 함께 도는 검사가 실패하면 모두 끝난 뒤에 실패한 검사의 출력 끝부분과 `FAIL 이름`을 찍고 멈춘다. 다 통과하면 걸린 시간을 찍는다. 개발 서버(CPU 2개)에서 전체가 약 340초 걸린다 (2026-12-28). 검사마다의 전체 출력은 `.cache/check/`에 남는다. 검사용 서버는 `127.0.0.1`의 8090, 8091번에 띄우고, 그 포트를 다른 프로그램이 쓰고 있으면 멈춘다.
 
 ```bash
 tools/ship.sh
 ```
 
-지금 브랜치를 올린다. 커밋하지 않은 변경이 있거나, 이 컴퓨터의 main이 GitHub의 main과 다르거나, main이 이 브랜치보다 앞서 있으면 멈춘다. 다음으로 `tools/find_secrets.py`가 GitHub의 main에 없는 커밋마다 새로 더한 줄과, 지우지 않은 파일의 이름을 보고, 키, 토큰, 비밀번호, 개인 키처럼 보이는 것이나 `.env`, `.pem` 같은 이름이 있으면 커밋, 파일, 줄 번호, 종류만 찍고 멈춘다. 값은 찍지 않는다. 앞 커밋에 더하고 뒤 커밋에서 지운 것도 잡는다. 한글 같은 ASCII 밖의 이름도 그대로 읽고(`core.quotepath=false`), 바이너리나 `-diff` 파일은 줄을 보지 못해도 이름은 본다. 비밀번호 대입은 따옴표로 싼 값과, `.env`처럼 따옴표 없이 `PASSWORD=값`으로 쓴 줄을 모두 본다. `fake`가 든 값(검사의 가짜 키)과 `http`로 시작하는 주소는 비밀값으로 보지 않는다. 임시 저장소에서 가짜 Anthropic·OpenAI 키, GitHub 토큰, 주소 속 비밀번호, 비밀번호 대입, 개인 키 머리글, ntfy 토큰, `.env` 파일이 모두 막히고 (2026-12-28), `비밀.key`, 바이너리로 표시한 `.p12`, `-diff`로 표시한 `.pem`, 따옴표 없는 `DB_PASSWORD=…`와 `export API_KEY=…`(한글 폴더 안), 이름에 따옴표가 든 파일의 `PASSWORD=…`도 막혔다. 같은 커밋의 `token = make_token(user)`, `token=session_token,`, `TOKEN_FILE=$(cat path)`, `PASSWORD=<비밀번호를-여기에>` 같은 줄은 걸리지 않았고, 이 저장소의 커밋 185개도 하나도 걸리지 않았다 (2026-12-28). 그 다음 `check_all.sh`가 통과해야 main을 이 브랜치까지 앞으로만 옮겨(fast-forward) push한다. 강제 push는 하지 않는다. 그 커밋의 GitHub 검사(CI)를 30분까지 기다려, 통과하면 검사한 `dist/`, `dist-login/`을 아래 두 폴더에 복사하고 판 번호와 웹 루트와 다른 파일을 찍는다. 실패하면 어디서 멈췄는지 찍고, 준비 폴더는 건드리지 않는다. 손으로 할 때의 명령은 아래와 같다.
+지금 브랜치를 올린다. 커밋하지 않은 변경이 있거나, 이 컴퓨터의 main이 GitHub의 main과 다르거나, main이 이 브랜치보다 앞서 있으면 멈춘다. 다음으로 `tools/find_secrets.py`가 GitHub의 main에 없는 커밋마다 새로 더한 줄과, 지우지 않은 파일의 이름을 보고, 키, 토큰, 비밀번호, 개인 키처럼 보이는 것이나 `.env`, `.pem` 같은 이름이 있으면 커밋, 파일, 줄 번호, 종류만 찍고 멈춘다. 값은 찍지 않는다. 앞 커밋에 더하고 뒤 커밋에서 지운 것도 잡는다. 한글 같은 ASCII 밖의 이름도 그대로 읽고(`core.quotepath=false`), 바이너리나 `-diff` 파일은 줄을 보지 못해도 이름은 본다. 비밀번호 대입은 따옴표로 싼 값과, `.env`처럼 따옴표 없이 `PASSWORD=값`으로 쓴 줄을 모두 본다. `fake`가 든 값(검사의 가짜 키)과 `http`로 시작하는 주소는 비밀값으로 보지 않는다. 임시 저장소에서 가짜 키, 토큰, 비밀번호, 개인 키 머리글, `.env` 파일이 막히고, `token = make_token(user)` 같은 줄은 걸리지 않는 것을 확인했다 (2026-12-28). 그 다음 `check_all.sh`가 통과해야 main을 이 브랜치까지 앞으로만 옮겨(fast-forward) push한다. 강제 push는 하지 않는다. 그 커밋의 GitHub 검사(CI)를 30분까지 기다려, 통과하면 검사한 `dist/`, `dist-login/`을 아래 두 폴더에 복사하고 판 번호와 웹 루트와 다른 파일을 찍는다. 실패하면 어디서 멈췄는지 찍고, 준비 폴더는 건드리지 않는다. 손으로 할 때의 명령은 아래와 같다.
 
 ```bash
 rsync -a --delete --chmod=D755,F644 dist/ ~/aipygame-ready/ && git rev-parse main > ~/aipygame-ready/.commit
@@ -180,7 +180,7 @@ rsync -a --delete --chmod=D755,F644 dist-login/ ~/aipygame-ready-login/ && git r
 aipygame-publish
 ```
 
-같은 내용을 준비해 돌리면 `바뀐 파일이 없어요.`가 나온다 (2026-12-17). API까지 고치는 길은 `sudo`, `systemctl`, `curl`, `seed.py`를 가짜로 바꾼 임시 폴더에서 돌려 봤다: API가 없으면 페이지만 올리고, `.commit`이 없으면 멈추고, 메모리 넣기나 답 확인이 실패하면 그 단계 이름을 알리고 페이지와 `COMMIT`을 그대로 두며, 다 되면 `COMMIT`을 적고 다시 돌리면 `바뀐 파일이 없어요.`다 (2026-12-25). 실제 서버에서는 아직 돌리지 않았다. 목록, 거절, 올리기, 되돌리기는 임시 폴더에서 확인했고 (2026-12-17), 사용자가 0.6.23을 실제 사이트에 `y`로 올렸다 (2026-12-19).
+API까지 고치는 길은 `sudo`, `systemctl`, `curl`, `seed.py`를 가짜로 바꾼 임시 폴더에서만 돌려 봤고 실제 서버에서는 아직 돌리지 않았다 (2026-12-25).
 
 **3. 공개 검사 — 작업 계정.** [브라우저 검사](#브라우저-검사)를 `https://explain.unqbit.com/`에 돌린다.
 
@@ -190,7 +190,7 @@ aipygame-publish
 rsync -rpc --delete --chmod=D755,F644 ~/aipygame-prev/ /var/www/aipygame/
 ```
 
-**배포 명령 설치 — `ubuntu`.** `deploy/aipygame-publish`가 바뀌면 다음 배포 전에 반드시 다시 넣는다. 설치한 것은 `/usr/local/bin/`의 사본이라 저장소를 고쳐도 바뀌지 않는다. 운영 명령을 `online/admin/`으로 옮기며 고쳤다(2026-12-28, [D219](ARCHITECTURE.md)). 옛 배포 명령은 옛 경로의 `migrate.py`와 `seed.py`를 찾다가 멈춘다. 배포 명령은 준비 폴더에 꼭 있어야 할 파일(페이지 넷, 페이지 스크립트 셋, `board.json`, `memories/00.json`, `css/base.css`, `manifest.json`, `python.tar.gz`)과 Python 런타임 폴더(`cdn/pyodide-<판>/`, 하나뿐이어야 한다)의 다섯 파일이 있는지 먼저 본다. 판 번호는 폴더 이름에서 읽어, 런타임을 바꿔도 배포 명령은 고치지 않는다. 관리 계정은 작업 계정의 홈을 바로 읽지 못하므로, 작업 계정의 권한으로 읽어 넣는다. 넣기 전에 내용을 읽어 본다.
+**배포 명령 설치 — `ubuntu`.** `deploy/aipygame-publish`가 바뀌면 다음 배포 전에 반드시 다시 넣는다. 설치한 것은 `/usr/local/bin/`의 사본이라 저장소를 고쳐도 바뀌지 않는다. 운영 명령이 `online/admin/`에 있어, 그 전에 넣은 배포 명령은 옛 경로의 `migrate.py`와 `seed.py`를 찾다가 멈춘다. 배포 명령은 준비 폴더에 꼭 있어야 할 파일(페이지 넷, 페이지 스크립트 셋, `board.json`, `memories/00.json`, `css/base.css`, `manifest.json`, `python.tar.gz`)과 Python 런타임 폴더(`cdn/pyodide-<판>/`, 하나뿐이어야 한다)의 다섯 파일이 있는지 먼저 본다. 판 번호는 폴더 이름에서 읽어, 런타임을 바꿔도 배포 명령은 고치지 않는다. 관리 계정은 작업 계정의 홈을 바로 읽지 못하므로, 작업 계정의 권한으로 읽어 넣는다. 넣기 전에 내용을 읽어 본다.
 
 ```bash
 sudo -u claude cat /home/claude/workspace/AI_PyGame/deploy/aipygame-publish
@@ -216,7 +216,7 @@ git push origin v$(cat VERSION)
 
 ## DB 만들기
 
-로그인과 기록의 DB를 처음 만든다. 모두 `ubuntu`가 위에서부터 한 번씩 돌리고, 한 단계가 실패하면 다음으로 가지 않는다. 표와 권한은 [ONLINE의 표](ONLINE.md#표)와 `online/migrations/`에, 정한 까닭은 [D162](ARCHITECTURE.md)에 있다. 백업을 PC로 가져오는 길과 실패 알림은 서버 운영 문서가 쥐고([D163](ARCHITECTURE.md)), 복구 연습은 [Q75](../QUESTIONS.md)다.
+로그인과 기록의 DB를 처음 만든다. 모두 `ubuntu`가 위에서부터 한 번씩 돌리고, 한 단계가 실패하면 다음으로 가지 않는다. 표와 권한은 [ONLINE의 표](ONLINE.md#표)와 `online/migrations/`에, 정한 까닭은 [D162](ARCHITECTURE.md)에 있다. 백업을 PC로 가져오는 길과 실패 알림은 서버 운영 문서가 쥐고([D146](ARCHITECTURE.md)), 복구 연습은 [Q75](../QUESTIONS.md)다.
 
 **1. 시스템 계정.** 로그인할 수 없고 홈이 없는 `aipygame`을 만든다. API와 정리 타이머가 이 계정으로 돈다. 다른 계정의 홈에서 `sudo -u postgres`를 부르면 디렉터리 경고가 나오므로 `/`에서 돌린다.
 
@@ -241,7 +241,7 @@ sudo -u claude git -C /home/claude/workspace/AI_PyGame -c tar.umask=022 archive 
 sudo ls -lR /opt/aipygame
 ```
 
-**4. 표 만들기.** `--check`로 무엇을 적용할지 먼저 본다. 적용한 뒤 `aipygame` 계정으로 표 16개(게임용 15개와 `schema_versions`)가 보이면 peer 인증과 권한이 맞다. 0001만 적용한 서버에서는 11개였다.
+**4. 표 만들기.** `--check`로 무엇을 적용할지 먼저 본다. 적용한 뒤 `aipygame` 계정으로 표 16개(게임용 15개와 `schema_versions`)가 보이면 peer 인증과 권한이 맞다.
 
 ```bash
 sudo -u postgres python3 /opt/aipygame/online/admin/migrate.py --check
@@ -265,9 +265,9 @@ sudo systemctl start aipygame-cleanup.service
 sudo journalctl -u aipygame-cleanup -n 5 --no-pager
 ```
 
-`--check`가 `적용할 파일:` 줄로 0002~0006을 보이면(먼저 넣은 것은 빠진다) 다음 줄로 간다. 적용하면 `적용함:` 줄이 같은 수만큼 나온다. `\d terms`의 칸 목록에 `changes | jsonb | not null | '[]'::jsonb`가 있고 `\d bans`, `\d blocked_accounts`, `\d stat_counts`, `\d visits`가 칸 목록을 보이면 된다. 정리를 한 번 돌려 로그에 오류가 없으면 새 정리 SQL이 0003의 함수와 0005의 표를 부를 수 있는 것이다. 0006은 한 회원의 겹치는 세션을 지운 뒤 `UNIQUE`를 건다. 0002~0006은 작업 계정이 임시 PostgreSQL 16에서 0001 다음에 적용해 시험했다(`tests/online/`) (2026-12-28).
+`--check`가 `적용할 파일:` 줄로 0002~0006을 보이면(먼저 넣은 것은 빠진다) 다음 줄로 간다. 적용하면 `적용함:` 줄이 같은 수만큼 나온다. `\d terms`의 칸 목록에 `changes | jsonb | not null | '[]'::jsonb`가 있고 `\d bans`, `\d blocked_accounts`, `\d stat_counts`, `\d visits`가 칸 목록을 보이면 된다. 정리를 한 번 돌려 로그에 오류가 없으면 새 정리 SQL이 0003의 함수와 0005의 표를 부를 수 있는 것이다. 0006은 한 회원의 겹치는 세션을 지운 뒤 `UNIQUE`를 건다.
 
-백업 스크립트나 정리 SQL을 고쳤을 때는 3만 다시 한다. 정리 SQL이 새 마이그레이션에 기대면 4까지 한다. systemd 파일을 고쳤으면 6의 `install`과 `daemon-reload`도 다시 한다. 백업 보관을 15일로 늘린 것은 3을 다시 해 넣었다 (2026-12-24).
+백업 스크립트나 정리 SQL을 고쳤을 때는 3만 다시 한다. 정리 SQL이 새 마이그레이션에 기대면 4까지 한다. systemd 파일을 고쳤으면 6의 `install`과 `daemon-reload`도 다시 한다.
 
 **5. 백업 키.** 백업은 age 공개 키로 암호화하고, 푸는 개인 키는 PC에만 둔다. PC에 age를 깐다. Windows는 관리자가 아닌 보통 PowerShell에서 `winget install FiloSottile.age`로 깔고, `age`가 PATH에 잡히도록 PowerShell 창을 새로 연다. macOS는 `brew install age`다. 그다음 PC에서 키를 만든다.
 
@@ -275,7 +275,7 @@ sudo journalctl -u aipygame-cleanup -n 5 --no-pager
 age-keygen -pq=false -o aipygame-backup.key
 ```
 
-`-pq=false`를 꼭 붙인다. age 1.4.0의 `age-keygen`은 기본으로 양자 내성 키(`age1pq1…`)를 만드는데, 서버의 age 1.1.1은 이 키를 읽지 못해 백업이 `age-plugin-pq not found`로 실패한다. 이 옵션이면 서버가 읽는 일반 키(`age1…`)가 나온다 (2026-12-24).
+`-pq=false`를 꼭 붙인다. age 1.4.0의 `age-keygen`은 기본으로 양자 내성 키(`age1pq1…`)를 만드는데, 서버의 age 1.1.1은 이 키를 읽지 못해 백업이 `age-plugin-pq not found`로 실패한다. 이 옵션이면 서버가 읽는 일반 키(`age1…`)가 나온다.
 
 나오는 `Public key: age1…`의 `age1…`만 서버에 넣는다. 개인 키 파일은 PC 밖으로 내보내지 않는다. 잃으면 모든 백업을 풀 수 없으므로 PC 안의 다른 곳에도 사본을 둔다. 서버에서:
 
@@ -299,13 +299,13 @@ systemctl list-timers 'aipygame-*'
 
 로그에 `backup ready: /var/backups/aipygame/aipygame-YYYYMMDD.dump.age`가 있고, 그 파일이 `postgres` 소유 `600`이면 된다. 백업 파일은 15일치만 남는다.
 
-2와 4의 SQL, 정리 SQL, 백업 스크립트는 작업 계정이 임시 PostgreSQL 16(같은 판, `C.UTF-8`)에서 먼저 돌려 봤다 (2026-12-23). 사용자가 서버에서 1~6을 차례대로 돌렸다. 계정 `aipygame`(uid 996)이 생기고, 표 11개가 `aipygame` 계정의 `\dt`로 보였다. 첫 백업은 양자 내성 키 때문에 실패했고, 일반 키로 바꾼 뒤 백업과 정리가 모두 성공했으며 두 타이머가 켜졌다 (2026-12-24).
+서버에는 1~6을 넣었고 백업과 정리 타이머가 돈다 (2026-12-24).
 
 ## API 서버 켜기
 
 로그인과 기록의 API를 서버에 처음 설치한다. 모두 `ubuntu`가 위에서부터 한 번씩 돌리고, 한 단계가 실패하면 다음으로 가지 않는다. [DB 만들기](#db-만들기)를 마친 뒤에 한다. 정한 까닭은 [D166](ARCHITECTURE.md)에 있다. 비밀값 넷(`google`, `github`, `discord`, `cookie-key`)은 사람이 `/etc/aipygame/secrets/`(root, 폴더 700, 파일 600, 끝에 줄바꿈 없음)에 넣어 두었다. 아래 명령은 그 값을 화면에 내지 않는다.
 
-**1. 서버 파일 넣기.** main의 API 코드, 게임 규칙 코드, 메모리 파일, 판 번호, systemd 파일을 `/opt/aipygame/`에 넣는다. 옛 코드가 남지 않게 코드 폴더를 먼저 지운다. `game`은 지금의 `python` 폴더가 예전에 쓰던 이름이라 함께 지운다. 가상환경(`venv/`)은 지우지 않는다.
+**1. 서버 파일 넣기.** main의 API 코드, 게임 규칙 코드, 메모리 파일, 판 번호, systemd 파일을 `/opt/aipygame/`에 넣는다. 옛 코드가 남지 않게 코드 폴더를 먼저 지운다(`game`도 지운다, [Q85](../QUESTIONS.md)). 가상환경(`venv/`)은 지우지 않는다.
 
 ```bash
 cd /
@@ -402,7 +402,7 @@ curl -sI https://explain.unqbit.com/ | grep -iE '^(HTTP|cache-control)'
 sudo -u postgres psql -X -d aipygame -v ON_ERROR_STOP=1 --single-transaction -c "DELETE FROM records" -c "DELETE FROM agreements" -c "DELETE FROM members" -c "DELETE FROM terms"
 ```
 
-API 코드는 작업 계정이 임시 PostgreSQL 16과 가짜 로그인 회사로 시험했고(`tests/online/`, 31개 통과), 실제 uvicorn을 소켓 활성화로 띄워 약관 목록, 로그인 시작의 302와 쿠키, `bad_origin`을 확인했다. nginx 설정은 임시 폴더에서 `nginx -t`로 문법만 확인했다 (2026-12-25).
+API 코드는 임시 PostgreSQL 16과 가짜 로그인 회사로 시험한다(`tests/online/`). nginx의 `/api/` 설정은 임시 폴더에서 `nginx -t`로 문법만 확인했다 (2026-12-25).
 
 ## 운영자가 하는 일
 
@@ -458,7 +458,7 @@ aipygame-publish
 
 ## nginx 설정
 
-개발 서버의 관리 계정. 작업 계정은 하지 않고, 바꿀 일이 생기면 바뀐 `deploy/*.conf`와 아래 명령을 정리해 요청한다. 이 저장소의 nginx 사이트는 `deploy/nginx-aipygame-public.conf` 하나다. 443은 `explain.unqbit.com`만 받고, IP와 `unqbit.com`, `www.unqbit.com`은 서버 운영 쪽 nginx 파일이 새 주소로 넘긴다([D115](ARCHITECTURE.md)). 공개 사이트(80 → 443)로 `/var/www/aipygame/`을 내준다. `gzip_*` 줄은 wasm과 엔진의 JavaScript까지 압축한다. 공개 주소에 적용돼 있다 (2026-12-17). 메모리 페이지가 받는 13.6MB는 같은 4단계 gzip으로 약 6.5MB다 (2026-12-26). 캐시 규칙은 둘이다([D101](ARCHITECTURE.md)). `/cdn/` 아래의 런타임은 `public, max-age=31536000, immutable`이라 브라우저가 1년 동안 다시 묻지 않고 쓴다. 나머지(페이지, 페이지 스크립트, `board.json`과 `memories/`, `python.tar.gz`, `manifest.json`, 아이콘, 오류 응답)는 `no-cache`라 쓸 때마다 바뀌었는지 묻고, 안 바뀌었으면 304로 끝난다. `location /cdn/` 안에는 보안 헤더를 다시 적는다. nginx는 location에 `add_header`가 하나라도 있으면 server 단의 것을 물려받지 않는다. `/cdn/`의 `Cache-Control`에는 `always`를 붙이지 않아 404가 1년 동안 남지 않는다. 저장소 파일은 서버에 깔린 설정과 같고, 공개 주소에서 두 규칙과 보안 헤더가 나오는 것을 확인했다 (2026-12-18).
+개발 서버의 관리 계정. 작업 계정은 하지 않고, 바꿀 일이 생기면 바뀐 `deploy/*.conf`와 아래 명령을 정리해 요청한다. 이 저장소의 nginx 사이트는 `deploy/nginx-aipygame-public.conf` 하나다. 443은 `explain.unqbit.com`만 받고, IP와 `unqbit.com`, `www.unqbit.com`은 서버 운영 쪽 nginx 파일이 새 주소로 넘긴다([D115](ARCHITECTURE.md)). 공개 사이트(80 → 443)로 `/var/www/aipygame/`을 내준다. `gzip_*` 줄은 wasm과 엔진의 JavaScript까지 압축한다. 캐시 규칙은 둘이다([D101](ARCHITECTURE.md)). `/cdn/` 아래의 런타임은 `public, max-age=31536000, immutable`이라 브라우저가 1년 동안 다시 묻지 않고 쓴다. 나머지(페이지, 페이지 스크립트, `board.json`과 `memories/`, `python.tar.gz`, `manifest.json`, 아이콘, 오류 응답)는 `no-cache`라 쓸 때마다 바뀌었는지 묻고, 안 바뀌었으면 304로 끝난다. `location /cdn/` 안에는 보안 헤더를 다시 적는다. nginx는 location에 `add_header`가 하나라도 있으면 server 단의 것을 물려받지 않는다. `/cdn/`의 `Cache-Control`에는 `always`를 붙이지 않아 404가 1년 동안 남지 않는다. 저장소 파일은 서버에 깔린 설정과 같고, 공개 주소에서 두 규칙과 보안 헤더가 나오는 것을 확인했다 (2026-12-18).
 
 바꿀 때는 넣을 파일을 읽어 보고, 지금 설정을 `/root`에 남긴 뒤 넣는다.
 
@@ -494,7 +494,7 @@ for p in / /memory.html /memory.js /board.json /memories/00.json /python.tar.gz 
 
 ## 브라우저 검사
 
-어디서든. CI도 같은 검사를 돌리지만 로그인 판의 `check_login.py`는 개발 서버의 `check_all.sh`에서만 돈다([D215](ARCHITECTURE.md)). AI는 가짜 응답이라 키가 필요 없다. 실제 키로 하는 시험은 사용자가 한다([D22](ARCHITECTURE.md)). 처음 한 번은 Playwright와 Chromium을 설치한다. 브라우저는 계정 홈의 `~/.cache/ms-playwright/`에 받아져 sudo가 필요 없다. Ubuntu에서 Chromium이 쓰는 시스템 라이브러리가 없으면 관리 계정이 `sudo .venv/bin/playwright install-deps chromium-headless-shell`을 한다. 개발 서버에는 이미 있어 작업 계정에서 검사가 통과한다 (2026-12-12).
+어디서든. CI도 같은 검사를 돌리지만 로그인 판의 `check_login.py`는 개발 서버의 `check_all.sh`에서만 돈다([D215](ARCHITECTURE.md)). AI는 가짜 응답이라 키가 필요 없다. 실제 키로 하는 시험은 사용자가 한다([D22](ARCHITECTURE.md)). 처음 한 번은 Playwright와 Chromium을 설치한다. 브라우저는 계정 홈의 `~/.cache/ms-playwright/`에 받아져 sudo가 필요 없다. Ubuntu에서 Chromium이 쓰는 시스템 라이브러리가 없으면 관리 계정이 `sudo .venv/bin/playwright install-deps chromium-headless-shell`을 한다. 개발 서버에는 이미 있다.
 
 ```bash
 .venv/bin/pip install -r requirements-check.txt
@@ -543,7 +543,7 @@ for p in / /memory.html /memory.js /board.json /memories/00.json /python.tar.gz 
 .venv/bin/python checks/check_login.py http://127.0.0.1:8091/ .cache/login-shots
 ```
 
-배포한 뒤에는 공개 주소 `https://explain.unqbit.com/`을 같은 방법으로 검사한다. 작업 계정에서 두 방법 모두 통과한다 (2026-12-19). 모두 통과하면 `ok`, 아니면 `FAIL`과 까닭을 찍고 종료 코드 1로 끝난다. 두 번째 인자를 주면 마지막 화면을 PNG로 남긴다. `check_web.py`는 GitHub Actions 안에서는 `FAIL` 줄을 GitHub 주석(`::error::`)으로도 찍어, 로그인하지 않아도 그 실행의 화면에서 까닭이 보인다. 예외로 멈추면 멈춘 곳의 함수와 줄 번호를 함께 적는다. 키처럼 보이는 글(`sk-`로 시작하는 것, `Bearer` 뒤의 값)은 `FAIL` 줄과 주석 모두에서 가린다([D201](ARCHITECTURE.md#결정-기록)).
+배포한 뒤에는 공개 주소 `https://explain.unqbit.com/`을 같은 방법으로 검사한다. 모두 통과하면 `ok`, 아니면 `FAIL`과 까닭을 찍고 종료 코드 1로 끝난다. 두 번째 인자를 주면 마지막 화면을 PNG로 남긴다. `check_web.py`는 GitHub Actions 안에서는 `FAIL` 줄을 GitHub 주석(`::error::`)으로도 찍어, 로그인하지 않아도 그 실행의 화면에서 까닭이 보인다. 예외로 멈추면 멈춘 곳의 함수와 줄 번호를 함께 적는다. 키처럼 보이는 글(`sk-`로 시작하는 것, `Bearer` 뒤의 값)은 `FAIL` 줄과 주석 모두에서 가린다([D201](ARCHITECTURE.md#결정-기록)).
 
 ## HTTPS 인증서
 
@@ -563,7 +563,7 @@ sudo certbot renew --dry-run --non-interactive --cert-name unqbit.com
 
 ## 흐름 그림 문법 검사
 
-개발 서버. 검사기는 저장소 밖 `~/.local/share/mermaid-check/`에 둔다(mermaid, jsdom). 저장소에는 JS를 두지 않는다. 작업 계정에는 아직 설치하지 않았다 (2026-12-12).
+개발 서버. 검사기는 저장소 밖 `~/.local/share/mermaid-check/`에 둔다(mermaid, jsdom). 저장소에는 JS를 두지 않는다. 작업 계정에는 아직 설치하지 않았다.
 
 ```bash
 node ~/.local/share/mermaid-check/check.mjs docs/diagrams/*.md
