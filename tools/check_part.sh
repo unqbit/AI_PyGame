@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # 고친 곳 하나만 검사한다. 이름 하나를 받는다. 다른 인자는 받지 않는다.
+# 올릴 때 check_all.sh가 실패해 그 부분을 고친 뒤 다시 볼 때 쓴다.
 #
 #   game     게임 화면: 공개 판을 빌드하고 임시 서버로 띄워 checks/check_web.py를 돌린다
 #   login    로그인 화면: 로그인 판을 빌드하고 임시 서버로 띄워 checks/check_login.py를 돌린다

@@ -4,10 +4,11 @@
 # 1. 커밋하지 않은 변경이 있으면 멈추고, 올라갈 커밋들에 비밀값처럼 보이는 것이 있으면 멈춘다.
 # 2. check_all.sh로 모든 검사를 돌린다. 하나라도 실패하면 아무것도 올리지 않는다.
 # 3. main을 지금 브랜치까지 앞으로만 옮겨(fast-forward) push한다. 강제 push는 하지 않는다.
-# 4. 그 커밋의 GitHub 검사(CI)를 기다린다. 실패하면 준비 폴더를 건드리지 않는다.
-# 5. 검사한 빌드(dist/, dist-login/)를 배포 준비 폴더 둘에 복사하고 바뀌는 파일을 보인다.
+# 4. 검사한 빌드(dist/, dist-login/)를 배포 준비 폴더 둘에 복사하고 바뀌는 파일을 보인다.
+# 5. 그 커밋의 GitHub 검사(CI) 주소를 찍고 끝난다. CI는 기다리지 않는다.
 #
 # 배포(웹 루트에 옮기기)는 사람이 한다. 이 스크립트는 웹 루트를 읽기만 한다.
+# CI 결과는 배포하기 전에 사람이 본다.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -15,7 +16,6 @@ REPO=unqbit/AI_PyGame
 READY="$HOME/aipygame-ready"
 READY_LOGIN="$HOME/aipygame-ready-login"
 WEB_ROOT=/var/www/aipygame
-CI_WAIT_SECONDS=1800
 
 fail() {
   echo "FAIL $1"
@@ -57,31 +57,7 @@ fi
 git push -q origin main || fail "main을 GitHub에 올리지 못했어요."
 echo "== main을 올렸어요"
 
-# 4. GitHub 검사를 기다린다. 공개 저장소라 로그인 없이 읽는다.
-ci_state() {
-  curl -fsS "https://api.github.com/repos/$REPO/actions/runs?head_sha=$commit&event=push" |
-    .venv/bin/python -c '
-import json, sys
-runs = json.load(sys.stdin)["workflow_runs"]
-ci = [run for run in runs if run["name"] == "CI"]
-print("waiting" if not ci else ci[0]["status"] + " " + str(ci[0]["conclusion"]) + " " + ci[0]["html_url"])
-'
-}
-echo "== GitHub 검사를 기다려요"
-waited=0
-while true; do
-  state=$(ci_state || echo "waiting")
-  case "$state" in
-    "completed success "*) echo "ok ${state#completed success }"; break ;;
-    completed*) fail "GitHub 검사가 실패했어요: $state. main은 올라갔고 준비 폴더는 그대로예요." ;;
-  esac
-  [ "$waited" -lt "$CI_WAIT_SECONDS" ] ||
-    fail "GitHub 검사가 $CI_WAIT_SECONDS초 안에 끝나지 않았어요. main은 올라갔고 준비 폴더는 그대로예요."
-  sleep 30
-  waited=$((waited + 30))
-done
-
-# 5. 배포 준비
+# 4. 배포 준비
 rsync -a --delete --chmod=D755,F644 dist/ "$READY/"
 echo "$commit" >"$READY/.commit"
 rsync -a --delete --chmod=D755,F644 dist-login/ "$READY_LOGIN/"
@@ -91,3 +67,7 @@ if [ -d "$WEB_ROOT" ]; then
   echo "웹 루트와 다른 파일:"
   rsync -rcn --delete --exclude=.commit --out-format="%n" "$READY/" "$WEB_ROOT/" || true
 fi
+
+# 5. GitHub 검사는 기다리지 않는다. 배포하기 전에 이 주소에서 결과를 본다.
+echo "== GitHub 검사는 기다리지 않았어요. 배포하기 전에 결과를 확인해 주세요:"
+echo "https://github.com/$REPO/commit/$commit/checks"

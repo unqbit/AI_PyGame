@@ -35,20 +35,11 @@ jobs:
       - run: npm ci
         working-directory: web
       - run: python tools/build_web.py
-      - run: python -m playwright install --with-deps chromium-headless-shell
-      - name: Check the page in a browser with a fake AI
+      - run: python -m playwright install --with-deps webkit
+      # 브라우저 검사(check_web.py, check_make.py)는 올리기 전 check_all.sh에서 돈다.
+      # check_all.sh는 Chromium으로만 보므로 여기서는 WebKit에서 Python이 도는지만 본다.
+      - name: Check that Python runs in WebKit at PC and phone sizes
         run: |
           python -m http.server 8090 --bind 127.0.0.1 --directory dist &
           sleep 1
-          python checks/check_web.py http://127.0.0.1:8090/ check_web.png
-      - name: Check the make-it-yourself steps on the built page
-        run: python checks/check_make.py
-      - run: python -m playwright install --with-deps webkit
-      - name: Check that Python runs in WebKit at PC and phone sizes
-        run: python checks/check_engine.py http://127.0.0.1:8090/ webkit
-      - if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: check_web
-          path: check_web.png
-          if-no-files-found: ignore
+          python checks/check_engine.py http://127.0.0.1:8090/ webkit

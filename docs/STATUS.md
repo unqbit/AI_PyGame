@@ -24,7 +24,7 @@
 | AI 연결 | 고르는 AI는 Anthropic, OpenAI, 내 컴퓨터(로컬 LLM) 셋이고, 명단 `python/aipygame/providers.json` 한 곳이 CSP와 보내는 주소를 쥔다([D97](ARCHITECTURE.md#결정-기록), [D99](ARCHITECTURE.md#결정-기록), [D111](ARCHITECTURE.md#결정-기록)). 로직은 도구 호출로 받는다([D16](ARCHITECTURE.md#결정-기록)). 내 컴퓨터의 AI면 게임을 실은 뒤 인터넷 없이 메모리를 깬다 (2026-12-18, 가짜 AI) | Anthropic 모델 목록 받기, 글 형식의 답([WEB](WEB.md#정한-것과-다른-곳)) |
 | 로그인과 기록 | 서버에 DB `aipygame`, 계정과 DB 역할 `aipygame`, 매일 백업과 정리 타이머를 만들었다 (2026-12-24, [D162](ARCHITECTURE.md#결정-기록)). API 코드(`online/api/`)와 운영자 명령(`online/admin/`)은 임시 DB와 가짜 로그인 회사로 시험을 통과했다 (2026-12-28). API는 서버에 아직 설치하지 않았고 서버 DB에는 마이그레이션 0002~0006을 아직 넣지 않았다([D166](ARCHITECTURE.md#결정-기록)). 로그인 판은 가짜 API로 브라우저 검사를 통과했고 (2026-12-28), 약관 확인과 API 설치 전이라 공개 사이트에 넣지 않았다([D172](ARCHITECTURE.md#결정-기록)). 받는 것과 운영은 [로그인과 기록](ONLINE.md)에 있다 | 약관과 처리방침([Q66](../QUESTIONS.md), [Q81](../QUESTIONS.md), [Q89](../QUESTIONS.md)) |
 | 공개 | `https://explain.unqbit.com/`. AI가 준비하고 사람이 명령 하나로 배포한다([D100](ARCHITECTURE.md#결정-기록)). 공개 주소에서 브라우저 검사가 통과하고 로그인 페이지는 404다 (2026-12-25) | 준비 폴더의 0.8.4(f27e1d7)를 배포하기 |
-| 검증 | ruff, pytest, 웹 빌드, 브라우저 검사, 서버 시험, GitHub CI가 통과한다 (2026-12-28, [D192](ARCHITECTURE.md#결정-기록)) | |
+| 검증 | ruff, pytest, 웹 빌드, 브라우저 검사, 서버 시험, GitHub CI가 통과한다 (2026-12-28, [D192](ARCHITECTURE.md#결정-기록)). 브라우저 검사는 올릴 때 `check_all.sh`에서 한 번만 돌고, CI는 린트, pytest, WebKit 확인만 돌린다. `ship.sh`는 CI를 기다리지 않는다([D227](ARCHITECTURE.md#결정-기록)) | 배포하기 전에 CI 결과 보기 |
 
 ## 다음에 할 것
 

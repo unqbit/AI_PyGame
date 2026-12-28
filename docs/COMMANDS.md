@@ -72,7 +72,7 @@ python3 -m venv .venv
 
 ## 린트와 테스트
 
-어디서든. CI도 같은 명령을 돌린다(`.github/workflows/ci.yml`).
+어디서든. 커밋 전에는 ruff 둘과 `pytest`만 돌린다([D227](ARCHITECTURE.md)). CI도 같은 명령을 돌린다(`.github/workflows/ci.yml`).
 
 ```bash
 .venv/bin/ruff check .
@@ -134,7 +134,7 @@ npm ci --prefix web
 
 **1. 준비 — 작업 계정.** main에 합친 커밋에서 한다([D26](ARCHITECTURE.md)). [린트와 테스트](#린트와-테스트)를 통과시키고, [웹 빌드](#웹-빌드)로 `dist/`를 만들어 [브라우저 검사](#브라우저-검사)를 통과시킨 뒤 준비 폴더에 복사한다. 판 번호와 바뀌는 파일을 사용자에게 알린다.
 
-커밋하기 전에는 고친 곳 하나만 본다. 이름 하나만 받고(`game`, `login`, `server`), 다른 인자를 주면 멈춘다.
+커밋하기 전에는 [린트와 테스트](#린트와-테스트)의 ruff와 `pytest`(`tests/game`)만 돌린다. 브라우저 검사는 올릴 때 `check_all.sh`에서 한 번만 돈다. 올릴 때 검사가 실패해 그 부분을 고칠 때만 그 부분 하나를 다시 본다. 이름 하나만 받고(`game`, `login`, `server`), 다른 인자를 주면 멈춘다.
 
 ```bash
 tools/check_part.sh game
@@ -154,7 +154,7 @@ tools/check_all.sh
 tools/ship.sh
 ```
 
-지금 브랜치를 올린다. 커밋하지 않은 변경이 있거나, 이 컴퓨터의 main이 GitHub의 main과 다르거나, main이 이 브랜치보다 앞서 있으면 멈춘다. 다음으로 `tools/find_secrets.py`가 GitHub의 main에 없는 커밋마다 새로 더한 줄과, 지우지 않은 파일의 이름을 보고, 키, 토큰, 비밀번호, 개인 키처럼 보이는 것이나 `.env`, `.pem` 같은 이름이 있으면 커밋, 파일, 줄 번호, 종류만 찍고 멈춘다. 값은 찍지 않는다. 앞 커밋에 더하고 뒤 커밋에서 지운 것도 잡는다. 한글 같은 ASCII 밖의 이름도 그대로 읽고(`core.quotepath=false`), 바이너리나 `-diff` 파일은 줄을 보지 못해도 이름은 본다. 비밀번호 대입은 따옴표로 싼 값과, `.env`처럼 따옴표 없이 `PASSWORD=값`으로 쓴 줄을 모두 본다. `fake`가 든 값(검사의 가짜 키)과 `http`로 시작하는 주소는 비밀값으로 보지 않는다. 임시 저장소에서 가짜 키, 토큰, 비밀번호, 개인 키 머리글, `.env` 파일이 막히고, `token = make_token(user)` 같은 줄은 걸리지 않는 것을 확인했다 (2026-12-28). 그 다음 `check_all.sh`가 통과해야 main을 이 브랜치까지 앞으로만 옮겨(fast-forward) push한다. 강제 push는 하지 않는다. 그 커밋의 GitHub 검사(CI)를 30분까지 기다려, 통과하면 검사한 `dist/`, `dist-login/`을 아래 두 폴더에 복사하고 판 번호와 웹 루트와 다른 파일을 찍는다. 실패하면 어디서 멈췄는지 찍고, 준비 폴더는 건드리지 않는다. 손으로 할 때의 명령은 아래와 같다.
+지금 브랜치를 올린다. 커밋하지 않은 변경이 있거나, 이 컴퓨터의 main이 GitHub의 main과 다르거나, main이 이 브랜치보다 앞서 있으면 멈춘다. 다음으로 `tools/find_secrets.py`가 GitHub의 main에 없는 커밋마다 새로 더한 줄과, 지우지 않은 파일의 이름을 보고, 키, 토큰, 비밀번호, 개인 키처럼 보이는 것이나 `.env`, `.pem` 같은 이름이 있으면 커밋, 파일, 줄 번호, 종류만 찍고 멈춘다. 값은 찍지 않는다. 앞 커밋에 더하고 뒤 커밋에서 지운 것도 잡는다. 한글 같은 ASCII 밖의 이름도 그대로 읽고(`core.quotepath=false`), 바이너리나 `-diff` 파일은 줄을 보지 못해도 이름은 본다. 비밀번호 대입은 따옴표로 싼 값과, `.env`처럼 따옴표 없이 `PASSWORD=값`으로 쓴 줄을 모두 본다. `fake`가 든 값(검사의 가짜 키)과 `http`로 시작하는 주소는 비밀값으로 보지 않는다. 임시 저장소에서 가짜 키, 토큰, 비밀번호, 개인 키 머리글, `.env` 파일이 막히고, `token = make_token(user)` 같은 줄은 걸리지 않는 것을 확인했다 (2026-12-28). 그 다음 `check_all.sh`가 통과해야 main을 이 브랜치까지 앞으로만 옮겨(fast-forward) push한다. 강제 push는 하지 않는다. 이어서 검사한 `dist/`, `dist-login/`을 아래 두 폴더에 복사하고 판 번호와 웹 루트와 다른 파일을 찍은 뒤, 그 커밋의 GitHub 검사(CI) 주소를 찍고 끝난다. CI는 기다리지 않으므로, 배포하기 전에 그 주소에서 결과를 본다. push 전에 멈추면 어디서 멈췄는지 찍고, 준비 폴더는 건드리지 않는다. 손으로 할 때의 명령은 아래와 같다.
 
 ```bash
 rsync -a --delete --chmod=D755,F644 dist/ ~/aipygame-ready/ && git rev-parse main > ~/aipygame-ready/.commit
@@ -494,7 +494,7 @@ for p in / /memory.html /memory.js /board.json /memories/00.json /python.tar.gz 
 
 ## 브라우저 검사
 
-어디서든. CI도 같은 검사를 돌리지만 로그인 판의 `check_login.py`는 개발 서버의 `check_all.sh`에서만 돈다([D215](ARCHITECTURE.md)). AI는 가짜 응답이라 키가 필요 없다. 실제 키로 하는 시험은 사용자가 한다([D22](ARCHITECTURE.md)). 처음 한 번은 Playwright와 Chromium을 설치한다. 브라우저는 계정 홈의 `~/.cache/ms-playwright/`에 받아져 sudo가 필요 없다. Ubuntu에서 Chromium이 쓰는 시스템 라이브러리가 없으면 관리 계정이 `sudo .venv/bin/playwright install-deps chromium-headless-shell`을 한다. 개발 서버에는 이미 있다.
+어디서든. 브라우저 검사(`check_web.py`, `check_login.py`, `check_make.py`, Chromium의 `check_engine.py`)는 개발 서버의 `check_all.sh`에서만 돌고, CI는 WebKit의 `check_engine.py`만 돌린다([D215](ARCHITECTURE.md)). AI는 가짜 응답이라 키가 필요 없다. 실제 키로 하는 시험은 사용자가 한다([D22](ARCHITECTURE.md)). 처음 한 번은 Playwright와 Chromium을 설치한다. 브라우저는 계정 홈의 `~/.cache/ms-playwright/`에 받아져 sudo가 필요 없다. Ubuntu에서 Chromium이 쓰는 시스템 라이브러리가 없으면 관리 계정이 `sudo .venv/bin/playwright install-deps chromium-headless-shell`을 한다. 개발 서버에는 이미 있다.
 
 ```bash
 .venv/bin/pip install -r requirements-check.txt
