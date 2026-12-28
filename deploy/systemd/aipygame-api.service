@@ -9,13 +9,15 @@ Type=simple
 User=aipygame
 Group=aipygame
 WorkingDirectory=/opt/aipygame
-# Non-secret settings: the OAuth client IDs
+# Non-secret settings: the OAuth client IDs, and AIPYGAME_LOGIN_HELPER when the
+# company secrets are kept by a separate helper
 EnvironmentFile=/etc/aipygame/api.env
 # Secrets are copied into a private, memory-only folder that only this service can read
-LoadCredential=google:/etc/aipygame/secrets/google
-LoadCredential=github:/etc/aipygame/secrets/github
-LoadCredential=discord:/etc/aipygame/secrets/discord
 LoadCredential=cookie-key:/etc/aipygame/secrets/cookie-key
+# Without a login helper the API asks the companies itself and also needs:
+# LoadCredential=google:/etc/aipygame/secrets/google
+# LoadCredential=github:/etc/aipygame/secrets/github
+# LoadCredential=discord:/etc/aipygame/secrets/discord
 # The socket unit hands over the listening socket as fd 3
 ExecStart=/opt/aipygame/venv/bin/uvicorn --app-dir /opt/aipygame/online --fd 3 --no-access-log --no-server-header api.main:app
 Restart=on-failure

@@ -19,8 +19,13 @@ WRITES = {"POST", "PATCH", "DELETE"}
 
 
 def check_secrets():
-    """켜기 전에 비밀값이 모두 넘어왔는지 본다. 값은 찍지 않고 빠진 이름만 알린다."""
-    names = ["cookie-key"] + list(companies.COMPANIES)
+    """켜기 전에 비밀값이 모두 넘어왔는지 본다. 값은 찍지 않고 빠진 이름만 알린다.
+
+    도우미가 회사의 비밀값을 쥐면 이 서버에는 쿠키 키와 클라이언트 ID만 있으면 된다.
+    """
+    names = ["cookie-key"]
+    if not settings.LOGIN_HELPER:
+        names += list(companies.COMPANIES)
     missing = [name for name in names if not settings.secret(name)]
     missing += [
         f"AIPYGAME_{name.upper()}_CLIENT_ID"

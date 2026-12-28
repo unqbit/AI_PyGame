@@ -690,6 +690,13 @@ erDiagram
 
 비밀값(회사마다의 OAuth 클라이언트 비밀, 쿠키의 서명 키)은 서버의 `/etc/aipygame/secrets/`에만 두고 systemd `LoadCredential`로 API에 넘긴다. 저장소와 페이지에는 들어가지 않는다. 클라이언트 ID는 비밀이 아니고 `/etc/aipygame/api.env`에 둔다. nginx 설정, DB 역할과 데이터는 사람이 다룬다. 구현의 세부는 [D166](ARCHITECTURE.md#결정-기록)이다.
 
+우리 서버는 회사의 OAuth 클라이언트 비밀을 따로 보관한다. 환경 변수 `AIPYGAME_LOGIN_HELPER`에 유닉스 소켓 경로가 있으면 API는 회사에서 돌아온 code를 그 소켓에 넘기고 사용자 번호만 받는다. 그때 API에는 쿠키의 서명 키와 클라이언트 ID만 있으면 켜진다. 비어 있으면 위처럼 API가 자기 비밀값으로 회사에 직접 묻는다([D217](ARCHITECTURE.md#결정-기록)).
+
+- 보내는 것: JSON 한 줄 `{"company": "google", "code": "…", "verifier": "…"}`. 세 값뿐이다.
+- 받는 것: JSON 한 줄 `{"ok": true, "id": "사용자 번호"}` 또는 `{"ok": false}`. `id`는 늘 글자다.
+- 30초 안에 답이 없거나, 끊기거나, 답이 이 꼴이 아니면 로그인 실패(`/login.html?error=login`)다. 소켓이 없어도 같다.
+- 로그인 주소를 만들 때는 클라이언트 ID만 쓴다.
+
 ## 운영자가 하는 일
 
 숨기기, 이의, 영구 정지와 다시 가입 막기, 닉네임 바꾸기 요구, 만 14세 미만 계정 지우기는 웹 화면도 API도 없이 `online/moderate.py` 하나로 한다([D181](ARCHITECTURE.md#결정-기록)). 서버의 `ubuntu`가 `postgres`로 돌리고(명령은 [COMMANDS](COMMANDS.md#운영자가-하는-일)), 무엇을 바꿀지 먼저 보이고 `y`를 받아야 바꾼다. 회원은 닉네임이나 `#번호`로, 숨긴 기록과 영구 정지는 본인이 문의할 때 적은 [문의 번호](#문의-번호)로 고른다. 게임의 DB 역할 `aipygame`에는 이 일에 쓰는 권한을 더 주지 않았다.

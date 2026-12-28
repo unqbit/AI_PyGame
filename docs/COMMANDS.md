@@ -321,7 +321,7 @@ printf 'AIPYGAME_GOOGLE_CLIENT_ID=…\nAIPYGAME_GITHUB_CLIENT_ID=…\nAIPYGAME_D
 sudo ls -l /etc/aipygame/secrets
 ```
 
-`google`, `github`, `discord`, `cookie-key` 넷이 root `-rw-------`로 보이면 된다.
+`cookie-key`가 root `-rw-------`로 보이면 된다. 우리 서버는 회사의 비밀값을 따로 보관하므로, `api.env`에 `AIPYGAME_LOGIN_HELPER=`(그 보관 장치의 유닉스 소켓 경로)를 한 줄 더하고 `secrets`에는 `cookie-key`만 둔다. 이 줄이 없으면 API가 회사에 직접 묻고, 그때는 `google`, `github`, `discord`도 같은 권한으로 두고 서비스 파일의 주석 처리한 `LoadCredential` 세 줄을 살린다([D217](ARCHITECTURE.md)).
 
 **4. 첫 데이터.** 공식 메모리의 번호·버전·해시와 약관을 DB에 넣는다. 표의 주인인 `postgres`로 넣는다. 메모리는 배포할 때마다 다시 넣으면 새 버전만 더해진다.
 

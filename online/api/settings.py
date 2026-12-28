@@ -30,6 +30,11 @@ RECORDS_PER_MINUTE = 10  # 회원마다 1분에 받는 기록 제출
 PINGS_PER_MINUTE = 6  # 회원마다 1분에 받는 페이지 신호. 탭 여럿이 함께 보내도 들어간다
 RANDOM_STARTS = 7  # 기준 시작값 말고 제출마다 새로 뽑는 시작값 벌 수
 
+# 회사의 비밀값을 따로 보관하는 도우미의 유닉스 소켓 경로.
+# 비어 있으면 이 서버가 자기 비밀값으로 회사에 직접 묻는다
+LOGIN_HELPER = os.environ.get("AIPYGAME_LOGIN_HELPER", "")
+HELPER_SECONDS = 30  # 도우미의 답을 기다리는 가장 긴 시간. 도우미가 끊는 때와 같다
+
 
 def client_id(company):
     """회사마다 OAuth 클라이언트 ID. 비밀이 아니라 환경 변수로 받는다."""
