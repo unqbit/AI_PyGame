@@ -2,7 +2,7 @@
 
 아직 정하지 않은 것들. 대화 중 언제든 `Q65: A`처럼 번호와 함께 답하면 된다. 답이 정해지면 [ARCHITECTURE 결정 기록](docs/ARCHITECTURE.md)으로 옮기고 여기서 지운다.
 
-새 질문은 지금까지 쓴 가장 큰 번호 다음을 받는다(Q91). 답한 질문의 번호는 다시 쓰지 않는다.
+새 질문은 지금까지 쓴 가장 큰 번호 다음을 받는다(Q92). 답한 질문의 번호는 다시 쓰지 않는다.
 
 ---
 
@@ -254,3 +254,13 @@ Chromium에서는 `'wasm-unsafe-eval'`만으로 Python이 켜지고 메모리를
 
 - **정할 것**: 두 명령을 처음 쓰는 메모리와 그 차례. 게임 설계의 x86-64, ARM64 짝 표에 두 명령의 짝을 제조사 문서로 확인해 적을지. 재생 막대의 버튼 이름을 바꿀지.
 - **영향**: `memories/`, [게임 설계의 명령](docs/GAME_DESIGN.md#명령), `python/aipygame/ko.json`의 `page.screen.follow`.
+
+## Q91. 설정을 창으로 띄울 때 키를 다루는 코드를 어디에 두는가
+
+설정을 보던 화면 위의 창으로 띄우면, 지금 설정 페이지에만 있는 키 목록, 지우기, `전부 지우기`, 기본 키 코드가 보드 페이지(`connect-src 'self'`)와 메모리 페이지(`connect-src`에 AI 제공사, `script-src`에 `'unsafe-eval' 'wasm-unsafe-eval'`)에도 들어간다. 그러면 [키를 지키는 방식](docs/WEB.md#키를-지키는-방식)의 "키를 지우는 곳은 설정 페이지뿐이고, 설정 페이지는 엔진도 AI 연결도 없다(`connect-src 'none'`)"가 맞지 않게 된다. 메모리 페이지는 지금도 키를 풀어 제공사로 보내므로 키를 빼낼 새 길이 생기지는 않지만, 키를 지우고 기본을 바꾸는 코드가 Python과 AI 연결이 있는 페이지에서 돈다. 공개 판의 시작 페이지는 설정 링크가 없어 스크립트 없이(`script-src 'none'`) 그대로 둘 수 있다.
+
+- **고를 것**:
+  - A. 창 안에서 바로 그린다. 보드와 메모리 페이지가 `keys.js`의 지우기와 기본 키 코드를 싣는다. CSP는 그대로이고 문서의 저 문장을 고친다.
+  - B. 창 안에 `settings.html`을 틀(iframe)로 띄운다. 키 코드는 지금처럼 `connect-src 'none'`인 설정 페이지 안에서만 돈다. 띄우는 페이지에 `frame-src 'self'`를 더하고, nginx의 `X-Frame-Options "DENY"`를 `SAMEORIGIN`으로 바꿔야 한다(사람이 한다). 틀 안의 높이와 닫기는 `postMessage`로 주고받는다.
+  - C. 창에서 AI 키 탭은 키 이름표와 기본 키만 보이고, 지우기는 설정 페이지에 남긴다. 지우기를 누르면 설정 페이지로 옮겨 간다.
+- **영향**: [WEB의 CSP](docs/WEB.md#csp)와 키를 지키는 방식, `web/src/settings.js`, `web/src/keys.js`, `web/pages/`, nginx 설정(B만), 브라우저 검사.
