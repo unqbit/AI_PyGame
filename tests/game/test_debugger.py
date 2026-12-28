@@ -1,6 +1,6 @@
 from aipygame.debugger import FRAMES_PER_CYCLE, SPEEDS, Debugger, cycle_frames, step_marks
+from aipygame.mcu import run
 from aipygame.memlang.parse import parse_logic
-from aipygame.memlang.run import run
 
 SOLUTION = ["move 00", "read", "move 01", "write"]
 ALL = ["move", "read", "write", "add", "skip"]

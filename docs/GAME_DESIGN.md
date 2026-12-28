@@ -31,8 +31,8 @@ AI는 로직을 적기만 하고, 게임이 줄마다 명령 목록으로 검사
   - 테스트의 `start`에 적지 않은 칸은 0이다.
   - `expected`에 적은 주소가 목적지 칸이다.
   - 검증 도구가 시작값 여러 벌로 같은 로직을 돌려 모두 맞는지 본다. 화면에 보이는 재생은 그 가운데 한 벌이다([D120](ARCHITECTURE.md#결정-기록)). 지금은 임시로 여덟 벌이고, 빌드가 `ranges`와 답으로 미리 만든다([D127](ARCHITECTURE.md#결정-기록)).
-- **명령 목록**: `python/aipygame/memlang/commands.json` 하나다. 명령마다 `id, args, cycles`와 한국어(`ko`: `name, line, tip`)가 있다.
-  - 설명서, 새 명령 팁, AI 규칙이 모두 여기서 나온다.
+- **명령 목록**: `python/aipygame/memlang/commands.json` 하나다. 명령마다 `id, args, cycles`가 있다. 화면에 보이는 한국어(`name, line, tip`)는 같은 id로 `python/aipygame/korean.py`에 있다.
+  - 설명서, 새 명령 팁, AI 규칙이 이 둘에서 나온다.
 
 ### 스텝
 

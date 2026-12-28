@@ -38,7 +38,7 @@
 | `web/css/` | `design.css`(색, 글꼴, 둥글기 규칙. 색 값은 여기에만 있다, [D132](ARCHITECTURE.md)), `base.css`(공통), `screen.css`(재생 화면), `chat.css`(대화창), `memory.css`(메모리 페이지의 배치와 탭), `keys.css`(키 고르기 창과 설정 페이지의 목록), `start.css`(시작 페이지), `pages.css`(설정 페이지), `login.css`([로그인 판](#로그인-판)) |
 | `web/images/start.svg` | 시작 화면의 배경 그림. `start.css`가 칩의 크기(화면 긴 변의 108%의 3/16과 240px 가운데 작은 쪽)를 정하고 그림을 칩의 16/3배로 놓으며, 칩의 크기로 로고와 글자의 자리를 정한다. 그림이 덮지 못하는 곳은 페이지 바탕색이다([D170](ARCHITECTURE.md)) |
 | `web/fonts/` | IBM Plex Sans KR의 Regular와 Bold, 라이선스 글([D133](ARCHITECTURE.md)). 로그인 판에만 Google 버튼의 Google Sans Medium(라틴 글자만)과 그 라이선스 글([D169](ARCHITECTURE.md)) |
-| `python/aipygame/` | 게임의 Python 코드 전부. 화면 연결(`web.py`), 게임 진행(`play.py`, `chat.py`), 게임 기능(`ai_prompt.py`, `ai_chat.py`, `rules.py`, `debugger.py`, `memories.py`), 메모리 언어(`memlang/`)의 세 층이다. 화면도 브라우저도 모른다. 구조는 [메모리 게임 구조](PRACTICE.md)에 있다 |
+| `python/aipygame/` | 게임의 Python 코드 전부. 화면 연결(`web.py`), 게임 진행(`play.py`, `chat.py`), 게임 기능(`ai_prompt.py`, `ai_chat.py`, `rules.py`, `debugger.py`, `memories.py`), 실행과 화면 글(`mcu.py`, `korean.py`), 메모리 언어(`memlang/`)의 층이다. 화면도 브라우저도 모른다. 구조는 [메모리 게임 구조](PRACTICE.md)에 있다 |
 | `web/manifest.json`, `web/icons/` | 폰의 홈 화면에 추가할 때 쓰는 이름, 여는 방식(`standalone`), 아이콘([D84](ARCHITECTURE.md)). 홈 화면에서 열면 시작 페이지가 뜬다. 이름을 `.webmanifest`가 아니라 `.json`으로 두어 nginx가 설정을 바꾸지 않고도 JSON으로 내준다 |
 | `python/aipygame/providers.json` | AI 제공사 명단([D111](ARCHITECTURE.md)). 제공사마다 `name`(화면 이름), `api_format`(`anthropic`이나 `openai`), `url`(보낼 주소, 내 컴퓨터는 `{port}` 자리), `connect`(CSP에 넣을 주소). 빌드가 메모리 페이지의 CSP에, `ai.js`가 보낼 주소에, 키 고르기 창과 설정 페이지가 제공사 이름에 쓴다. 제공사는 여기에만 더한다([아래](#ai-연결에서-바꿀-곳)) |
 | `web/runtime.lock` | 우리 서버가 내주는 Pyodide 런타임의 판과 core 묶음의 SHA-256([D20](ARCHITECTURE.md)) |

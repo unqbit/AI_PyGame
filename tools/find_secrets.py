@@ -1,7 +1,7 @@
 """올릴 커밋들에 비밀값처럼 보이는 것이 있는지 찾는다.
 
-커밋마다 새로 더한 줄과 새 파일의 이름만 본다. 찾으면 커밋, 파일, 줄 번호, 종류만 찍고
-값은 찍지 않는다. 하나라도 있으면 종료 코드 1로 끝난다.
+커밋마다 새로 더한 줄과, 지우지 않은 파일(바이너리 포함)의 이름만 본다.
+찾으면 커밋, 파일, 줄 번호, 종류만 찍고 값은 찍지 않는다. 하나라도 있으면 종료 코드 1로 끝난다.
 
     python tools/find_secrets.py <커밋 범위>      예: origin/main..HEAD
 """
@@ -30,6 +30,15 @@ LINE_PATTERNS = [
             r"[\"'](?!https?://)[^\"'\s]{12,}[\"']"
         ),
     ),
+    (
+        # .env처럼 따옴표 없이 PASSWORD=값으로 쓴 줄. = 둘레에 빈칸이 없고 값에 괄호, 쉼표, $가 없어
+        # 파이썬의 token=make_token(), token = ... 같은 코드는 걸리지 않는다
+        "비밀값 대입",
+        re.compile(
+            r"(?i)^\s*(?:export\s+)?[a-z0-9_]*(?:password|passwd|secret|token|api_?key)[a-z0-9_]*"
+            r"=(?!https?://)[^\s\"'$#(){}\[\],<>]{8,}\s*$"
+        ),
+    ),
 ]
 
 # 이런 이름의 파일은 비밀값을 담는 파일로 본다.
@@ -43,8 +52,10 @@ HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 
 
 def git(*args: str) -> str:
+    # quotepath를 끄지 않으면 한글 같은 파일 이름이 "\355..." 꼴로 바뀌어
+    # 이름 검사와 줄 검사를 빠져나간다
     return subprocess.run(  # noqa: S603 - 이 파일이 정한 git 명령만 돌린다
-        ["git", *args],  # noqa: S607
+        ["git", "-c", "core.quotepath=false", *args],  # noqa: S607
         check=True,
         capture_output=True,
         text=True,
@@ -72,10 +83,18 @@ def line_kind(text: str) -> str | None:
 def check_commit(commit: str) -> list[str]:
     """한 커밋에서 찾은 것을 "커밋 파일:줄 (종류)" 꼴로 돌려준다."""
     short = commit[:7]
+    found = []
+    # 이름은 따로 본다. 바이너리나 -diff 파일은 줄 비교에 "+++" 줄이 없어 아래에서 이름을 알 수 없다
+    names = git(
+        "show", "--format=", "--name-only", "--diff-filter=d", "-z",
+        "--diff-merges=first-parent", commit,
+    )  # fmt: skip
+    for name in names.split("\0"):
+        if name and secret_name(name):
+            found.append(f"{short} {name} (비밀값 파일 이름)")
     diff = git(
         "show", "--format=", "--no-color", "--unified=0", "--diff-merges=first-parent", commit
     )
-    found = []
     path = None
     number = 0
     in_header = False  # 파일 머리글 안이다. "+++"로 시작하는 더한 줄을 머리글로 읽지 않게 한다
@@ -85,9 +104,9 @@ def check_commit(commit: str) -> list[str]:
             path = None
             continue
         if in_header and line.startswith("+++ "):
-            path = line[6:] if line.startswith("+++ b/") else None
-            if path and secret_name(path):
-                found.append(f"{short} {path} (비밀값 파일 이름)")
+            # 빈칸이나 따옴표가 든 이름은 "b/..."처럼 따옴표로 싸여 온다
+            name = line[4:].strip('"')
+            path = name[2:] if name.startswith("b/") else None
             continue
         hunk = HUNK.match(line)
         if hunk:

@@ -1,8 +1,9 @@
-"""로직을 파이썬 코드로 실행하고, 명령마다 기계의 모습을 기록한다.
+"""칸, 커서, 레지스터, 올림을 들고 로직을 한 줄씩 실행하며, 명령마다 기계의 모습을 기록한다.
 
-명령마다 파이썬 한 줄이 짝지어져 있다(commands.json의 "python"). 로직을 실행할 때는
-그 줄을 한 줄씩 실제로 실행하고, 실행할 때마다 커서, 레지스터, 칸을 기록한다.
-실제 코드로 실행해 보기는 같은 줄들을 모아(python_code) 한 번에 돌리고 시간을 잰다.
+명령마다 파이썬 한 줄이 짝지어져 있다(PYTHON). 로직을 실행할 때는 그 줄을 한 줄씩 실제로
+실행하고, 실행할 때마다 커서, 레지스터, 칸을 기록한다. 실제 코드로 실행해 보기는 같은 줄들을
+모아(python_code) 한 번에 돌리고 시간을 잰다. 명령을 다른 말이나 기계어로 옮기려면 이 파일만
+고치면 된다. 명령의 이름과 뜻, 읽기와 검사는 메모리 언어(memlang)에 있다.
 
 기계는 파이썬 줄이 읽고 쓰는 이름들의 딕셔너리다.
 
@@ -22,9 +23,19 @@
 import time
 
 from aipygame.memlang.language import command_of
-from aipygame.memlang.parse import shown_line
 
 BYTE = 256  # 한 칸과 레지스터에 담기는 값의 수. 더해서 이것을 넘으면 0부터 다시 센다
+
+# 명령마다 하는 일을 적은 파이썬 한 줄. {address}에는 0x0F 꼴의 주소가 들어간다.
+PYTHON = {
+    "move": "cursor = {address}",
+    "read": "register = memory[cursor]",
+    "write": "memory[cursor] = register",
+    "add": "register, carry = add(register, memory[cursor])",
+    "skip": "register != 0",
+}
+# 파이썬 줄이 조건인 명령. 조건이 거짓이면 뒤 줄을 그 수만큼 건너뛴다
+CONDITIONS = {"skip"}
 
 # 더하기가 실제 1바이트 CPU처럼 256에서 0으로 돌아가고 올림을 켜게 하는 함수
 ADD = [
@@ -45,7 +56,7 @@ def python_line(line: dict) -> str:
     address = None
     if line["address"] is not None:
         address = f"0x{line['address']:02X}"
-    return command_of(line["id"])["python"].format(address=address)
+    return PYTHON[line["id"]].format(address=address)
 
 
 def new_machine(cells: list[int]) -> dict:
@@ -73,7 +84,7 @@ def do_line(machine: dict, line: dict, readonly: list[int]) -> int:
     skip은 조건을 계산해 거짓(레지스터가 0)이면 그 수만큼 건너뛴다."""
     check(machine, line, readonly)
     code = python_line(line)
-    if not command_of(line["id"])["block"]:
+    if line["id"] not in CONDITIONS:
         exec(code, machine)  # noqa: S102 - 정해진 꼴로 만든 줄만
         return 0
     if eval(code, machine):  # noqa: S307 - 정해진 꼴로 만든 조건만
@@ -140,13 +151,13 @@ def run(logic: list[dict], cells: list[int], readonly: list[int], most_steps=Non
 # ---- 실제 코드로 실행해 보기 ----
 
 
-def python_code(logic: list[dict]) -> list[str]:
+def python_code(logic: list[dict], notes: list[str]) -> list[str]:
     """로직의 파이썬 줄을 모아 한 번에 돌릴 코드로 만든다.
 
     앞에 쓰는 함수와 처음 값이 오고, 그 뒤로 명령마다 한 줄이다. 줄 끝의 주석에 그 명령의
-    줄 번호와 화면 글을 적는다. skip은 `if 조건:` 블록이 되고, 건너뛰는 줄은 그 블록 안으로
-    들어간다. 건너뛰는 구간이 엇갈리는 로직은 parse_logic이 먼저 거절하므로 늘 블록으로
-    바꿀 수 있다.
+    줄 번호와 notes의 같은 자리 글(화면 글)을 적는다. skip은 `if 조건:` 블록이 되고,
+    건너뛰는 줄은 그 블록 안으로 들어간다. 건너뛰는 구간이 엇갈리는 로직은 parse_logic이
+    먼저 거절하므로 늘 블록으로 바꿀 수 있다.
     """
     code = []
     if any(line["id"] == "add" for line in logic):
@@ -158,13 +169,13 @@ def python_code(logic: list[dict]) -> list[str]:
             ends.pop()
         indent = "    " * len(ends)
         text = python_line(line)
-        if command_of(line["id"])["block"]:
+        if line["id"] in CONDITIONS:
             if index == len(logic) - 1:
                 text = "pass"  # 건너뛸 줄이 없다
             else:
                 text = f"if {text}:"
                 ends.append(min(index + line["count"], len(logic) - 1))
-        code.append(f"{indent}{text}  # {index + 1} {shown_line(line)}")
+        code.append(f"{indent}{text}  # {index + 1} {notes[index]}")
     return code
 
 

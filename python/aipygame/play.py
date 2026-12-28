@@ -12,9 +12,9 @@
 
 import random
 
-from aipygame import rules
+from aipygame import mcu, rules
 from aipygame.debugger import Debugger
-from aipygame.memlang import run
+from aipygame.korean import shown_line
 
 OTHERS = 7  # 화면의 시작값 말고 검증에 더 쓰는 시작값 수
 REAL_RUNS = 1000  # 실제 코드로 실행해 보기에서 많아야 이만큼 실행한다
@@ -104,12 +104,12 @@ class Play:
         한 줄씩 실행한 결과와 같아야 한다."""
         if not self.cleared():
             raise ValueError("클리어한 뒤에 실제 코드로 실행해 볼 수 있어요.")
-        code = run.python_code(self.logic)
+        code = mcu.python_code(self.logic, [shown_line(line) for line in self.logic])
         cells = rules.start_cells(self.memory, self.test)
-        if run.run_python(code, cells)["memory"] != self.result["frames"][-1]["cells"]:
+        if mcu.run_python(code, cells)["memory"] != self.result["frames"][-1]["cells"]:
             raise ValueError("코드로 실행한 결과가 규칙과 달라요.")
         self.real_code = code
-        self.real_ns = run.time_python(code, cells, REAL_RUNS, REAL_SECONDS)
+        self.real_ns = mcu.time_python(code, cells, REAL_RUNS, REAL_SECONDS)
 
     # ---- 메시지 수 ----
 

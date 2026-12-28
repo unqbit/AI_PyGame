@@ -1,14 +1,13 @@
-"""메모리 언어의 로직을 읽고 검사하고, 화면에 보일 글로 쓴다.
+"""메모리 언어의 로직을 읽고 검사한다.
 
 로직은 영어 id로만 쓴다. 명령 하나는 id 뒤에 값을 하나까지 쓴다. 주소는 16진수 두 자리,
-수는 10진수다: "move 00", "read", "skip 4". 화면에 보일 때만 commands.json의 "ko"로
-바꿔 "이동 00", "0이면 건너뛰기 4"처럼 쓴다(shown_line).
+수는 10진수다: "move 00", "read", "skip 4". 화면에 보이는 글("이동 00")은 korean.py가 만든다.
 
 읽은 명령 한 줄은 딕셔너리다: {"text", "id", "address", "count", "cycles"}.
 로직은 그 목록이다. 규칙에 어긋난 글은 이유를 담은 ValueError를 낸다.
 """
 
-from aipygame.memlang.language import COMMANDS, command_of, form_of
+from aipygame.memlang.language import COMMANDS, form_of
 
 MOST_SKIPPED = 99  # skip이 한 번에 건너뛸 수 있는 가장 많은 줄
 
@@ -73,16 +72,6 @@ def parse_command(text: str, size: int, allowed: list[str]) -> dict:
         "count": count,
         "cycles": command["cycles"],
     }
-
-
-def shown_line(line: dict) -> str:
-    """읽은 명령을 화면에 보일 글로 쓴다: "이동 00", "읽기", "0이면 건너뛰기 4"."""
-    words = [command_of(line["id"])["ko"]["name"]]
-    if line["address"] is not None:
-        words.append(hex_address(line["address"]))
-    if line["count"] is not None:
-        words.append(str(line["count"]))
-    return " ".join(words)
 
 
 def crossing_skip(logic: list[dict]):

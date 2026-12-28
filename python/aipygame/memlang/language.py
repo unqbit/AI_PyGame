@@ -7,10 +7,10 @@
     cycles  재생할 때 차지하는 사이클 수
     needs   실행하기 전에 있어야 하는 것: "cursor"(커서), "register"(레지스터의 값)
     flow    값이 옮겨 가는 쪽. 칸에서 레지스터로는 "read", 레지스터에서 칸으로는 "write"다
-    python  이 명령이 하는 일을 적은 파이썬 한 줄. run.py가 이 줄을 실행한다
-    block   python이 조건이고, 조건이 거짓이면 뒤 줄을 건너뛰는가(skip)
     tip     AI가 읽는 설명
-    ko      화면에 보이는 한국어: 이름(name), 꼴(line), 설명(tip)
+
+명령을 실제로 실행하는 쪽(aipygame/mcu.py)과 화면에 보이는 한국어(aipygame/korean.py)는
+이 패키지 밖에 있다.
 """
 
 import json

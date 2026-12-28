@@ -17,8 +17,8 @@ import json
 from aipygame import rules
 from aipygame.chat import Chat
 from aipygame.debugger import SPEEDS
+from aipygame.korean import shown_line
 from aipygame.memlang.language import COMMANDS
-from aipygame.memlang.parse import shown_line
 from aipygame.memories import memory_from_page
 from aipygame.play import Play
 

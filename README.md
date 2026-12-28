@@ -15,9 +15,9 @@ AI에게 할 일을 말로 설명하면 AI가 로직을 적고, 실행한 칸이
 
 ## 게임 구조
 
-<img src="docs/images/make-structure.svg" alt="게임 구조. 맨 위 점선 상자는 웹 화면 연결인 web.py이다. 그 아래 게임 진행 층에 play.py(판정, 클리어, 다시 하기)와 chat.py(대화 진행)가, 게임 기능 층에 ai_prompt와 ai_chat(AI 안내문, 대화), rules.py(판정, 제한), debugger.py(재생), memories.py(메모리 불러오기)가, 맨 아래 memlang 층에 점선 상자 commands.json(명령과 파이썬 줄의 표), language.py(명령 목록 읽기), parse.py(읽기, 검사, 화면 글), run.py(파이썬 줄로 실행)가 있다. 화살표는 위층에서 아래층으로 간다. 점선 상자 memories/*.json(문제 파일)은 memories.py가 읽는다.">
+<img src="docs/images/make-structure.svg" alt="게임 구조. 맨 위 점선 상자는 웹 화면 연결인 web.py이다. 그 아래 게임 진행 층에 play.py(판정, 클리어, 다시 하기)와 chat.py(대화 진행)가, 게임 기능 층에 ai_prompt와 ai_chat(AI 안내문, 대화), rules.py(판정, 제한), debugger.py(재생), memories.py(메모리 불러오기)가, 그 아래 실행과 화면 글 층에 mcu.py(파이썬 줄로 실행)와 korean.py(화면에 보이는 한국어)가, 맨 아래 memlang 층에 점선 상자 commands.json(명령 이름과 뜻), language.py(명령 목록 읽기), parse.py(읽기, 검사)가 있다. 화살표는 위층에서 아래층으로 간다. 점선 상자 memories/*.json(문제 파일)은 memories.py가 읽는다.">
 
-웹 화면은 `web.py`로 파이썬 코드와 이어진다. 위층만 아래층을 쓴다.
+웹 화면은 `web.py`로 파이썬 코드와 이어진다. 위층만 아래층을 쓴다. 칩에 빗대면 웹은 IDE, `memlang`은 어셈블리어, `mcu.py`는 MCU다([메모리 게임 구조](docs/PRACTICE.md#파일)).
 
 ## 게임 하기
 

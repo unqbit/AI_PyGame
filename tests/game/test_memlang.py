@@ -2,10 +2,10 @@ import json
 
 import pytest
 
+from aipygame import mcu
+from aipygame.korean import KO, shown_line
 from aipygame.memlang import parse
-from aipygame.memlang import run as memlang_run
 from aipygame.memlang.language import COMMANDS, form_of
-from aipygame.memlang.parse import shown_line
 from aipygame.memories import load_memories, memory_files, read_memory
 from aipygame.rules import check_message, judge, messages_left, parse_logic, run_logic, utf8_bytes
 
@@ -50,15 +50,21 @@ def test_every_command_has_its_keys_and_can_be_run():
     wide = {**COUNT, "commands": [command["id"] for command in COMMANDS]}
     assert [command["id"] for command in COMMANDS] == ["move", "read", "write", "add", "skip"]
     for command in COMMANDS:
-        keys = {"id", "args", "cycles", "needs", "flow", "python", "block", "tip", "ko"}
-        assert set(command) == keys
-        assert set(command["ko"]) == {"name", "line", "tip"}
+        assert set(command) == {"id", "args", "cycles", "needs", "flow", "tip"}
+        assert set(KO[command["id"]]) == {"name", "line", "tip"}
         assert command["cycles"] in (2, 3)
-        assert command["ko"]["line"].startswith(command["ko"]["name"])
+        assert KO[command["id"]]["line"].startswith(KO[command["id"]]["name"])
         # 주소와 수 자리에 1을 넣어 그 명령의 파이썬 줄을 실제로 실행한다.
         line = form_of(command).replace("address", "01").replace("count", "1")
         frames = run(wide, parse_logic(wide, ["move 00", "read", line]), [1] + [0] * 7)
         assert not frames[-1]["error"], frames[-1]["stop"]
+
+
+def test_the_language_the_mcu_and_the_korean_words_name_the_same_commands():
+    ids = {command["id"] for command in COMMANDS}
+    assert set(mcu.PYTHON) == ids
+    assert set(KO) == ids
+    assert mcu.CONDITIONS <= ids
 
 
 def test_a_memory_with_a_bad_address_or_value_is_refused(tmp_path):
@@ -139,7 +145,7 @@ def test_adding_needs_the_cursor_and_a_value():
 
 
 def test_subtracting_is_not_a_command():
-    assert "빼기" not in [command["ko"]["name"] for command in COMMANDS]
+    assert "빼기" not in [words["name"] for words in KO.values()]
 
 
 def test_skip_jumps_over_lines_only_when_the_register_is_0():
@@ -278,7 +284,7 @@ def test_a_memory_without_limits_takes_any_message():
 
 
 def test_the_language_runs_without_a_memory():
-    # memlang은 메모리를 모른다. 칸 수, 쓸 수 있는 명령, 칸 값만 받는다.
+    # memlang과 mcu는 메모리를 모른다. 칸 수, 쓸 수 있는 명령, 칸 값만 받는다.
     logic = parse.parse_logic(["move 00", "read", "move 01", "write"], 2, ["move", "read", "write"])
-    frames = memlang_run.run(logic, [3, 0], readonly=[])
+    frames = mcu.run(logic, [3, 0], readonly=[])
     assert frames[-1]["cells"] == [3, 3] and len(frames) == 5

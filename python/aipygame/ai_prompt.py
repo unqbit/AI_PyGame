@@ -4,12 +4,14 @@ AI는 set_logic 도구로만 로직을 적고, 명령마다 rules의 검사를 �
 규칙에 어긋나면 AI가 읽고 고칠 수 있는 오류로 거절한다.
 AI는 명령과 레지스터 하나만 알고, 메모리의 이름, 값, 테스트, 목적지는 보지 못한다.
 
-설명서는 메모리와 commands.json으로 만든다. 플레이어는 이것을 AI의 첫 메시지로 보고,
-AI는 같은 명령 목록을 시스템 프롬프트에서 읽는다. AI는 로직을 영어 id로 적고, 플레이어에게
-말할 때는 화면에 보이는 이름("이동", "읽기")으로 말한다. 설명서는 화면 이름으로 쓴다.
+설명서는 메모리와 명령 목록(commands.json), 화면의 한국어(korean.py)로 만든다. 플레이어는
+이것을 AI의 첫 메시지로 보고, AI는 같은 명령 목록을 시스템 프롬프트에서 읽는다. AI는 로직을
+영어 id로 적고, 플레이어에게 말할 때는 화면에 보이는 이름("이동", "읽기")으로 말한다.
+설명서는 화면 이름으로 쓴다.
 """
 
 from aipygame import rules
+from aipygame.korean import KO
 from aipygame.memlang.language import form_of
 from aipygame.memlang.parse import hex_address
 from aipygame.memories import BIGGEST_VALUE
@@ -94,13 +96,14 @@ def manual(memory: dict) -> str:
         "쓸 수 있는 명령 (로직 한 줄에 하나, 한 줄이 1스텝)",
     ]
     for command in commands_for(memory):
-        lines.append(f"- {command['ko']['line']}")
+        lines.append(f"- {KO[command['id']]['line']}")
     tips = new_commands(memory)
     if tips:
         lines.append("")
         lines.append("새 명령 팁")
         for command in tips:
-            lines.append(f"- {command['ko']['name']}: {command['ko']['tip']}")
+            words = KO[command["id"]]
+            lines.append(f"- {words['name']}: {words['tip']}")
     lines.append("")
     lines.append(limits_text(memory))
     lines.append(f"{HELP}를 보내면 이 설명서를 다시 보여 줘요.")
@@ -117,9 +120,8 @@ def commands_for_ai(memory: dict) -> str:
     """시스템 프롬프트에 넣을 명령 목록: 로직에 쓰는 꼴, 플레이어가 보는 이름, 설명."""
     lines = []
     for command in commands_for(memory):
-        lines.append(
-            f'- "{form_of(command)}" (the player sees "{command["ko"]["name"]}"): {command["tip"]}'
-        )
+        shown = KO[command["id"]]["name"]
+        lines.append(f'- "{form_of(command)}" (the player sees "{shown}"): {command["tip"]}')
     return "\n".join(lines)
 
 

@@ -4,7 +4,9 @@
 
 ## 파일
 
-파이썬 코드는 세 층이다([D203](ARCHITECTURE.md#결정-기록)). 위층만 아래층을 import하고, 아래층은 위층을 모른다. 맨 아래 `memlang`은 게임 코드를 import하지 않는다. `tests/game/test_layers.py`가 이것을 검사한다.
+파이썬 코드는 층으로 나뉜다([D203](ARCHITECTURE.md#결정-기록), [D222](ARCHITECTURE.md#결정-기록)). 위층만 아래층을 import하고, 아래층은 위층을 모른다. 맨 아래 `memlang`은 다른 코드를 import하지 않고, 그 위의 `mcu.py`와 `korean.py`는 `memlang`만 import한다. `tests/game/test_layers.py`가 이것을 검사한다.
+
+칩에 빗대면 웹은 IDE, 메모리 언어(`memlang`)는 어셈블리어, `mcu.py`는 그 언어를 실행하는 MCU다. 어셈블리어는 명령의 이름과 뜻만 정하고, MCU가 그 명령으로 칸, 커서, 레지스터, 올림을 바꾼다. IDE는 로직을 한국어로 보이고 재생한다(`korean.py`, `web.py`). 이 비유는 문서에만 쓰고 화면에는 넣지 않는다.
 
 | 층 | 파일 | 하는 일 |
 | :--- | :--- | :--- |
@@ -17,14 +19,15 @@
 | 게임 기능 | `python/aipygame/debugger.py` | 실행 기록의 재생만 한다(`Debugger`): 재생, 멈춤, 앞뒤 이동, 속도, 발자국. 게임, AI, 웹을 모르고 아무것도 import하지 않는다 |
 | 게임 기능 | `python/aipygame/memories.py` | 메모리 파일을 모두 읽는다(`load_memories`, 빌드와 테스트가 쓴다). 메모리 번호는 차례대로 00부터 붙인다. 주소와 값이 범위를 벗어나면 메모리를 거절한다. `page_memories`는 페이지에 내줄 메모리 파일들을 만들고(`memo`, `solution`, `ranges`를 빼고 `number`와 `commands`를 더한다. 웹 빌드가 `tests`를 `starts.page_tests`의 32벌로 바꾼다), 메모리 페이지에서는 `memory_from_page`가 페이지가 보낸 메모리 하나를 다시 검사해 읽는다([D107](ARCHITECTURE.md#결정-기록)). `memo`와 `solution`은 AI와 화면에 가지 않는다 |
 | 게임 기능 | `python/aipygame/starts.py` | 검증용 시작값(임시, [D127](ARCHITECTURE.md#결정-기록)). `page_tests`가 메모리의 `ranges`에서 시작값을 골라 답으로 기대값을 셈한 테스트 32벌(`POOL`)을 만든다. 같은 메모리면 늘 같은 32벌이다(메모리 번호로 고른다) |
-| 메모리 언어 | `python/aipygame/memlang/commands.json` | 명령 목록. 명령마다 하는 일을 적은 파이썬 한 줄(`python`)이 이 한 곳에만 있다. 설명서, 새 명령 팁, AI 규칙, 화면 이름도 여기서 나온다 |
+| 실행과 화면 글 | `python/aipygame/mcu.py` | 언어를 실행하는 쪽. 명령마다 짝지은 파이썬 한 줄(`PYTHON`)과 조건으로 계산하는 명령(`CONDITIONS`)이 이 한 곳에만 있다. 그 줄을 실제로 실행하고 기록한다(`python_line`, `check`, `do_line`, `run`). 같은 줄들을 모아 한 번에 실행하고(`python_code`, `run_python`) 시간을 잰다(`time_python`) |
+| 실행과 화면 글 | `python/aipygame/korean.py` | 화면에 보이는 명령의 한국어(`KO`: 화면 이름, 설명서의 꼴, 새 명령 팁)와 화면에 보일 줄(`shown_line`) |
+| 메모리 언어 | `python/aipygame/memlang/commands.json` | 명령 목록. 명령 이름과 뜻(값의 종류, 사이클, 실행 전 규칙, AI 설명)만 있다 |
 | 메모리 언어 | `python/aipygame/memlang/language.py` | 명령 목록을 읽는다(`COMMANDS`, `command_of`, 쓰는 꼴 `form_of`) |
-| 메모리 언어 | `python/aipygame/memlang/parse.py` | 영어 id로 쓴 명령의 읽기와 검사(`parse_command`, `parse_logic`, `crossing_skip`), 주소 쓰기와 읽기(`hex_address`, `parse_address`), 화면에 보일 글(`shown_line`) |
-| 메모리 언어 | `python/aipygame/memlang/run.py` | 명령마다 파이썬 줄을 실제로 실행하고 기록한다(`python_line`, `check`, `do_line`, `run`). 같은 줄들을 모아 한 번에 실행하고(`python_code`, `run_python`) 시간을 잰다(`time_python`) |
+| 메모리 언어 | `python/aipygame/memlang/parse.py` | 영어 id로 쓴 명령의 읽기와 검사(`parse_command`, `parse_logic`, `crossing_skip`), 주소 쓰기와 읽기(`hex_address`, `parse_address`) |
 | 문제 | `memories/` | 저장소 맨 위. 주제 폴더마다 메모리 파일이 있고, 파일 하나가 메모리 하나다. 폴더 이름, 파일 이름 차례대로 메모리 목록에 나온다([D53](ARCHITECTURE.md#결정-기록)) |
 | 화면 | `web/src/screen/`, `web/src/memory.js` | `Game.screen_values`가 보낸 값을 SVG 메모리(목적지 칸의 색, 발자국), 레지스터 줄(레지스터 칸, 올림, 판정), 로직 목록과 탭, 두 줄 재생 막대(챕터 바, 스텝 글), 전체 화면의 로직 세 줄로 그리고, 읽기, 쓰기, 더하기의 주소 사이클에 건드릴 칸을 잠깐 드러내고 메모리 사이클에 값이 칸과 레지스터 사이를 옮겨 가는 모습을 보인다 |
 
-`python/aipygame/` 안의 것은 화면도 브라우저도 모른다. 테스트는 `tests/game/`에 파일마다 하나씩 있고(`test_memlang.py`, `test_run.py`, `test_memories.py`, `test_ai_prompt.py`, `test_ai_chat.py`, `test_debugger.py`, `test_play.py`, `test_chat.py`, `test_web.py`, `test_layers.py`), 화면은 `checks/check_web.py`가 확인한다. [게임 직접 만들어보기](MAKE.md)의 단계 파일(`make/steps/`)은 `tests/game/test_make.py`가 본다.
+`python/aipygame/` 안의 것은 화면도 브라우저도 모른다. 테스트는 `tests/game/`에 파일마다 하나씩 있고(`test_memlang.py`, `test_mcu.py`, `test_memories.py`, `test_ai_prompt.py`, `test_ai_chat.py`, `test_debugger.py`, `test_play.py`, `test_chat.py`, `test_web.py`, `test_layers.py`), 화면은 `checks/check_web.py`가 확인한다. [게임 직접 만들어보기](MAKE.md)의 단계 파일(`make/steps/`)은 `tests/game/test_make.py`가 본다.
 
 ## 메모리
 
@@ -60,7 +63,7 @@
 
 ## 명령과 로직
 
-로직은 메모리 언어로 쓴 명령들의 묶음이다([D199](ARCHITECTURE.md#결정-기록)). 메모리 언어는 AI가 적고 게임이 실행하는 언어라, 로직은 영어 `id`로만 쓴다: `move 00`, `read`, `write`, `add`, `skip 4`([D207](ARCHITECTURE.md#결정-기록)). 메모리 파일의 `new`, `needs`, `example`, `solution`, 기록으로 내는 로직도 같다. 화면에 로직을 보일 때만 `ko`로 바꿔 `이동 00`, `0이면 건너뛰기 4`처럼 보인다(`parse.shown_line`). 설명서도 화면 이름으로 쓴다. 다른 말을 더하려면 `ko` 옆에 화면 글만 더하면 된다. 명령은 명령 목록(`memlang/commands.json`)에 있고, 명령마다 키가 아홉이다.
+로직은 메모리 언어로 쓴 명령들의 묶음이다([D199](ARCHITECTURE.md#결정-기록)). 메모리 언어는 AI가 적고 게임이 실행하는 언어라, 로직은 영어 `id`로만 쓴다: `move 00`, `read`, `write`, `add`, `skip 4`([D207](ARCHITECTURE.md#결정-기록)). 메모리 파일의 `new`, `needs`, `example`, `solution`, 기록으로 내는 로직도 같다. 화면에 로직을 보일 때만 `korean.KO`로 바꿔 `이동 00`, `0이면 건너뛰기 4`처럼 보인다(`korean.shown_line`). 설명서도 화면 이름으로 쓴다. 다른 말을 더하려면 `korean.py` 옆에 같은 꼴의 파일 하나를 더하면 된다. 명령은 명령 목록(`memlang/commands.json`)에 있고, 명령마다 키가 여섯이다. `KO`와 `mcu.PYTHON`은 같은 id를 쓰고, `tests/game/test_memlang.py`가 세 곳의 id가 같은지 본다([D222](ARCHITECTURE.md#결정-기록)).
 
 | 키 | 뜻 |
 | :--- | :--- |
@@ -69,10 +72,15 @@
 | `cycles` | 그 명령이 재생에서 거치는 사이클 수([D126](ARCHITECTURE.md#결정-기록)). 스텝은 명령마다 1이라 따로 적지 않는다([D46](ARCHITECTURE.md#결정-기록)) |
 | `needs` | 실행하기 전에 있어야 하는 것: `cursor`(커서), `register`(레지스터의 값). 없으면 실행을 중단한다 |
 | `flow` | 값이 옮겨 가는 쪽. 칸에서 레지스터로는 `read`, 레지스터에서 칸으로는 `write`, 없으면 `null`이다. `write`인 명령은 읽기 전용 칸에 쓰지 못하고, `flow`가 있는 명령은 커서 칸을 건드린다(프레임의 `aim`) |
-| `python` | 그 명령이 하는 일을 적은 파이썬 한 줄. `{address}` 자리에 `0x00` 꼴의 주소가 들어간다 |
-| `block` | `python`이 조건인가. `skip`만 참이고, 조건이 거짓이면 뒤 줄을 건너뛴다 |
 | `tip` | AI가 시스템 프롬프트에서 읽는 영어 설명 |
-| `ko` | 한국어로 보이는 것: `name`(화면 이름), `line`(설명서에 보이는 꼴. 예: `이동 주소`), `tip`(새 명령 팁. 설명서에 들어간다) |
+
+명령 목록 밖의 두 표는 같은 id로 명령을 찾는다.
+
+| 표 | 뜻 |
+| :--- | :--- |
+| `mcu.PYTHON` | 그 명령이 하는 일을 적은 파이썬 한 줄. `{address}` 자리에 `0x00` 꼴의 주소가 들어간다 |
+| `mcu.CONDITIONS` | 파이썬 줄이 조건인 명령. `skip`뿐이고, 조건이 거짓이면 뒤 줄을 건너뛴다 |
+| `korean.KO` | 한국어로 보이는 것: `name`(화면 이름), `line`(설명서에 보이는 꼴. 예: `이동 주소`), `tip`(새 명령 팁. 설명서에 들어간다) |
 
 명령은 다섯이고 모두 1스텝이다. 이동과 0이면 건너뛰기는 2사이클, 읽기, 쓰기, 더하기는 3사이클이다([D198](ARCHITECTURE.md#결정-기록)). 명령마다 값이 어디서 어디로 가는지와 실제 CPU의 짝은 [게임 설계의 명령](GAME_DESIGN.md#명령)에 있다.
 
@@ -81,14 +89,14 @@
 | 이동 | `move address` | `cursor = 0x00` | 커서를 그 칸에 둔다. 커서가 없을 때도 된다 |
 | 읽기 | `read` | `register = memory[cursor]` | 커서 칸의 값을 레지스터에 담는다(`register`). 먼저 커서가 있어야 한다 |
 | 쓰기 | `write` | `memory[cursor] = register` | 레지스터의 값을 커서 칸에 적는다. 먼저 커서와 레지스터의 값이 있어야 하고, 읽기 전용 칸이면 실행이 중단된다 |
-| 더하기 | `add` | `register, carry = add(register, memory[cursor])` | 커서 칸의 값을 레지스터에 더한다. 255를 넘으면 256을 뺀 값이 되고 올림(`carry`)이 켜진다(`run.ADD`의 함수 `add`). 먼저 커서와 레지스터의 값이 있어야 한다 |
+| 더하기 | `add` | `register, carry = add(register, memory[cursor])` | 커서 칸의 값을 레지스터에 더한다. 255를 넘으면 256을 뺀 값이 되고 올림(`carry`)이 켜진다(`mcu.ADD`의 함수 `add`). 먼저 커서와 레지스터의 값이 있어야 한다 |
 | 0이면 건너뛰기 | `skip count` | `register != 0`(조건) | 레지스터가 0이면 다음 줄을 그 수만큼 건너뛴다. 먼저 레지스터에 값이 있어야 한다 |
 
-`parse.parse_command`가 명령 하나를 `{text, id, address, count, cycles}`로 읽고, `parse.parse_logic`이 명령 목록을 읽는다. 게임 쪽에서는 `rules.parse_logic(메모리, 줄)`이 그 메모리의 칸 수와 쓸 수 있는 명령을 넘긴다. 줄의 첫 낱말이 명령의 `id`와 똑같아야 하고(소문자), 낱말 사이의 빈칸은 하나로 줄여 `text`에 둔다. 화면 이름(`이동 00`)이나 대문자(`Move 00`)는 쓸 수 없는 명령으로 거절한다. 하나라도 틀리면 `2줄: …`처럼 줄 번호와 함께 모두 거절한다. 그 메모리에서 쓸 수 없는 명령(`commands_for(메모리)` 밖)도 거절하고, 쓸 수 있는 명령의 `id`를 함께 알린다. 이 거절 글은 AI가 도구 결과로 읽고 고치는 데 쓴다. `skip`들이 건너뛰는 구간이 서로 엇갈리면(`crossing_skip`) 엇갈린 뒤 줄의 번호와 함께 거절한다. 한 구간이 다른 구간 안에 다 들어가거나, 둘 다 끝을 넘어 마지막 줄까지 가는 것은 된다([D195](ARCHITECTURE.md#결정-기록)). 명령마다의 갈래는 코드에 없다. 실행은 명령 목록의 `needs`, `flow`, `python`, `block`만 보고, 명령 목록의 모든 명령은 테스트가 실제로 한 번씩 실행한다.
+`parse.parse_command`가 명령 하나를 `{text, id, address, count, cycles}`로 읽고, `parse.parse_logic`이 명령 목록을 읽는다. 게임 쪽에서는 `rules.parse_logic(메모리, 줄)`이 그 메모리의 칸 수와 쓸 수 있는 명령을 넘긴다. 줄의 첫 낱말이 명령의 `id`와 똑같아야 하고(소문자), 낱말 사이의 빈칸은 하나로 줄여 `text`에 둔다. 화면 이름(`이동 00`)이나 대문자(`Move 00`)는 쓸 수 없는 명령으로 거절한다. 하나라도 틀리면 `2줄: …`처럼 줄 번호와 함께 모두 거절한다. 그 메모리에서 쓸 수 없는 명령(`commands_for(메모리)` 밖)도 거절하고, 쓸 수 있는 명령의 `id`를 함께 알린다. 이 거절 글은 AI가 도구 결과로 읽고 고치는 데 쓴다. `skip`들이 건너뛰는 구간이 서로 엇갈리면(`crossing_skip`) 엇갈린 뒤 줄의 번호와 함께 거절한다. 한 구간이 다른 구간 안에 다 들어가거나, 둘 다 끝을 넘어 마지막 줄까지 가는 것은 된다([D195](ARCHITECTURE.md#결정-기록)). 명령마다의 갈래는 코드에 없다. 실행은 명령 목록의 `needs`, `flow`와 `mcu.PYTHON`, `mcu.CONDITIONS`만 보고, 명령 목록의 모든 명령은 테스트가 실제로 한 번씩 실행한다.
 
 ## 실행
 
-`run.run(로직, 칸 값, 읽기 전용 칸, 스텝 상한)`은 칸 값의 사본으로 로직을 실행해 프레임 목록(실행 기록)을 돌려준다. 기계는 파이썬 줄이 읽고 쓰는 이름(`memory`, `cursor`, `register`, `carry`, 함수 `add`)의 딕셔너리이고(`new_machine`), 명령마다 규칙을 먼저 본 뒤(`check`) 그 명령의 파이썬 줄을 `exec`로 실행한다. `skip`은 조건을 `eval`로 계산한다(`do_line`). 파이썬 줄은 `commands.json`의 꼴에 `parse_command`를 지난 주소와 수만 넣어 만들므로, 플레이어나 AI가 적은 글이 그대로 실행되지는 않는다. 게임 쪽에서는 `rules.run_logic(메모리, 로직, 칸 값)`이 그 메모리의 읽기 전용 칸과 스텝 상한을 넘긴다. 프레임 0은 첫 스텝 전이고, 프레임 n은 n번째 스텝(명령) 뒤다. 프레임마다 `cells`, `cursor`, `register`, `carry`, `line`(그 스텝의 줄 번호, 0부터), `cycles`(그 명령의 사이클 수, 중단한 명령은 1), `aim`(읽기, 쓰기, 더하기는 커서 칸, 나머지는 `None`), `move`(값이 칸에서 레지스터로 가면 `read`, 레지스터에서 칸으로 가면 `write`), `stop`(중단한 까닭, 중단하지 않았으면 빈 글), `error`가 있다. 줄이 무엇을 하는지 풀어 적은 글은 만들지 않는다([D72](ARCHITECTURE.md#결정-기록)). 0이면 건너뛰기가 건너뛴 줄은 프레임을 남기지 않고, 끝을 넘겨 건너뛰면 실행이 끝난다. 거절되는 명령은 걸린 규칙(`커서가 없어요.`, `레지스터에 값이 없어요.`, `읽기 전용 칸이에요.`)을 적은 프레임 하나를 남기고 실행을 중단한다. 까닭은 화면에도 AI에게도 가지 않는다([D67](ARCHITECTURE.md#결정-기록), [D122](ARCHITECTURE.md#결정-기록)).
+`mcu.run(로직, 칸 값, 읽기 전용 칸, 스텝 상한)`은 칸 값의 사본으로 로직을 실행해 프레임 목록(실행 기록)을 돌려준다. 기계는 파이썬 줄이 읽고 쓰는 이름(`memory`, `cursor`, `register`, `carry`, 함수 `add`)의 딕셔너리이고(`new_machine`), 명령마다 규칙을 먼저 본 뒤(`check`) 그 명령의 파이썬 줄을 `exec`로 실행한다. `skip`은 조건을 `eval`로 계산한다(`do_line`). 파이썬 줄은 `mcu.PYTHON`의 꼴에 `parse_command`를 지난 주소와 수만 넣어 만들므로, 플레이어나 AI가 적은 글이 그대로 실행되지는 않는다. 게임 쪽에서는 `rules.run_logic(메모리, 로직, 칸 값)`이 그 메모리의 읽기 전용 칸과 스텝 상한을 넘긴다. 프레임 0은 첫 스텝 전이고, 프레임 n은 n번째 스텝(명령) 뒤다. 프레임마다 `cells`, `cursor`, `register`, `carry`, `line`(그 스텝의 줄 번호, 0부터), `cycles`(그 명령의 사이클 수, 중단한 명령은 1), `aim`(읽기, 쓰기, 더하기는 커서 칸, 나머지는 `None`), `move`(값이 칸에서 레지스터로 가면 `read`, 레지스터에서 칸으로 가면 `write`), `stop`(중단한 까닭, 중단하지 않았으면 빈 글), `error`가 있다. 줄이 무엇을 하는지 풀어 적은 글은 만들지 않는다([D72](ARCHITECTURE.md#결정-기록)). 0이면 건너뛰기가 건너뛴 줄은 프레임을 남기지 않고, 끝을 넘겨 건너뛰면 실행이 끝난다. 거절되는 명령은 걸린 규칙(`커서가 없어요.`, `레지스터에 값이 없어요.`, `읽기 전용 칸이에요.`)을 적은 프레임 하나를 남기고 실행을 중단한다. 까닭은 화면에도 AI에게도 가지 않는다([D67](ARCHITECTURE.md#결정-기록), [D122](ARCHITECTURE.md#결정-기록)).
 
 `Play`는 로직이 바뀔 때마다 화면의 시작값과 검증용 7벌로 로직을 실행해 판정해 두고(`judge`), 화면 시작값의 실행 기록을 `Debugger.load`에 넣는다. 화면의 실행은 `cycle_frames`가 프레임을 사이클마다 하나로 늘린 목록(`shown`)이다. 명령 하나는 가져오기(앞 모습 그대로 그 줄만 지금 줄), 3사이클이면 주소(`aim`이 있는 모습), 마지막에 그 명령 뒤의 프레임으로 이어진다. `marks[k]`는 스텝 k가 끝나는 사이클 번호다. 화면의 위치(`position`)와 진행(`reached`), 챕터 바의 구간은 사이클 번호로 세고, `step`은 지금 사이클이 속한 스텝 번호다.
 
@@ -103,7 +111,7 @@
 | `speed` | 속도 배율(0.5, 1, 2, 4) |
 | `retry` | 같은 메모리를 처음부터 다시 한다(`Play.new_play`와 `Chat.start_play`). 화면의 시작값과 검증용 7벌을 새로 고른다 |
 | `record` | 로그인 판: 받은 줄(`lines`, 내 최고 기록의 로직)을 로직이 비어 있을 때만 넣는다(`Play.fill_logic`) |
-| `real_run` | 클리어한 로직의 파이썬 줄을 `run.python_code`로 모아 `real_code`로, 그 코드를 화면의 시작값으로 0.2초나 1000번까지 돌려 한 번에 걸린 ns를 `real_ns`로 보인다([D173](ARCHITECTURE.md#결정-기록)). `skip`은 `if register != 0:` 블록이 되고, 줄 끝 주석에 줄 번호와 화면 이름을 적는다. 모아 돌린 결과가 한 줄씩 실행한 결과와 다르면 거절한다. 클리어 전이면 거절하고, 로직이 바뀌면 둘 다 `null`로 돌아간다 |
+| `real_run` | 클리어한 로직의 파이썬 줄을 `mcu.python_code`로 모아 `real_code`로, 그 코드를 화면의 시작값으로 0.2초나 1000번까지 돌려 한 번에 걸린 ns를 `real_ns`로 보인다([D173](ARCHITECTURE.md#결정-기록)). `skip`은 `if register != 0:` 블록이 되고, 줄 끝 주석에 줄 번호와 화면 이름을 적는다. 모아 돌린 결과가 한 줄씩 실행한 결과와 다르면 거절한다. 클리어 전이면 거절하고, 로직이 바뀌면 둘 다 `null`로 돌아간다 |
 | `change_ai` | `Chat.change_ai`가 페이지에서 새 키와 모델을 받고(`switchAI`) 대화를 버린 뒤, `retry`처럼 메모리를 처음부터 한다 |
 | `resend` | `Chat.resend`가 잠깐의 문제로 실패한 요청을 그대로 다시 보낸다. 플레이어의 메시지였으면 메시지 수를 다시 쓴다 |
 | `leave` | `Play.stop`으로 재생을 멈추고 알리지 않은 불일치를 버리며, `Chat.end`로 대화를 닫고 페이지를 보드로 보낸다 |
@@ -163,7 +171,7 @@ AI는 도구 하나로만 게임을 바꾼다.
 
 모든 메모리의 푸는 로직이 기대값에 닿는 것은 메모리 테스트가 확인한다 (2026-12-27). 완성된 로직은 미리 보이지 않아 메모리 파일에 예시 로직이 없다([D210](ARCHITECTURE.md#결정-기록)).
 
-메모리를 더하려면 알맞은 주제 폴더에 다음 번호로 같은 키의 JSON을 하나 쓴다. 새 주제는 다음 번호의 폴더를 만든다. 사이에 넣으려면 뒤 파일의 번호를 하나씩 민다. 웹 빌드가 먼저 모든 메모리를 검사하고, 무엇을 보는지는 [D92](ARCHITECTURE.md#결정-기록)에 있다. 값을 256으로 하거나 기대값을 틀리게 하는 등 일부러 망가뜨린 메모리 11가지를 모두 막는다 (2026-12-17). 새 명령이 필요하면 그 명령을 처음 쓰는 메모리의 `new`에 이름을 적고, `memlang/commands.json`에 한 덩이(`id`, `python` 줄, `ko` 등)를 더하고 이 문서의 명령 표에 한 줄을 더한다. 명령이 하는 일은 그 `python` 줄 하나에만 있다.
+메모리를 더하려면 알맞은 주제 폴더에 다음 번호로 같은 키의 JSON을 하나 쓴다. 새 주제는 다음 번호의 폴더를 만든다. 사이에 넣으려면 뒤 파일의 번호를 하나씩 민다. 웹 빌드가 먼저 모든 메모리를 검사하고, 무엇을 보는지는 [D92](ARCHITECTURE.md#결정-기록)에 있다. 값을 256으로 하거나 기대값을 틀리게 하는 등 일부러 망가뜨린 메모리 11가지를 모두 막는다 (2026-12-17). 새 명령이 필요하면 그 명령을 처음 쓰는 메모리의 `new`에 이름을 적고, `memlang/commands.json`에 한 덩이(`id`, `args`, `cycles` 등)를, `mcu.PYTHON`에 그 명령의 파이썬 줄을, `korean.KO`에 화면 글을 같은 id로 더하고 이 문서의 명령 표에 한 줄을 더한다. 명령이 하는 일은 그 파이썬 줄 하나에만 있다.
 
 ## 확정 설계와 다른 곳
 

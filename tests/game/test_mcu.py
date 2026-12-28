@@ -1,6 +1,7 @@
 import pytest
 
-from aipygame.memlang import run
+from aipygame import mcu
+from aipygame.korean import shown_line
 from aipygame.memlang.language import COMMANDS
 from aipygame.memories import load_memories, memory_files, read_json
 from aipygame.rules import parse_logic, run_logic, start_cells
@@ -11,8 +12,13 @@ RAWS = [read_json(path) for path in memory_files()]
 COUNT = {**MEMORIES[-1], "commands": [command["id"] for command in COMMANDS], "size": 32}
 
 
+def python_of(logic: list[dict]) -> list[str]:
+    """화면과 같은 한국어 줄을 주석으로 단 파이썬 코드."""
+    return mcu.python_code(logic, [shown_line(line) for line in logic])
+
+
 def code_of(lines: list[str], memory: dict = COUNT) -> list[str]:
-    return run.python_code(parse_logic(memory, lines))
+    return python_of(parse_logic(memory, lines))
 
 
 def same_as_rules(memory: dict, lines: list[str], cells: list[int]) -> None:
@@ -20,7 +26,7 @@ def same_as_rules(memory: dict, lines: list[str], cells: list[int]) -> None:
     logic = parse_logic(memory, lines)
     last = run_logic(memory, logic, cells)[-1]
     assert last["stop"] == ""
-    got = run.run_python(run.python_code(logic), cells)
+    got = mcu.run_python(python_of(logic), cells)
     assert got["memory"] == last["cells"]
     assert got["cursor"] == last["cursor"]
     assert got["register"] == last["register"]
@@ -83,4 +89,4 @@ def test_nested_and_far_skips_give_the_same_result_as_the_rules(first):
 
 def test_the_time_is_for_one_run():
     code = code_of(["move 00", "read", "move 01", "write"])
-    assert run.time_python(code, [0] * COUNT["size"], 10, 1.0) > 0
+    assert mcu.time_python(code, [0] * COUNT["size"], 10, 1.0) > 0

@@ -1,12 +1,13 @@
 """메모리 게임의 판정과 메시지 제한.
 
-메모리 하나(memories.py)와 로직을 받아 메모리 언어(memlang)로 실행하고, 끝난 칸이
-기대값과 같은지 본다. 플레이어가 보내는 메시지의 수와 길이 제한도 여기서 본다.
+메모리 하나(memories.py)와 로직을 받아 메모리 언어(memlang)로 읽고 mcu.py로 실행하고,
+끝난 칸이 기대값과 같은지 본다. 플레이어가 보내는 메시지의 수와 길이 제한도 여기서 본다.
 
 테스트(test)는 시작값과 기대값이 함께 든 딕셔너리다: {"start": {주소: 값}, "expected": {주소: 값}}.
 """
 
-from aipygame.memlang import parse, run
+from aipygame import mcu
+from aipygame.memlang import parse
 from aipygame.memlang.language import COMMANDS
 
 # ---- 명령 목록 ----
@@ -52,7 +53,7 @@ def step_limit(memory: dict):
 
 def run_logic(memory: dict, logic: list[dict], cells: list[int]) -> list[dict]:
     """이 메모리의 읽기 전용 칸과 스텝 상한으로 로직을 실행해 실행 기록(프레임 목록)을 돌려준다."""
-    return run.run(logic, cells, memory["readonly"], step_limit(memory))
+    return mcu.run(logic, cells, memory["readonly"], step_limit(memory))
 
 
 def judge(memory: dict, logic: list[dict], test: dict) -> dict:
