@@ -5,7 +5,8 @@
 y를 받아야 바꾼다. 회원은 닉네임이나 #번호로 고른다. 문의 번호는 숨긴 기록과 영구 정지에
 붙는 번호이고, 본인이 문의할 때 닉네임 대신 적는다.
 
-    sudo -u postgres /opt/aipygame/venv/bin/python /opt/aipygame/online/moderate.py show 메모리왕
+    sudo -u postgres /opt/aipygame/venv/bin/python \
+        /opt/aipygame/online/admin/moderate.py show 메모리왕
     ... moderate.py find 7                   # 문의 번호 7이 무엇인지 본다
     ... moderate.py hide 12 "다른 사람의 로직을 그대로 냈다"   # 12는 기록 번호
     ... moderate.py recheck                  # 지금 판의 기록을 모두 다시 돌린다
@@ -31,11 +32,14 @@ y를 받아야 바꾼다. 회원은 닉네임이나 #번호로 고른다. 문의
 
 import argparse
 import sys
+from pathlib import Path
 
 import psycopg
 from psycopg.rows import dict_row
 
-from api import official, settings
+# 기록 다시 검사에 API와 같은 코드(online/api)를 쓰므로 online/ 폴더를 import 길에 더한다
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from api import recheck, settings  # noqa: E402
 
 APPEAL_DAYS = settings.APPEAL_DAYS  # 숨긴 날부터 이의를 받는 날
 
@@ -208,13 +212,13 @@ def recheck_rows(conn, memory_id):
         "   AND r.memory_version = (SELECT max(version) FROM memories WHERE id = r.memory_id)"
         "   AND (%s::int IS NULL OR r.memory_id = %s)"
         " ORDER BY r.memory_id, r.id",
-        (official.game_version(), memory_id, memory_id),
+        (recheck.game_version(), memory_id, memory_id),
     ).fetchall()
 
 
-def recheck(conn, memory_id=None):
+def recheck_records(conn, memory_id=None):
     """저장된 기록을 지금 판의 코드로 다시 돌린다. 통과하지 못한 것을 보이고 y를 받으면 숨긴다."""
-    here = official.load()
+    here = recheck.load()
     failed = []
     skipped = 0
     rows = recheck_rows(conn, memory_id)
@@ -227,7 +231,7 @@ def recheck(conn, memory_id=None):
         if item["memory"]["version"] != record["memory_version"]:
             skipped += 1
             continue
-        steps = official.recheck(item["memory"], item["raw"], record["logic"])
+        steps = recheck.recheck(item["memory"], item["raw"], record["logic"])
         if steps != record["steps"]:
             failed.append((record, steps))
     checked = len(rows) - skipped
@@ -413,7 +417,7 @@ def run(conn, args):  # 명령 하나에 갈래 하나
     elif args.what == "hide":
         hide(conn, args.record, args.reason)
     elif args.what == "recheck":
-        recheck(conn, args.memory)
+        recheck_records(conn, args.memory)
     elif args.what == "appeal":
         appeal_record(conn, args.inquiry)
     elif args.what in ("accept", "reject"):

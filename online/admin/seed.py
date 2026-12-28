@@ -2,8 +2,8 @@
 
 표의 주인인 postgres 계정으로 돌린다. API의 DB 역할은 이 표들을 읽기만 한다.
 
-    sudo -u postgres /opt/aipygame/venv/bin/python /opt/aipygame/online/seed.py memories
-    sudo -u postgres /opt/aipygame/venv/bin/python /opt/aipygame/online/seed.py terms \\
+    sudo -u postgres /opt/aipygame/venv/bin/python /opt/aipygame/online/admin/seed.py memories
+    sudo -u postgres /opt/aipygame/venv/bin/python /opt/aipygame/online/admin/seed.py terms \\
         /opt/aipygame/online/terms/privacy.json 2027-01-01
 
 memories: 저장소의 메모리 파일마다 아직 없는 (번호, 버전)만 더한다. 이미 있는 줄의 해시가
@@ -21,7 +21,7 @@ from pathlib import Path
 import psycopg
 from psycopg.types.json import Jsonb
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 DATABASE = "dbname=aipygame"
 
 

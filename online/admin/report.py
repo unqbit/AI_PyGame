@@ -3,8 +3,8 @@
 표의 주인인 postgres 계정으로 돌린다. 숫자 표(stat_counts)를 날 수만큼 더해 보이고,
 바꾸는 것은 없다.
 
-    sudo -u postgres /opt/aipygame/venv/bin/python /opt/aipygame/online/stats.py      # 오늘
-    ... stats.py 7                                                                    # 7일
+    sudo -u postgres /opt/aipygame/venv/bin/python /opt/aipygame/online/admin/report.py      # 오늘
+    ... report.py 7                                                                   # 7일
 """
 
 import argparse

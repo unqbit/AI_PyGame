@@ -13,7 +13,22 @@ from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 
-from api import auth, companies, counts, me, official, public, records, settings, stats
+from api import (
+    auth,
+    companies,
+    counts,
+    leave,
+    me,
+    my_records,
+    notices,
+    ping,
+    recheck,
+    records,
+    rename,
+    settings,
+    stats,
+    terms,
+)
 
 WRITES = {"POST", "PATCH", "DELETE"}
 
@@ -39,8 +54,8 @@ def check_secrets():
 @asynccontextmanager
 async def lifespan(app):
     check_secrets()
-    app.state.memories = official.load()
-    app.state.game_version = official.game_version()
+    app.state.memories = recheck.load()
+    app.state.game_version = recheck.game_version()
     yield
     write_counts()
 
@@ -101,5 +116,5 @@ async def bad_body(request: Request, err: RequestValidationError):
     return JSONResponse({"error": "body"}, status_code=400)
 
 
-for module in (auth, me, records, public, stats):
+for module in (auth, me, rename, leave, records, my_records, terms, notices, ping, stats):
     app.include_router(module.router)

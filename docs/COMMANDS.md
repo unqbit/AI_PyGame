@@ -182,7 +182,7 @@ aipygame-publish
 rsync -rpc --delete --chmod=D755,F644 ~/aipygame-prev/ /var/www/aipygame/
 ```
 
-**배포 명령 설치 — `ubuntu`.** `deploy/aipygame-publish`를 고쳤을 때만 한다. Python 런타임을 Pyodide로 바꾸며 고쳤으므로 다음 배포 전에 한 번 다시 넣는다. 옛 배포 명령은 새 준비 폴더를 받지 않는다. 배포 명령은 준비 폴더에 꼭 있어야 할 파일(페이지 넷, 페이지 스크립트 셋, `board.json`, `memories/00.json`, `css/base.css`, `manifest.json`, `python.tar.gz`)과 Python 런타임 폴더(`cdn/pyodide-<판>/`, 하나뿐이어야 한다)의 다섯 파일이 있는지 먼저 본다. 판 번호는 폴더 이름에서 읽어, 런타임을 바꿔도 배포 명령은 고치지 않는다. 관리 계정은 작업 계정의 홈을 바로 읽지 못하므로, 작업 계정의 권한으로 읽어 넣는다. 넣기 전에 내용을 읽어 본다.
+**배포 명령 설치 — `ubuntu`.** `deploy/aipygame-publish`가 바뀌면 다음 배포 전에 반드시 다시 넣는다. 설치한 것은 `/usr/local/bin/`의 사본이라 저장소를 고쳐도 바뀌지 않는다. 운영 명령을 `online/admin/`으로 옮기며 고쳤다(2026-12-28, [D219](ARCHITECTURE.md)). 옛 배포 명령은 옛 경로의 `migrate.py`와 `seed.py`를 찾다가 멈춘다. 배포 명령은 준비 폴더에 꼭 있어야 할 파일(페이지 넷, 페이지 스크립트 셋, `board.json`, `memories/00.json`, `css/base.css`, `manifest.json`, `python.tar.gz`)과 Python 런타임 폴더(`cdn/pyodide-<판>/`, 하나뿐이어야 한다)의 다섯 파일이 있는지 먼저 본다. 판 번호는 폴더 이름에서 읽어, 런타임을 바꿔도 배포 명령은 고치지 않는다. 관리 계정은 작업 계정의 홈을 바로 읽지 못하므로, 작업 계정의 권한으로 읽어 넣는다. 넣기 전에 내용을 읽어 본다.
 
 ```bash
 sudo -u claude cat /home/claude/workspace/AI_PyGame/deploy/aipygame-publish
@@ -236,20 +236,20 @@ sudo ls -lR /opt/aipygame
 **4. 표 만들기.** `--check`로 무엇을 적용할지 먼저 본다. 적용한 뒤 `aipygame` 계정으로 표 16개(게임용 15개와 `schema_versions`)가 보이면 peer 인증과 권한이 맞다. 0001만 적용한 서버에서는 11개였다.
 
 ```bash
-sudo -u postgres python3 /opt/aipygame/online/migrate.py --check
-sudo -u postgres python3 /opt/aipygame/online/migrate.py
+sudo -u postgres python3 /opt/aipygame/online/admin/migrate.py --check
+sudo -u postgres python3 /opt/aipygame/online/admin/migrate.py
 sudo -u aipygame psql -X -d aipygame -c '\dt'
 ```
 
 나중에 마이그레이션 파일이 늘면 3과 4만 다시 한다. 적용한 파일이 바뀌었으면 `migrate.py`는 아무것도 적용하지 않고 멈춘다. API를 설치한 뒤에도 마이그레이션은 이 차례로 사람이 적용한다. `aipygame-publish`는 적용하지 않은 파일이 있으면 API를 고치기 전에 멈춘다([D176](ARCHITECTURE.md)).
 
-**0002~0005 넣기 — `ubuntu`.** 서버의 DB에는 0001까지 적용돼 있다. 약관의 바뀐 점 요약 칸(`0002_terms_changes.sql`)과 운영자의 일에 쓰는 칸, 표, 함수(`0003_moderation.sql`), 영구 정지한 소셜 계정의 다시 가입 막기(`0004_blocked_accounts.sql`), 통계의 숫자 표와 온 날 표, 기록의 판과 마지막으로 깬 때(`0005_stats.sql`)를 [API 서버 켜기](#api-서버-켜기)의 4번(약관 넣기) 전에 넣는다. PC에서 터널로 서버에 들어가 아래를 차례로 돌린다. 첫 줄과 둘째 줄이 3번, 나머지가 4번이다. 새 정리 SQL은 0003의 함수와 0005의 표를 부르므로, 3번으로 파일을 넣었으면 그날 정리 타이머가 돌기 전(4시 30분)에 4번까지 한다.
+**0002~0006 넣기 — `ubuntu`.** 서버의 DB에는 0001까지 적용돼 있다. 약관의 바뀐 점 요약 칸(`0002_terms_changes.sql`)과 운영자의 일에 쓰는 칸, 표, 함수(`0003_moderation.sql`), 영구 정지한 소셜 계정의 다시 가입 막기(`0004_blocked_accounts.sql`), 통계의 숫자 표와 온 날 표, 기록의 판과 마지막으로 깬 때(`0005_stats.sql`), 한 회원에 세션 하나(`0006_one_session.sql`)를 [API 서버 켜기](#api-서버-켜기)의 4번(약관 넣기) 전에 넣는다. PC에서 터널로 서버에 들어가 아래를 차례로 돌린다. 첫 줄과 둘째 줄이 3번, 나머지가 4번이다. 새 정리 SQL은 0003의 함수와 0005의 표를 부르므로, 3번으로 파일을 넣었으면 그날 정리 타이머가 돌기 전(4시 30분)에 4번까지 한다.
 
 ```bash
 cd /
 sudo -u claude git -C /home/claude/workspace/AI_PyGame -c tar.umask=022 archive main online deploy/aipygame-backup deploy/systemd | sudo tar -x -C /opt/aipygame --no-same-owner
-sudo -u postgres python3 /opt/aipygame/online/migrate.py --check
-sudo -u postgres python3 /opt/aipygame/online/migrate.py
+sudo -u postgres python3 /opt/aipygame/online/admin/migrate.py --check
+sudo -u postgres python3 /opt/aipygame/online/admin/migrate.py
 sudo -u postgres psql -X -d aipygame -c '\d terms' -c '\d bans' -c '\d blocked_accounts' -c '\d stat_counts' -c '\d visits'
 sudo install -o root -g root -m 644 /opt/aipygame/deploy/systemd/aipygame-cleanup.service /etc/systemd/system/
 sudo systemctl daemon-reload
@@ -257,7 +257,7 @@ sudo systemctl start aipygame-cleanup.service
 sudo journalctl -u aipygame-cleanup -n 5 --no-pager
 ```
 
-`--check`가 `적용할 파일:` 줄로 0002~0005를 보이면(먼저 넣은 것은 빠진다) 다음 줄로 간다. 적용하면 `적용함:` 줄이 같은 수만큼 나온다. `\d terms`의 칸 목록에 `changes | jsonb | not null | '[]'::jsonb`가 있고 `\d bans`, `\d blocked_accounts`, `\d stat_counts`, `\d visits`가 칸 목록을 보이면 된다. 정리를 한 번 돌려 로그에 오류가 없으면 새 정리 SQL이 0003의 함수와 0005의 표를 부를 수 있는 것이다. 0002~0005는 작업 계정이 임시 PostgreSQL 16에서 0001 다음에 적용해 시험했다(`online/tests/`, 50개 통과) (2026-12-26).
+`--check`가 `적용할 파일:` 줄로 0002~0006을 보이면(먼저 넣은 것은 빠진다) 다음 줄로 간다. 적용하면 `적용함:` 줄이 같은 수만큼 나온다. `\d terms`의 칸 목록에 `changes | jsonb | not null | '[]'::jsonb`가 있고 `\d bans`, `\d blocked_accounts`, `\d stat_counts`, `\d visits`가 칸 목록을 보이면 된다. 정리를 한 번 돌려 로그에 오류가 없으면 새 정리 SQL이 0003의 함수와 0005의 표를 부를 수 있는 것이다. 0006은 한 회원의 겹치는 세션을 지운 뒤 `UNIQUE`를 건다. 0002~0006은 작업 계정이 임시 PostgreSQL 16에서 0001 다음에 적용해 시험했다(`online/tests/`) (2026-12-28).
 
 백업 스크립트나 정리 SQL을 고쳤을 때는 3만 다시 한다. 정리 SQL이 새 마이그레이션에 기대면 4까지 한다. systemd 파일을 고쳤으면 6의 `install`과 `daemon-reload`도 다시 한다. 백업 보관을 15일로 늘린 것은 3을 다시 해 넣었다 (2026-12-24).
 
@@ -326,15 +326,15 @@ sudo ls -l /etc/aipygame/secrets
 **4. 첫 데이터.** 공식 메모리의 번호·버전·해시와 약관을 DB에 넣는다. 표의 주인인 `postgres`로 넣는다. 메모리는 배포할 때마다 다시 넣으면 새 버전만 더해진다.
 
 ```bash
-sudo -u postgres /opt/aipygame/venv/bin/python /opt/aipygame/online/seed.py memories
+sudo -u postgres /opt/aipygame/venv/bin/python /opt/aipygame/online/admin/seed.py memories
 sudo -u postgres psql -X -d aipygame -c "INSERT INTO reserved_names (name_key) VALUES ('운영자'), ('관리자'), ('admin'), ('administrator'), ('unqbit') ON CONFLICT DO NOTHING"
 ```
 
 약관은 공개 전의 시험이냐 공개냐에 따라 다르다. **시험**(로그인 시험을 하는 동안)에는 처리방침과 이용약관 초안을 오늘 날짜로 넣는다. 이용약관 초안은 `--draft`가 있어야 들어간다. 시험이 끝나면 9번으로 모두 지운다.
 
 ```bash
-sudo -u postgres /opt/aipygame/venv/bin/python /opt/aipygame/online/seed.py terms /opt/aipygame/online/terms/privacy.json "$(TZ=Asia/Seoul date +%F)"
-sudo -u postgres /opt/aipygame/venv/bin/python /opt/aipygame/online/seed.py terms /opt/aipygame/online/terms/terms.json "$(TZ=Asia/Seoul date +%F)" --draft
+sudo -u postgres /opt/aipygame/venv/bin/python /opt/aipygame/online/admin/seed.py terms /opt/aipygame/online/terms/privacy.json "$(TZ=Asia/Seoul date +%F)"
+sudo -u postgres /opt/aipygame/venv/bin/python /opt/aipygame/online/admin/seed.py terms /opt/aipygame/online/terms/terms.json "$(TZ=Asia/Seoul date +%F)" --draft
 ```
 
 **공개**할 때는 사람이 확인한 이용약관(`"draft": false`)과 처리방침을 정한 시행일로 넣는다. 누군가 동의한 판은 고치거나 지울 수 없다.
@@ -402,7 +402,7 @@ API 코드는 작업 계정이 임시 PostgreSQL 16과 가짜 로그인 회사�
 
 ```bash
 cd /
-M="sudo -u postgres /opt/aipygame/venv/bin/python /opt/aipygame/online/moderate.py"
+M="sudo -u postgres /opt/aipygame/venv/bin/python /opt/aipygame/online/admin/moderate.py"
 $M show 메모리왕                       # 회원, 영구 정지, 기록 번호와 문의 번호를 본다
 $M find 7                              # 문의에 적힌 문의 번호 7이 무엇인지 본다
 $M hide 12 "다른 사람의 로직을 그대로 냈어요"   # 12는 기록 번호
@@ -425,7 +425,7 @@ $M recheck 4                           # 메모리 04의 기록만 다시 검사
 운영 숫자(요청과 오류, 응답 시간, 막은 요청, 로그인 실패, 가입하다 그만둔 수, 탈퇴, 운영자의 일, DB 크기)는 API로 내보내지 않고 이 명령으로만 본다. 뒤의 수는 며칠을 볼지(오늘 포함, 기본 7)다.
 
 ```bash
-sudo -u postgres /opt/aipygame/venv/bin/python /opt/aipygame/online/stats.py 30
+sudo -u postgres /opt/aipygame/venv/bin/python /opt/aipygame/online/admin/report.py 30
 ```
 
 ## 로그인 판 공개하기
@@ -434,7 +434,7 @@ sudo -u postgres /opt/aipygame/venv/bin/python /opt/aipygame/online/stats.py 30
 
 1. **약관 확인 — 사람.** `online/terms/terms.json`의 `content`(아홉 조항)를 읽고 고칠 곳을 작업 계정에 알린다. `off`(꺼 둔 유료 조항)는 DB에 들어가지 않으니 읽지 않아도 된다([D168](ARCHITECTURE.md)).
 2. **확정본 준비 — 작업 계정.** 고친 약관을 `"draft": false`로 바꿔 main에 합치고, 공개 판(`~/aipygame-ready/`)과 로그인 판(`~/aipygame-ready-login/`)을 **같은 커밋**에서 준비한다. API는 `/opt/aipygame/VERSION`과 페이지의 판이 같아야 기록을 받는다.
-3. **API 설치 — `ubuntu`.** 아직 하지 않았으면 [DB 만들기](#db-만들기)의 0002~0005 넣기를 먼저 한다. 그다음 [API 서버 켜기](#api-서버-켜기)의 1~7번을 한다. 4번의 약관은 **공개** 쪽으로, 시행일은 오늘(`"$(TZ=Asia/Seoul date +%F)"`)이나 정한 날로 넣는다.
+3. **API 설치 — `ubuntu`.** 아직 하지 않았으면 [DB 만들기](#db-만들기)의 0002~0006 넣기를 먼저 한다. 그다음 [API 서버 켜기](#api-서버-켜기)의 1~7번을 한다. 4번의 약관은 **공개** 쪽으로, 시행일은 오늘(`"$(TZ=Asia/Seoul date +%F)"`)이나 정한 날로 넣는다.
 4. **로그인 판 올리기 — `ubuntu`.** 준비한 로그인 판을 배포 준비 폴더로 옮기고 배포한다. 바뀌는 파일에 `login.html`, `welcome.html`, `terms.html`, `privacy.html`, `login.js` 들이 `새로`로 보여야 한다. 로그인 판의 `.commit`도 함께 옮겨져, 배포 명령이 그 커밋으로 API의 파일과 메모리를 한 번 더 맞추고 다시 켠다([D174](ARCHITECTURE.md)).
 
 ```bash

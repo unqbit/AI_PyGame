@@ -6,8 +6,8 @@
 
 표의 주인인 postgres 계정으로 돌린다. psql을 부르고, 다른 패키지는 쓰지 않는다.
 
-    sudo -u postgres python3 migrate.py            # 적용
-    sudo -u postgres python3 migrate.py --check    # 무엇을 적용할지 보기만
+    sudo -u postgres python3 admin/migrate.py            # 적용
+    sudo -u postgres python3 admin/migrate.py --check    # 무엇을 적용할지 보기만
 """
 
 import hashlib
@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 DB_NAME = "aipygame"
-MIGRATIONS = Path(__file__).resolve().parent / "migrations"
+MIGRATIONS = Path(__file__).resolve().parents[1] / "migrations"
 FILE_NAME = re.compile(r"^(\d{4})_([a-z0-9_]+)\.sql$")
 
 

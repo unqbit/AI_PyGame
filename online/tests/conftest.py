@@ -45,7 +45,7 @@ def database():
     try:
         run(["psql", "-X", "-q", "-d", "postgres", "-c", "CREATE ROLE aipygame LOGIN"], env=env)
         run(["createdb", "--template=template0", "--locale=C.UTF-8", "aipygame"], env=env)
-        run([sys.executable, ONLINE / "migrate.py"], env=env)
+        run([sys.executable, ONLINE / "admin" / "migrate.py"], env=env)
         yield {"host": str(folder), "env": env}
     finally:
         subprocess.run([PG_BIN / "pg_ctl", "-D", data, "-m", "immediate", "stop"])  # noqa: S603
@@ -73,7 +73,7 @@ def as_game(database, sql):
 def moderate(database, *args, answer="y"):
     """운영자처럼 postgres로 moderate.py를 돌리고 (끝난 코드, 출력)을 돌려준다."""
     done = subprocess.run(  # noqa: S603
-        [sys.executable, ONLINE / "moderate.py", *map(str, args)],
+        [sys.executable, ONLINE / "admin" / "moderate.py", *map(str, args)],
         env=database["env"],
         input=answer + "\n",
         text=True,
@@ -122,7 +122,7 @@ def app(database):
     from api import companies, main
 
     companies.TRANSPORT = httpx.MockTransport(fake_company)
-    seed = [sys.executable, ONLINE / "seed.py"]
+    seed = [sys.executable, ONLINE / "admin" / "seed.py"]
     env = database["env"]
     run([*seed, "memories"], env=env)
     run([*seed, "terms", ONLINE / "terms" / "terms.json", "2000-01-01", "--draft"], env=env)

@@ -1,36 +1,19 @@
-"""통계: 열린 페이지의 신호, 누구나 보는 전체 통계, 로그인한 회원의 내 스텝.
+"""통계: 누구나 보는 전체 통계, 로그인한 회원의 내 스텝.
 
 운영 숫자(요청, 오류, 응답 시간, 막은 요청, 운영자의 일), 로그인 실패, 가입과 탈퇴는
-여기서 내보내지 않는다. 운영자가 서버에서 online/stats.py로 본다.
+여기서 내보내지 않는다. 운영자가 서버에서 online/admin/report.py로 본다.
 """
 
 from datetime import datetime, timedelta
 
-from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import Response
+from fastapi import APIRouter, Request
 
 from aipygame.memlang.parse import hex_address
 from aipygame.rules import is_ready
-from api import counts, db, members, ratelimit, settings, show
+from api import counts, dates, db, members, settings
 
 router = APIRouter()
 
-
-@router.post("/api/stats/ping", status_code=204)
-def ping(request: Request):
-    """로그인한 회원의 열린 페이지가 1분마다 보낸다. 보낸 글은 읽지 않는다."""
-    with db.connect() as conn:
-        member = members.find_member(conn, request)
-        if member is None or member["leave_at"] is not None:
-            raise HTTPException(401, "login")
-        if not ratelimit.allow("ping", member["id"], settings.PINGS_PER_MINUTE, 60):
-            raise HTTPException(429, "slow")
-        counts.visit(conn, member)
-        counts.peak(conn, "online", counts.seen(member["id"]))
-    return Response(status_code=204)
-
-
-# ---- 읽기 ----
 
 PERIODS = {"today": 1, "days7": 7, "days30": 30}
 
@@ -220,6 +203,6 @@ def my_stats(request: Request):
     return {
         "cleared": sum(1 for item in result if item["steps"] is not None),
         "total": len(result),
-        "last_cleared": show.day(last),
+        "last_cleared": dates.day(last),
         "memories": result,
     }

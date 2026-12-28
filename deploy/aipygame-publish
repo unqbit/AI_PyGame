@@ -72,7 +72,7 @@ if [ "$api_changes" = yes ]; then
 
     step="DB 확인"
     # A table change the new code needs must already be in the DB, or the API breaks after restart.
-    pending=$(sudo -u postgres python3 "$stage/online/migrate.py" --check)
+    pending=$(sudo -u postgres python3 "$stage/online/admin/migrate.py" --check)
     if [ "$pending" != "적용할 파일이 없어요." ]; then
         echo "$pending"
         echo "멈췄어요. DB에 아직 적용하지 않은 마이그레이션이 있어요. COMMANDS의 DB 고치기를 먼저 해 주세요."
@@ -93,7 +93,7 @@ if [ "$api_changes" = yes ]; then
     sudo mv "$stage/online" "$stage/python" "$stage/memories" "$stage/deploy" "$stage/VERSION" "$opt"/
 
     step="메모리 넣기"
-    sudo -u postgres "$opt/venv/bin/python" "$opt/online/seed.py" memories
+    sudo -u postgres "$opt/venv/bin/python" "$opt/online/admin/seed.py" memories
 
     step="API 다시 켜기"
     sudo install -o root -g root -m 644 "$opt"/deploy/systemd/aipygame-api.* /etc/systemd/system/

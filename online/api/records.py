@@ -1,9 +1,9 @@
-"""기록 제출과 서버 재검사, 내 기록."""
+"""기록 제출과 서버 재검사."""
 
 from fastapi import APIRouter, Body, HTTPException, Request
 from psycopg.types.json import Jsonb
 
-from api import counts, db, members, official, ratelimit, settings, show
+from api import counts, db, members, ratelimit, recheck, settings
 
 router = APIRouter()
 
@@ -63,7 +63,7 @@ def submit(request: Request, body: dict = Body(...)):  # noqa: B008
             raise HTTPException(503, "server_memory")  # 서버의 파일과 DB가 어긋났다
 
         # 4~7. 서버가 고른 시작값으로 다시 돌린다
-        steps = official.recheck(memory, here["raw"], logic)
+        steps = recheck.recheck(memory, here["raw"], logic)
         if steps is None:
             counts.add(conn, "check_fail", memory_id)
             return {"cleared": False}
@@ -135,50 +135,3 @@ def save_record(conn, member_id, memory, logic, steps, questions):
         )
     best = steps if new_best else old["steps"]
     return {"steps": best, "new_best": new_best, "fewest_questions": fewest}
-
-
-@router.get("/api/records/me")
-def my_records(request: Request):
-    official_memories = request.app.state.memories
-    with db.connect() as conn:
-        member = members.need_member(conn, request)
-        found = db.rows(
-            conn,
-            "SELECT r.*, r.memory_version = (SELECT max(version) FROM memories"
-            " WHERE id = r.memory_id) AS current,"
-            " r.hidden_at + make_interval(days => %s) AS appeal_by"
-            " FROM records r WHERE r.member_id = %s",
-            (settings.APPEAL_DAYS, member["id"]),
-        )
-
-    def board_order(row):
-        here = official_memories.get(row["memory_id"])
-        number = here["number"] if here else 10**9  # 저장소에서 뺀 메모리는 뒤로
-        return (number, row["memory_id"], row["memory_version"])
-
-    result = []
-    for row in sorted(found, key=board_order):
-        hidden = None
-        if row["hidden_at"] is not None:
-            hidden = {
-                "at": show.day(row["hidden_at"]),
-                "reason": row["hidden_reason"],
-                "inquiry": row["inquiry"],
-                "appeal_by": show.day(row["appeal_by"]),
-                "appeal": "pending" if row["appeal_at"] is not None else None,
-            }
-        result.append(
-            {
-                "memory": row["memory_id"],
-                "memory_version": row["memory_version"],
-                "current": row["current"],
-                "steps": row["steps"],
-                "logic": row["logic"],
-                "first_cleared": show.day(row["first_cleared_at"]),
-                "best_at": show.day(row["best_at"]),
-                "fewest_questions": row["fewest_questions"],
-                "fewest_questions_at": show.day(row["fewest_questions_at"]),
-                "hidden": hidden,
-            }
-        )
-    return {"records": result}

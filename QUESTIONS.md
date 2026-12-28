@@ -206,7 +206,7 @@ AI는 플레이어의 말을 명령으로 옮기는 일을 뒤에서 한다([D12
 - **약관에 더할 한 줄(닉네임 신고)**: 사용자가 닉네임 신고는 약관에 한 줄만 넣고 코드는 바꾸지 않기로 했다(2026-12-26). 약관 초안(`online/terms/terms.json`)은 확정할 때 사용자가 보내므로 고치지 않았다. 그때 넣을 것: 남을 흉내 내거나 불쾌한 닉네임은 문의로 알릴 수 있고, 운영자가 보고 바꾸라고 요구할 수 있다는 것([D180](docs/ARCHITECTURE.md)). 문의할 곳은 [D190](docs/ARCHITECTURE.md)이다.
 - **이용제한, 이의 기한, 문의 번호**: 두 초안에는 이용제한과 이의 기한의 글이 아직 없다. 약관을 확정할 때 영구 정지 하나와 문의에 기한이 없다는 것([D191](docs/ARCHITECTURE.md)), 숨긴 기록의 이의 기한 30일([D189](docs/ARCHITECTURE.md)), 문의할 때 닉네임 대신 문의 번호를 적는다는 것([D190](docs/ARCHITECTURE.md))을 넣을지 정한다. 두 초안의 문의 조항(`terms.json` 68행, `privacy.json` 90행)은 GitHub 이슈 주소를 적고 있어, Gmail로 바꾸면 `web/src/contact.js`와 함께 고친다.
 - **초안에 남은 지난 글**: 순위를 미루고(D186) 안내 창을 늘 띄우며 계정을 마이페이지로 옮겨(D187), 두 초안에 지금과 다른 글이 있다. 초안은 고치지 않았다. `privacy.json` 23행(`로그인 없이 시작` 안내를 봤는지는 더 남기지 않는다), 29행(순위 만들기), 35행(순위에 보이는 것), 41행(순위에서 바로 빠진다), 71행(설정 → 마이페이지). `terms.json` 9행(순위에 오르는), 18행(닉네임은 순위에 보인다), 22~25행(순위에 올린 로직), 34행(순위에서 숨긴다), 40행(설정 → 마이페이지, 순위에서 빠진다), 48행(버전의 순위), 81행(순위에 오르는 데).
-- **영향**: `online/terms/privacy.json`(새 판), `online/terms/terms.json`(순위와 설정의 글), `online/moderate.py`(14세 미만에서 동의도 지우면), `online/cleanup.sql`(다시 가입 막기에 기간을 두면), [ONLINE](docs/ONLINE.md#운영자가-하는-일).
+- **영향**: `online/terms/privacy.json`(새 판), `online/terms/terms.json`(순위와 설정의 글), `online/admin/moderate.py`(14세 미만에서 동의도 지우면), `online/cleanup.sql`(다시 가입 막기에 기간을 두면), [ONLINE](docs/ONLINE.md#운영자가-하는-일).
 
 ## Q84. 메모리 페이지의 CSP에서 `'unsafe-eval'`을 빼는가
 
@@ -254,10 +254,10 @@ Chromium에서는 `'wasm-unsafe-eval'`만으로 Python이 켜지고 메모리를
 
 ## Q88. DB에 남은 옛 동작 횟수를 지우는가
 
-버튼 횟수를 세지 않게 되어([D216](docs/ARCHITECTURE.md)) 서버는 `stat_counts`에 `action`을 더 적지 않는다. 이미 적힌 `action` 줄은 그대로 남고, `online/stats.py`는 그 이름을 한국어 이름 없이 `action`으로 보인다. 로그인 판은 아직 공개하지 않았다.
+버튼 횟수를 세지 않게 되어([D216](docs/ARCHITECTURE.md)) 서버는 `stat_counts`에 `action`을 더 적지 않는다. 이미 적힌 `action` 줄은 그대로 남고, `online/admin/report.py`는 그 이름을 한국어 이름 없이 `action`으로 보인다. 로그인 판은 아직 공개하지 않았다.
 
 - **고를 것**: 그대로 둔다 / 운영 DB에서 `what = 'action'` 줄을 지운다(사람이 한다).
-- **영향**: 운영 DB의 `stat_counts`, `online/stats.py`.
+- **영향**: 운영 DB의 `stat_counts`, `online/admin/report.py`.
 
 ## Q89. 로그인 로그와 처리방침
 

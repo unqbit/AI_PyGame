@@ -1,10 +1,14 @@
-"""약관의 지금 판과 회원의 동의.
+"""약관의 지금 판과 회원의 동의, 로그인 없이 보는 지금 약관 목록(바뀐 점 요약과 함께)과 본문.
 
 지금 판은 종류마다 시행일이 오늘(한국 시간)이거나 지난 판 가운데 가장 높은 판이다.
 종류 목록은 코드에 적지 않고 DB의 terms_kinds에서 읽는다.
 """
 
-from api import db
+from fastapi import APIRouter, HTTPException
+
+from api import dates, db
+
+router = APIRouter()
 
 CURRENT_TERMS = """
 SELECT DISTINCT ON (t.kind) t.id, t.kind, k.name, t.version, t.effective_on, t.content, t.changes
@@ -66,3 +70,37 @@ def agree(conn, member_id, terms_rows):
             " ON CONFLICT (member_id, terms_id) DO NOTHING",
             (member_id, row["id"]),
         )
+
+
+@router.get("/api/terms")
+def terms_list():
+    with db.connect() as conn:
+        now = current_terms(conn)
+    return {
+        "terms": [
+            {
+                "kind": row["kind"],
+                "name": row["name"],
+                "version": row["version"],
+                "effective": dates.day(row["effective_on"]),
+                "changes": row["changes"],
+            }
+            for row in now
+        ]
+    }
+
+
+@router.get("/api/terms/{kind}")
+def terms_text(kind: str):
+    with db.connect() as conn:
+        now = current_terms(conn)
+        found = [row for row in now if row["kind"] == kind]
+    if not found:
+        raise HTTPException(404, "terms")
+    row = found[0]
+    return {
+        "kind": row["kind"],
+        "version": row["version"],
+        "effective": dates.day(row["effective_on"]),
+        "content": row["content"],
+    }
