@@ -293,8 +293,8 @@ async def check_loops(browser, base: str, failures: list[str]) -> None:
 async def check_rows(browser, base: str, failures: list[str]) -> None:
     """칸이 많은 메모리. 넓은 화면은 한 줄에 16칸(줄 앞 주소 00, 10, 20…), 좁은 화면은 8칸
     (00, 08, 10…)이다. 넓은 화면에서 메모리가 길면 휠은 메모리만 위아래로 스크롤하고,
-    따라가기를 누르면 커서 줄이 보이게 스크롤한다. 페이지가 받는 메모리 00을 256칸으로 늘려
-    키 없이 본다."""
+    따라가기를 누르면 처음 자리로 돌아간다(로직이 돌기 전이라 커서가 없다). 페이지가 받는
+    메모리 00을 256칸으로 늘려 키 없이 본다."""
 
     async def big_memory(route):
         answer = await route.fetch()
@@ -312,7 +312,8 @@ async def check_rows(browser, base: str, failures: list[str]) -> None:
         await page.goto(base + "memory.html?memory=00")
         await page.wait_for_selector("#login[open]")
         await page.click("#no-key")
-        await page.wait_for_selector("#memory #cursor", timeout=60_000)
+        # 로직이 돌기 전에는 커서가 없다. 칸 256개가 그려질 때까지 기다린다.
+        await page.wait_for_selector("#memory g.cell >> nth=255", state="attached", timeout=60_000)
         found = await heads(page)
         where = f"{viewport['width']}px"
         if found[: len(columns)] != columns or found[len(columns) : len(columns) + 3] != rows:
@@ -327,12 +328,12 @@ async def check_rows(browser, base: str, failures: list[str]) -> None:
             await page.wait_for_selector("#to-cursor:visible")
             if moved[1] > top[1] - 100 or moved[0] != top[0]:
                 failures.append(f"the wheel did not scroll a long memory: {top} {moved} {size}")
+            # 커서가 없으면 따라가기는 메모리를 처음 자리로 되돌린다.
             await page.click("#to-cursor")
             await page.wait_for_timeout(500)
-            cell = await page.locator("#memory g.pointed").bounding_box()
-            view = await page.locator("#view").bounding_box()
-            if not view["y"] <= cell["y"] <= view["y"] + view["height"] - cell["height"] + 1:
-                failures.append(f"following did not scroll to the cursor row: {cell} {view}")
+            back = await board_place(page)
+            if abs(back[0] - top[0]) > 1 or abs(back[1] - top[1]) > 1:
+                failures.append(f"following did not bring the memory back: {top} {back}")
         await page.close()
 
 
