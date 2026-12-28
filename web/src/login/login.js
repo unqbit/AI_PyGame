@@ -82,6 +82,9 @@ async function start() {
   if (query.get("error") === "login") {
     showError("login-error", "로그인하지 못했어요. 다시 해 주세요.");
   }
+  if (query.get("error") === "both") {
+    showError("login-error", "이미 로그인되어 있어서 모두 로그아웃했어요. 다시 로그인해 주세요.");
+  }
   const blocked = query.get("blocked") ?? "";
   if (/^[0-9]{1,18}$/.test(blocked)) {
     $("blocked-number").textContent = blocked;

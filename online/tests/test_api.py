@@ -85,7 +85,7 @@ def test_new_person_goes_to_welcome_then_signs_up(client):
 
 def test_member_logs_in_again_to_board(client):
     sign_up(client)
-    client.cookies.clear()
+    client.post("/api/logout")
     assert log_in(client) == "/board.html"
     assert client.get("/api/me").json()["nickname"] == "메모리왕"
 
@@ -222,7 +222,7 @@ def test_new_terms_need_agree(client, database):
     try:
         assert client.get("/api/me").json()["terms_ok"] is False
         assert client.get("/api/records/me").json() == {"error": "terms_old"}
-        client.cookies.clear()
+        client.post("/api/logout")
         assert log_in(client) == "/login.html"
         assert client.post("/api/me/agree", json={"terms": 1, "privacy": 1}).json() == {
             "error": "terms_old"
@@ -640,7 +640,7 @@ def test_stats_count_logins_signups_and_visits(client, database):
     stats = client.get("/api/stats").json()
     assert stats["members"] == 1 and stats["visitors"]["today"] == 1
     assert sum(stats["visitors"]["hours"]) == 1 and stats["logins"]["today"] == {}
-    client.cookies.clear()
+    client.post("/api/logout")
     assert log_in(client) == "/board.html"
     stats = client.get("/api/stats").json()
     assert stats["logins"]["today"] == {"github": 1} == stats["logins"]["days30"]
@@ -655,7 +655,7 @@ def test_stats_count_logins_signups_and_visits(client, database):
 def test_return_is_counted_on_day_1_7_30(client, database):
     sign_up(client)
     admin(database, "UPDATE members SET joined_at = now() - interval '7 days'; DELETE FROM visits;")
-    client.cookies.clear()
+    client.post("/api/logout")
     log_in(client)
     assert stat(database, "return", "7") == 1
 

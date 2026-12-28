@@ -6,7 +6,7 @@ from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 from psycopg import errors
 
-from api import companies, counts, db, members, nickname, settings, signing, terms
+from api import companies, counts, db, loginlog, members, nickname, settings, signing, terms
 from api.me import me_body
 
 router = APIRouter()
@@ -53,6 +53,7 @@ def forget_login(response):
 def failed(company):
     with db.connect() as conn:
         counts.add(conn, "login_failed", company)
+    loginlog.note(company, None, loginlog.FAILURE)
     response = go("/login.html?error=login")
     forget_login(response)
     return response
@@ -84,6 +85,7 @@ def finish_login(company: str, request: Request):
             blocked = blocked_number(conn, company, user)
             if blocked is not None:
                 counts.add(conn, "signup_blocked")
+                loginlog.note(company, None, loginlog.FAILURE)
                 response = go(f"/login.html?blocked={blocked}")
                 forget_login(response)
                 return response
@@ -101,8 +103,16 @@ def finish_login(company: str, request: Request):
             )
         else:
             token = members.new_session(conn, member["id"])
+            if token is None:
+                # 다른 곳에 살아 있던 로그인과 함께 이 로그인도 끝냈다
+                loginlog.note(company, member["id"], loginlog.BOTH_OUT)
+                response = go("/login.html?error=both")
+                members.clear_session_cookie(response)
+                forget_login(response)
+                return response
             counts.add(conn, "login", company)
             counts.visit(conn, member)
+            loginlog.note(company, member["id"], loginlog.SUCCESS)
             if member["leave_at"] is None and terms.terms_ok(conn, member["id"]):
                 response = go("/board.html")
             else:
@@ -160,6 +170,7 @@ def signup(request: Request, body: dict = Body(...)):  # noqa: B008
         counts.add(conn, "signup", saved["company"])
         counts.visit(conn, member)
         token = members.new_session(conn, member["id"])
+        loginlog.note(saved["company"], member["id"], loginlog.SUCCESS)
         response = JSONResponse(me_body(conn, member), status_code=201)
     members.set_session_cookie(response, token)
     response.delete_cookie(SIGNUP_COOKIE, path="/api/", secure=True, httponly=True)

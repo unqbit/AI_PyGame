@@ -19,13 +19,23 @@ def token_hash(token):
 
 
 def new_session(conn, member_id):
-    """세션을 하나 만들고 쿠키에 넣을 값을 돌려준다."""
+    """세션을 하나 만들고 쿠키에 넣을 값을 돌려준다.
+
+    한 회원에 로그인은 하나다. 이미 살아 있는 세션이 있으면 그것도 지우고 None을 돌려준다.
+    그래서 다른 곳에서 로그인한 쪽도, 지금 로그인하려는 쪽도 로그아웃된다. 지난 세션은 없는
+    것으로 본다. 거의 같은 때 둘이 로그인해도 UNIQUE가 뒤의 것을 기다리게 해 결과가 같다.
+    """
+    conn.execute("DELETE FROM sessions WHERE member_id = %s AND expires_at <= now()", (member_id,))
     token = secrets.token_urlsafe(32)
-    conn.execute(
+    made = conn.execute(
         "INSERT INTO sessions (token_hash, member_id, expires_at)"
-        " VALUES (%s, %s, now() + make_interval(days => %s))",
+        " VALUES (%s, %s, now() + make_interval(days => %s))"
+        " ON CONFLICT (member_id) DO NOTHING RETURNING member_id",
         (token_hash(token), member_id, settings.SESSION_DAYS),
-    )
+    ).fetchone()
+    if made is None:
+        delete_all_sessions(conn, member_id)
+        return None
     return token
 
 

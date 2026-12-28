@@ -1,5 +1,5 @@
 """운영자가 하는 일: 기록 숨기기, 저장된 기록 다시 검사, 이의 처리, 영구 정지와 다시 가입 막기,
-닉네임 바꾸기 요구, 14세 미만 계정 지우기.
+닉네임 바꾸기 요구, 14세 미만 계정 지우기, 로그아웃시키기.
 
 표의 주인인 postgres 계정으로 돌린다. 웹 화면도 API도 없다. 무엇을 바꿀지 먼저 보이고
 y를 받아야 바꾼다. 회원은 닉네임이나 #번호로 고른다. 문의 번호는 숨긴 기록과 영구 정지에
@@ -18,6 +18,8 @@ y를 받아야 바꾼다. 회원은 닉네임이나 #번호로 고른다. 문의
     ... moderate.py unban 8                  # 문의 번호 8의 영구 정지와 다시 가입 막기를 푼다
     ... moderate.py rename 메모리왕 "까닭"
     ... moderate.py child 메모리왕
+    ... moderate.py logout 메모리왕          # 한 사람을 로그아웃시킨다
+    ... moderate.py logout-all               # 모두 로그아웃시킨다
 
 숨긴 기록의 이의 기한은 숨긴 날부터 30일이고, 기한이 지난 숨긴 기록은 하루 한 번 정리가 지운다.
 영구 정지에는 기한이 없다. 문의가 오면 다시 보고 풀거나 그대로 둔다.
@@ -367,10 +369,26 @@ def delete_child(conn, target):
         print("지웠어요.")
 
 
+def logout(conn, target):
+    """한 사람의 로그인을 끝낸다. 다음에 다시 로그인하면 된다."""
+    member = find_member(conn, target)
+    if ask(f"{member_line(member)}\n→ 로그아웃시킨다."):
+        conn.execute("DELETE FROM sessions WHERE member_id = %s", (member["id"],))
+        print("로그아웃시켰어요.")
+
+
+def logout_all(conn):
+    """모든 회원의 로그인을 끝낸다."""
+    live = conn.execute("SELECT count(*) AS n FROM sessions WHERE expires_at > now()").fetchone()
+    if ask(f"로그인한 사람 {live['n']}명\n→ 모두 로그아웃시킨다."):
+        conn.execute("DELETE FROM sessions")
+        print("모두 로그아웃시켰어요.")
+
+
 def parser():
     found = argparse.ArgumentParser(description="Moderate members and records of the aipygame DB.")
     parts = found.add_subparsers(dest="what", required=True)
-    for name in ("show", "child"):
+    for name in ("show", "child", "logout"):
         parts.add_parser(name).add_argument("member")
     for name in ("find", "appeal", "accept", "reject", "unban"):
         parts.add_parser(name).add_argument("inquiry", type=int)
@@ -383,6 +401,7 @@ def parser():
         part.add_argument("reason")
     parts.add_parser("recheck").add_argument("memory", type=int, nargs="?")
     parts.add_parser("bans")
+    parts.add_parser("logout-all")
     return found
 
 
@@ -409,6 +428,10 @@ def run(conn, args):  # 명령 하나에 갈래 하나
         rename(conn, args.member, args.reason)
     elif args.what == "child":
         delete_child(conn, args.member)
+    elif args.what == "logout":
+        logout(conn, args.member)
+    elif args.what == "logout-all":
+        logout_all(conn)
 
 
 def main():

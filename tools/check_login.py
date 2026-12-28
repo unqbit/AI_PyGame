@@ -505,6 +505,12 @@ async def check_first_login(page, base: str, size: str, shots: Path | None) -> N
     await page.goto(base + "login.html?error=login")
     await expect(page.locator("#login-error")).to_have_text("로그인하지 못했어요. 다시 해 주세요.")
 
+    # 같은 계정이 이미 로그인되어 있어 모두 로그아웃했으면 그렇게 알린다.
+    await page.goto(base + "login.html?error=both")
+    await expect(page.locator("#login-error")).to_have_text(
+        "이미 로그인되어 있어서 모두 로그아웃했어요. 다시 로그인해 주세요."
+    )
+
     # 로그인 없이 시작하면 보드로 가고, 공지가 글로만 보인다.
     await page.click("#as-guest")
     await page.wait_for_url("**/board.html*")
@@ -765,6 +771,17 @@ async def check_pings(page, server: FakeServer, base: str) -> None:
         await page.wait_for_timeout(100)
     need(len(server.pings) > before, "the board sent no ping")
     need(all(body == {} for body in server.pings), f"a ping carried something: {server.pings}")
+
+    # 다른 곳의 로그인으로 로그아웃되면 열려 있던 보드가 다음 신호에 알아채고 로그인 페이지로 간다.
+    other = await page.context.new_page()
+    await other.clock.install()
+    await other.goto(base + "board.html")
+    await expect(other.locator("#logic li").first).to_be_visible()
+    server.session = False
+    await other.clock.run_for(61_000)
+    await other.wait_for_url("**/login.html")
+    await other.close()
+    server.session = True
 
 
 async def check_moderation(
