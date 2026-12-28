@@ -1,9 +1,7 @@
 {
   "id": 7,
-  "version": 3,
-  "title": "모두 더하기",
+  "version": 4,
   "memo": "여러 칸의 값을 차례로 모아 더한다.",
-  "intro": "여러 칸의 값을 차례로 모아 더해 봐요.",
   "needs": ["add"],
   "size": 8,
   "limits": {"messages": 3, "steps": 32, "lines": 16, "message_bytes": 180, "reply_bytes": 180},

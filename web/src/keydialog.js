@@ -8,6 +8,7 @@
 
 import { describeError, listModels, apiFormatOf } from "./ai.js";
 import { PROVIDER_NAMES, defaultChoice, openKey, saveKey, saveLocal, savedKeys } from "./keys.js";
+import * as lang from "./lang.js";
 import { $ } from "./util.js";
 
 // Anthropic에서 고를 수 있는 모델. 빌드가 Python의 모델 목록(aipygame/ai_chat.py)으로 채운다.
@@ -101,10 +102,11 @@ async function loadModels() {
     if (modelsFor !== saved.id) return;
     $("model-list").replaceChildren(...models.map((model) => new Option(model, model)));
     if (!$("model-name").value && models.length > 0) $("model-name").value = models[0];
-    if (models.length === 0) $("key-problem").textContent = "불러온 모델이 없어요. 모델 이름을 직접 넣어 주세요.";
+    if (models.length === 0) $("key-problem").textContent = lang.text("page.keydialog.no_models");
   } catch (err) {
     console.warn("loading the model list failed:", err?.status ?? "", err?.name ?? "");
-    $("key-problem").textContent = `모델 목록을 불러오지 못했어요. ${describeError(err, saved)}`;
+    const error = describeError(err, saved);
+    $("key-problem").textContent = lang.text("page.keydialog.models_failed", { error });
   } finally {
     $("load-models").disabled = false;
   }
@@ -116,7 +118,9 @@ function showProvider() {
   $("key-part").hidden = local;
   $("port-part").hidden = !local;
   $("lock-note").hidden = local;
-  $("key-name").placeholder = local ? "비우면 내 컴퓨터 1처럼 붙어요" : "비우면 Anthropic 키 1처럼 붙어요";
+  $("key-name").placeholder = local
+    ? lang.text("page.keydialog.name_hint_local")
+    : lang.text("page.keydialog.name_hint_key");
 }
 
 // 새 키 칸을 열고 닫는다. 닫으면 넣던 글은 지운다.
@@ -147,11 +151,11 @@ async function saveNewKey() {
   const key = $("key").value.trim();
   const port = portGiven();
   if (local && port === null) {
-    $("key-problem").textContent = "포트를 1~65535의 수로 넣어 주세요.";
+    $("key-problem").textContent = lang.text("page.keydialog.bad_port");
     return;
   }
   if (!local && !key) {
-    $("key-problem").textContent = "API 키를 넣어 주세요.";
+    $("key-problem").textContent = lang.text("page.keydialog.no_key");
     return;
   }
   try {
@@ -159,7 +163,7 @@ async function saveNewKey() {
     chosenId = local ? await saveLocal(name, port) : await saveKey(name, provider, key);
   } catch (err) {
     console.warn("saving the key failed:", err?.name ?? "");
-    $("key-problem").textContent = "이 브라우저에서는 저장하지 못했어요. 시크릿 창이 아닌지 봐 주세요.";
+    $("key-problem").textContent = lang.text("page.keydialog.cannot_save");
     return;
   }
   showNewKey(false);
@@ -172,7 +176,7 @@ async function pasteKey() {
   try {
     $("key").value = (await navigator.clipboard.readText()).trim();
   } catch {
-    $("key-problem").textContent = "브라우저가 붙여 넣기를 막았어요. 키 칸에 직접 붙여 넣어 주세요.";
+    $("key-problem").textContent = lang.text("page.keydialog.paste_blocked");
     $("key").focus();
   }
 }
@@ -189,7 +193,7 @@ async function start(event) {
   if (!saved) return;
   const model = chosenModel();
   if (!model) {
-    $("key-problem").textContent = "모델 이름을 넣거나 불러와 주세요.";
+    $("key-problem").textContent = lang.text("page.keydialog.no_model");
     return;
   }
   let opened;
@@ -197,7 +201,7 @@ async function start(event) {
     opened = await openKey(saved.id);
   } catch (err) {
     console.warn("opening a saved key failed:", err?.name ?? "");
-    $("key-problem").textContent = "저장한 키를 풀지 못했어요. 설정에서 지우고 다시 넣어 주세요.";
+    $("key-problem").textContent = lang.text("page.keydialog.cannot_unlock");
     return;
   }
   $("login").close();

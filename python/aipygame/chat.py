@@ -10,11 +10,9 @@ AI에게 보내다 실패하면 그 메시지는 메시지 수에서 빼고, 페
 "AI 바꾸기"만 보인다. 그동안은 새 메시지를 받지 않는다.
 """
 
+from aipygame import lang
 from aipygame.ai_chat import open_chat
 from aipygame.ai_prompt import HELP, manual, memory_notice, result_notice
-
-READY = "준비됐어요. AI에게 어떤 로직을 적을지 말해 보세요."
-ASKING_WHY = "불일치를 AI에게 알려 이유를 물어요."
 
 
 class Chat:
@@ -51,7 +49,7 @@ class Chat:
     def open_session(self) -> None:
         """고른 AI와 새 대화를 연다."""
         self.session = open_chat(self.play.memory, self.chosen)
-        self.page.say("hint", READY)
+        self.page.say("hint", lang.text("game.chat.ready"))
 
     def end(self) -> None:
         """메모리를 나간다. 대화를 버리고, 오고 있는 답도 더는 읽지 않는다."""
@@ -93,7 +91,7 @@ class Chat:
 
     def ask_why(self) -> None:
         """불일치한 결과를 AI에게 알려 이유를 묻는다. 플레이어의 메시지로 세지 않는다."""
-        self.page.say("system", ASKING_WHY)
+        self.page.say("system", lang.text("game.chat.asking_why"))
         self.start_turn(result_notice(self.play.other_starts()), counted=False)
 
     def player_says(self, text: str) -> None:

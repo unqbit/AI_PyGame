@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="referrer" content="no-referrer">
     <!--CSP-->
-    <title>설정 · Explain It to Me</title>
+    <title>{{page.common.settings}} · Explain It to Me</title>
     <link rel="icon" type="image/png" href="favicon.png">
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -23,43 +23,43 @@
     <header id="top">
         <a id="brand" href="index.html">Explain It to Me</a>
         <div id="top-buttons">
-            <a class="button plain" href="board.html">보드</a>
+            <a class="button plain" href="board.html">{{page.common.board}}</a>
         </div>
     </header>
     <main class="page">
         <section id="saved" class="card" aria-labelledby="saved-title">
-            <h2 id="saved-title">이 기기에 기억한 키</h2>
-            <p class="note">화면에는 이름표와 제공사만 보여요. 키는 끝자리도 보이지 않아요. 내 컴퓨터의 AI는 키 없이 포트만 기억해요.</p>
-            <p id="no-saved">기억한 키가 없어요. 게임에 들어갈 때 키 고르기 창의 새 키 추가로 넣을 수 있어요.</p>
+            <h2 id="saved-title">{{page.common.saved_keys}}</h2>
+            <p class="note">{{page.settings.saved_note}}</p>
+            <p id="no-saved">{{page.settings.no_saved}}</p>
             <ul id="saved-list"></ul>
             <div id="default-part" hidden>
-                <p class="note">줄을 누르면 그 키가 기본이 돼요. 기본이 있으면 게임에 들어갈 때 키 고르기 창 없이 그 키와 모델로 바로 시작해요. 이 기기에는 어느 키가 기본인지와 모델 이름만 적어 두고, 키 값은 적지 않아요.</p>
-                <label id="default-model-row" hidden>기본 모델 <select id="default-model"></select></label>
-                <label id="default-name-row" hidden>기본 모델 이름 <input id="default-model-name" type="text" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="예: 그 AI에서 쓰는 모델 이름"></label>
-                <p id="default-name-note" class="note" hidden>이 제공사는 모델 이름을 직접 넣어요. 비워 두면 게임에 들어갈 때 키 고르기 창이 떠요.</p>
-                <button type="button" id="no-default" class="plain" hidden>기본 풀기</button>
+                <p class="note">{{page.settings.default_note}}</p>
+                <label id="default-model-row" hidden>{{page.settings.default_model}} <select id="default-model"></select></label>
+                <label id="default-name-row" hidden>{{page.settings.default_name}} <input id="default-model-name" type="text" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="{{page.settings.default_name_hint}}"></label>
+                <p id="default-name-note" class="note" hidden>{{page.settings.default_name_note}}</p>
+                <button type="button" id="no-default" class="plain" hidden>{{page.settings.no_default}}</button>
             </div>
             <div class="actions">
-                <button type="button" id="forget-all" class="plain" hidden>기억한 키 전부 지우기</button>
+                <button type="button" id="forget-all" class="plain" hidden>{{page.settings.forget_all}}</button>
             </div>
-            <p class="note">키를 모두 지우면 키를 잠그던 암호화 키도 함께 지워요. 사파리는 오래 들어오지 않으면 기억한 키를 지울 수 있고, 시크릿 창은 닫으면 사라져요.</p>
+            <p class="note">{{page.settings.wipe_note}}</p>
         </section>
         <!--LOGIN-->
         <section class="group" aria-labelledby="terms-title">
-            <h2 id="terms-title">약관</h2>
+            <h2 id="terms-title">{{page.settings.terms_title}}</h2>
             <div class="list">
-                <a id="to-terms" class="row" href="terms.html">이용약관<span class="arrow" aria-hidden="true"></span></a>
-                <a id="to-privacy" class="row" href="privacy.html">개인정보 처리방침<span class="arrow" aria-hidden="true"></span></a>
+                <a id="to-terms" class="row" href="terms.html">{{page.common.terms}}<span class="arrow" aria-hidden="true"></span></a>
+                <a id="to-privacy" class="row" href="privacy.html">{{page.common.privacy}}<span class="arrow" aria-hidden="true"></span></a>
             </div>
         </section>
         <!--/LOGIN-->
     </main>
     <dialog id="forget-ask" aria-labelledby="forget-question">
         <h2 id="forget-question"></h2>
-        <p>이 기기에서 지워지고 되돌릴 수 없어요.</p>
+        <p>{{page.settings.forget_note}}</p>
         <div class="buttons">
-            <button type="button" id="forget-no" class="plain">취소</button>
-            <button type="button" id="forget-yes">지우기</button>
+            <button type="button" id="forget-no" class="plain">{{page.common.cancel}}</button>
+            <button type="button" id="forget-yes">{{page.common.delete}}</button>
         </div>
     </dialog>
     <!--LOGIN-->

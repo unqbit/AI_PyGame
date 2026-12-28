@@ -38,13 +38,24 @@
 | `web/css/` | `design.css`(색, 글꼴, 둥글기 규칙. 색 값은 여기에만 있다, [D132](ARCHITECTURE.md)), `base.css`(공통), `screen.css`(재생 화면), `chat.css`(대화창), `memory.css`(메모리 페이지의 배치와 탭), `keys.css`(키 고르기 창과 설정 페이지의 목록), `start.css`(시작 페이지), `pages.css`(설정 페이지), `login.css`([로그인 판](#로그인-판)) |
 | `web/images/start.svg` | 시작 화면의 배경 그림. `start.css`가 칩의 크기(화면 긴 변의 108%의 3/16과 240px 가운데 작은 쪽)를 정하고 그림을 칩의 16/3배로 놓으며, 칩의 크기로 로고와 글자의 자리를 정한다. 그림이 덮지 못하는 곳은 페이지 바탕색이다([D170](ARCHITECTURE.md)) |
 | `web/fonts/` | IBM Plex Sans KR의 Regular와 Bold, 라이선스 글([D133](ARCHITECTURE.md)). 로그인 판에만 Google 버튼의 Google Sans Medium(라틴 글자만)과 그 라이선스 글([D169](ARCHITECTURE.md)) |
-| `python/aipygame/` | 게임의 Python 코드 전부. 화면 연결(`web.py`), 게임 진행(`play.py`, `chat.py`), 게임 기능(`ai_prompt.py`, `ai_chat.py`, `rules.py`, `debugger.py`, `memories.py`), 실행과 화면 글(`mcu.py`, `korean.py`), 메모리 언어(`memlang/`)의 층이다. 화면도 브라우저도 모른다. 구조는 [메모리 게임 구조](PRACTICE.md)에 있다 |
+| `python/aipygame/` | 게임의 Python 코드 전부. 화면 연결(`web.py`), 게임 진행(`play.py`, `chat.py`), 게임 기능(`ai_prompt.py`, `ai_chat.py`, `rules.py`, `debugger.py`, `memories.py`), 실행(`mcu.py`), 언어 파일(`lang.py`, `ko.json`), 메모리 언어(`memlang/`)의 층이다. 화면도 브라우저도 모른다. 구조는 [메모리 게임 구조](PRACTICE.md)에 있다 |
+| `python/aipygame/ko.json` | 언어 파일. 화면에 보이는 글과 AI에게 보내는 한국어 알림이 모두 여기 있다([아래](#언어-파일)) |
+| `web/src/lang.js` | 페이지 스크립트가 언어 파일의 `page` 갈래에서 글을 꺼낸다(`lang.text`) |
 | `web/manifest.json`, `web/icons/` | 폰의 홈 화면에 추가할 때 쓰는 이름, 여는 방식(`standalone`), 아이콘([D84](ARCHITECTURE.md)). 홈 화면에서 열면 시작 페이지가 뜬다. 이름을 `.webmanifest`가 아니라 `.json`으로 두어 nginx가 설정을 바꾸지 않고도 JSON으로 내준다 |
 | `python/aipygame/providers.json` | AI 제공사 명단([D111](ARCHITECTURE.md)). 제공사마다 `name`(화면 이름), `api_format`(`anthropic`이나 `openai`), `url`(보낼 주소, 내 컴퓨터는 `{port}` 자리), `connect`(CSP에 넣을 주소). 빌드가 메모리 페이지의 CSP에, `ai.js`가 보낼 주소에, 키 고르기 창과 설정 페이지가 제공사 이름에 쓴다. 제공사는 여기에만 더한다([아래](#ai-연결에서-바꿀-곳)) |
 | `web/runtime.lock` | 우리 서버가 내주는 Pyodide 런타임의 판과 core 묶음의 SHA-256([D20](ARCHITECTURE.md)) |
 | `web/favicon.png` | 탭의 아이콘. `tools/draw_icons.py`가 그린다 |
 
-`tools/build_web.py`가 esbuild로 시작 파일 셋(`memory.js`, `board.js`, `settings.js`)을 따로 묶는다. 로그인 판은 `web/src/login/`의 여섯(`start.js`, `login.js`, `welcome.js`, `terms.js`, `settings.js`, `mypage.js`)을 더 묶는다. `login/settings.js`는 `account-settings.js`라는 이름으로 나간다. Anthropic의 모델 목록은 Python의 `ai_chat.MODELS`를 빌드가 `AI_MODELS`로 넣어, 화면과 Python이 같은 목록을 쓴다. `LOGIN_EDITION`(로그인 판이면 `true`)과 `GAME_VERSION`(`VERSION`의 글)과 `PYODIDE_VERSION`(`web/runtime.lock`의 판)도 넣는다. Python 코드는 `python/aipygame/`의 `.py`와 `commands.json`만 `python.tar.gz`로 묶는다([D193](ARCHITECTURE.md)). 묶음에는 파일의 시각과 주인을 넣지 않아, 코드가 같으면 몇 번을 빌드해도 같은 파일이 나온다 (2026-12-27). 공개 판에서는 `LOGIN_EDITION`이 `false`라 서버에 묻는 코드가 묶음에서 빠진다. 메모리 파일(`memories/NN.json`)에는 저장소 파일의 해시(`hash`, [ONLINE](ONLINE.md))도 적는다.
+`tools/build_web.py`가 esbuild로 시작 파일 셋(`memory.js`, `board.js`, `settings.js`)을 따로 묶는다. 로그인 판은 `web/src/login/`의 여섯(`start.js`, `login.js`, `welcome.js`, `terms.js`, `settings.js`, `mypage.js`)을 더 묶는다. `login/settings.js`는 `account-settings.js`라는 이름으로 나간다. Anthropic의 모델 목록은 Python의 `ai_chat.MODELS`를 빌드가 `AI_MODELS`로 넣어, 화면과 Python이 같은 목록을 쓴다. `LOGIN_EDITION`(로그인 판이면 `true`)과 `GAME_VERSION`(`VERSION`의 글)과 `PYODIDE_VERSION`(`web/runtime.lock`의 판)도 넣는다. Python 코드는 `python/aipygame/`의 `.py`와 JSON(`commands.json`, `providers.json`, `ko.json`)만 `python.tar.gz`로 묶는다([D193](ARCHITECTURE.md)). 묶음에는 파일의 시각과 주인을 넣지 않아, 코드가 같으면 몇 번을 빌드해도 같은 파일이 나온다 (2026-12-27). 공개 판에서는 `LOGIN_EDITION`이 `false`라 서버에 묻는 코드가 묶음에서 빠진다. 메모리 파일(`memories/NN.json`)에는 저장소 파일의 해시(`hash`, [ONLINE](ONLINE.md))도 적는다.
+
+### 언어 파일
+
+페이지에 보이는 글은 `python/aipygame/ko.json`의 `page` 갈래에 있다([D224](ARCHITECTURE.md)). 파이썬과 같은 파일이다. 갈래와 파이썬 쪽 쓰는 법은 [메모리 게임 구조](PRACTICE.md#파일)에 있다.
+
+- **HTML**: `web/pages/`와 `web/parts/screen.html`에는 글 대신 `{{page.common.back}}` 같은 자리를 둔다. 빌드(`with_texts`)가 그 자리를 언어 파일의 글로 채운다. 없는 키면 빌드가 멈춘다. 공개 판의 첫 페이지는 스크립트가 없어(`script-src 'none'`) 글을 빌드할 때 넣어야 하고, 다른 페이지도 같게 한다. CSP는 바뀌지 않는다. HTML 주석은 만드는 사람이 읽는 글이라 그대로 둔다. 키 고르기 창의 CORS 안내와 로그인 페이지의 정지 안내처럼 글 안에 태그가 있는 것은 언어 파일에도 태그째 둔다.
+- **스크립트**: `import * as lang from "./lang.js"`로 들이고 `lang.text("page.chat.waiting")`처럼 꺼낸다. 자리가 있으면 `lang.text("page.ai.status", { status })`처럼 값을 넘긴다. 없는 키나 빠진 값은 오류를 던진다. 키는 글자 그대로 적고 이어 붙여 만들지 않는다. esbuild가 JSON의 `page` 갈래만 묶음에 넣어, 파이썬이 쓰는 갈래는 페이지 스크립트에 들어가지 않는다.
+- 옮기기 전과 후에 공개 판과 로그인 판을 빌드해 HTML 파일과 `board.json`을 견주니 바이트까지 같았고, 옮기기 전 스크립트의 한국어 글 118개는 모두 같은 꼴로 언어 파일에 있다 (2026-12-28).
+- 그대로 두는 것: 약관과 처리방침의 본문(`online/terms/`와 DB), 운영자 도구(`online/admin`), 서버 API가 돌려주는 글, 개발자가 보는 오류, 제공사 명단(`providers.json`)의 제공사 이름, 영어 시스템 프롬프트와 도구 설명.
 
 ## 로그인 판
 

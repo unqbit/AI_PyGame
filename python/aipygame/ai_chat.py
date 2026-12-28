@@ -20,11 +20,9 @@
 
 import json
 
+from aipygame import lang
 from aipygame.ai_prompt import (
-    CUT_BY_COMPANY,
     MAX_TOOL_CALLS,
-    REFUSED,
-    TOO_MANY_TOOLS,
     TOOLS,
     cut_note_for_ai,
     cut_notice,
@@ -56,8 +54,6 @@ FUNCTIONS = [
     }
     for tool in TOOLS
 ]
-
-UNREADABLE = "AI의 답을 읽지 못했어요."
 
 
 class AnthropicWay:
@@ -223,11 +219,12 @@ class AIChat:
         reply = self.way.read(response)
         if reply["end"] == "unreadable":
             self.forget_turn()
-            return {"say": [("system", UNREADABLE)], "request": None, "logic": None}
+            unreadable = [("system", lang.text("game.ai.unreadable"))]
+            return {"say": unreadable, "request": None, "logic": None}
         if reply["end"] == "refused":
             # 거절된 차례는 다시 보내면 안 된다. 차례를 통째로 지워 플레이어가 이어 갈 수 있게 한다.
             self.forget_turn()
-            say = self.shown_text(reply["text"]) + [("system", REFUSED)]
+            say = self.shown_text(reply["text"]) + [("system", lang.text("game.ai.refused"))]
             return {"say": say, "request": None, "logic": None}
         self.messages.append(reply["kept"])
         if reply["calls"]:
@@ -235,7 +232,7 @@ class AIChat:
             return self.run_tools(reply["calls"])
         say = self.shown_text(reply["text"])
         if reply["end"] == "cut":
-            say.append(("system", CUT_BY_COMPANY))
+            say.append(("system", lang.text("game.ai.cut_by_company")))
         return {"say": say, "request": None, "logic": None}
 
     def forget_turn(self) -> None:
@@ -270,5 +267,6 @@ class AIChat:
             results.append({"id": call["id"], "text": text, "ok": ok})
         self.messages.extend(self.way.tool_results(results))
         if self.tool_calls >= MAX_TOOL_CALLS:
-            return {"say": [("system", TOO_MANY_TOOLS)], "request": None, "logic": logic}
+            stopped = [("system", lang.text("game.ai.too_many_tools"))]
+            return {"say": stopped, "request": None, "logic": logic}
         return {"say": [], "request": self.request(), "logic": logic}

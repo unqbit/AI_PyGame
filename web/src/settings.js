@@ -13,6 +13,7 @@ import {
   savedKeys,
   setDefault,
 } from "./keys.js";
+import * as lang from "./lang.js";
 import { $ } from "./util.js";
 
 // 목록에서 고르는 제공사(Anthropic)의 모델. 빌드가 Python의 모델 목록(aipygame/ai_chat.py)으로
@@ -47,7 +48,7 @@ function savedRow(saved, choice) {
   radio.type = "radio";
   radio.name = "default-key";
   radio.checked = saved.id === choice?.id;
-  radio.setAttribute("aria-label", `${saved.name}을 기본으로`);
+  radio.setAttribute("aria-label", lang.text("page.settings.make_default", { name: saved.name }));
   radio.onchange = async () => {
     setDefault(saved.id, (MODELS[saved.provider] ?? [""])[0]);
     await drawSavedKeys();
@@ -62,15 +63,16 @@ function savedRow(saved, choice) {
   if (radio.checked) {
     const mark = document.createElement("span");
     mark.className = "saved-default";
-    mark.textContent = "기본";
+    mark.textContent = lang.text("page.settings.default");
     label.append(mark);
   }
   const remove = document.createElement("button");
   remove.type = "button";
   remove.className = "plain";
-  remove.textContent = "지우기";
-  remove.setAttribute("aria-label", `${saved.name} 지우기`);
-  remove.onclick = () => askToForget(`'${saved.name}' 키를 지울까요?`, () => deleteKey(saved.id));
+  remove.textContent = lang.text("page.common.delete");
+  remove.setAttribute("aria-label", lang.text("page.settings.delete_one", { name: saved.name }));
+  const question = lang.text("page.settings.forget_one", { name: saved.name });
+  remove.onclick = () => askToForget(question, () => deleteKey(saved.id));
   row.append(label, remove);
   return row;
 }
@@ -115,5 +117,5 @@ $("forget-yes").onclick = async () => {
   if (then) await then();
   await drawSavedKeys();
 };
-$("forget-all").onclick = () => askToForget("기억한 키를 전부 지울까요?", deleteAllKeys);
+$("forget-all").onclick = () => askToForget(lang.text("page.settings.forget_all_ask"), deleteAllKeys);
 drawSavedKeys();

@@ -1,10 +1,9 @@
 import pytest
 
 from aipygame import mcu
-from aipygame.korean import shown_line
 from aipygame.memlang.language import COMMANDS
 from aipygame.memories import load_memories, memory_files, read_json
-from aipygame.rules import parse_logic, run_logic, start_cells
+from aipygame.rules import parse_logic, run_logic, shown_line, start_cells
 
 MEMORIES = load_memories()
 RAWS = [read_json(path) for path in memory_files()]

@@ -12,6 +12,7 @@
 //   split.js   화면 나누기: 넓은 화면의 경계선, 휴대폰 화면 맞추기
 // 나머지 셋은 화면 상태를 이 파일의 now에서 읽는다.
 
+import * as lang from "../lang.js";
 import { $, hex, phone } from "../util.js";
 import { setupSeek, drawSeek, previousMark, nextMark, stepBack, stepForward } from "./player.js";
 import { enterFull, followAgain, followCursor, inFull, leaveFull, sizeBoard } from "./view.js";
@@ -150,13 +151,13 @@ function drawLine(line, index, state) {
   number.className = "num";
   number.textContent = line.number ?? index + 1;
   button.append(number, line.text);
-  if (line.note === "잠김") {
+  if (line.note === lang.text("page.board.locked")) {
     const range = document.createElement("span");
     range.className = "range";
     range.append(drawLock(), line.note);
     button.append(range);
     button.classList.add("locked");
-  } else if (line.note === "클리어") {
+  } else if (line.note === lang.text("page.board.cleared")) {
     const range = document.createElement("span");
     range.className = "range cleared";
     range.textContent = line.note;
@@ -317,7 +318,7 @@ export function drawScreen(state) {
   $("notice").textContent = state.notice;
   $("run").classList.toggle("playing", state.playing);
   if (state.playing) $("run").classList.remove("blink");
-  $("run").setAttribute("aria-label", state.playing ? "일시정지" : now.actions.runLabel);
+  $("run").setAttribute("aria-label", state.playing ? lang.text("page.screen.pause") : now.actions.runLabel);
   $("run").disabled = !state.canRun;
   // 더 갈 수 없는 쪽의 한 명령 버튼은 꺼진다.
   $("back").disabled = previousMark() === null;

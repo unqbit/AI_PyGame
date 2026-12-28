@@ -3,10 +3,11 @@
 // 로그인한 회사에서 돌아온 사람만 온다. 그 사람인지는 서버가 가입 쿠키로 본다.
 
 import { errorText, goodNickname, signUp, termsList } from "./account.js";
+import * as lang from "../lang.js";
 import { $ } from "../util.js";
 
 // 약관 종류마다 동의 줄에 보일 이름. 없는 종류는 서버가 알려 준 이름을 쓴다.
-const LABELS = { privacy: "개인정보 수집·이용" };
+const LABELS = { privacy: lang.text("page.welcome.privacy_use") };
 // 종류마다 전문을 보이는 페이지.
 const PAGES = { terms: "terms.html", privacy: "privacy.html" };
 
@@ -39,14 +40,14 @@ function termsRow(item) {
   box.className = "required";
   box.onchange = draw;
   const text = document.createElement("span");
-  text.textContent = `(필수) ${label}`;
+  text.textContent = lang.text("page.welcome.required", { label });
   check.append(box, text);
   const link = document.createElement("a");
   link.href = PAGES[item.kind] ?? `terms.html?kind=${item.kind}`;
   link.target = "_blank";
   link.rel = "noopener";
-  link.setAttribute("aria-label", `${item.name} 보기`);
-  link.textContent = "보기";
+  link.setAttribute("aria-label", lang.text("page.welcome.view_label", { name: item.name }));
+  link.textContent = lang.text("page.welcome.view");
   row.append(check, link);
   return row;
 }

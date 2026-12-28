@@ -24,21 +24,21 @@
     <header id="top">
         <a id="brand" href="index.html">Explain It to Me</a>
         <div id="top-buttons">
-            <a id="to-settings" class="button plain" href="settings.html">설정</a>
+            <a id="to-settings" class="button plain" href="settings.html">{{page.common.settings}}</a>
         </div>
     </header>
 
     <main id="app">
         <!--SCREEN-->
 
-        <div id="tabs" role="tablist" aria-label="메모리 목록">
-            <button type="button" id="tab-memories" role="tab" aria-controls="logic-card" aria-selected="true">메모리</button>
+        <div id="tabs" role="tablist" aria-label="{{page.board.list}}">
+            <button type="button" id="tab-memories" role="tab" aria-controls="logic-card" aria-selected="true">{{page.common.memory}}</button>
         </div>
 
         <section id="logic-card" role="tabpanel" aria-labelledby="tab-memories">
-            <h2 class="panel-title">메모리</h2>
+            <h2 class="panel-title">{{page.common.memory}}</h2>
             <!--LOGIN-->
-            <div id="notices" aria-label="공지" hidden></div>
+            <div id="notices" aria-label="{{page.board.notices}}" hidden></div>
             <!--/LOGIN-->
             <ol id="logic"></ol>
             <p id="notice" aria-live="polite"></p>

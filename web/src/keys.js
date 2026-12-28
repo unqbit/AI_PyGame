@@ -9,6 +9,7 @@
 // 내 컴퓨터의 AI는 키가 없다. 이름표, 제공사, 포트만 같은 목록에 둔다.
 
 import PROVIDERS from "../../python/aipygame/providers.json";
+import * as lang from "./lang.js";
 
 const KEY_DB = "aipygame-keys";
 const DEFAULT_ITEM = "aipygame-default";
@@ -73,7 +74,9 @@ async function cryptoKey() {
 async function nameFor(name, provider) {
   const wanted = name.trim().slice(0, 40);
   if (wanted) return wanted;
-  const stem = provider === "local" ? PROVIDER_NAMES[provider] : `${PROVIDER_NAMES[provider]} 키`;
+  const shown = PROVIDER_NAMES[provider];
+  const stem =
+    provider === "local" ? shown : lang.text("page.common.provider_key", { provider: shown });
   const names = (await savedKeys()).map((saved) => saved.name);
   let number = 1;
   while (names.includes(`${stem} ${number}`)) number += 1;

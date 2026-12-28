@@ -24,31 +24,31 @@
 <body data-page="start">
     <main id="start">
         <!--LOGIN-->
-        <a id="top-account" class="button plain" href="login.html">로그인</a>
+        <a id="top-account" class="button plain" href="login.html">{{page.common.login}}</a>
         <!--/LOGIN-->
         <div id="stage">
             <div id="logo"><img src="icons/icon.svg" alt=""></div>
             <div id="words">
                 <h1 id="title">Explain It to Me</h1>
-                <a id="start-game" class="button" href="board.html">시작</a>
+                <a id="start-game" class="button" href="board.html">{{page.start.start}}</a>
             </div>
         </div>
         <!--LOGIN-->
         <section id="stats" aria-labelledby="stats-title">
-            <h2 id="stats-title">전체 통계</h2>
-            <p id="stats-error" class="note" hidden>통계를 불러오지 못했어요. 게임은 그대로 할 수 있어요.</p>
+            <h2 id="stats-title">{{page.start.stats_title}}</h2>
+            <p id="stats-error" class="note" hidden>{{page.start.stats_error}}</p>
             <dl id="stat-tiles">
-                <div><dt>지금 접속</dt><dd id="stat-online">-</dd></div>
-                <div><dt>오늘 온 사람</dt><dd id="stat-visitors">-</dd></div>
-                <div><dt>전체 회원</dt><dd id="stat-members">-</dd></div>
-                <div><dt>오늘 깬 수</dt><dd id="stat-today">-</dd></div>
+                <div><dt>{{page.start.online}}</dt><dd id="stat-online">-</dd></div>
+                <div><dt>{{page.start.visitors}}</dt><dd id="stat-visitors">-</dd></div>
+                <div><dt>{{page.start.members}}</dt><dd id="stat-members">-</dd></div>
+                <div><dt>{{page.start.today}}</dt><dd id="stat-today">-</dd></div>
             </dl>
             <div class="stat-head">
-                <h3>메모리마다 깬 사람</h3>
-                <div id="memory-sort" role="group" aria-label="차례">
-                    <button type="button" data-sort="most" aria-pressed="true">많이 깬 순</button>
-                    <button type="button" data-sort="least" aria-pressed="false">적게 깬 순</button>
-                    <button type="button" data-sort="number" aria-pressed="false">번호순</button>
+                <h3>{{page.start.clearers}}</h3>
+                <div id="memory-sort" role="group" aria-label="{{page.start.sort}}">
+                    <button type="button" data-sort="most" aria-pressed="true">{{page.start.sort_most}}</button>
+                    <button type="button" data-sort="least" aria-pressed="false">{{page.start.sort_least}}</button>
+                    <button type="button" data-sort="number" aria-pressed="false">{{page.start.sort_number}}</button>
                 </div>
             </div>
             <ol id="memory-clearers" class="bars"></ol>
@@ -57,10 +57,10 @@
     </main>
     <!--LOGIN-->
     <dialog id="guest-ask" class="ask" aria-labelledby="guest-ask-title">
-        <h2 id="guest-ask-title">로그인 없이 시작할까요?</h2>
-        <p>깬 기록은 서버에 남지 않고 이 브라우저에만 남아요. 기록을 서버에 남기고 전체 통계에도 더하고 싶으면 로그인해 주세요.</p>
-        <button type="button" id="guest-login">로그인하기</button>
-        <button type="button" id="guest-go" class="plain">그냥 시작</button>
+        <h2 id="guest-ask-title">{{page.start.guest_title}}</h2>
+        <p>{{page.start.guest_text}}</p>
+        <button type="button" id="guest-login">{{page.start.guest_login}}</button>
+        <button type="button" id="guest-go" class="plain">{{page.start.guest_go}}</button>
     </dialog>
     <script type="module" src="start.js"></script>
     <!--/LOGIN-->

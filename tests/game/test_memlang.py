@@ -2,13 +2,21 @@ import json
 
 import pytest
 
-from aipygame import mcu
-from aipygame.korean import KO, shown_line
+from aipygame import lang, mcu
 from aipygame.memlang import parse
 from aipygame.memlang.language import COMMANDS, form_of
 from aipygame.memories import load_memories, memory_files, read_memory
-from aipygame.rules import check_message, judge, messages_left, parse_logic, run_logic, utf8_bytes
+from aipygame.rules import (
+    check_message,
+    judge,
+    messages_left,
+    parse_logic,
+    run_logic,
+    shown_line,
+    utf8_bytes,
+)
 
+KO = lang.TEXTS["commands"]  # 명령마다 화면 이름, 설명서의 꼴, 팁
 MEMORIES = load_memories()
 COPY = MEMORIES[0]
 COUNT = MEMORIES[-1]  # add와 skip을 모두 쓸 수 있는 메모리
@@ -19,7 +27,7 @@ SOLUTION = ["move 00", "read", "move 01", "write"]
 def test_the_first_memory_is_read_from_its_file():
     assert COPY["number"] == 0 and COPY["title"] == "복사하기"
     assert COPY["size"] == 8 and COPY["readonly"] == []
-    assert COPY["id"] == 1 and COPY["version"] == 3
+    assert COPY["id"] == 1 and COPY["version"] == 4
     assert COPY["limits"] == {
         "messages": 3,
         "steps": 16,

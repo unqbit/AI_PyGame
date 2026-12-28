@@ -29,7 +29,7 @@ sys.path.insert(0, str(ROOT / "python"))
 
 from fetch_runtime import read_lock, runtime_dir  # noqa: E402 - 같은 tools/ 폴더의 파일
 
-from aipygame import ai_chat  # noqa: E402 - 위의 경로를 더한 뒤에 읽는다
+from aipygame import ai_chat, lang  # noqa: E402 - 위의 경로를 더한 뒤에 읽는다
 from aipygame.memlang.parse import hex_address  # noqa: E402
 from aipygame.memories import (  # noqa: E402
     file_hash,
@@ -104,6 +104,12 @@ def with_screen(html: str) -> str:
     return html.replace("<!--SCREEN-->", screen)
 
 
+def with_texts(html: str) -> str:
+    """{{page.common.back}} 같은 자리를 언어 파일(ko.json)의 글로 채운다. 없는 키면 KeyError다.
+    공개 판의 첫 페이지는 스크립트가 없어서 글을 빌드할 때 넣어야 한다. 다른 페이지도 같게 한다."""
+    return re.sub(r"\{\{([\w.]+)\}\}", lambda found: lang.text(found.group(1)), html)
+
+
 def with_login(html: str) -> str:
     """<!--LOGIN-->과 <!--/LOGIN--> 사이는 로그인 판에만, <!--PUBLIC-->과 <!--/PUBLIC--> 사이는
     공개 판에만 남긴다."""
@@ -169,7 +175,8 @@ def write_memories() -> None:
 
 def write_python() -> None:
     """게임의 Python 코드를 python.tar.gz 하나로 묶는다. 페이지가 이것을 받아 Pyodide 안에 푼다.
-    .py 파일과 JSON(명령 목록 commands.json, 제공사 명단 providers.json)만 넣는다."""
+    .py 파일과 JSON(명령 목록 commands.json, 제공사 명단 providers.json, 언어 파일 ko.json)만
+    넣는다."""
     files = sorted(PACKAGE.rglob("*.py")) + sorted(PACKAGE.rglob("*.json"))
     with (
         gzip.GzipFile(DIST / "python.tar.gz", "wb", mtime=0) as packed,
@@ -194,6 +201,7 @@ def same_every_time(info: tarfile.TarInfo) -> tarfile.TarInfo:
 
 def write_pages() -> None:
     memory = with_login(with_screen((WEB / "pages" / "memory.html").read_text(encoding="utf-8")))
+    memory = with_texts(memory)
     memory_connect = "'self' " + " ".join(AI_HOSTS)
     memory_policy = page_policy(ENGINE_SCRIPTS, memory_connect)
     (DIST / "memory.html").write_text(with_policy(memory, memory_policy), encoding="utf-8")
@@ -213,6 +221,7 @@ def write_pages() -> None:
         html = with_login((WEB / "pages" / name).read_text(encoding="utf-8"))
         if "<!--SCREEN-->" in html:
             html = with_screen(html)
+        html = with_texts(html)
         (DIST / name).write_text(with_policy(html, policy), encoding="utf-8")
 
 

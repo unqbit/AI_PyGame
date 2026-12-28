@@ -4,29 +4,22 @@ AI는 set_logic 도구로만 로직을 적고, 명령마다 rules의 검사를 �
 규칙에 어긋나면 AI가 읽고 고칠 수 있는 오류로 거절한다.
 AI는 명령과 레지스터 하나만 알고, 메모리의 이름, 값, 테스트, 목적지는 보지 못한다.
 
-설명서는 메모리와 명령 목록(commands.json), 화면의 한국어(korean.py)로 만든다. 플레이어는
+설명서는 메모리와 명령 목록(commands.json), 언어 파일의 글(lang.text)로 만든다. 플레이어는
 이것을 AI의 첫 메시지로 보고, AI는 같은 명령 목록을 시스템 프롬프트에서 읽는다. AI는 로직을
 영어 id로 적고, 플레이어에게 말할 때는 화면에 보이는 이름("이동", "읽기")으로 말한다.
 설명서는 화면 이름으로 쓴다.
 """
 
-from aipygame import rules
-from aipygame.korean import KO
+from aipygame import lang, rules
 from aipygame.memlang.language import form_of
 from aipygame.memlang.parse import hex_address
 from aipygame.memories import BIGGEST_VALUE
 from aipygame.rules import commands_for, new_commands
 
 HELP = "/help"  # 이 메시지는 AI에게 가지 않고 설명서를 다시 보여 준다
-# 대화 맨 위 알림의 하는 법. 모든 메모리에 같다.
-HOW_TO = "하는 법: AI에게 어떻게 풀지 말해 주세요. AI가 로직을 적으면 ▶로 한 스텝씩 실행해 봐요."
 
 # AI가 한 차례에 도구를 끝없이 부르면 이만큼에서 멈춘다.
 MAX_TOOL_CALLS = 16
-# 두 대화 파일이 대화창에 같은 말로 알리는 것
-TOO_MANY_TOOLS = "한 차례에 도구를 너무 많이 불러서 멈췄어요."
-REFUSED = "AI가 이 부탁을 거절했어요."
-CUT_BY_COMPANY = "답이 길어 잘렸어요."
 # AI 회사는 답을 토큰으로만 자른다. 요청마다 보이는 말의 바이트 상한에 이만큼을 더해
 # 토큰 상한으로 보낸다. 도구 호출과 생각에 쓰는 몫이다. 토큰 하나는 1바이트 이상이라
 # 보이는 말이 바이트 상한보다 먼저 잘리지 않는다.
@@ -38,10 +31,12 @@ NO_LIMIT_TOKENS = 1024
 def limits_text(memory: dict) -> str:
     limits = memory["limits"]
     if limits is None:
-        return "제한: 없음"
-    return (
-        f"제한: 메시지 {limits['messages']}번, 메시지 하나 {limits['message_bytes']}바이트, "
-        f"AI 답 하나 {limits['reply_bytes']}바이트"
+        return lang.text("game.ai.no_limits")
+    return lang.text(
+        "game.ai.limits",
+        messages=limits["messages"],
+        message_bytes=limits["message_bytes"],
+        reply_bytes=limits["reply_bytes"],
     )
 
 
@@ -65,15 +60,12 @@ def cut_reply(memory: dict, text: str) -> tuple[str, bool]:
 
 def cut_notice(memory: dict) -> str:
     """답을 잘랐을 때 플레이어에게 보이는 알림."""
-    return f"AI의 답이 {memory['limits']['reply_bytes']}바이트를 넘어 잘렸어요."
+    return lang.text("game.ai.cut_notice", most=memory["limits"]["reply_bytes"])
 
 
 def cut_note_for_ai(memory: dict) -> str:
     """답을 잘랐을 때 다음 플레이어 메시지 앞에 붙여 AI에게 알리는 글."""
-    most = memory["limits"]["reply_bytes"]
-    return (
-        f"[알림] 앞 답이 {most}바이트를 넘어 잘렸어요. 답은 {most}바이트 안으로 짧게 해 주세요.\n\n"
-    )
+    return lang.text("game.ai.cut_note", most=memory["limits"]["reply_bytes"]) + "\n\n"
 
 
 def reply_rule(memory: dict) -> str:
@@ -93,34 +85,37 @@ def manual(memory: dict) -> str:
     lines = [
         memory["title"],
         "",
-        "쓸 수 있는 명령 (로직 한 줄에 하나, 한 줄이 1스텝)",
+        lang.text("game.ai.manual_commands"),
     ]
     for command in commands_for(memory):
-        lines.append(f"- {KO[command['id']]['line']}")
+        lines.append("- " + lang.text(f"commands.{command['id']}.line"))
     tips = new_commands(memory)
     if tips:
         lines.append("")
-        lines.append("새 명령 팁")
+        lines.append(lang.text("game.ai.manual_tips"))
         for command in tips:
-            words = KO[command["id"]]
-            lines.append(f"- {words['name']}: {words['tip']}")
+            name = lang.text(f"commands.{command['id']}.name")
+            tip = lang.text(f"commands.{command['id']}.tip")
+            lines.append(f"- {name}: {tip}")
     lines.append("")
     lines.append(limits_text(memory))
-    lines.append(f"{HELP}를 보내면 이 설명서를 다시 보여 줘요.")
+    lines.append(lang.text("game.ai.manual_help", help=HELP))
     return "\n".join(lines)
 
 
 def memory_notice(memory: dict) -> str:
     """대화 맨 위에 게임이 넣는 알림: 메모리 번호, 플레이어에게 하는 메모, 하는 법.
     AI가 쓴 글이 아니다."""
-    return f"메모리 {hex_address(memory['number'])}\n\n{memory['intro']}\n\n{HOW_TO}"
+    number = lang.text("game.ai.memory_number", number=hex_address(memory["number"]))
+    how_to = lang.text("game.ai.how_to")
+    return f"{number}\n\n{memory['intro']}\n\n{how_to}"
 
 
 def commands_for_ai(memory: dict) -> str:
     """시스템 프롬프트에 넣을 명령 목록: 로직에 쓰는 꼴, 플레이어가 보는 이름, 설명."""
     lines = []
     for command in commands_for(memory):
-        shown = KO[command["id"]]["name"]
+        shown = lang.text(f"commands.{command['id']}.name")
         lines.append(f'- "{form_of(command)}" (the player sees "{shown}"): {command["tip"]}')
     return "\n".join(lines)
 
@@ -188,15 +183,15 @@ TOOLS = [
 def use_tool(memory: dict, name: str, arguments: dict) -> tuple[list[dict], str]:
     """AI가 부른 도구를 검사해 (새 로직, AI에게 돌려줄 결과 글)을 돌려준다. 거절은 ValueError다."""
     if name != "set_logic":
-        raise ValueError(f"쓸 수 없는 도구예요: {name}")
+        raise ValueError(lang.text("game.ai.unknown_tool", name=name))
     lines = arguments.get("lines")
     if not isinstance(lines, list) or not all(isinstance(line, str) for line in lines):
-        raise ValueError("lines는 글줄의 목록이어야 해요.")
+        raise ValueError(lang.text("game.ai.bad_lines"))
     limits = memory["limits"]
     if limits is not None and len(lines) > limits["lines"]:
-        raise ValueError(f"로직은 {limits['lines']}줄까지 적을 수 있어요.")
+        raise ValueError(lang.text("game.ai.too_many_lines", most=limits["lines"]))
     logic = rules.parse_logic(memory, lines)
-    return logic, f"로직을 {len(logic)}줄로 바꿨어요."
+    return logic, lang.text("game.ai.logic_set", count=len(logic))
 
 
 def result_notice(other_starts: bool = False) -> str:
@@ -206,13 +201,7 @@ def result_notice(other_starts: bool = False) -> str:
     other_starts는 화면의 시작값에서는 맞았고 다른 시작값에서만 틀렸는가다.
     """
     if other_starts:
-        first = (
-            "[결과] 다른 시작값에서 불일치예요. "
-            "화면의 값에서는 맞았지만 다른 값으로 돌리면 맞지 않았어요.\n"
-        )
+        first = lang.text("game.ai.result_other")
     else:
-        first = "[결과] 불일치예요. 로직을 끝까지 돌린 결과가 맞지 않았어요.\n"
-    return (
-        first
-        + "플레이어의 설명과 로직을 견주어 어디가 다를지 짧게 말해 주세요. 로직은 고치지 마세요."
-    )
+        first = lang.text("game.ai.result_wrong")
+    return first + "\n" + lang.text("game.ai.result_ask")

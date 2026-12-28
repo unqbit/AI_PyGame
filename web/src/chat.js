@@ -3,13 +3,14 @@
 // AI와 주고받은 말을 보이고, 플레이어의 메시지를 Python이 가져갈 때까지 쌓아 둔다.
 // 로직과 탭을 나눠 쓰고, 둘 중 하나만 보인다. 키가 없으면 잠겨 있다.
 
+import * as lang from "./lang.js";
 import { $, phone } from "./util.js";
 
 export const playerMessages = []; // Python이 아직 가져가지 않은 플레이어 메시지
 let open = false; // 키를 골라 AI와 대화할 수 있는가
 let stuck = false; // AI에게 닿지 못해 다시 보내기나 AI 바꾸기를 기다리는가
-const READY = "AI에게 어떻게 풀지 말해 주세요"; // 입력칸의 평소 안내
-const WAITING = "AI가 답하고 있어요"; // AI의 답을 기다리는 동안의 안내
+const READY = lang.text("page.chat.ready"); // 입력칸의 평소 안내
+const WAITING = lang.text("page.chat.waiting"); // AI의 답을 기다리는 동안의 안내
 
 export function show(speaker, text) {
   const line = document.createElement("div");
@@ -89,14 +90,14 @@ export function lockChat(askForKey) {
   document.body.classList.add("no-key");
   $("message").disabled = false;
   $("message").readOnly = true;
-  $("message").placeholder = "AI와 대화하려면 키를 골라야 해요";
+  $("message").placeholder = lang.text("page.chat.need_key");
   $("send").disabled = true;
   const ask = (event) => {
     if (open) return;
     event.preventDefault();
     $("message").blur();
     const last = $("log").lastElementChild;
-    const notice = "AI와 대화하려면 키를 골라야 해요.";
+    const notice = lang.text("page.chat.need_key_notice");
     if (!last || last.textContent !== notice) show("system", notice);
     askForKey();
   };

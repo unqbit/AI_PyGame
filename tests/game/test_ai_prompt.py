@@ -3,9 +3,9 @@ from pathlib import Path
 
 import pytest
 
+from aipygame import lang
 from aipygame.ai_chat import PROVIDER
 from aipygame.ai_prompt import (
-    HOW_TO,
     NO_LIMIT_TOKENS,
     TOOLS,
     cut_reply,
@@ -49,7 +49,7 @@ def test_the_manual_lists_commands_tips_and_limits():
 def test_the_memory_notice_carries_the_number_the_intro_and_how_to_play():
     text = memory_notice(COPY)
     assert text.startswith("메모리 00\n\n기본 명령 셋")
-    assert text.endswith(HOW_TO)
+    assert text.endswith(lang.text("game.ai.how_to"))
 
 
 def test_a_memory_without_limits_says_so():

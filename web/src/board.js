@@ -21,6 +21,7 @@ import { startPing } from "./login/ping.js";
 import { drawScreen, setupScreen } from "./screen/draw.js";
 import { blinkRun } from "./screen/player.js";
 import { $, clamp, hex, longDay } from "./util.js";
+import * as lang from "./lang.js";
 
 const BOARD_ROW = 8; // 보드는 한 줄을 이만큼의 칸으로 꽉 채운다
 
@@ -41,7 +42,7 @@ function memoriesState() {
   }
   const logic = memories.map((memory) => ({ number: memory.number, text: memory.title, note: noteOf(memory) }));
   // 챕터 바의 위치는 1부터 센다. 메모리 하나가 한 스텝짜리 구간이다.
-  const chapters = memories.map((memory, index) => ({ name: `메모리 ${memory.number}`, from: index + 1, to: index + 1 }));
+  const chapters = memories.map((memory, index) => ({ name: lang.text("page.common.memory_number", { number: memory.number }), from: index + 1, to: index + 1 }));
   const now = memories[chosen];
   const note = noteOf(now);
   return {
@@ -68,8 +69,8 @@ function memoriesState() {
 
 // 목록 줄 끝에 붙는 글. 잠긴 메모리는 `잠김`, 깬 메모리는 `클리어`다.
 function noteOf(memory) {
-  if (!memory.open) return "잠김";
-  return cleared.has(memory.id) ? "클리어" : "";
+  if (!memory.open) return lang.text("page.board.locked");
+  return cleared.has(memory.id) ? lang.text("page.board.cleared") : "";
 }
 
 // 메모리가 있는 칸은 누를 수 있다.
@@ -104,7 +105,7 @@ async function load() {
     memories = await (await fetch("board.json")).json();
   } catch (err) {
     console.warn("loading the memory list failed:", err?.message ?? "");
-    $("notice").textContent = "메모리 목록을 불러오지 못했어요. 새로 고쳐 주세요.";
+    $("notice").textContent = lang.text("page.board.list_error");
     return;
   }
   // 메모리 페이지에서 돌아오면 그 메모리에 커서를 둔다.
@@ -123,7 +124,7 @@ function noticeItem(kind, title, body, inquiry = null) {
   item.append(head, text);
   if (inquiry !== null) {
     const number = document.createElement("p");
-    number.textContent = `문의 번호 ${inquiry} · 문의할 때 닉네임 대신 이 번호를 적어 주세요. 문의할 곳: `;
+    number.textContent = lang.text("page.board.inquiry", { inquiry });
     const link = document.createElement("a");
     fillContact(link);
     number.append(link);
@@ -147,27 +148,30 @@ async function showNotices() {
 
 // 영구 정지의 알림.
 function banNotice(ban) {
-  const body = `${ban.reason} · 정지 중에도 까닭 보기, 약관 보기, 탈퇴는 할 수 있어요. 다시 살펴 주기를 바라면 문의해 주세요.`;
-  return noticeItem("stop", "이용이 영구 정지되었어요", body, ban.inquiry);
+  const body = lang.text("page.board.ban_body", { reason: ban.reason });
+  return noticeItem("stop", lang.text("page.board.ban_title"), body, ban.inquiry);
 }
 
 // 숨긴 기록 하나의 알림.
 function hiddenNotice(record) {
   const memory = memories.find((item) => item.id === record.memory);
-  const name = memory ? `메모리 ${memory.number}` : "더는 없는 메모리";
+  const name = memory
+    ? lang.text("page.common.memory_number", { number: memory.number })
+    : lang.text("page.board.gone_memory");
   const { reason, appeal, appeal_by: by, inquiry } = record.hidden;
   const after =
     appeal === "pending"
-      ? "이의를 살피고 있어요. 그동안 지우지 않아요."
-      : `${longDay(by)}까지 이의가 없으면 기록과 로직이 지워져요.`;
-  return noticeItem("warning", `${name}의 기록을 숨겼어요`, `${reason} · 통계에서 빠졌어요. ${after}`, inquiry);
+      ? lang.text("page.board.objection")
+      : lang.text("page.board.delete_by", { day: longDay(by) });
+  const title = lang.text("page.board.hidden_title", { name });
+  return noticeItem("warning", title, lang.text("page.board.hidden_body", { reason, after }), inquiry);
 }
 
 // 서버에 닿지 않을 때 깬 것 가운데 서버에 없는 것.
 function lostNotice(ids) {
   const names = memories.filter((memory) => ids.includes(memory.id)).map((memory) => memory.number);
-  const body = `서버에 닿지 않을 때 깬 것은 기록되지 않았어요: 메모리 ${names.join(", ")}. 다시 깨야 기록에 남아요.`;
-  return noticeItem("notice", "다시 깨 주세요", body);
+  const body = lang.text("page.board.offline_body", { names: names.join(", ") });
+  return noticeItem("notice", lang.text("page.board.offline_title"), body);
 }
 
 // 깬 메모리와 내 알림을 받아 다시 그린다. 비로그인 기록은 로그인해도 서버로 옮기지 않는다.
@@ -202,7 +206,7 @@ async function loadCleared() {
 }
 
 setupScreen({
-  runLabel: "들어가기",
+  runLabel: lang.text("page.common.enter"),
   run: enter,
   stop: () => {},
   seek: (position) => choose(position - 1),

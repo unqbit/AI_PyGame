@@ -3,6 +3,7 @@
 // 설정에서 오면 주소에 ?mine이 붙고, 내가 언제 동의했는지 한 줄로 알린다.
 
 import { me, termsList, termsText } from "./account.js";
+import * as lang from "../lang.js";
 import { $, longDay } from "../util.js";
 
 const query = new URLSearchParams(location.search);
@@ -43,7 +44,7 @@ async function showMine() {
   const { status, data } = await me();
   const agreed = status === 200 ? data.agreed[kind] : null;
   if (!agreed) return;
-  $("mine").textContent = `${longDay(agreed.at)}에 동의했어요.`;
+  $("mine").textContent = lang.text("page.terms.agreed_on", { day: longDay(agreed.at) });
   $("mine").hidden = false;
 }
 
@@ -51,7 +52,7 @@ async function load() {
   const [{ status, data }, list] = await Promise.all([termsText(kind), termsList()]);
   if (status !== 200) {
     $("paper-error").textContent =
-      status === 0 ? "서버에 닿지 않아 본문을 불러오지 못했어요." : "이 약관은 아직 없어요.";
+      status === 0 ? lang.text("page.terms.offline") : lang.text("page.terms.missing");
     $("paper-error").hidden = false;
     return;
   }
@@ -60,7 +61,7 @@ async function load() {
     $("paper-title").textContent = name;
     document.title = `${name} · Explain It to Me`;
   }
-  $("effective").textContent = `시행일 ${longDay(data.effective)}`;
+  $("effective").textContent = lang.text("page.terms.effective", { day: longDay(data.effective) });
   drawClauses(data.content);
   if (query.has("mine")) showMine();
 }

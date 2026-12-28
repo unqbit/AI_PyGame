@@ -1,9 +1,7 @@
 {
   "id": 2,
-  "version": 3,
-  "title": "두 칸에 복사하기",
+  "version": 4,
   "memo": "레지스터의 값은 쓴 뒤에도 남아 있어 여러 번 쓸 수 있다.",
-  "intro": "레지스터의 값은 쓴 뒤에도 남아 있어요. 한 번 읽은 값을 여러 번 쓸 수 있어요.",
   "size": 8,
   "limits": {"messages": 3, "steps": 24, "lines": 12, "message_bytes": 120, "reply_bytes": 150},
   "tests": [

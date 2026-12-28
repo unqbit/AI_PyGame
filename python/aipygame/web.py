@@ -14,10 +14,9 @@
 
 import json
 
-from aipygame import rules
+from aipygame import lang, rules
 from aipygame.chat import Chat
 from aipygame.debugger import SPEEDS
-from aipygame.korean import shown_line
 from aipygame.memlang.language import COMMANDS
 from aipygame.memories import memory_from_page
 from aipygame.play import Play
@@ -138,7 +137,7 @@ class Game:
                 raise ValueError(sent["error"])
             memory = memory_from_page(sent["memory"])
             if not rules.is_ready(memory):
-                raise ValueError("아직 열리지 않은 메모리예요.")
+                raise ValueError(lang.text("game.web.locked"))
         except (ValueError, KeyError, TypeError) as err:
             self.page.show_error(str(err))
             self.screen = "done"
@@ -249,7 +248,7 @@ class Game:
             "limits": play.memory["limits"],
             "left": play.messages_left(),
             "used": play.messages_used,
-            "logic": debugger.line_cycles([shown_line(line) for line in play.logic]),
+            "logic": debugger.line_cycles([rules.shown_line(line) for line in play.logic]),
             "lines": [line["text"] for line in play.logic],
             "position": debugger.position,
             "total": debugger.last(),

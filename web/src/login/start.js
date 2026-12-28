@@ -7,6 +7,7 @@
 import { me } from "./account.js";
 import { startPing } from "./ping.js";
 import { drawStats } from "./stats.js";
+import * as lang from "../lang.js";
 import { $ } from "../util.js";
 
 const goToBoard = () => {
@@ -17,7 +18,7 @@ const loggedIn = me().then(({ status, data }) => status === 200 && !data.leaving
 
 loggedIn.then((yes) => {
   if (!yes) return;
-  $("top-account").textContent = "마이페이지";
+  $("top-account").textContent = lang.text("page.common.mypage");
   $("top-account").href = "mypage.html";
 });
 

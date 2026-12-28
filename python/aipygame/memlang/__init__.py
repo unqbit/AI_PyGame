@@ -4,6 +4,6 @@
     language.py   명령 목록을 읽는다
     parse.py      영어 id로 쓴 로직을 읽고 검사한다
 
-이 패키지는 언어만 쥔다. 명령을 실행하는 것(mcu.py)과 화면 글(korean.py)을 모르고,
-aipygame의 다른 파일을 import하지 않는다.
+이 패키지는 언어만 쥔다. 명령을 실행하는 것(mcu.py)과 명령의 화면 이름(언어 파일 ko.json)을
+모르고, aipygame의 다른 파일은 거절 이유의 글을 꺼내는 lang.py만 import한다.
 """

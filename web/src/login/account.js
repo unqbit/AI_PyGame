@@ -5,6 +5,8 @@
 // 서버에 닿지 않아도 함수는 예외를 던지지 않고 { status: 0 }을 돌려준다. 그러면 화면은
 // 로그인 없이 하는 것처럼 게임을 그대로 돌린다.
 
+import * as lang from "../lang.js";
+
 // 서버에 묻는다. 돌려주는 것: { status, data }. status는 HTTP 상태이고 닿지 않으면 0이다.
 // data는 받은 JSON이고, 오류면 { error: "코드" }다.
 async function call(method, path, body) {
@@ -77,26 +79,26 @@ export async function notices() {
 
 // 서버가 돌려준 오류 코드를 화면 글로 바꾼다.
 const ERRORS = {
-  offline: "서버에 닿지 않아요. 잠시 뒤에 다시 해 주세요.",
-  login: "로그인이 끝났어요. 다시 로그인해 주세요.",
-  signup: "가입할 시간이 지났어요. 처음부터 다시 로그인해 주세요.",
-  nickname: "쓸 수 없는 닉네임이에요. 문자, 숫자, 밑줄로 2~12자를 적어 주세요.",
-  nickname_reserved: "쓸 수 없는 닉네임이에요. 다른 이름을 적어 주세요.",
-  nickname_taken: "다른 사람이 쓰는 닉네임이에요.",
-  nickname_locked: "닉네임은 바꾸고 24시간이 지나야 다시 바꿀 수 있어요.",
-  nickname_tries: "닉네임 바꾸기는 24시간에 3번까지 해 볼 수 있어요.",
-  already_member: "이미 가입한 계정이에요. 다시 로그인해 주세요.",
-  terms_old: "약관이 방금 바뀌었어요. 새로 고쳐서 다시 확인해 주세요.",
-  agree: "필수 항목에 모두 동의해 주세요.",
-  slow: "너무 자주 보냈어요. 잠시 뒤에 다시 해 주세요.",
-  leaving: "탈퇴를 기다리는 계정이에요.",
-  stopped: "이용이 정지된 계정이에요. 까닭은 보드에서 볼 수 있어요.",
-  rename: "닉네임을 새로 정해야 이어 갈 수 있어요.",
-  blocked: "영구 정지되어 다시 가입할 수 없는 계정이에요. 로그인 페이지의 안내를 봐 주세요.",
+  offline: lang.text("page.account.offline"),
+  login: lang.text("page.account.login"),
+  signup: lang.text("page.account.signup"),
+  nickname: lang.text("page.account.nickname"),
+  nickname_reserved: lang.text("page.account.nickname_reserved"),
+  nickname_taken: lang.text("page.account.nickname_taken"),
+  nickname_locked: lang.text("page.account.nickname_locked"),
+  nickname_tries: lang.text("page.account.nickname_tries"),
+  already_member: lang.text("page.account.already_member"),
+  terms_old: lang.text("page.account.terms_old"),
+  agree: lang.text("page.account.agree"),
+  slow: lang.text("page.account.slow"),
+  leaving: lang.text("page.account.leaving"),
+  stopped: lang.text("page.account.stopped"),
+  rename: lang.text("page.account.rename"),
+  blocked: lang.text("page.account.blocked"),
 };
 
 export function errorText(data) {
-  return ERRORS[data?.error] ?? "잠시 문제가 생겼어요. 잠시 뒤에 다시 해 주세요.";
+  return ERRORS[data?.error] ?? lang.text("page.account.other");
 }
 
 // 이름표에는 보이지만 화면에 보이지 않는 글자들. 서버도 같은 글자를 막는다.

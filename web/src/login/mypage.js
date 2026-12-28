@@ -8,6 +8,7 @@
 import { errorText, goodNickname, leave, logout, me, myStats, rename } from "./account.js";
 import { forgetMarks } from "./cleared.js";
 import { startPing } from "./ping.js";
+import * as lang from "../lang.js";
 import { $, longDay } from "../util.js";
 
 let member = null; // 내 정보
@@ -24,7 +25,7 @@ function memoryRow(memory) {
   const name = document.createElement("th");
   name.scope = "row";
   name.textContent = `${memory.number} ${memory.title}`;
-  const mine = memory.steps === null ? cell("아직", "none") : cell(String(memory.steps));
+  const mine = memory.steps === null ? cell(lang.text("page.mypage.not_yet"), "none") : cell(String(memory.steps));
   const average = memory.average === null ? cell("-", "none") : cell(String(memory.average));
   const fewest = memory.fewest === null ? cell("-", "none") : cell(String(memory.fewest));
   row.append(name, mine, average, fewest);
@@ -39,7 +40,7 @@ async function drawRecords() {
     return;
   }
   $("my-cleared").textContent = `${data.cleared} / ${data.total}`;
-  $("my-last").textContent = data.last_cleared ? longDay(data.last_cleared) : "아직 없어요";
+  $("my-last").textContent = data.last_cleared ? longDay(data.last_cleared) : lang.text("page.mypage.none_yet");
   $("my-memories").replaceChildren(...data.memories.map(memoryRow));
 }
 
@@ -71,9 +72,9 @@ function renameNote() {
   const at = new Date(after);
   if (at > new Date()) {
     const when = at.toLocaleString("ko-KR", { dateStyle: "long", timeStyle: "short" });
-    return { text: `${when}부터 바꿀 수 있어요.`, locked: true };
+    return { text: lang.text("page.mypage.rename_after", { when }), locked: true };
   }
-  return { text: `2~12자로 적어요. 24시간에 3번까지 해 볼 수 있고, ${left}번 남았어요.`, locked: false };
+  return { text: lang.text("page.mypage.rename_left", { left }), locked: false };
 }
 
 function drawRename() {

@@ -14,10 +14,8 @@
     id           메모리 번호. 파일마다 적는 바뀌지 않는 수이고, 한 번 준 수는 다시 쓰지 않는다.
                  기록과 순위가 이 번호에 붙는다. 화면의 메모리 00(학습 순서)과 다를 수 있다
     version      메모리 버전. 1부터 세고, 무엇을 고치든 하나 올린다
-    title        화면에 보이는 메모리 이름
     memo         메모리를 쓰는 사람을 위한 메모. 게임은 보여 주지 않는다
-    intro        플레이어에게 하는 메모. 해요체로 쓴다. 대화 맨 위 알림에 보인다
-    new          이 메모리에서 처음 나오는 명령의 id. 이 메모리와 뒤 메모리들이 쓸 수 있다.
+    new         이 메모리에서 처음 나오는 명령의 id. 이 메모리와 뒤 메모리들이 쓸 수 있다.
                  없으면 뺀다
     needs        이것 없이는 풀 수 없는 명령. 기본 명령으로 되면 뺀다.
                  commands.json에 모두 있어야 메모리가 열린다
@@ -40,11 +38,16 @@
 값은 0~255의 정수(1바이트)다. 명령은 파일에서도 코드에서도 바뀌지 않는 영어 id("move")로
 쓴다. 명령 목록은 memlang/commands.json에 있다. needs에 commands.json에 없는 id가 있으면
 그 명령이 생길 때까지 메모리가 잠긴다.
+
+화면에 보이는 메모리 이름(title)과 플레이어에게 하는 메모(intro)는 메모리 파일에 없고,
+언어 파일의 memories 갈래에 id마다 있다. 읽을 때 그 글을 붙인다.
 """
 
 import hashlib
 import json
 from pathlib import Path
+
+from aipygame import lang
 
 HERE = Path(__file__).parent  # 이 파일이 있는 폴더
 MEMORIES_DIR = HERE.parent.parent / "memories"  # 저장소의 memories/. 검사, 빌드, 서버가 읽는다
@@ -117,8 +120,8 @@ def memory_from_raw(raw: dict, where: str) -> dict:
     return {
         "id": raw["id"],
         "version": raw["version"],
-        "title": raw["title"],
-        "intro": raw["intro"],
+        "title": lang.text(f"memories.{raw['id']}.title"),
+        "intro": lang.text(f"memories.{raw['id']}.intro"),
         "new": raw.get("new", []),
         "needs": raw.get("needs", []),
         "size": size,

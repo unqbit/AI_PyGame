@@ -28,7 +28,7 @@ NAMES = [f"{path.parent.name}/{path.stem}" for path in FILES]
 RAWS = [json.loads(path.read_text(encoding="utf-8")) for path in FILES]
 READY = [name for name, memory in zip(NAMES, MEMORIES, strict=True) if is_ready(memory)]
 
-ALWAYS = {"id", "version", "title", "memo", "intro", "size", "limits", "tests"}
+ALWAYS = {"id", "version", "memo", "size", "limits", "tests"}
 SOMETIMES = {"new", "needs", "solution", "ranges", "readonly"}
 
 # 답 로직의 스텝 수는 앞 메모리들 가운데 가장 긴 답의 이 배수를 넘지 않는다.
@@ -81,7 +81,7 @@ def test_versions_count_from_1():
 
 
 def test_titles_are_different():
-    titles = [raw["title"] for raw in RAWS]
+    titles = [memory["title"] for memory in MEMORIES]
     assert len(set(titles)) == len(titles)
 
 
@@ -98,8 +98,10 @@ def test_the_memory_has_the_right_keys(name):
 @every_memory
 def test_texts_are_filled_in(name):
     raw = raw_of(name)
-    for key in ["title", "memo", "intro"]:
-        assert isinstance(raw[key], str) and raw[key].strip(), key
+    memory = memory_of(name)
+    assert isinstance(raw["memo"], str) and raw["memo"].strip()
+    for key in ["title", "intro"]:
+        assert memory[key].strip(), key
 
 
 @every_memory

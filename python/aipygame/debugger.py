@@ -8,6 +8,8 @@
 이 파일은 게임, AI, 웹을 모른다. 무엇이 클리어인지는 부르는 쪽이 정한다.
 """
 
+from aipygame import lang
+
 FRAMES_PER_CYCLE = 9  # 속도 1에서 한 사이클이 화면에 머무는 프레임 수
 SPEEDS = (0.5, 1, 2, 4)  # 고를 수 있는 재생 속도
 
@@ -145,7 +147,7 @@ class Debugger:
         for step, frame in enumerate(self.frames):
             if frame["line"] == line:
                 return self.marks[step - 1]
-        raise ValueError("이 명령은 실행되지 않았어요.")
+        raise ValueError(lang.text("game.debugger.not_run"))
 
     def line_cycles(self, texts: list[str]) -> list[dict]:
         """명령마다 실행에서 차지한 사이클 범위. 실행되지 않은 줄은 None이다."""

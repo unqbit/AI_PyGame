@@ -8,6 +8,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 // 제공사마다의 이름, 방식, 주소다. 빌드는 메모리 페이지가 이 주소에만 연결하게 한다.
 import PROVIDERS from "../../python/aipygame/providers.json";
+import * as lang from "./lang.js";
 
 // OpenAI 호환 방식의 응답이 실패했다. status가 0이면 닿지 못했다(연결, CORS).
 class RequestError extends Error {
@@ -102,16 +103,14 @@ export function errorKind(err) {
 
 export function describeError(err, picked) {
   const status = statusOf(err);
-  if (spendLimit(err) || status === 402) return "결제나 사용 한도 문제로 AI가 요청을 받지 않았어요.";
-  if (status === 0 && picked?.provider === "local") {
-    return "내 컴퓨터의 AI에 닿지 못했어요. 켜져 있는지, 포트와 CORS 설정이 맞는지 봐 주세요.";
-  }
-  if (status === 0) return "AI 서비스에 닿지 못했어요.";
-  if (status === 401) return "API 키가 거절됐어요.";
-  if (status === 403) return "이 API 키로는 그 모델을 쓸 수 없어요.";
-  if (status === 404) return "그 모델을 찾지 못했어요. 모델 이름을 봐 주세요.";
-  if (status === 429) return "요청이 너무 잦아요. 잠시 뒤 다시 보내 주세요.";
-  if (status === 529 || status === 503) return "AI 서비스가 바빠요. 잠시 뒤 다시 보내 주세요.";
-  if (status !== null) return `AI 서비스가 오류를 돌려줬어요 (${status}).`;
-  return "AI와 이야기하다 문제가 생겼어요.";
+  if (spendLimit(err) || status === 402) return lang.text("page.ai.spend");
+  if (status === 0 && picked?.provider === "local") return lang.text("page.ai.local");
+  if (status === 0) return lang.text("page.ai.unreachable");
+  if (status === 401) return lang.text("page.ai.key_refused");
+  if (status === 403) return lang.text("page.ai.no_access");
+  if (status === 404) return lang.text("page.ai.no_model");
+  if (status === 429) return lang.text("page.ai.too_often");
+  if (status === 529 || status === 503) return lang.text("page.ai.busy");
+  if (status !== null) return lang.text("page.ai.status", { status });
+  return lang.text("page.ai.trouble");
 }

@@ -7,6 +7,7 @@
 // 손으로 메모리를 옮기면 따라가기나 실행을 누를 때까지 따라가지 않는다.
 // 전체 화면은 메모리와 그 아래 두 줄이 화면을 채운다. 화면 방향은 기기가 정한다.
 
+import * as lang from "../lang.js";
 import { $, clamp, phone } from "../util.js";
 import { CELL, corner, drawMemory, now } from "./draw.js";
 
@@ -300,7 +301,7 @@ let swipe = null;
 
 export function enterFull() {
   $("screen").classList.add("full", "show-bar");
-  $("full").setAttribute("aria-label", "전체 화면 나가기");
+  $("full").setAttribute("aria-label", lang.text("page.screen.full_exit"));
   document.body.classList.add("in-full");
   const screen = $("screen");
   if (document.fullscreenEnabled && screen.requestFullscreen) screen.requestFullscreen().catch(() => {});
@@ -312,7 +313,7 @@ export function enterFull() {
 export function leaveFull() {
   if (!inFull()) return;
   $("screen").classList.remove("full", "show-bar", "hide-pointer");
-  $("full").setAttribute("aria-label", "전체 화면");
+  $("full").setAttribute("aria-label", lang.text("page.screen.full"));
   document.body.classList.remove("in-full");
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   resetView();

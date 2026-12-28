@@ -22,6 +22,7 @@
 
 import time
 
+from aipygame import lang
 from aipygame.memlang.language import command_of
 
 BYTE = 256  # 한 칸과 레지스터에 담기는 값의 수. 더해서 이것을 넘으면 0부터 다시 센다
@@ -72,11 +73,11 @@ def check(machine: dict, line: dict, readonly: list[int]) -> None:
     로직을 읽는 것은 플레이어와 AI의 몫이다."""
     command = command_of(line["id"])
     if "cursor" in command["needs"] and machine["cursor"] is None:
-        raise ValueError("커서가 없어요.")
+        raise ValueError(lang.text("game.mcu.no_cursor"))
     if "register" in command["needs"] and machine["register"] is None:
-        raise ValueError("레지스터에 값이 없어요.")
+        raise ValueError(lang.text("game.mcu.no_value"))
     if command["flow"] == "write" and machine["cursor"] in readonly:
-        raise ValueError("읽기 전용 칸이에요.")
+        raise ValueError(lang.text("game.mcu.read_only"))
 
 
 def do_line(machine: dict, line: dict, readonly: list[int]) -> int:
@@ -136,7 +137,8 @@ def run(logic: list[dict], cells: list[int], readonly: list[int], most_steps=Non
     while index < len(logic):
         line = logic[index]
         if most_steps is not None and len(frames) > most_steps:
-            frames.append(frame(machine, index, line, f"스텝 상한 {most_steps}에 닿아 멈췄어요"))
+            stop = lang.text("game.mcu.step_limit", most=most_steps)
+            frames.append(frame(machine, index, line, stop))
             break
         try:
             skipped = do_line(machine, line, readonly)

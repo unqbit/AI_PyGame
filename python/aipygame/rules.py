@@ -6,11 +6,21 @@
 테스트(test)는 시작값과 기대값이 함께 든 딕셔너리다: {"start": {주소: 값}, "expected": {주소: 값}}.
 """
 
-from aipygame import mcu
+from aipygame import lang, mcu
 from aipygame.memlang import parse
 from aipygame.memlang.language import COMMANDS
 
 # ---- 명령 목록 ----
+
+
+def shown_line(line: dict) -> str:
+    """읽은 명령을 화면에 보일 글로 쓴다: "이동 00", "읽기", "0이면 건너뛰기 4"."""
+    words = [lang.text(f"commands.{line['id']}.name")]
+    if line["address"] is not None:
+        words.append(parse.hex_address(line["address"]))
+    if line["count"] is not None:
+        words.append(str(line["count"]))
+    return " ".join(words)
 
 
 def commands_for(memory: dict) -> list[dict]:
@@ -94,11 +104,8 @@ def check_message(memory: dict, used: int, text: str) -> None:
     if limits is None:
         return
     if messages_left(memory, used) <= 0:
-        raise ValueError("메시지를 다 썼어요. 다시 하기를 누르면 처음부터 할 수 있어요.")
+        raise ValueError(lang.text("game.rules.messages_used"))
     size = utf8_bytes(text)
     most = limits["message_bytes"]
     if size > most:
-        raise ValueError(
-            f"이 메시지는 {size}바이트라 한 번에 보낼 수 있는 {most}바이트를 넘어요. "
-            f"{size - most}바이트 줄여 주세요. 한글은 한 글자에 3바이트, 영문과 숫자는 1바이트예요."
-        )
+        raise ValueError(lang.text("game.rules.too_long", size=size, most=most, over=size - most))

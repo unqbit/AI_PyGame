@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="referrer" content="no-referrer">
     <!--CSP-->
-    <title>로그인 · Explain It to Me</title>
+    <title>{{page.common.login}} · Explain It to Me</title>
     <link rel="icon" type="image/png" href="favicon.png">
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -19,48 +19,48 @@
     <main class="page">
         <div class="narrow">
             <img class="mark" src="icons/icon.svg" alt="Explain It to Me">
-            <h1>로그인</h1>
-            <p class="lead">내 로직을 기록으로 남겨요</p>
+            <h1>{{page.common.login}}</h1>
+            <p class="lead">{{page.login.lead}}</p>
             <p id="login-error" class="note error" role="alert" hidden></p>
-            <p id="blocked" class="note error" role="alert" hidden>이 계정은 영구 정지되어 다시 가입할 수 없어요. 다시 살펴 주기를 바라면 닉네임 대신 문의 번호 <b id="blocked-number"></b>을 적어 문의해 주세요. 문의할 곳: <a id="blocked-contact"></a></p>
+            <p id="blocked" class="note error" role="alert" hidden>{{page.login.blocked}}</p>
             <div id="providers">
-                <button type="button" id="google"><img src="images/login/google.png" alt="">Google 계정으로 계속하기</button>
-                <button type="button" id="github"><img src="images/login/github.svg" alt="">GitHub 계정으로 계속하기</button>
-                <button type="button" id="discord"><img src="images/login/discord.svg" alt="">Discord 계정으로 계속하기</button>
+                <button type="button" id="google"><img src="images/login/google.png" alt="">{{page.login.google}}</button>
+                <button type="button" id="github"><img src="images/login/github.svg" alt="">{{page.login.github}}</button>
+                <button type="button" id="discord"><img src="images/login/discord.svg" alt="">{{page.login.discord}}</button>
             </div>
-            <a id="as-guest" class="text-link" href="board.html">로그인 없이 시작</a>
-            <p class="legal"><span><a href="terms.html">이용약관</a> · <a href="privacy.html">개인정보 처리방침</a></span></p>
+            <a id="as-guest" class="text-link" href="board.html">{{page.login.as_guest}}</a>
+            <p class="legal"><span><a href="terms.html">{{page.common.terms}}</a> · <a href="privacy.html">{{page.common.privacy}}</a></span></p>
         </div>
     </main>
 
     <dialog id="changed" class="ask" aria-labelledby="changed-title">
-        <h2 id="changed-title">약관이 바뀌었어요</h2>
-        <p>바뀐 약관에 동의해야 로그인을 이어 갈 수 있어요.</p>
+        <h2 id="changed-title">{{page.login.changed_title}}</h2>
+        <p>{{page.login.changed_text}}</p>
         <ul id="changed-list"></ul>
         <p id="changed-error" class="note error" role="alert" hidden></p>
-        <button type="button" id="changed-yes">동의하고 계속</button>
-        <button type="button" id="changed-no" class="plain">로그아웃</button>
+        <button type="button" id="changed-yes">{{page.login.changed_yes}}</button>
+        <button type="button" id="changed-no" class="plain">{{page.common.logout}}</button>
     </dialog>
     <dialog id="leaving" class="ask" aria-labelledby="leaving-title">
-        <h2 id="leaving-title">탈퇴를 기다리고 있어요</h2>
+        <h2 id="leaving-title">{{page.login.leaving_title}}</h2>
         <p id="leaving-note"></p>
         <p id="leaving-error" class="note error" role="alert" hidden></p>
-        <button type="button" id="leaving-cancel">탈퇴 취소</button>
-        <button type="button" id="leaving-out" class="plain">그대로 나가기</button>
+        <button type="button" id="leaving-cancel">{{page.login.leaving_cancel}}</button>
+        <button type="button" id="leaving-out" class="plain">{{page.login.leaving_out}}</button>
     </dialog>
     <dialog id="must-rename" class="ask" aria-labelledby="must-rename-title">
         <form id="must-rename-form" autocomplete="off">
-            <h2 id="must-rename-title">새 닉네임을 정해 주세요</h2>
+            <h2 id="must-rename-title">{{page.login.rename_title}}</h2>
             <p id="must-rename-why"></p>
-            <input id="must-rename-name" type="text" maxlength="24" autocapitalize="off" spellcheck="false" aria-label="새 닉네임" aria-describedby="must-rename-note">
-            <p id="must-rename-note" class="note">2~12자로 적어요. 정할 때까지 기록을 낼 수 없어요.</p>
-            <button id="must-rename-yes" disabled>정하고 계속</button>
-            <button type="button" id="must-rename-out" class="plain">로그아웃</button>
+            <input id="must-rename-name" type="text" maxlength="24" autocapitalize="off" spellcheck="false" aria-label="{{page.login.new_nickname}}" aria-describedby="must-rename-note">
+            <p id="must-rename-note" class="note">{{page.login.rename_note}}</p>
+            <button id="must-rename-yes" disabled>{{page.login.rename_yes}}</button>
+            <button type="button" id="must-rename-out" class="plain">{{page.common.logout}}</button>
         </form>
     </dialog>
     <dialog id="agreed" class="ask" aria-labelledby="agreed-title">
-        <h2 id="agreed-title">동의했어요</h2>
-        <button type="button" id="agreed-close">닫기</button>
+        <h2 id="agreed-title">{{page.login.agreed}}</h2>
+        <button type="button" id="agreed-close">{{page.login.close}}</button>
     </dialog>
     <script type="module" src="login.js"></script>
 </body>

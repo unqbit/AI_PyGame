@@ -1,12 +1,13 @@
 """메모리 언어의 로직을 읽고 검사한다.
 
 로직은 영어 id로만 쓴다. 명령 하나는 id 뒤에 값을 하나까지 쓴다. 주소는 16진수 두 자리,
-수는 10진수다: "move 00", "read", "skip 4". 화면에 보이는 글("이동 00")은 korean.py가 만든다.
+수는 10진수다: "move 00", "read", "skip 4". 화면에 보이는 글("이동 00")은 rules.shown_line이 만든다.
 
 읽은 명령 한 줄은 딕셔너리다: {"text", "id", "address", "count", "cycles"}.
 로직은 그 목록이다. 규칙에 어긋난 글은 이유를 담은 ValueError를 낸다.
 """
 
+from aipygame import lang
 from aipygame.memlang.language import COMMANDS, form_of
 
 MOST_SKIPPED = 99  # skip이 한 번에 건너뛸 수 있는 가장 많은 줄
@@ -19,7 +20,7 @@ def hex_address(address: int) -> str:
 
 def parse_address(text: str, size: int) -> int:
     """16진수 두 자리로 쓴 주소("1A")를 읽는다. 메모리 안이어야 한다."""
-    wrong = f"주소는 00~{hex_address(size - 1)} 같은 16진수 두 자리로 써요."
+    wrong = lang.text("game.parse.bad_address", last=hex_address(size - 1))
     try:
         address = int(text, 16)
     except ValueError:
@@ -32,7 +33,7 @@ def parse_address(text: str, size: int) -> int:
 def parse_count(text: str) -> int:
     """skip이 건너뛸 줄 수("4")를 읽는다. 1부터 MOST_SKIPPED까지의 10진수다."""
     if not text.isdigit() or not 1 <= int(text) <= MOST_SKIPPED:
-        raise ValueError(f"수는 1~{MOST_SKIPPED} 사이의 10진수로 써요.")
+        raise ValueError(lang.text("game.parse.bad_count", most=MOST_SKIPPED))
     return int(text)
 
 
@@ -48,16 +49,14 @@ def parse_command(text: str, size: int, allowed: list[str]) -> dict:
     """명령 하나를 읽는다. size는 칸 수, allowed는 쓸 수 있는 명령의 id 목록이다."""
     words = text.split()
     if not words:
-        raise ValueError("빈 줄이에요.")
+        raise ValueError(lang.text("game.parse.empty"))
     command = find_command(words[0], allowed)
     if command is None:
-        raise ValueError(
-            f"이 메모리에서 쓸 수 없는 명령이에요: {' '.join(words)}. "
-            f"쓸 수 있는 명령: {', '.join(allowed)}"
-        )
+        line = " ".join(words)
+        raise ValueError(lang.text("game.parse.not_allowed", line=line, allowed=", ".join(allowed)))
     rest = words[1:]
     if len(rest) != len(command["args"]):
-        raise ValueError(f"'{form_of(command)}' 꼴로 써요.")
+        raise ValueError(lang.text("game.parse.form", form=form_of(command)))
     # id 뒤의 값은 많아야 하나다: move의 주소, skip의 수.
     address = None
     count = None
@@ -100,11 +99,8 @@ def parse_logic(lines: list[str], size: int, allowed: list[str]) -> list[dict]:
         try:
             logic.append(parse_command(text, size, allowed))
         except ValueError as err:
-            raise ValueError(f"{number}줄: {err}") from None
+            raise ValueError(lang.text("game.parse.line_error", number=number, error=err)) from None
     index = crossing_skip(logic)
     if index is not None:
-        raise ValueError(
-            f"{index + 1}줄: 이 skip이 건너뛰는 줄이 앞의 skip이 건너뛰는 구간 밖까지 가요. "
-            "안쪽 skip이 건너뛰는 줄은 바깥 skip이 건너뛰는 줄 안에서 끝나야 해요."
-        )
+        raise ValueError(lang.text("game.parse.crossing", number=index + 1))
     return logic

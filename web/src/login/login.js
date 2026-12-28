@@ -10,6 +10,7 @@
 import { agree, cancelLeave, errorText, goodNickname, logout, me, rename, startLogin, termsList } from "./account.js";
 import { fillContact } from "../contact.js";
 import { forgetMarks } from "./cleared.js";
+import * as lang from "../lang.js";
 import { $, longDay } from "../util.js";
 
 // 종류마다 전문을 보이는 페이지.
@@ -32,12 +33,12 @@ function setProviders(on) {
 // 바뀐 약관 줄: 이름, 시행일, 전문 보기, 그 아래 바뀐 점 요약. 요약이 비어 있으면 줄만 있다.
 function changedRow(item) {
   const row = document.createElement("li");
-  row.append(`${item.name} · 시행일 ${longDay(item.effective)} `);
+  row.append(lang.text("page.login.term_row", { name: item.name, day: longDay(item.effective) }));
   const link = document.createElement("a");
   link.href = PAGES[item.kind] ?? `terms.html?kind=${item.kind}`;
   link.target = "_blank";
   link.rel = "noopener";
-  link.textContent = "전문 보기";
+  link.textContent = lang.text("page.login.full_text");
   row.append(link);
   if (item.changes.length > 0) {
     const changes = document.createElement("ul");
@@ -64,13 +65,12 @@ async function askToAgree(member) {
 // 로그인한 사람의 다음 화면을 고른다. 탈퇴 대기를 바뀐 약관보다 먼저 묻는다.
 function next(member) {
   if (member.leaving) {
-    $("leaving-note").textContent =
-      `${longDay(member.leaving)}에 닉네임과 계정 정보가 지워져요. 탈퇴를 취소하면 그대로 이어서 할 수 있어요.`;
+    $("leaving-note").textContent = lang.text("page.login.leaving_note", { day: longDay(member.leaving) });
     $("leaving").showModal();
   } else if (!member.terms_ok) {
     askToAgree(member);
   } else if (member.rename && !member.stopped) {
-    $("must-rename-why").textContent = `운영자가 닉네임을 바꿔 달라고 했어요. 까닭: ${member.rename.reason}`;
+    $("must-rename-why").textContent = lang.text("page.login.rename_why", { reason: member.rename.reason });
     $("must-rename").showModal();
   } else {
     goToBoard();
@@ -80,10 +80,10 @@ function next(member) {
 async function start() {
   const query = new URLSearchParams(location.search);
   if (query.get("error") === "login") {
-    showError("login-error", "로그인하지 못했어요. 다시 해 주세요.");
+    showError("login-error", lang.text("page.login.failed"));
   }
   if (query.get("error") === "both") {
-    showError("login-error", "이미 로그인되어 있어서 모두 로그아웃했어요. 다시 로그인해 주세요.");
+    showError("login-error", lang.text("page.login.already"));
   }
   const blocked = query.get("blocked") ?? "";
   if (/^[0-9]{1,18}$/.test(blocked)) {
@@ -101,7 +101,7 @@ async function start() {
     setProviders(true);
     return;
   }
-  showError("login-error", "서버에 닿지 않아 지금은 로그인할 수 없어요. 로그인 없이 시작할 수 있어요.");
+  showError("login-error", lang.text("page.login.offline"));
 }
 
 for (const button of document.querySelectorAll("#providers button")) {

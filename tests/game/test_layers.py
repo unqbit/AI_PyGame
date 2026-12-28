@@ -5,9 +5,9 @@ PACKAGE = Path(__file__).resolve().parents[2] / "python" / "aipygame"
 
 # 층이 높을수록 위다. 위층만 아래층을 import한다.
 LAYERS = {
+    "lang": 0,  # 언어 파일의 글을 꺼내는 쪽
     "memlang": 0,  # 메모리 언어
     "mcu": 1,  # 언어를 실행하는 쪽
-    "korean": 1,  # 화면에 보이는 명령의 한국어
     "rules": 2,  # 게임 기능
     "memories": 2,
     "ai_prompt": 2,
@@ -58,15 +58,18 @@ def test_only_an_upper_layer_imports_a_lower_one():
             assert LAYERS[name] <= mine, f"{path.name} imports {name}"
 
 
+def test_the_language_file_reader_imports_nothing_of_the_game():
+    assert imported(PACKAGE / "lang.py") == set()
+
+
 def test_memlang_knows_no_game_code():
     for path in (PACKAGE / "memlang").glob("*.py"):
-        assert imported(path) <= {"memlang"}, path.name
+        assert imported(path) <= {"memlang", "lang"}, path.name
 
 
-def test_the_mcu_and_the_korean_words_know_only_the_language():
-    assert imported(PACKAGE / "mcu.py") <= {"memlang"}
-    assert imported(PACKAGE / "korean.py") <= {"memlang"}
+def test_the_mcu_knows_only_the_language():
+    assert imported(PACKAGE / "mcu.py") <= {"memlang", "lang"}
 
 
 def test_the_debugger_imports_nothing_of_the_game():
-    assert imported(PACKAGE / "debugger.py") == set()
+    assert imported(PACKAGE / "debugger.py") == {"lang"}

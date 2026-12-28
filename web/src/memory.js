@@ -24,6 +24,7 @@ import { startPython } from "./python.js";
 import { drawScreen, setupScreen } from "./screen/draw.js";
 import { blinkRun } from "./screen/player.js";
 import { leaveFull, startFollowing } from "./screen/view.js";
+import * as lang from "./lang.js";
 import { $ } from "./util.js";
 
 const asked = new URLSearchParams(location.search).get("memory") ?? "";
@@ -56,7 +57,7 @@ function toPython(value) {
 // 고른 메모리의 파일 하나만 받는다. 다른 메모리는 받지 않는다.
 async function fetchMemory() {
   if (memoryNumber === null) {
-    memoryForPython = toPython({ ok: false, error: "메모리 번호가 없어요. 보드에서 골라 주세요." });
+    memoryForPython = toPython({ ok: false, error: lang.text("page.memory.no_number") });
     return;
   }
   try {
@@ -67,7 +68,7 @@ async function fetchMemory() {
     memoryForPython = toPython({ ok: true, memory });
   } catch (err) {
     console.warn("loading the memory failed:", err?.message ?? "");
-    memoryForPython = toPython({ ok: false, error: "이 메모리를 불러오지 못했어요." });
+    memoryForPython = toPython({ ok: false, error: lang.text("page.memory.load_error") });
   }
 }
 
@@ -104,7 +105,7 @@ function enter(chosen) {
 
 // 키 없이 보다가 대화하려 하면 키 고르기 창을 다시 연다.
 function askForKey() {
-  openKeyDialog(enter, () => {}, "키 없이 보기");
+  openKeyDialog(enter, () => {}, lang.text("page.common.no_key"));
 }
 
 // 키 없이 보기. 문제만 보이고 로직은 비어 있다. 대화하려 하면 키를 다시 묻는다.
@@ -134,7 +135,7 @@ function askToChange() {
 async function begin() {
   const pick = await defaultPick();
   if (pick) enter(pick);
-  else await openKeyDialog(enter, withoutKey, "키 없이 보기");
+  else await openKeyDialog(enter, withoutKey, lang.text("page.common.no_key"));
 }
 
 // 로직 탭이나 AI 대화 탭 하나만 보인다. 대화는 지우지 않아서 언제든 오갈 수 있다.
@@ -155,14 +156,14 @@ function drawVerdict(state) {
   if (!state.verdict) return;
   const word = document.createElement("b");
   if (state.verdict === "mismatch") {
-    word.textContent = state.other ? "다른 시작값에서 불일치" : "불일치";
+    word.textContent = state.other ? lang.text("page.memory.wrong_other") : lang.text("page.memory.wrong");
     verdict.append(word);
     return;
   }
-  word.textContent = "일치";
+  word.textContent = lang.text("page.memory.right");
   const counts = document.createElement("span");
   counts.className = "counts";
-  counts.textContent = `스텝 ${state.steps} · 메시지 ${state.used}`;
+  counts.textContent = lang.text("page.memory.counts", { steps: state.steps, used: state.used });
   verdict.append(drawCheck(), word, counts);
 }
 
@@ -190,7 +191,7 @@ function drawBytes() {
   $("bytes").hidden = !limits;
   if (!limits) return;
   const used = new TextEncoder().encode($("message").value.trim()).length;
-  $("bytes").textContent = `${used} / ${limits.message_bytes}바이트`;
+  $("bytes").textContent = lang.text("page.memory.bytes", { used, most: limits.message_bytes });
   $("bytes").classList.toggle("over", used > limits.message_bytes);
 }
 $("message").addEventListener("input", drawBytes);
@@ -204,12 +205,17 @@ function drawMemory(state) {
   const before = latest;
   latest = state;
   $("limits").textContent = state.limits
-    ? `남은 메시지 ${state.left} / ${state.limits.messages} · 한 번에 ${state.limits.message_bytes}바이트`
-    : "제한 없음";
+    ? lang.text("page.memory.limits", {
+        left: state.left,
+        messages: state.limits.messages,
+        bytes: state.limits.message_bytes,
+      })
+    : lang.text("page.memory.no_limits");
   drawBytes();
   $("retry").disabled = false;
   drawVerdict(state);
-  drawScreen({ ...state, count: `스텝 ${state.step} / ${state.steps}`, canRun: true });
+  const count = lang.text("page.memory.step", { step: state.step, steps: state.steps });
+  drawScreen({ ...state, count, canRun: true });
   const wasPlaying = before?.playing ?? false;
   if (state.playing && !wasPlaying) showTab("logic");
   if (wasPlaying && !state.playing && state.verdict === "mismatch") showTab("chat");
@@ -240,12 +246,12 @@ async function loadRecord(memoryReady) {
   if (!mine) return;
   lastSent = mine.logic.join("\n");
   actions.push({ do: "record", lines: mine.logic });
-  recordNote(`내 최고 기록은 스텝 ${mine.steps}이에요.`);
+  recordNote(lang.text("page.memory.record_best", { steps: mine.steps }));
 }
 
 // 클리어한 로직을 기록으로 낸다. 서버가 다른 시작값으로 다시 돌려 보고 스텝을 센다.
 async function sendRecord(state) {
-  recordNote("기록을 내고 있어요.");
+  recordNote(lang.text("page.memory.record_sending"));
   const { status, data } = await submitRecord({
     memory: memoryInfo.id,
     memory_version: memoryInfo.version,
@@ -256,16 +262,18 @@ async function sendRecord(state) {
   });
   if (status !== 200) {
     if (status === 0) markOffline(memoryInfo.id);
-    recordNote(`기록을 내지 못했어요. ${errorText(data)}`);
+    recordNote(lang.text("page.memory.record_failed", { error: errorText(data) }));
     return;
   }
   if (!data.cleared) {
-    recordNote("서버가 다른 시작값으로 다시 돌려 보니 맞지 않아 기록하지 못했어요.");
+    recordNote(lang.text("page.memory.record_recheck"));
     return;
   }
   addServerMark(memoryInfo.id);
   recordNote(
-    data.new_best ? `기록을 남겼어요. 스텝 ${data.steps}` : `기록을 냈어요. 내 최고 기록은 스텝 ${data.best}이에요`,
+    data.new_best
+      ? lang.text("page.memory.record_new", { steps: data.steps })
+      : lang.text("page.memory.record_sent", { best: data.best }),
   );
 }
 
@@ -294,12 +302,12 @@ function drawRecord(state) {
   if (!state.cleared || !memoryInfo) return;
   if (guest) {
     markGuestCleared(memoryInfo.id);
-    recordNote("로그인하면 이런 기록이 서버에 남아요");
+    recordNote(lang.text("page.memory.record_guest"));
     return;
   }
   if (offline) {
     markOffline(memoryInfo.id);
-    recordNote("서버에 닿지 않아 이번 클리어는 기록되지 않아요");
+    recordNote(lang.text("page.memory.record_offline"));
     return;
   }
   if (!member) return;
@@ -310,7 +318,7 @@ function drawRecord(state) {
 }
 
 setupScreen({
-  runLabel: "재생",
+  runLabel: lang.text("page.screen.run"),
   run: () => {
     startFollowing();
     actions.push({ do: "run" });
@@ -337,7 +345,7 @@ $("trouble-change").onclick = askToChange;
 $("change-no").onclick = () => $("change-ask").close();
 $("change-yes").onclick = () => {
   $("change-ask").close();
-  openKeyDialog(changeTo, () => {}, "취소");
+  openKeyDialog(changeTo, () => {}, lang.text("page.common.cancel"));
 };
 // 나가기는 먼저 묻는다. 예라고 해야만 메모리를 그만두고 보드로 돌아간다.
 $("back-select").onclick = () => $("leave").showModal();
@@ -392,7 +400,7 @@ const page = {
   request(json) {
     response = null;
     if (!picked || leaving) {
-      response = toPython({ ok: false, error: "API 키가 없어서 AI에게 보내지 않았어요." });
+      response = toPython({ ok: false, error: lang.text("page.memory.no_key_sent") });
       return;
     }
     const sentIn = generation;
@@ -423,12 +431,10 @@ const page = {
 
 // Python을 켜는 동안과 켜지 못했을 때의 안내. 켜지 못하면 키 고르기 창을 닫아 안내가 보이게 한다.
 const PYTHON_NOTES = {
-  "stopped-before":
-    "지난번에 이 브라우저에서 게임을 켜다가 멈췄을 수 있어요. 또 멈추면 브라우저나 운영체제를 업데이트하거나 다른 브라우저로 열어 보세요.",
-  slow: "게임을 켜는 데 오래 걸리고 있어요. 계속 켜는 중이에요.",
-  network: "네트워크 문제로 게임을 받지 못했어요. 연결을 확인하고 다시 해 보세요.",
-  unsupported:
-    "이 브라우저에서는 게임을 켜지 못했어요. 브라우저나 운영체제를 업데이트하거나 다른 브라우저로 열어 보세요.",
+  "stopped-before": lang.text("page.memory.python_stuck"),
+  slow: lang.text("page.memory.python_slow"),
+  network: lang.text("page.memory.python_network"),
+  unsupported: lang.text("page.memory.python_broken"),
 };
 
 function tellPython(kind) {

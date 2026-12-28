@@ -9,8 +9,8 @@
     flow    값이 옮겨 가는 쪽. 칸에서 레지스터로는 "read", 레지스터에서 칸으로는 "write"다
     tip     AI가 읽는 설명
 
-명령을 실제로 실행하는 쪽(aipygame/mcu.py)과 화면에 보이는 한국어(aipygame/korean.py)는
-이 패키지 밖에 있다.
+명령을 실제로 실행하는 쪽(aipygame/mcu.py)과 화면에 보이는 한국어(aipygame/ko.json의
+commands)는 이 패키지 밖에 있다.
 """
 
 import json
