@@ -8,6 +8,7 @@ import json
 import re
 
 import pytest
+from build_web import page_memories
 
 from aipygame.memlang.language import COMMANDS
 from aipygame.memories import (
@@ -15,12 +16,11 @@ from aipygame.memories import (
     MEMORIES_DIR,
     load_memories,
     memory_files,
-    memory_from_page,
     memory_from_raw,
-    page_memories,
 )
 from aipygame.rules import is_ready, judge, parse_logic
 from aipygame.starts import POOL, page_tests, start_addresses
+from aipygame.web import memory_from_page
 
 FILES = memory_files()
 MEMORIES = load_memories()

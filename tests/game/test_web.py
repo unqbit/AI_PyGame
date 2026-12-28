@@ -2,8 +2,10 @@ import json
 import re
 from pathlib import Path
 
+from build_web import page_memories
+
 from aipygame.debugger import FRAMES_PER_CYCLE
-from aipygame.memories import load_memories, page_memories
+from aipygame.memories import load_memories
 from aipygame.rules import parse_logic
 from aipygame.web import Game, self_check
 

@@ -7,9 +7,17 @@
 // 마우스를 올리거나 누르면 그 구간의 이름이 바 위에 뜬다. 실행되지 않은 줄(건너뛴 줄)은 구간이 없다.
 
 import { $, clamp } from "../util.js";
-import { lineName, now } from "./draw.js";
+import { now } from "./state.js";
 
 const EDGE = 6; // 바 맨 앞에서 이만큼 안을 누르면 처음(0)으로 간다
+
+// 로직 한 줄을 적힌 그대로 돌려준다("4 쓰기" 꼴). 페이지는 줄이 무엇을
+// 하는지 풀어 주지 않는다. 로직을 읽는 것은 플레이어와 AI의 몫이다.
+// 챕터 바의 구간 이름과 전체 화면의 세 줄 로직이 쓴다.
+export function lineName(state, index) {
+  const line = state.logic[index];
+  return `${line.number ?? index + 1} ${line.text}`;
+}
 
 // 구간 목록 [{name, from, to}]. 페이지가 주지 않으면 스텝이 있는 로직 줄로 만든다.
 function chapters(state) {

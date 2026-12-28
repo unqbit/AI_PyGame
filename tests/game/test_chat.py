@@ -1,5 +1,5 @@
-from aipygame.ai_prompt import manual, memory_notice
 from aipygame.chat import Chat
+from aipygame.manual import manual, memory_notice
 from aipygame.memories import load_memories
 from aipygame.play import Play
 

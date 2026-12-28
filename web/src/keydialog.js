@@ -11,7 +11,7 @@ import { PROVIDER_NAMES, defaultChoice, openKey, saveKey, saveLocal, savedKeys }
 import * as lang from "./lang.js";
 import { $ } from "./util.js";
 
-// Anthropic에서 고를 수 있는 모델. 빌드가 Python의 모델 목록(aipygame/ai_chat.py)으로 채운다.
+// Anthropic에서 고를 수 있는 모델. 빌드가 Python의 모델 목록(aipygame/ai_formats.py)으로 채운다.
 const MODELS = AI_MODELS;
 
 let list = []; // 기억한 키들: {id, name, provider, port}
@@ -55,12 +55,12 @@ async function drawSavedKeys() {
   $("start").disabled = chosenId === null;
 }
 
-// 고른 키에 맞는 모델 칸을 보인다. 다른 키로 바뀌면 넣던 모델 이름은 비운다.
 // 명단에 모델 목록이 있는 제공사의 모델 고르기 칸을 채운다.
 function fillModels(provider) {
   $("model").replaceChildren(...MODELS[provider].map((model) => new Option(model, model)));
 }
 
+// 고른 키에 맞는 모델 칸을 보인다. 다른 키로 바뀌면 넣던 모델 이름은 비운다.
 function showModels(saved) {
   const listed = apiFormatOf(saved.provider) === "anthropic";
   $("model-pick").hidden = !listed;

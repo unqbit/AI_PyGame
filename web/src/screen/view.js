@@ -1,21 +1,29 @@
-// 메모리 보기를 조절한다: 크기, 커서 따라가기, 끌기, 전체 화면.
+// 메모리 보기를 조절한다: 크기, 커서 따라가기, 끌기.
 //
 // 넓은 화면에서는 메모리가 왼쪽 열의 너비에 맞는다. 휴대폰과 전체 화면에서는 상자를 채운다.
 // 넓은 화면에서 메모리가 보기 영역보다 길면 휠은 위아래로 스크롤한다.
 // 휠(또는 트랙패드 핀치)과 두 손가락은 크기를 바꾸고, 마우스나 한 손가락은 크기와
 // 상관없이 메모리를 어디로든 옮긴다. 커서를 따라가는 동안에는 커서 칸이 늘 보인다.
 // 손으로 메모리를 옮기면 따라가기나 실행을 누를 때까지 따라가지 않는다.
-// 전체 화면은 메모리와 그 아래 두 줄이 화면을 채운다. 화면 방향은 기기가 정한다.
+// 전체 화면에 들어가고 나가는 것은 full.js가 맡는다.
 
-import * as lang from "../lang.js";
 import { $, clamp, phone } from "../util.js";
-import { CELL, corner, drawMemory, now } from "./draw.js";
+import { CELL, corner, now } from "./state.js";
 
 let userZoom = null; // 휠이나 두 손가락으로 고른 크기. null이면 기본 크기를 쓴다
 let pan = null; // 메모리의 왼쪽 위 모서리를 옮긴 자리. null이면 원래 자리다
 let following = true;
+let fullTap = () => {}; // 전체 화면에서 손가락으로 탭했을 때 할 일. full.js가 단다
 
 export const inFull = () => $("screen").classList.contains("full");
+
+// 휠이나 두 손가락으로 크기를 바꿨는가.
+export const zoomed = () => userZoom !== null;
+
+// 전체 화면에서 손가락으로 탭했을 때 할 일을 단다.
+export function onFullTap(handler) {
+  fullTap = handler;
+}
 
 function boardSize() {
   const box = $("memory").viewBox.baseVal;
@@ -117,7 +125,7 @@ function moveBoard(x, y) {
 }
 
 // 원래 크기와 자리로 되돌린다.
-function resetView() {
+export function resetView() {
   userZoom = null;
   pan = null;
   following = true;
@@ -254,7 +262,7 @@ function onPointerUp(event) {
   const tapped = press && !press.dragging && !press.onCell && event.type === "pointerup";
   press = null;
   // 전체 화면에서 손가락으로 탭하면 막대를 보이거나 숨긴다. 옮기기와 크기 바꾸기는 막대를 건드리지 않는다.
-  if (tapped && inFull() && event.pointerType !== "mouse") toggleBar();
+  if (tapped && inFull() && event.pointerType !== "mouse") fullTap();
 }
 
 $("view").addEventListener("pointerdown", onPointerDown);
@@ -295,88 +303,6 @@ $("view").addEventListener(
   { passive: false },
 );
 
-// ---- 전체 화면 ----
-let barTimer = null;
-let swipe = null;
-
-export function enterFull() {
-  $("screen").classList.add("full", "show-bar");
-  $("full").setAttribute("aria-label", lang.text("page.screen.full_exit"));
-  document.body.classList.add("in-full");
-  const screen = $("screen");
-  if (document.fullscreenEnabled && screen.requestFullscreen) screen.requestFullscreen().catch(() => {});
-  resetView();
-  followCursor(false);
-  hideBarSoon();
-}
-
-export function leaveFull() {
-  if (!inFull()) return;
-  $("screen").classList.remove("full", "show-bar", "hide-pointer");
-  $("full").setAttribute("aria-label", lang.text("page.screen.full"));
-  document.body.classList.remove("in-full");
-  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-  resetView();
-  followCursor(false);
-}
-
-function showBar() {
-  $("screen").classList.add("show-bar");
-  $("screen").classList.remove("hide-pointer");
-  hideBarSoon();
-}
-
-function toggleBar() {
-  if ($("screen").classList.contains("show-bar")) $("screen").classList.remove("show-bar");
-  else showBar();
-}
-
-// 마우스가 멈추면 막대가 비켜 준다. 손가락일 때는 로직이 재생되는 동안만 그렇고,
-// 그 밖에는 탭으로만 바뀐다.
-function hideBarSoon() {
-  clearTimeout(barTimer);
-  barTimer = setTimeout(() => {
-    if (!inFull()) return;
-    // 탭한 버튼은 손가락을 뗀 뒤에도 :hover가 남아서, 마우스일 때만 :hover를 본다.
-    if (mouseInFull ? $("player").matches(":hover") : !now.board.playing) return;
-    $("screen").classList.remove("show-bar");
-    $("screen").classList.toggle("hide-pointer", mouseInFull);
-  }, 2500);
-}
-
-let mouseInFull = false;
-$("screen").addEventListener("pointerdown", (event) => {
-  mouseInFull = event.pointerType === "mouse";
-});
-$("screen").addEventListener("pointermove", (event) => {
-  if (!inFull() || event.pointerType !== "mouse") return;
-  mouseInFull = true;
-  showBar();
-});
-
-$("player").addEventListener("pointerdown", () => {
-  if (inFull()) hideBarSoon();
-});
-document.addEventListener("fullscreenchange", () => {
-  if (!document.fullscreenElement) leaveFull();
-});
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") leaveFull();
-});
-// 전체 화면에서 아래로 빠르게 쓸면 나간다. 메모리를 키웠을 때는 예외로,
-// 손가락은 메모리만 옮긴다.
-$("screen").addEventListener("touchstart", (event) => {
-  const one = event.touches.length === 1 && userZoom === null;
-  swipe = one ? { x: event.touches[0].clientX, y: event.touches[0].clientY, time: event.timeStamp } : null;
-});
-$("screen").addEventListener("touchend", (event) => {
-  if (!swipe || !inFull()) return;
-  const end = event.changedTouches[0];
-  const quick = event.timeStamp - swipe.time < 300;
-  if (quick && end.clientY - swipe.y > 90 && Math.abs(end.clientX - swipe.x) < 60) leaveFull();
-  swipe = null;
-});
-
 // ---- 화면 크기가 바뀔 때 ----
 window.addEventListener("resize", sizeBoard);
 // 휴대폰에서 화면 높이가 바뀌면(키보드, 탭 바꾸기) 메모리 크기를 다시 맞춘다.
@@ -387,11 +313,10 @@ new ResizeObserver(() => {
 new ResizeObserver(() => {
   if (!phone.matches) sizeBoard();
 }).observe($("view"));
-// 넓은 화면과 좁은 화면을 오가면 한 줄의 칸 수가 바뀌므로 메모리를 다시 그린다.
-phone.addEventListener("change", () => {
-  if (!now.board) return;
+
+// 메모리를 다시 그린 뒤(넓은 화면과 좁은 화면을 오갈 때) 원래 자리에서 크기를 맞추고 커서를 보인다.
+export function placeAgain() {
   pan = null;
-  drawMemory(now.board);
   sizeBoard();
   followCursor(false, true);
-});
+}

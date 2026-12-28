@@ -6,7 +6,7 @@
 // 페이지를 키보드가 남긴 화면 부분에 맞춘다.
 
 import { $, clamp, phone } from "../util.js";
-import { now } from "./draw.js";
+import { now } from "./state.js";
 import { MIN_MEMORY, followCursor, sizeBoard } from "./view.js";
 
 // ---- 휴대폰의 메모리 높이 손잡이 ----

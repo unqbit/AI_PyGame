@@ -9,9 +9,9 @@ import tarfile
 from pathlib import Path
 
 import pytest
+from build_web import page_memories
 from test_web import FakeBrowserPage
 
-from aipygame.memories import page_memories
 from aipygame.web import Game
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -157,27 +157,41 @@ def test_step3_copies_a_value_through_the_register(monkeypatch):
     assert shown["cells"][:2] == [3, 3] and shown["register"] == 3 and shown["cursor"] == 1
 
 
-def test_step4_starts_at_the_first_step_and_plays(monkeypatch):
-    page, game = opened(step("step4_play.py"), monkeypatch)
+def test_step4_starts_at_the_first_step_and_moves_between_frames(monkeypatch):
+    page, game = opened(step("step4_frames.py"), monkeypatch)
     shown = page.shown[-1]
     assert shown["position"] == 0 and shown["steps"] == 4 and shown["cells"][:2] == [3, 0]
     assert shown["logic"][1] == {"text": "read", "from": 2, "to": 2}
-    shown = press(page, game, {"do": "run"}, updates=15)
-    assert shown["position"] == 1 and shown["cursor"] == 0 and shown["line"] == 0
-    shown = press(page, game, {"do": "speed", "value": 4}, updates=40)
-    assert shown["position"] == 4 and not shown["playing"] and shown["cells"][:2] == [3, 3]
-
-
-def test_step4_moves_back_and_to_a_line(monkeypatch):
-    page, game = opened(step("step4_play.py"), monkeypatch)
     assert press(page, game, {"do": "seek", "to": 3})["register"] == 3
     shown = press(page, game, {"do": "line", "index": 0})
     assert shown["position"] == 1 and shown["register"] is None
     assert press(page, game, {"do": "seek", "to": 99})["position"] == 4
 
 
-def test_step5_matches_only_at_the_end(monkeypatch):
-    page, game = opened(step("step5_clear.py"), monkeypatch)
+def test_step4_does_not_play_yet(monkeypatch):
+    page, game = opened(step("step4_frames.py"), monkeypatch)
+    shown = press(page, game, {"do": "run"}, updates=60)
+    assert shown["position"] == 0 and not shown["playing"]
+
+
+def test_step5_plays_and_changes_speed(monkeypatch):
+    page, game = opened(step("step5_play.py"), monkeypatch)
+    shown = press(page, game, {"do": "run"}, updates=15)
+    assert shown["position"] == 1 and shown["cursor"] == 0 and shown["line"] == 0
+    shown = press(page, game, {"do": "speed", "value": 4}, updates=40)
+    assert shown["position"] == 4 and not shown["playing"] and shown["cells"][:2] == [3, 3]
+
+
+def test_step5_moves_back_and_to_a_line(monkeypatch):
+    page, game = opened(step("step5_play.py"), monkeypatch)
+    assert press(page, game, {"do": "seek", "to": 3})["register"] == 3
+    shown = press(page, game, {"do": "line", "index": 0})
+    assert shown["position"] == 1 and shown["register"] is None
+    assert press(page, game, {"do": "seek", "to": 99})["position"] == 4
+
+
+def test_step6_matches_only_at_the_end(monkeypatch):
+    page, game = opened(step("step6_clear.py"), monkeypatch)
     assert page.shown[-1]["verdict"] is None
     shown = press(page, game, {"do": "seek", "to": 4})
     assert shown["verdict"] == "match" and shown["cleared"]
@@ -186,34 +200,34 @@ def test_step5_matches_only_at_the_end(monkeypatch):
     assert not press(page, game, {"do": "retry"})["cleared"]
 
 
-def test_step5_tells_a_mismatch(monkeypatch):
-    page, game = opened(step("step5_clear.py"), monkeypatch, MEMORY_04)
+def test_step6_tells_a_mismatch(monkeypatch):
+    page, game = opened(step("step6_clear.py"), monkeypatch, MEMORY_04)
     assert press(page, game, {"do": "seek", "to": 4})["verdict"] == "mismatch"
 
 
-def test_step6_adds_two_cells(monkeypatch):
-    page, game = opened(step("step6_commands.py"), monkeypatch, MEMORY_04)
+def test_step7_adds_two_cells(monkeypatch):
+    page, game = opened(step("step7_commands.py"), monkeypatch, MEMORY_04)
     shown = press(page, game, {"do": "seek", "to": 6})
     assert shown["cells"][:3] == [3, 4, 7] and shown["verdict"] == "match"
 
 
-def test_step6_adds_past_255_with_a_carry():
-    module = load(step("step6_commands.py"), "step6")
+def test_step7_adds_past_255_with_a_carry():
+    module = load(step("step7_commands.py"), "step7")
     machine = {"cells": [200, 100], "cursor": 1, "register": 200, "carry": False}
     module.do(machine, "add")
     assert machine["register"] == 44 and machine["carry"]
 
 
-def test_step6_skips_lines_when_the_register_is_zero(monkeypatch):
-    module = load(step("step6_commands.py"), "step6")
+def test_step7_skips_lines_when_the_register_is_zero(monkeypatch):
+    module = load(step("step7_commands.py"), "step7")
     monkeypatch.setattr(module, "LOGIC", ["move 05", "read", "skip 1", "write", "move 00"])
     frames, ran, stop = module.run(MEMORY_00)
     assert ran == [0, 1, 2, 4] and stop == ""
     assert link.logic_rows(module.LOGIC, ran)[3] == {"text": "write", "from": None, "to": None}
 
 
-def test_step6_stops_when_a_command_cannot_run(monkeypatch):
-    module = load(step("step6_commands.py"), "step6")
+def test_step7_stops_when_a_command_cannot_run(monkeypatch):
+    module = load(step("step7_commands.py"), "step7")
     monkeypatch.setattr(module, "LOGIC", ["move 00", "write"])
     assert module.run(MEMORY_00)[2] == "2줄에서 멈췄어요. 레지스터에 값이 없어요."
     monkeypatch.setitem(sys.modules, "game", module)
@@ -226,15 +240,15 @@ def test_step6_stops_when_a_command_cannot_run(monkeypatch):
     assert shown["verdict"] == "mismatch"
 
 
-def test_before_step7_the_chat_says_it_is_not_made_yet(monkeypatch):
-    page, game = opened(step("step6_commands.py"), monkeypatch)
+def test_before_step8_the_chat_says_it_is_not_made_yet(monkeypatch):
+    page, game = opened(step("step7_commands.py"), monkeypatch)
     page.messages.append("00을 01에 옮겨 줘")
     game.update()
     assert page.said[-1] == ("system", link.NO_AI_YET) and page.requests == []
 
 
-def test_step7_needs_an_anthropic_key(monkeypatch):
-    page, game = opened(step("step7_ai.py"), monkeypatch)
+def test_step8_needs_an_anthropic_key(monkeypatch):
+    page, game = opened(step("step8_ai.py"), monkeypatch)
     page.messages.append("00을 01에 옮겨 줘")
     game.update()
     assert page.said[-1] == ("system", link.NO_KEY)
@@ -244,8 +258,8 @@ def test_step7_needs_an_anthropic_key(monkeypatch):
     assert page.said[-1] == ("system", link.ANTHROPIC_ONLY) and page.requests == []
 
 
-def test_step7_asks_the_ai_and_plays_its_logic(monkeypatch):
-    page, game = opened(step("step7_ai.py"), monkeypatch)
+def test_step8_asks_the_ai_and_plays_its_logic(monkeypatch):
+    page, game = opened(step("step8_ai.py"), monkeypatch)
     page.chosen = {"provider": "anthropic", "api_format": "anthropic", "model": "claude-opus-5-5"}
     page.messages.append("00을 01에 옮겨 줘")
     game.update()
@@ -269,8 +283,8 @@ def test_step7_asks_the_ai_and_plays_its_logic(monkeypatch):
     assert sent[1]["content"][0]["type"] == "thinking"
 
 
-def test_step7_tells_a_failed_request(monkeypatch):
-    page, game = opened(step("step7_ai.py"), monkeypatch)
+def test_step8_tells_a_failed_request(monkeypatch):
+    page, game = opened(step("step8_ai.py"), monkeypatch)
     page.chosen = {"provider": "anthropic", "api_format": "anthropic", "model": "claude-opus-5-5"}
     page.messages.append("안녕")
     game.update()

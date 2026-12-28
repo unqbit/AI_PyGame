@@ -10,7 +10,10 @@ LAYERS = {
     "mcu": 1,  # 언어를 실행하는 쪽
     "rules": 2,  # 게임 기능
     "memories": 2,
+    "memory_hash": 2,
     "ai_prompt": 2,
+    "manual": 2,
+    "ai_formats": 2,
     "ai_chat": 2,
     "debugger": 2,
     "starts": 2,

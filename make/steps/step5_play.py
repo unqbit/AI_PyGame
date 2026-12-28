@@ -1,4 +1,4 @@
-"""5단계: 클리어. 재생이 끝에 닿으면 판정하는 칸이 기대값과 같은지 본다."""
+"""5단계: 재생. ▶를 누르면 프레임이 저절로 넘어가고, 일시정지와 속도 바꾸기를 한다."""
 
 LOGIC = ["move 00", "read", "move 01", "write"]
 FRAMES_PER_STEP = 15  # 속도 1에서 한 스텝이 화면에 머무는 횟수. 화면은 1초에 30번 그린다
@@ -11,7 +11,6 @@ PLAYER = {
     "wait": 0,
     "last": 0,
     "ran": [],
-    "cleared": False,
 }
 
 
@@ -56,15 +55,6 @@ def run(memory):
     return frames, ran
 
 
-def matched(memory, cells):
-    """판정하는 칸이 모두 기대값과 같은가."""
-    expected = memory["tests"][0]["expected"]
-    for address, value in expected.items():
-        if cells[int(address, 16)] != value:
-            return False
-    return True
-
-
 def press(action):
     """재생 막대의 버튼 하나를 한다."""
     if action["do"] == "run":
@@ -81,10 +71,6 @@ def press(action):
         PLAYER["playing"] = False
     elif action["do"] == "speed":
         PLAYER["speed"] = action["value"]
-    elif action["do"] == "retry":
-        PLAYER["position"] = 0
-        PLAYER["playing"] = False
-        PLAYER["cleared"] = False
 
 
 def play():
@@ -108,15 +94,6 @@ def screen(memory):
     now = None
     if position > 0:
         now = ran[position - 1]
-
-    verdict = None
-    if position == PLAYER["last"] and position > 0:
-        if matched(memory, frames[position]["cells"]):
-            verdict = "match"
-            PLAYER["cleared"] = True
-        else:
-            verdict = "mismatch"
-
     return {
         **frames[position],
         "lines": LOGIC,
@@ -130,6 +107,4 @@ def screen(memory):
         "marks": list(range(PLAYER["last"] + 1)),
         "playing": PLAYER["playing"],
         "speed": PLAYER["speed"],
-        "verdict": verdict,
-        "cleared": PLAYER["cleared"],
     }

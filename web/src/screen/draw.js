@@ -5,33 +5,24 @@
 // 값이 칸과 레지스터 사이를 옮겨 가는 모습을 보인다.
 //
 // 페이지는 setupScreen으로 버튼이 할 일을 한 번 주고, 그릴 것이 바뀔 때마다
-// drawScreen에 화면 상태를 넘긴다. 메모리 화면의 코드는 네 파일이다:
-//   draw.js    그리기와 화면 상태(now)
-//   view.js    보기 조절: 크기, 끌기, 커서 따라가기, 전체 화면
+// drawScreen에 화면 상태를 넘긴다. 메모리 화면의 코드는 여섯 파일이다:
+//   draw.js    그리기
+//   state.js   화면 상태(now)와 칸의 자리. 다른 파일이 모두 읽는다
+//   view.js    보기 조절: 크기, 끌기, 커서 따라가기
+//   full.js    전체 화면
 //   player.js  재생 막대: 챕터 바, ◀ ▶, 재생 버튼
 //   split.js   화면 나누기: 넓은 화면의 경계선, 휴대폰 화면 맞추기
-// 나머지 셋은 화면 상태를 이 파일의 now에서 읽는다.
+// import는 한 방향으로만 간다: draw.js가 나머지를 쓰고, 나머지는 draw.js를 쓰지 않는다.
 
 import * as lang from "../lang.js";
 import { $, hex, phone } from "../util.js";
-import { setupSeek, drawSeek, previousMark, nextMark, stepBack, stepForward } from "./player.js";
-import { enterFull, followAgain, followCursor, inFull, leaveFull, sizeBoard } from "./view.js";
+import { lineName, setupSeek, drawSeek, previousMark, nextMark, stepBack, stepForward } from "./player.js";
+import { CELL, HEAD, LABEL, corner, now, perRow } from "./state.js";
+import { followAgain, followCursor, inFull, placeAgain, sizeBoard } from "./view.js";
+import { enterFull, leaveFull } from "./full.js";
 import "./split.js";
 
-// 화면 상태. 세 파일이 함께 쓴다.
-export const now = {
-  board: null, // 지금 그린 화면 상태
-  // ◀, ▶로 보냈지만 아직 화면에 오지 않은 자리. 없으면 여러 번 빨리 누를 때 같은 자리를 또 보낸다.
-  sent: null,
-  // 페이지가 준 버튼의 할 일: run, stop, seek(to), line(index), speed(), cell(index), runLabel
-  actions: null,
-  screenHeight: null, // 플레이어가 손잡이를 끈 뒤의 휴대폰 메모리 높이
-};
-
 const SVG = "http://www.w3.org/2000/svg";
-export const CELL = 52; // 배율 1에서 칸 하나의 너비와 높이
-const HEAD = 28; // 칸 위에 열 머리글을 적을 자리
-const LABEL = 36; // 칸 왼쪽에 행 이름을 적을 자리
 const CORNER = 14; // 커서 모서리 꺾쇠의 팔 길이
 const GAP = 5; // 메모리 오른쪽과 아래의 여백. 없으면 그쪽에서 커서가 잘린다
 
@@ -42,19 +33,11 @@ function svg(name, attributes, text) {
   return element;
 }
 
-// 한 줄의 칸 수. 넓은 화면은 16칸, 좁은 화면은 8칸이다.
-const perRow = () => (phone.matches ? 8 : 16);
-
 // 배율 1에서 메모리의 열 수, 줄 수, 너비, 높이를 정한다.
 function layout(state) {
   const columns = Math.min(state.cells.length, perRow());
   const rows = Math.ceil(state.cells.length / perRow());
   return { columns, rows, width: LABEL + columns * CELL + GAP, height: HEAD + rows * CELL + GAP };
-}
-
-// 메모리 칸의 왼쪽 위 모서리를 돌려준다.
-export function corner(address) {
-  return { x: LABEL + (address % perRow()) * CELL, y: HEAD + Math.floor(address / perRow()) * CELL };
 }
 
 // 가운데에 값이 있는 칸을 그린다. `foot`이 있으면 왼쪽 위 모서리에 작게 발자국 번호를 적는다.
@@ -90,7 +73,7 @@ function drawCursor(x, y) {
 }
 
 // 메모리를 그린다. 그린 뒤에는 view.js의 sizeBoard로 크기와 자리를 맞춰야 한다.
-export function drawMemory(state) {
+function drawMemory(state) {
   const place = layout(state);
   const parts = [];
   for (let column = 0; column < place.columns; column++) {
@@ -257,13 +240,6 @@ function showMove(before, state) {
   if (move) fly(move, state);
 }
 
-// 로직 한 줄을 적힌 그대로 돌려준다("4 쓰기" 꼴). 페이지는 줄이 무엇을
-// 하는지 풀어 주지 않는다. 로직을 읽는 것은 플레이어와 AI의 몫이다.
-export function lineName(state, index) {
-  const line = state.logic[index];
-  return `${line.number ?? index + 1} ${line.text}`;
-}
-
 // 전체 화면의 세 줄 로직. 앞 줄, 지금 줄(굵게), 다음 줄이 보이고, 지금 줄이 바뀌면
 // 노래 가사처럼 한 줄씩 위로 올라간다. 아직 시작 전이면 첫 줄이 맨 아래에 있다.
 function drawLyrics(state) {
@@ -328,3 +304,10 @@ export function drawScreen(state) {
   showCurrentLine();
   showMove(before, state);
 }
+
+// 넓은 화면과 좁은 화면을 오가면 한 줄의 칸 수가 바뀌므로 메모리를 다시 그리고 자리를 맞춘다.
+phone.addEventListener("change", () => {
+  if (!now.board) return;
+  drawMemory(now.board);
+  placeAgain();
+});

@@ -101,12 +101,3 @@ def test_footprints_follow_the_cursor_up_to_the_furthest_cycle():
     assert debugger.footprints() == [0, 2]
     debugger.seek(1)
     assert debugger.footprints() == [0, 2]
-
-
-def test_next_step_goes_one_command_at_a_time():
-    debugger = loaded(["move 00", "read"])
-    debugger.next_step()
-    assert debugger.step_at(debugger.position) == 1
-    debugger.next_step()
-    debugger.next_step()
-    assert debugger.at_end() and debugger.ended

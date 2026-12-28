@@ -1,7 +1,7 @@
 """게임 직접 만들어보기(make/)를 브라우저로 확인한다. 진짜 AI에는 아무것도 보내지 않는다.
 
 단계마다 make/start.py를 그 단계 파일로 켜고, 헤드리스 Chromium으로 메모리 화면을 열어
-칸, 레지스터, 재생 막대, 판정, 대화창이 문서에 적은 대로 보이는지 본다. 7단계와 더 해 보기는
+칸, 레지스터, 재생 막대, 판정, 대화창이 문서에 적은 대로 보이는지 본다. 8단계와 더 해 보기는
 가짜 Anthropic 답으로 AI가 적은 로직을 받는다. 웹 화면은 저장소의 dist/를 쓰므로 먼저
 tools/build_web.py로 빌드해 둔다.
 
@@ -139,23 +139,29 @@ def check(page, base: str, name: str, failures: list[str]) -> None:
         open_memory(page, base, "00", key=False)
         expect(failures, name, cells(page)[:2] == ["3", "3"], cells(page))
         wait_text(page, "#regline", "3")
-    elif name == "step4_play":
+    elif name == "step4_frames":
         open_memory(page, base, "00", key=False)
         wait_text(page, "#count", "스텝 0 / 4")
         forward(page, 2)
         wait_text(page, "#count", "스텝 2 / 4")
         expect(failures, name, cells(page)[:2] == ["3", "0"], cells(page))
         wait_text(page, "#regline", "3")
-    elif name == "step5_clear":
+    elif name == "step5_play":
+        open_memory(page, base, "00", key=False)
+        wait_text(page, "#count", "스텝 0 / 4")
+        page.click("#run")
+        wait_text(page, "#count", "스텝 4 / 4")
+        expect(failures, name, cells(page)[:2] == ["3", "3"], cells(page))
+    elif name == "step6_clear":
         open_memory(page, base, "00", key=False)
         forward(page, 4)
         wait_text(page, "#verdict", "일치")
-    elif name == "step6_commands":
+    elif name == "step7_commands":
         open_memory(page, base, "04", key=False)
         forward(page, 6)
         wait_text(page, "#verdict", "일치")
         expect(failures, name, cells(page)[:3] == ["3", "4", "7"], cells(page))
-    elif name == "step7_ai":
+    elif name == "step8_ai":
         open_memory(page, base, "00", key=True)
         talk(page)
     elif name == "more_python_code":

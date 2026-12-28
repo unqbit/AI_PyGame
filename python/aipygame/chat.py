@@ -12,7 +12,8 @@ AI에게 보내다 실패하면 그 메시지는 메시지 수에서 빼고, 페
 
 from aipygame import lang
 from aipygame.ai_chat import open_chat
-from aipygame.ai_prompt import HELP, manual, memory_notice, result_notice
+from aipygame.ai_prompt import result_notice
+from aipygame.manual import HELP, manual, memory_notice
 
 
 class Chat:

@@ -10,13 +10,14 @@ Explain It to Me의 메모리 화면을 파이썬으로 직접 만든다. 화면
 | [1](#1-메모리-그리기) | 칸과 시작값 | `make/steps/step1_memory.py` |
 | [2](#2-커서-이동) | 커서 | `make/steps/step2_cursor.py` |
 | [3](#3-읽기와-쓰기) | 레지스터와 바뀐 칸 | `make/steps/step3_read_write.py` |
-| [4](#4-한-단계씩-재생) | 재생 막대 | `make/steps/step4_play.py` |
-| [5](#5-클리어) | 일치, 불일치 | `make/steps/step5_clear.py` |
-| [6](#6-나머지-명령) | 더하기, 건너뛰기, 멈춘 까닭 | `make/steps/step6_commands.py` |
-| [7](#7-ai에게-말하기) | AI가 적은 로직 | `make/steps/step7_ai.py` |
+| [4](#4-프레임-넘기기) | 재생 막대의 스텝 | `make/steps/step4_frames.py` |
+| [5](#5-재생) | 재생과 속도 | `make/steps/step5_play.py` |
+| [6](#6-클리어) | 일치, 불일치 | `make/steps/step6_clear.py` |
+| [7](#7-나머지-명령) | 더하기, 건너뛰기, 멈춘 까닭 | `make/steps/step7_commands.py` |
+| [8](#8-ai에게-말하기) | AI가 적은 로직 | `make/steps/step8_ai.py` |
 | [더 해 보기](#파이썬-코드로-모으기) | 파이썬 코드와 걸린 시간 | `make/steps/more_python_code.py` |
 
-단계마다 앞 단계의 코드에 조금씩 더한다. 이 문서에는 새로 더한 곳만 싣고, 전체는 그 단계의 파일에 있다. 단계 파일을 그대로 켜려면 `python3 start.py steps/step4_play.py`처럼 쓴다.
+단계마다 앞 단계의 코드에 조금씩 더한다. 이 문서에는 새로 더한 곳만 싣고, 전체는 그 단계의 파일에 있다. 단계 파일을 그대로 켜려면 `python3 start.py steps/step4_frames.py`처럼 쓴다.
 
 ## 0. 준비
 
@@ -214,13 +215,13 @@ def screen(memory):
 
 0번과 1번 칸이 3이고, 커서는 1번 칸에, 레지스터에 3이 보인다. 로직이 끝난 뒤의 모습 하나만 보인다.
 
-## 4. 한 단계씩 재생
+## 4. 프레임 넘기기
 
-명령마다 기계의 모습을 베껴 두면(프레임) 재생 막대로 앞뒤를 오갈 수 있다. 0번 프레임은 아무것도 하기 전, `n`번 프레임은 `n`번째 명령 뒤다. 재생 막대의 버튼을 누르면 `link.py`가 `press(action)`를 부르고, `screen`은 1초에 30번 불리므로 재생 중이면 그때마다 조금씩 앞으로 간다.
+명령마다 기계의 모습을 베껴 두면(프레임) 재생 막대로 앞뒤를 오갈 수 있다. 0번 프레임은 아무것도 하기 전, `n`번 프레임은 `n`번째 명령 뒤다. ◀▶나 로직 줄을 누르면 `link.py`가 `press(action)`를 부른다. 저절로 넘어가는 재생은 5단계에서 더한다.
 
 ### 완성된 코드
 
-<!-- 코드: make/steps/step4_play.py -->
+<!-- 코드: make/steps/step4_frames.py -->
 ```python
 def run(memory):
     """로직을 처음부터 끝까지 하고, 명령마다의 모습과 실행한 줄 번호를 돌려준다."""
@@ -234,7 +235,37 @@ def run(memory):
     return frames, ran
 ```
 
-<!-- 코드: make/steps/step4_play.py -->
+<!-- 코드: make/steps/step4_frames.py -->
+```python
+def press(action):
+    """재생 막대의 버튼 하나를 한다. 이 단계에서는 프레임을 옮기기만 한다."""
+    if action["do"] == "seek":
+        PLAYER["position"] = action["to"]
+    elif action["do"] == "line" and action["index"] in PLAYER["ran"]:
+        PLAYER["position"] = PLAYER["ran"].index(action["index"]) + 1
+```
+
+### 줄마다 설명
+
+- `snapshot(machine)` 기계를 베낀다. 칸 리스트도 `list(...)`로 새로 만든다. 그러지 않으면 모든 프레임이 같은 리스트를 가리켜, 뒤의 명령이 앞 프레임의 칸까지 바꾼다.
+- `ran.append(index)` 몇 번째 줄을 했는지 적는다. 지금은 모든 줄을 차례로 하지만, 7단계의 건너뛰기가 생기면 줄 번호와 스텝 번호가 달라진다.
+- `PLAYER` 지금 보이는 프레임(`position`), 마지막 프레임 번호(`last`), 실행한 줄(`ran`)을 담는다. 함수가 끝나도 남아야 해서 함수 밖에 둔다.
+- `press`의 `seek`는 ◀▶와 막대 끌기, `line`은 로직 줄 누르기다. `line`은 그 줄을 한 스텝으로 간다.
+- `screen`은 `run`으로 프레임을 만들고, 위치가 마지막 프레임을 넘으면 마지막으로 맞춘 뒤 `frames[position]`을 보낸다. 재생 막대에 필요한 `position`, `total`, `step`, `steps`, `marks`, `limit`과 지금 줄(`line`), 실행한 줄(`ran`)도 함께 보낸다.
+
+### 바뀐 화면
+
+<img src="images/make-web-step4_frames.png" alt="메모리 화면. 재생 막대가 스텝 2 / 4에 있다. 커서는 0번 칸에 있고 레지스터에 3이 담겼으며 1번 칸은 아직 0이다." width="640">
+
+처음에는 시작값만 보이고 `스텝 0 / 4`다. ◀▶로 한 스텝씩 오가면 커서가 0번 칸으로, 레지스터에 3이, 1번 칸에 3이 차례로 생기고, 로직 칸에서 지금 줄이 밝아진다.
+
+## 5. 재생
+
+▶를 누르면 프레임이 저절로 넘어간다. `screen`은 1초에 30번 불리므로, 재생 중이면 그때마다 조금씩 기다렸다가 한 스텝 앞으로 간다.
+
+### 완성된 코드
+
+<!-- 코드: make/steps/step5_play.py -->
 ```python
 def press(action):
     """재생 막대의 버튼 하나를 한다."""
@@ -268,26 +299,25 @@ def play():
 
 ### 줄마다 설명
 
-- `snapshot(machine)` 기계를 베낀다. 칸 리스트도 `list(...)`로 새로 만든다. 그러지 않으면 모든 프레임이 같은 리스트를 가리켜, 뒤의 명령이 앞 프레임의 칸까지 바꾼다.
-- `ran.append(index)` 몇 번째 줄을 했는지 적는다. 지금은 모든 줄을 차례로 하지만, 6단계의 건너뛰기가 생기면 줄 번호와 스텝 번호가 달라진다.
-- `PLAYER` 지금 보이는 프레임(`position`), 재생 중인가, 속도, 기다린 횟수를 담는다. 함수가 끝나도 남아야 해서 함수 밖에 둔다.
-- `press`의 `run`은 ▶, `stop`은 일시정지, `seek`는 ◀▶와 막대 끌기, `line`은 로직 줄 누르기, `speed`는 속도 바꾸기다.
-- `play`의 `PLAYER["wait"] += PLAYER["speed"]` 속도 1이면 15번, 속도 4면 4번 그릴 때마다 한 스텝 간다.
-- `screen`은 `run`으로 프레임을 만들고 `play`로 위치를 옮긴 뒤 `frames[position]`을 보낸다. 재생 막대에 필요한 `position`, `total`, `step`, `steps`, `marks`, `playing`, `speed`와 지금 줄(`line`), 실행한 줄(`ran`)도 함께 보낸다.
+- `PLAYER`에 재생 중인가(`playing`), 속도(`speed`), 기다린 횟수(`wait`)를 더했다.
+- `press`에 `run`(▶), `stop`(일시정지), `speed`(속도 바꾸기)를 더했다. `run`은 끝에 있으면 처음부터 다시 한다. `seek`와 `line`으로 옮기면 재생을 멈춘다.
+- `play`의 `PLAYER["wait"] += PLAYER["speed"]` 속도 1이면 15번, 속도 4면 4번 그릴 때마다 한 스텝 간다(`FRAMES_PER_STEP = 15`).
+- 4단계의 `screen`에서 위치를 마지막 프레임에 맞추던 두 줄은 `play`의 끝으로 옮겼다. 끝에 닿으면 재생도 멈춘다.
+- `screen`은 `run`으로 프레임을 만들고 `play`로 위치를 옮긴 뒤 `frames[position]`을 보낸다. 4단계의 값에 `playing`과 `speed`를 더 보낸다.
 
 ### 바뀐 화면
 
-<img src="images/make-web-step4_play.png" alt="메모리 화면. 재생 막대가 스텝 2 / 4에 있다. 커서는 0번 칸에 있고 레지스터에 3이 담겼으며 1번 칸은 아직 0이다." width="640">
+<img src="images/make-web-step5_play.png" alt="메모리 화면. 재생 막대가 끝인 스텝 4 / 4에 있다. 0번과 1번 칸이 3이고 커서는 1번 칸에 있으며 레지스터에 3이 담겼다." width="640">
 
-처음에는 시작값만 보이고 `스텝 0 / 4`다. ▶를 누르면 커서가 0번 칸으로, 레지스터에 3이, 1번 칸에 3이 차례로 생기고, 로직 칸에서 지금 줄이 밝아진다. ◀▶로 한 스텝씩 오간다.
+▶를 누르면 커서가 0번 칸으로, 레지스터에 3이, 1번 칸에 3이 차례로 생기고 끝인 `스텝 4 / 4`에서 멈춘다. 속도 버튼으로 빠르기를 바꾼다.
 
-## 5. 클리어
+## 6. 클리어
 
 재생이 마지막 스텝에 닿으면 판정하는 칸(`expected`)이 기대값과 같은지 본다. 같으면 `일치`와 큰 체크가, 다르면 `불일치`가 보인다.
 
 ### 완성된 코드
 
-<!-- 코드: make/steps/step5_clear.py -->
+<!-- 코드: make/steps/step6_clear.py -->
 ```python
 def matched(memory, cells):
     """판정하는 칸이 모두 기대값과 같은가."""
@@ -298,7 +328,7 @@ def matched(memory, cells):
     return True
 ```
 
-<!-- 코드: make/steps/step5_clear.py -->
+<!-- 코드: make/steps/step6_clear.py -->
 ```python
     verdict = None
     if position == PLAYER["last"] and position > 0:
@@ -318,17 +348,17 @@ def matched(memory, cells):
 
 ### 바뀐 화면
 
-<img src="images/make-web-step5_clear.png" alt="메모리 화면. 스텝 4 / 4에서 레지스터 줄 오른쪽에 초록 체크와 일치, 스텝 4 · 메시지 0이 보인다." width="640">
+<img src="images/make-web-step6_clear.png" alt="메모리 화면. 스텝 4 / 4에서 레지스터 줄 오른쪽에 초록 체크와 일치, 스텝 4 · 메시지 0이 보인다." width="640">
 
 메모리 00에서 끝까지 재생하면 `일치`와 `스텝 4 · 메시지 0`이 보인다. 같은 코드로 메모리 04를 열면 2번 칸이 비어 있어 `불일치`다.
 
-## 6. 나머지 명령
+## 7. 나머지 명령
 
 `add`는 커서 칸의 값을 레지스터에 더하고, `skip N`은 레지스터가 0이면 다음 `N`줄을 건너뛴다. 커서가 없는데 `read`를 하는 것처럼 할 수 없는 명령이면 그 자리에서 멈추고 까닭을 보인다. 이 단계의 로직은 메모리 04(두 칸 더하기)를 푼다. 보드에서 메모리 04를 연다.
 
 ### 완성된 코드
 
-<!-- 코드: make/steps/step6_commands.py -->
+<!-- 코드: make/steps/step7_commands.py -->
 ```python
 def check(machine, words):
     """명령을 할 수 없으면 그 까닭을 돌려준다. 할 수 있으면 빈 글이다."""
@@ -339,7 +369,7 @@ def check(machine, words):
     return ""
 ```
 
-<!-- 코드: make/steps/step6_commands.py -->
+<!-- 코드: make/steps/step7_commands.py -->
 ```python
     elif words[0] == "add":
         total = machine["register"] + machine["cells"][machine["cursor"]]
@@ -350,7 +380,7 @@ def check(machine, words):
     return 0
 ```
 
-<!-- 코드: make/steps/step6_commands.py -->
+<!-- 코드: make/steps/step7_commands.py -->
 ```python
     index = 0
     while index < len(LOGIC):
@@ -376,17 +406,17 @@ def check(machine, words):
 
 ### 바뀐 화면
 
-<img src="images/make-web-step6_commands.png" alt="메모리 04의 화면. 0번 칸 3, 1번 칸 4, 2번 칸 7이고 일치가 보인다. 로직 칸에 add가 든 여섯 줄이 있다." width="640">
+<img src="images/make-web-step7_commands.png" alt="메모리 04의 화면. 0번 칸 3, 1번 칸 4, 2번 칸 7이고 일치가 보인다. 로직 칸에 add가 든 여섯 줄이 있다." width="640">
 
 메모리 04에서 끝까지 재생하면 2번 칸이 3 + 4 = 7이 되고 `일치`다. 건너뛴 줄은 로직 칸에서 스텝이 없는 줄로 보인다.
 
-## 7. AI에게 말하기
+## 8. AI에게 말하기
 
 이제 로직을 AI가 적는다. 대화창에 메시지를 쓰면 `link.py`가 `ask(text, memory, chosen)`를 부르고, 그 요청을 웹 화면이 AI 회사에 보낸다. 답이 오면 `answer(message)`가 로직 줄만 골라 `LOGIC`에 넣고 처음부터 재생한다. 키는 웹 화면이 브라우저 안에만 두고, 파이썬은 키를 보지 않는다. 이 단계는 Anthropic 키로만 말한다. 키 고르기 창에서 `키 없이 보기` 대신 키를 넣고 들어간다.
 
 ### 완성된 코드
 
-<!-- 코드: make/steps/step7_ai.py -->
+<!-- 코드: make/steps/step8_ai.py -->
 ```python
 def ask(text, memory, chosen):
     """플레이어의 말을 AI에게 보낼 요청으로 만든다. 보내는 것은 웹 화면이 한다."""
@@ -434,7 +464,7 @@ def answer(message):
 
 ### 바뀐 화면
 
-<img src="images/make-web-step7_ai.png" alt="메모리 화면. 대화창에 0번 칸의 값을 1번 칸에 옮겨 줘라는 메시지와 AI가 답한 네 줄의 로직이 있고, 로직 칸에도 같은 네 줄이 채워져 일치가 보인다. 남은 메시지는 2 / 3이다." width="640">
+<img src="images/make-web-step8_ai.png" alt="메모리 화면. 대화창에 0번 칸의 값을 1번 칸에 옮겨 줘라는 메시지와 AI가 답한 네 줄의 로직이 있고, 로직 칸에도 같은 네 줄이 채워져 일치가 보인다. 남은 메시지는 2 / 3이다." width="640">
 
 대화창에 `0번 칸의 값을 1번 칸에 옮겨 줘`처럼 쓰면 AI의 답이 대화창에 보이고, 로직 칸에 그 줄이 채워진 뒤 재생된다. 남은 메시지 수가 하나 준다.
 
@@ -505,11 +535,11 @@ def time_code(code, cells):
 | `lines` | 로직 줄의 리스트 | 오른쪽 로직 칸 | 2 |
 | `register` | 레지스터의 값, 없으면 `None` | 레지스터 칸 | 3 |
 | `position`, `total`, `step`, `steps`, `marks`, `limit` | 보이는 스텝, 마지막 스텝, 스텝마다의 자리, 갈 수 있는 끝 | 재생 막대와 `스텝 n / m` | 4 |
-| `playing`, `speed` | 재생 중인가, 속도 | ▶와 속도 버튼 | 4 |
+| `playing`, `speed` | 재생 중인가, 속도 | ▶와 속도 버튼 | 5 |
 | `line` | 방금 한 줄의 번호 | 로직 칸의 밝은 줄 | 4 |
 | `ran` | 스텝마다 한 줄의 번호. 웹 화면에 가지 않고 `link.py`가 로직 줄의 스텝을 셀 때 쓴다 | 재생 막대의 구간 | 4 |
-| `verdict`, `cleared` | `"match"`, `"mismatch"`, `None`과 클리어했는가 | 판정과 큰 체크 | 5 |
-| `carry`, `notice` | 올림, 멈춘 까닭 | 레지스터 옆 올림, 로직 칸의 알림 | 6 |
+| `verdict`, `cleared` | `"match"`, `"mismatch"`, `None`과 클리어했는가 | 판정과 큰 체크 | 6 |
+| `carry`, `notice` | 올림, 멈춘 까닭 | 레지스터 옆 올림, 로직 칸의 알림 | 7 |
 | `real_code`, `real_ns` | 파이썬 코드 줄, 걸린 시간 | 로직 아래의 코드와 시간 | 더 해 보기 |
 
 나머지 값과 메시지 수(`used`, `left`)는 `link.py`가 채운다.

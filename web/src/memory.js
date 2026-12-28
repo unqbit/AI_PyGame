@@ -8,22 +8,19 @@
 // 고른 키는 이 페이지의 메모리에만 있다. Python에 넘기지 않고, 제공사 말고는 어디에도
 // 보내지 않는다. 페이지를 떠나면 함께 사라진다.
 // 키와 모델은 "AI 바꾸기"로만 바뀐다. 바꾸면 Python이 메모리를 처음부터 한다.
-// 로그인 판은 로그인한 사람의 최고 기록 로직을 미리 넣고, 클리어하면 로직과 질문 수를 우리
-// 서버에 기록으로 낸다. 키와 AI 대화는 서버에 보내지 않는다. 로그인하지 않았으면 깬 메모리를
-// 이 브라우저에만 남기고, 로그인하면 기록이 서버에 남는다고 알린다. 로그인한 적이 있는데 서버에
-// 닿지 않으면 그대로 하게 두고, 그때 깬 것은 올리지 않고 이 브라우저에 따로 적는다.
-// 로그인 판은 로그인했으면 열린 동안 접속 신호를 보낸다(login/ping.js).
+// 로그인 판은 기록을 미리 넣고 클리어하면 서버에 낸다(login/record.js). 로그인했으면 열린 동안
+// 접속 신호를 보낸다(login/ping.js).
 
-import { errorText, me, myRecords, submitRecord } from "./login/account.js";
 import { apiFormatOf, askAI, describeError, errorKind } from "./ai.js";
 import { clearLog, giveBack, lockChat, openChat, playerMessages, setBusy, show, showTrouble } from "./chat.js";
-import { addServerMark, forgetMarks, markGuestCleared, markOffline, offlineMarks } from "./login/cleared.js";
 import { defaultPick, openKeyDialog, setupKeyDialog } from "./keydialog.js";
 import { startPing } from "./login/ping.js";
+import { drawRecord, loadRecord } from "./login/record.js";
 import { startPython } from "./python.js";
 import { drawScreen, setupScreen } from "./screen/draw.js";
 import { blinkRun } from "./screen/player.js";
-import { leaveFull, startFollowing } from "./screen/view.js";
+import { leaveFull } from "./screen/full.js";
+import { startFollowing } from "./screen/view.js";
 import * as lang from "./lang.js";
 import { $ } from "./util.js";
 
@@ -39,11 +36,6 @@ let leaving = false; // 보드로 가는 중인가. 그 뒤로는 AI에 아무�
 let latest = null; // Python이 마지막으로 보낸 화면 상태
 let response = null; // AI의 답. Python이 가져가면 null로 돌아간다
 const actions = []; // Python이 아직 가져가지 않은 화면의 동작
-let memoryInfo = null; // 받아 온 메모리의 번호, 버전, 해시. 기록을 낼 때 쓴다
-let member = false; // 기록을 낼 수 있게 로그인했는가
-let guest = false; // 로그인하지 않았다고 서버가 답했는가. 서버에 닿지 않으면 어느 쪽도 아니다
-let offline = false; // 로그인한 적이 있는데 서버에 닿지 않는가. 그동안 깬 것은 올리지 않는다
-let lastSent = null; // 마지막으로 기록에 낸 로직(또는 받아 온 최고 기록). 같은 로직은 다시 내지 않는다
 
 // ASCII가 아닌 UTF-16 단위를 모두 \uXXXX로 적은 JSON을 만든다. surrogate pair는
 // escape 두 개로 남고, JSON decoder가 다시 한 글자로 합친다.
@@ -54,21 +46,23 @@ function toPython(value) {
   );
 }
 
-// 고른 메모리의 파일 하나만 받는다. 다른 메모리는 받지 않는다.
+// 고른 메모리의 파일 하나만 받는다. 다른 메모리는 받지 않는다. 받은 메모리를, 받지 못했으면
+// null을 돌려준다.
 async function fetchMemory() {
   if (memoryNumber === null) {
     memoryForPython = toPython({ ok: false, error: lang.text("page.memory.no_number") });
-    return;
+    return null;
   }
   try {
     const answer = await fetch(`memories/${memoryNumber}.json`);
     if (!answer.ok) throw new Error(String(answer.status));
     const memory = await answer.json();
-    memoryInfo = { id: memory.id, version: memory.version, hash: memory.hash };
     memoryForPython = toPython({ ok: true, memory });
+    return memory;
   } catch (err) {
     console.warn("loading the memory failed:", err?.message ?? "");
     memoryForPython = toPython({ ok: false, error: lang.text("page.memory.load_error") });
+    return null;
   }
 }
 
@@ -224,59 +218,6 @@ function drawMemory(state) {
   if (LOGIN_EDITION) drawRecord(state);
 }
 
-function recordNote(text) {
-  $("record-note").textContent = text;
-  $("record-note").hidden = !text;
-}
-
-// 로그인했으면 이 메모리의 내 최고 기록을 받아 그 로직을 미리 넣는다(로직이 비어 있을 때만).
-async function loadRecord(memoryReady) {
-  const { status, data } = await me();
-  guest = status === 401;
-  if (guest) forgetMarks();
-  offline = status === 0 && offlineMarks() !== null;
-  if (status !== 200 || data.leaving || !data.terms_ok || data.stopped || data.rename) return;
-  member = true;
-  await memoryReady;
-  const records = await myRecords();
-  if (!memoryInfo || records.status !== 200) return;
-  const mine = records.data.records.find(
-    (record) => record.memory === memoryInfo.id && record.memory_version === memoryInfo.version,
-  );
-  if (!mine) return;
-  lastSent = mine.logic.join("\n");
-  actions.push({ do: "record", lines: mine.logic });
-  recordNote(lang.text("page.memory.record_best", { steps: mine.steps }));
-}
-
-// 클리어한 로직을 기록으로 낸다. 서버가 다른 시작값으로 다시 돌려 보고 스텝을 센다.
-async function sendRecord(state) {
-  recordNote(lang.text("page.memory.record_sending"));
-  const { status, data } = await submitRecord({
-    memory: memoryInfo.id,
-    memory_version: memoryInfo.version,
-    memory_hash: memoryInfo.hash,
-    game_version: GAME_VERSION,
-    logic: state.lines,
-    questions: state.used,
-  });
-  if (status !== 200) {
-    if (status === 0) markOffline(memoryInfo.id);
-    recordNote(lang.text("page.memory.record_failed", { error: errorText(data) }));
-    return;
-  }
-  if (!data.cleared) {
-    recordNote(lang.text("page.memory.record_recheck"));
-    return;
-  }
-  addServerMark(memoryInfo.id);
-  recordNote(
-    data.new_best
-      ? lang.text("page.memory.record_new", { steps: data.steps })
-      : lang.text("page.memory.record_sent", { best: data.best }),
-  );
-}
-
 // 실제 코드로 한 번 돌린 시간. 0.00005ms (50ns) 꼴이다.
 function realTime(ns) {
   return `${(ns / 1e6).toFixed(5)}ms (${Math.round(ns)}ns)`;
@@ -292,29 +233,6 @@ function drawRealRun(state) {
   $("real-code").textContent = code;
   // 코드가 로직 아래에 새로 나오면 코드의 첫 줄까지 내려 보인다. 없으면 로직이 길 때 코드가 가려진다.
   if (shownNow) $("real-code").scrollIntoView({ block: "start" });
-}
-
-// 로그인했으면 새 로직을 클리어했을 때 한 번 기록을 낸다.
-// 로그인하지 않았으면 깬 메모리를 이 브라우저에 남기고 로그인을 권하는 한 줄을 보인다.
-// 서버에 닿지 않으면 깬 메모리를 따로 적고 기록되지 않는다고 알린다.
-function drawRecord(state) {
-  if ((guest || offline) && !state.cleared) recordNote("");
-  if (!state.cleared || !memoryInfo) return;
-  if (guest) {
-    markGuestCleared(memoryInfo.id);
-    recordNote(lang.text("page.memory.record_guest"));
-    return;
-  }
-  if (offline) {
-    markOffline(memoryInfo.id);
-    recordNote(lang.text("page.memory.record_offline"));
-    return;
-  }
-  if (!member) return;
-  const text = state.lines.join("\n");
-  if (text === lastSent) return;
-  lastSent = text;
-  sendRecord(state);
 }
 
 setupScreen({
@@ -453,7 +371,7 @@ function tellPython(kind) {
 $("python-retry").onclick = () => location.reload();
 
 const memoryReady = fetchMemory();
-if (LOGIN_EDITION) loadRecord(memoryReady);
+if (LOGIN_EDITION) loadRecord(memoryReady, (action) => actions.push(action));
 if (LOGIN_EDITION) startPing();
 setupKeyDialog();
 // 키 고르기 창을 띄우거나 기본 키로 들어간 뒤에 Python을 켠다. Python을 켜는 동안은 페이지가 바빠서,

@@ -4,19 +4,16 @@ AI는 set_logic 도구로만 로직을 적고, 명령마다 rules의 검사를 �
 규칙에 어긋나면 AI가 읽고 고칠 수 있는 오류로 거절한다.
 AI는 명령과 레지스터 하나만 알고, 메모리의 이름, 값, 테스트, 목적지는 보지 못한다.
 
-설명서는 메모리와 명령 목록(commands.json), 언어 파일의 글(lang.text)로 만든다. 플레이어는
-이것을 AI의 첫 메시지로 보고, AI는 같은 명령 목록을 시스템 프롬프트에서 읽는다. AI는 로직을
-영어 id로 적고, 플레이어에게 말할 때는 화면에 보이는 이름("이동", "읽기")으로 말한다.
-설명서는 화면 이름으로 쓴다.
+AI는 플레이어가 보는 설명서(manual.py)와 같은 명령 목록을 시스템 프롬프트에서 읽는다.
+AI는 로직을 영어 id로 적고, 플레이어에게 말할 때는 화면에 보이는 이름("이동", "읽기")으로
+말한다.
 """
 
 from aipygame import lang, rules
 from aipygame.memlang.language import form_of
 from aipygame.memlang.parse import hex_address
 from aipygame.memories import BIGGEST_VALUE
-from aipygame.rules import commands_for, new_commands
-
-HELP = "/help"  # 이 메시지는 AI에게 가지 않고 설명서를 다시 보여 준다
+from aipygame.rules import commands_for
 
 # AI가 한 차례에 도구를 끝없이 부르면 이만큼에서 멈춘다.
 MAX_TOOL_CALLS = 16
@@ -26,18 +23,6 @@ MAX_TOOL_CALLS = 16
 TOOL_ROOM_TOKENS = 512
 # 제한이 없는 메모리의 토큰 상한
 NO_LIMIT_TOKENS = 1024
-
-
-def limits_text(memory: dict) -> str:
-    limits = memory["limits"]
-    if limits is None:
-        return lang.text("game.ai.no_limits")
-    return lang.text(
-        "game.ai.limits",
-        messages=limits["messages"],
-        message_bytes=limits["message_bytes"],
-        reply_bytes=limits["reply_bytes"],
-    )
 
 
 def output_tokens(memory: dict) -> int:
@@ -78,37 +63,6 @@ def reply_rule(memory: dict) -> str:
         f"at most {limits['reply_bytes']} bytes of UTF-8 (a Korean letter is 3 bytes). "
         "The game cuts anything longer."
     )
-
-
-def manual(memory: dict) -> str:
-    """설명서: 메모리 이름, 쓸 수 있는 명령, 새 명령의 팁, 제한. 번호는 memory_notice에 있다."""
-    lines = [
-        memory["title"],
-        "",
-        lang.text("game.ai.manual_commands"),
-    ]
-    for command in commands_for(memory):
-        lines.append("- " + lang.text(f"commands.{command['id']}.line"))
-    tips = new_commands(memory)
-    if tips:
-        lines.append("")
-        lines.append(lang.text("game.ai.manual_tips"))
-        for command in tips:
-            name = lang.text(f"commands.{command['id']}.name")
-            tip = lang.text(f"commands.{command['id']}.tip")
-            lines.append(f"- {name}: {tip}")
-    lines.append("")
-    lines.append(limits_text(memory))
-    lines.append(lang.text("game.ai.manual_help", help=HELP))
-    return "\n".join(lines)
-
-
-def memory_notice(memory: dict) -> str:
-    """대화 맨 위에 게임이 넣는 알림: 메모리 번호, 플레이어에게 하는 메모, 하는 법.
-    AI가 쓴 글이 아니다."""
-    number = lang.text("game.ai.memory_number", number=hex_address(memory["number"]))
-    how_to = lang.text("game.ai.how_to")
-    return f"{number}\n\n{memory['intro']}\n\n{how_to}"
 
 
 def commands_for_ai(memory: dict) -> str:

@@ -18,10 +18,23 @@ from aipygame import lang, rules
 from aipygame.chat import Chat
 from aipygame.debugger import SPEEDS
 from aipygame.memlang.language import COMMANDS
-from aipygame.memories import memory_from_page
+from aipygame.memories import memory_from_raw
 from aipygame.play import Play
 
 UPDATES_PER_SECOND = 30  # 페이지가 1초에 Game.update를 부르는 횟수
+
+
+def memory_from_page(raw: dict) -> dict:
+    """페이지가 보낸 메모리 하나(웹 빌드가 만든 memories/NN.json)를 다시 검사해 읽는다.
+    빌드가 더한 메모리 번호(number)와 쓸 수 있는 명령(commands)도 붙인다."""
+    number = raw["number"]
+    commands = raw["commands"]
+    if not isinstance(number, int) or not all(isinstance(name, str) for name in commands):
+        raise ValueError("memory file: number or commands are wrong")
+    memory = memory_from_raw(raw, f"memory {number}")
+    memory["number"] = number
+    memory["commands"] = commands
+    return memory
 
 
 def to_page(value) -> str:

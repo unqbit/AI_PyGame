@@ -12,14 +12,17 @@
 
 | 층 | 파일 | 하는 일 |
 | :--- | :--- | :--- |
-| 화면 연결 | `python/aipygame/web.py` | 페이지가 보낸 메모리를 열고(불러오기, 플레이, 끝), 버튼 동작(`do_action`)을 `Play`, `Debugger`, `Chat`에 넘기고, 화면에 보일 값을 모아(`screen_values`) 바뀌었을 때만 보낸다. 페이지가 1초에 `UPDATES_PER_SECOND`번 `Game.update`를 부른다. `self_check`는 파이썬이 이 브라우저에서 제대로 도는지 보는 작은 로직이다 |
+| 화면 연결 | `python/aipygame/web.py` | 페이지가 보낸 메모리를 열고(불러오기, 플레이, 끝. `memory_from_page`가 페이지가 보낸 메모리 하나를 다시 검사해 읽는다, [D107](ARCHITECTURE.md#결정-기록)), 버튼 동작(`do_action`)을 `Play`, `Debugger`, `Chat`에 넘기고, 화면에 보일 값을 모아(`screen_values`) 바뀌었을 때만 보낸다. 페이지가 1초에 `UPDATES_PER_SECOND`번 `Game.update`를 부른다. `self_check`는 파이썬이 이 브라우저에서 제대로 도는지 보는 작은 로직이다 |
 | 게임 진행 | `python/aipygame/play.py` | 메모리 하나의 플레이(`Play`). 시작값 고르기, 판정, 클리어, 다시 하기(`new_play`), 클리어 후 코드 실행(`real_run`), 메시지 수(`messages_used`)를 맡는다. 메시지 수는 여기서만 센다 |
 | 게임 진행 | `python/aipygame/chat.py` | 메모리 하나의 AI 대화 진행(`Chat`). 설명서, `/help`, 메시지 제한, 결과 알림, AI 바꾸기, 실패한 요청 다시 보내기를 대화창과 AI 사이에서 다룬다 |
-| 게임 기능 | `python/aipygame/ai_prompt.py` | AI 안내문과 도구: AI 함수(`set_logic`, `use_tool`), 시스템 프롬프트, 설명서, 결과 알림. 한 차례의 도구 호출 상한 `MAX_TOOL_CALLS`, 회사에 보내는 토큰 상한(`output_tokens`), 답 자르기(`cut_reply`) |
-| 게임 기능 | `python/aipygame/ai_chat.py` | AI와의 대화 하나(`AIChat`). 흐름은 하나이고, 회사마다 다른 요청 형식, 답 읽기, 도구 결과만 어댑터 둘이 맡는다: `AnthropicWay`(Messages API, 모델 목록 `MODELS`, `effort`는 `low`, `FALLBACK_MODELS`이면 `fallbacks` beta)와 `OpenAIWay`(Chat Completions, 도구 인자를 읽지 못하면 `Error:`로 돌려준다). `open_chat`이 고른 제공사의 어댑터로 대화를 연다 |
+| 게임 기능 | `python/aipygame/ai_prompt.py` | AI 안내문과 도구: AI 함수(`set_logic`, `use_tool`), 시스템 프롬프트, 결과 알림. 한 차례의 도구 호출 상한 `MAX_TOOL_CALLS`, 회사에 보내는 토큰 상한(`output_tokens`), 답 자르기(`cut_reply`) |
+| 게임 기능 | `python/aipygame/manual.py` | 플레이어가 대화창에서 보는 글: 설명서(`manual`, `/help`의 `HELP`), 제한 글(`limits_text`), 대화 맨 위 알림(`memory_notice`) |
+| 게임 기능 | `python/aipygame/ai_chat.py` | AI와의 대화 하나(`AIChat`). 흐름은 하나이고, 회사마다 다른 부분은 `ai_formats.py`의 어댑터가 맡는다. `open_chat`이 고른 제공사의 어댑터로 대화를 연다 |
+| 게임 기능 | `python/aipygame/ai_formats.py` | AI 회사마다 다른 요청 형식, 답 읽기, 도구 결과를 맡는 어댑터 둘: `AnthropicWay`(Messages API, 모델 목록 `MODELS`, `effort`는 `low`, `FALLBACK_MODELS`이면 `fallbacks` beta)와 `OpenAIWay`(Chat Completions, 도구 인자를 읽지 못하면 `Error:`로 돌려준다). 제공사 이름(`PROVIDER`)도 여기 있다 |
 | 게임 기능 | `python/aipygame/rules.py` | 판정과 메시지 제한. 메모리에서 쓸 수 있는 명령(`commands_for`, `is_ready`), 화면에 보일 줄(`shown_line`), 로직 읽기(`parse_logic`), 실행(`run_logic`), 판정(`judge`), 메시지 수와 길이(`messages_left`, `check_message`) |
 | 게임 기능 | `python/aipygame/debugger.py` | 실행 기록의 재생만 한다(`Debugger`): 재생, 멈춤, 앞뒤 이동, 속도, 발자국. 게임, AI, 웹을 모르고 거절 글을 꺼내는 `lang`만 import한다 |
-| 게임 기능 | `python/aipygame/memories.py` | 메모리 파일을 모두 읽는다(`load_memories`, 빌드와 테스트가 쓴다). 메모리 번호는 차례대로 00부터 붙인다. 주소와 값이 범위를 벗어나면 메모리를 거절한다. `page_memories`는 페이지에 내줄 메모리 파일들을 만들고(`memo`, `solution`, `ranges`를 빼고 `number`와 `commands`를 더한다. 웹 빌드가 `tests`를 `starts.page_tests`의 32벌로 바꾼다), 메모리 페이지에서는 `memory_from_page`가 페이지가 보낸 메모리 하나를 다시 검사해 읽는다([D107](ARCHITECTURE.md#결정-기록)). `memo`와 `solution`은 AI와 화면에 가지 않는다 |
+| 게임 기능 | `python/aipygame/memories.py` | 메모리 파일을 모두 읽는다(`load_memories`, 빌드와 테스트가 쓴다). 메모리 번호는 차례대로 00부터 붙인다. 주소와 값이 범위를 벗어나면 메모리를 거절한다. 페이지에 내줄 메모리 파일은 웹 빌드(`tools/build_web.py`의 `page_memories`)가 만든다(`memo`, `solution`, `ranges`를 빼고 `number`와 `commands`를 더하고, `tests`를 `starts.page_tests`의 32벌로 바꾼다). `memo`와 `solution`은 AI와 화면에 가지 않는다 |
+| 게임 기능 | `python/aipygame/memory_hash.py` | 메모리 파일의 해시(`file_hash`). 웹 빌드와 서버의 기록 확인이 같은 값을 쓴다 |
 | 게임 기능 | `python/aipygame/starts.py` | 검증용 시작값(임시, [D127](ARCHITECTURE.md#결정-기록)). `page_tests`가 메모리의 `ranges`에서 시작값을 골라 답으로 기대값을 셈한 테스트 32벌(`POOL`)을 만든다. 같은 메모리면 늘 같은 32벌이다(메모리 번호로 고른다) |
 | 실행 | `python/aipygame/mcu.py` | 언어를 실행하는 쪽. 명령마다 짝지은 파이썬 한 줄(`PYTHON`)과 조건으로 계산하는 명령(`CONDITIONS`)이 이 한 곳에만 있다. 그 줄을 실제로 실행하고 기록한다(`python_line`, `check`, `do_line`, `run`). 같은 줄들을 모아 한 번에 실행하고(`python_code`, `run_python`) 시간을 잰다(`time_python`) |
 | 언어 파일 | `python/aipygame/lang.py` | 언어 파일(`ko.json`)을 읽고(`TEXTS`) 키 하나의 글을 꺼낸다(`text`). 없는 키면 `KeyError`다 |
@@ -30,7 +33,7 @@
 | 문제 | `memories/` | 저장소 맨 위. 주제 폴더마다 메모리 파일이 있고, 파일 하나가 메모리 하나다. 폴더 이름, 파일 이름 차례대로 메모리 목록에 나온다([D53](ARCHITECTURE.md#결정-기록)) |
 | 화면 | `web/src/screen/`, `web/src/memory.js` | `Game.screen_values`가 보낸 값을 SVG 메모리(목적지 칸의 색, 발자국), 레지스터 줄(레지스터 칸, 올림, 판정), 로직 목록과 탭, 두 줄 재생 막대(챕터 바, 스텝 글), 전체 화면의 로직 세 줄로 그리고, 읽기, 쓰기, 더하기의 주소 사이클에 건드릴 칸을 잠깐 드러내고 메모리 사이클에 값이 칸과 레지스터 사이를 옮겨 가는 모습을 보인다 |
 
-`python/aipygame/` 안의 것은 화면도 브라우저도 모른다. 테스트는 `tests/game/`에 파일마다 하나씩 있고(`test_memlang.py`, `test_mcu.py`, `test_memories.py`, `test_ai_prompt.py`, `test_ai_chat.py`, `test_debugger.py`, `test_play.py`, `test_chat.py`, `test_web.py`, `test_layers.py`, `test_lang.py`), 화면은 `checks/check_web.py`가 확인한다. [게임 직접 만들어보기](MAKE.md)의 단계 파일(`make/steps/`)은 `tests/game/test_make.py`가 본다.
+`python/aipygame/` 안의 것은 화면도 브라우저도 모른다. 테스트는 `tests/game/`에 파일마다 하나씩 있고(`test_memlang.py`, `test_mcu.py`, `test_memories.py`, `test_ai_prompt.py`, `test_manual.py`, `test_ai_chat.py`, `test_debugger.py`, `test_play.py`, `test_chat.py`, `test_web.py`, `test_layers.py`, `test_lang.py`), 화면은 `checks/check_web.py`가 확인한다. [게임 직접 만들어보기](MAKE.md)의 단계 파일(`make/steps/`)은 `tests/game/test_make.py`가 본다.
 
 ## 메모리
 

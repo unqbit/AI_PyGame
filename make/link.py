@@ -101,7 +101,7 @@ def where(err: Exception) -> str:
     return name
 
 
-NO_AI_YET = "AI에게 말하는 코드는 아직 없어요. 7단계에서 만들어요."
+NO_AI_YET = "AI에게 말하는 코드는 아직 없어요. 8단계에서 만들어요."
 NO_KEY = "AI 키를 먼저 넣어 주세요."
 ANTHROPIC_ONLY = "만들어보기는 Anthropic 키로만 AI에게 말해요."
 NO_ANSWER = "AI가 로직을 적지 않았어요."

@@ -3,7 +3,8 @@
 import secrets
 
 from aipygame import rules, starts
-from aipygame.memories import file_hash, load_memories, memory_files, read_json
+from aipygame.memories import load_memories, memory_files, read_json
+from aipygame.memory_hash import file_hash
 from api import settings
 
 

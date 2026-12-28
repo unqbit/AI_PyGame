@@ -6,8 +6,9 @@
 폴더와 파일 이름 앞의 숫자가 학습 순서다. 메모리 목록은 다른 곳에 없다.
 첫 메모리가 메모리 0, 다음이 메모리 1이다.
 
-게임 꾸러미에는 memories/가 들어가지 않는다. 빌드가 메모리마다 페이지용 파일(page_memories)을
-따로 만들고, 메모리 페이지는 고른 메모리 하나만 받아 memory_from_page로 읽는다.
+게임 꾸러미에는 memories/가 들어가지 않는다. 웹 빌드(tools/build_web.py)가 메모리마다
+페이지용 파일을 따로 만들고, 메모리 페이지는 고른 메모리 하나만 받아 web.py가
+memory_from_raw로 읽는다.
 
 메모리 파일의 키:
 
@@ -43,7 +44,6 @@
 언어 파일의 memories 갈래에 id마다 있다. 읽을 때 그 글을 붙인다.
 """
 
-import hashlib
 import json
 from pathlib import Path
 
@@ -87,11 +87,6 @@ def readonly_cells(area, size: int, where: str) -> list[int]:
     if first > last or last != size - 1:
         raise ValueError(f"{where}: read-only cells must run from {area['from']} to the last cell")
     return list(range(first, last + 1))
-
-
-def file_hash(path: Path) -> str:
-    """메모리 파일 내용 그대로의 SHA-256. 빌드가 페이지에 적고, 서버가 DB의 해시와 맞춰 본다."""
-    return "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def read_memory(path: Path) -> dict:
@@ -147,30 +142,3 @@ def load_memories() -> list[dict]:
         memory["commands"] = introduced  # 지금까지 나온 모든 명령의 id
         memories.append(memory)
     return memories
-
-
-def page_memories() -> list[dict]:
-    """페이지가 받을 메모리 파일들. 메모, 답, 범위는 빼고,
-    메모리 번호와 그때까지 나온 명령을 더한다."""
-    pages = []
-    for memory, path in zip(load_memories(), memory_files(), strict=True):
-        raw = read_json(path)
-        raw.pop("memo", None)
-        raw.pop("solution", None)
-        raw.pop("ranges", None)
-        raw["number"] = memory["number"]
-        raw["commands"] = memory["commands"]
-        pages.append(raw)
-    return pages
-
-
-def memory_from_page(raw: dict) -> dict:
-    """페이지가 보낸 메모리 하나(page_memories의 한 항목)를 읽는다."""
-    number = raw["number"]
-    commands = raw["commands"]
-    if not isinstance(number, int) or not all(isinstance(name, str) for name in commands):
-        raise ValueError("memory file: number or commands are wrong")
-    memory = memory_from_raw(raw, f"memory {number}")
-    memory["number"] = number
-    memory["commands"] = commands
-    return memory

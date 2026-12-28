@@ -2,7 +2,8 @@ import json
 
 import pytest
 
-from aipygame.ai_chat import AIChat, AnthropicWay, OpenAIWay, open_chat
+from aipygame.ai_chat import AIChat, open_chat
+from aipygame.ai_formats import AnthropicWay, OpenAIWay
 from aipygame.ai_prompt import MAX_TOOL_CALLS, TOOL_ROOM_TOKENS, output_tokens
 from aipygame.memories import load_memories
 

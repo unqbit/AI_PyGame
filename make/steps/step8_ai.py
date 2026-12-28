@@ -1,7 +1,21 @@
-"""6단계: 나머지 명령. 더하기(add)와 0이면 건너뛰기(skip), 명령을 할 수 없을 때 멈추기."""
+"""8단계: AI에게 말하기. 플레이어의 말을 AI에게 보내고, AI가 적은 로직을 받아 돌린다."""
 
-LOGIC = ["move 00", "read", "move 01", "add", "move 02", "write"]
+LOGIC = []  # AI가 적어 주면 채운다
 FRAMES_PER_STEP = 15  # 속도 1에서 한 스텝이 화면에 머무는 횟수. 화면은 1초에 30번 그린다
+COMMANDS = ["move", "read", "write", "add", "skip"]
+
+# AI에게 주는 설명. AI는 영어 설명을 가장 잘 따른다.
+SYSTEM = """You write logic for a tiny machine. It has cells numbered in hex from 00 to {last},
+one cursor and one register. The player tells you what the logic should do.
+Commands, one per line:
+move AA  put the cursor on cell AA
+read     copy the cursor cell into the register
+write    copy the register into the cursor cell
+add      add the cursor cell to the register (above 255 it starts again from 0)
+skip N   if the register is 0, skip the next N lines
+Reply with the logic only, one command per line, nothing else."""
+
+MESSAGES = []  # AI와 주고받은 메시지. 다음에 보낼 때 앞의 대화를 모두 함께 보낸다
 
 # 재생기의 지금 형편. 버튼을 누르면 press가, 그릴 때마다 screen이 바꾼다.
 PLAYER = {
@@ -120,6 +134,39 @@ def play():
     if PLAYER["position"] >= PLAYER["last"]:
         PLAYER["position"] = PLAYER["last"]
         PLAYER["playing"] = False
+
+
+def ask(text, memory, chosen):
+    """플레이어의 말을 AI에게 보낼 요청으로 만든다. 보내는 것은 웹 화면이 한다."""
+    MESSAGES.append({"role": "user", "content": text})
+    last = f"{memory['size'] - 1:02X}"
+    return {
+        "model": chosen["model"],
+        "max_tokens": 4000,
+        "system": SYSTEM.format(last=last),
+        "messages": MESSAGES,
+        "output_config": {"effort": "low"},
+    }
+
+
+def answer(message):
+    """AI의 답에서 로직 줄을 골라 LOGIC에 넣고 처음부터 재생한다. 대화창에 보일 글을 돌려준다."""
+    MESSAGES.append({"role": "assistant", "content": message["content"]})
+    text = ""
+    for block in message["content"]:
+        if block["type"] == "text":
+            text += block["text"]
+
+    LOGIC.clear()
+    for line in text.splitlines():
+        words = line.split()
+        if words and words[0] in COMMANDS:
+            LOGIC.append(" ".join(words))
+
+    PLAYER["position"] = 0
+    PLAYER["playing"] = True
+    PLAYER["cleared"] = False
+    return text
 
 
 def screen(memory):

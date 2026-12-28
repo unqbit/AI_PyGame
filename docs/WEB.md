@@ -28,7 +28,9 @@
 | `web/src/settings.js` | 설정 페이지의 시작점. 기억한 키 목록과 지우기, 기본 키와 그 모델 |
 | `web/src/login/` | [로그인 판](#로그인-판)에만 쓰는 스크립트 |
 | `web/src/screen/draw.js` | 재생 화면 그리기. 메모리, 레지스터 줄(값이 칸과 레지스터 사이를 옮겨 가는 모습)을 그리고, 누른 것을 시작 파일이 준 함수로 넘긴다 |
-| `web/src/screen/view.js` | 보기 조절. 커서 따라가기, 끌기, 휠과 두 손가락 크기 바꾸기, 긴 메모리의 휠 스크롤, 전체 화면 |
+| `web/src/screen/state.js` | 재생 화면 파일들이 함께 보는 것. 지금 그린 상태(`now`)와 칸의 크기, 줄마다 칸 수, 모서리 괄호 |
+| `web/src/screen/view.js` | 보기 조절. 커서 따라가기, 끌기, 휠과 두 손가락 크기 바꾸기, 긴 메모리의 휠 스크롤 |
+| `web/src/screen/full.js` | 전체 화면. 들어가고 나오기, 막대 보이고 숨기기, 넘겨서 나오기 |
 | `web/src/screen/player.js` | 재생 막대. 챕터 바(누르고 끄는 진행바, 구간에 올리거나 누르면 그 이름이 뜬다), 표시 사이 옮기기, 한 스텝 앞뒤 |
 | `web/src/screen/split.js` | 화면 나누기. 폰의 메모리 손잡이, 넓은 화면의 경계선 끌기, 폰 화면 맞추기 |
 | `web/src/chat.js` | 대화창, 키가 없을 때의 잠금, 폰에서 입력하는 동안 재생 막대 숨기기 |
@@ -38,7 +40,7 @@
 | `web/css/` | `design.css`(색, 글꼴, 둥글기 규칙. 색 값은 여기에만 있다, [D132](ARCHITECTURE.md)), `base.css`(공통), `screen.css`(재생 화면), `chat.css`(대화창), `memory.css`(메모리 페이지의 배치와 탭), `keys.css`(키 고르기 창과 설정 페이지의 목록), `start.css`(시작 페이지), `pages.css`(설정 페이지), `login.css`([로그인 판](#로그인-판)) |
 | `web/images/start.svg` | 시작 화면의 배경 그림. `start.css`가 칩의 크기(화면 긴 변의 108%의 3/16과 240px 가운데 작은 쪽)를 정하고 그림을 칩의 16/3배로 놓으며, 칩의 크기로 로고와 글자의 자리를 정한다. 그림이 덮지 못하는 곳은 페이지 바탕색이다([D170](ARCHITECTURE.md)) |
 | `web/fonts/` | IBM Plex Sans KR의 Regular와 Bold, 라이선스 글([D133](ARCHITECTURE.md)). 로그인 판에만 Google 버튼의 Google Sans Medium(라틴 글자만)과 그 라이선스 글([D169](ARCHITECTURE.md)) |
-| `python/aipygame/` | 게임의 Python 코드 전부. 화면 연결(`web.py`), 게임 진행(`play.py`, `chat.py`), 게임 기능(`ai_prompt.py`, `ai_chat.py`, `rules.py`, `debugger.py`, `memories.py`), 실행(`mcu.py`), 언어 파일(`lang.py`, `ko.json`), 메모리 언어(`memlang/`)의 층이다. 화면도 브라우저도 모른다. 구조는 [메모리 게임 구조](PRACTICE.md)에 있다 |
+| `python/aipygame/` | 게임의 Python 코드 전부. 화면 연결(`web.py`), 게임 진행(`play.py`, `chat.py`), 게임 기능(`ai_prompt.py`, `manual.py`, `ai_chat.py`, `ai_formats.py`, `rules.py`, `debugger.py`, `memories.py`, `memory_hash.py`), 실행(`mcu.py`), 언어 파일(`lang.py`, `ko.json`), 메모리 언어(`memlang/`)의 층이다. 화면도 브라우저도 모른다. 구조는 [메모리 게임 구조](PRACTICE.md)에 있다 |
 | `python/aipygame/ko.json` | 언어 파일. 화면에 보이는 글과 AI에게 보내는 한국어 알림이 모두 여기 있다([아래](#언어-파일)) |
 | `web/src/lang.js` | 페이지 스크립트가 언어 파일의 `page` 갈래에서 글을 꺼낸다(`lang.text`) |
 | `web/manifest.json`, `web/icons/` | 폰의 홈 화면에 추가할 때 쓰는 이름, 여는 방식(`standalone`), 아이콘([D84](ARCHITECTURE.md)). 홈 화면에서 열면 시작 페이지가 뜬다. 이름을 `.webmanifest`가 아니라 `.json`으로 두어 nginx가 설정을 바꾸지 않고도 JSON으로 내준다 |
@@ -46,7 +48,7 @@
 | `web/runtime.lock` | 우리 서버가 내주는 Pyodide 런타임의 판과 core 묶음의 SHA-256([D20](ARCHITECTURE.md)) |
 | `web/favicon.png` | 탭의 아이콘. `tools/draw_icons.py`가 그린다 |
 
-`tools/build_web.py`가 esbuild로 시작 파일 셋(`memory.js`, `board.js`, `settings.js`)을 따로 묶는다. 로그인 판은 `web/src/login/`의 여섯(`start.js`, `login.js`, `welcome.js`, `terms.js`, `settings.js`, `mypage.js`)을 더 묶는다. `login/settings.js`는 `account-settings.js`라는 이름으로 나간다. Anthropic의 모델 목록은 Python의 `ai_chat.MODELS`를 빌드가 `AI_MODELS`로 넣어, 화면과 Python이 같은 목록을 쓴다. `LOGIN_EDITION`(로그인 판이면 `true`)과 `GAME_VERSION`(`VERSION`의 글)과 `PYODIDE_VERSION`(`web/runtime.lock`의 판)도 넣는다. Python 코드는 `python/aipygame/`의 `.py`와 JSON(`commands.json`, `providers.json`, `ko.json`)만 `python.tar.gz`로 묶는다([D193](ARCHITECTURE.md)). 묶음에는 파일의 시각과 주인을 넣지 않아, 코드가 같으면 몇 번을 빌드해도 같은 파일이 나온다 (2026-12-27). 공개 판에서는 `LOGIN_EDITION`이 `false`라 서버에 묻는 코드가 묶음에서 빠진다. 메모리 파일(`memories/NN.json`)에는 저장소 파일의 해시(`hash`, [ONLINE](ONLINE.md))도 적는다.
+`tools/build_web.py`가 esbuild로 시작 파일 셋(`memory.js`, `board.js`, `settings.js`)을 따로 묶는다. 로그인 판은 `web/src/login/`의 여섯(`start.js`, `login.js`, `welcome.js`, `terms.js`, `settings.js`, `mypage.js`)을 더 묶는다. `login/settings.js`는 `account-settings.js`라는 이름으로 나간다. Anthropic의 모델 목록은 Python의 `ai_formats.MODELS`를 빌드가 `AI_MODELS`로 넣어, 화면과 Python이 같은 목록을 쓴다. `LOGIN_EDITION`(로그인 판이면 `true`)과 `GAME_VERSION`(`VERSION`의 글)과 `PYODIDE_VERSION`(`web/runtime.lock`의 판)도 넣는다. Python 코드는 `python/aipygame/`의 `.py`와 JSON(`commands.json`, `providers.json`, `ko.json`)만 `python.tar.gz`로 묶는다([D193](ARCHITECTURE.md)). 묶음에는 파일의 시각과 주인을 넣지 않아, 코드가 같으면 몇 번을 빌드해도 같은 파일이 나온다 (2026-12-27). 공개 판에서는 `LOGIN_EDITION`이 `false`라 서버에 묻는 코드가 묶음에서 빠진다. 메모리 파일(`memories/NN.json`)에는 저장소 파일의 해시(`hash`, [ONLINE](ONLINE.md))도 적는다.
 
 ### 언어 파일
 
@@ -72,6 +74,7 @@
 | `board.html` | 메모리 목록 위에 `/api/notices`의 공지를 글로만 띄운다. 깬 메모리에 `클리어`를 붙인다: 로그인했으면 `/api/records/me`의 내 기록, 아니면 이 브라우저에 남긴 것([D175](ARCHITECTURE.md)), 서버에 닿지 않으면 로그인했을 때 베껴 둔 것([D178](ARCHITECTURE.md)). 로그인했으면 공지 아래에 내 알림을 띄운다: 영구 정지(까닭), 숨긴 기록(까닭, 이의 기한), 서버에 닿지 않을 때 깬 것이 기록되지 않았다는 것. 영구 정지와 숨긴 기록의 알림에는 본인만 보는 문의 번호, 문의할 때 닉네임 대신 그 번호를 적으라는 글, 문의할 곳의 링크가 있다. 문의할 곳은 `web/src/contact.js` 한 곳이 쥐고 로그인 페이지의 막힌 안내도 같이 쓴다([D177](ARCHITECTURE.md), [D190](ARCHITECTURE.md), [D191](ARCHITECTURE.md)). 닉네임 바꾸기 요구가 있으면 로그인 페이지로 보낸다 |
 | `memory.html` | 로그인했으면 내 최고 기록의 로직을 미리 넣고, 클리어하면 기록을 내고 결과를 로직 아래에 보인다. 로그인하지 않았으면 클리어할 때 깬 메모리를 이 브라우저에만 남기고 `로그인하면 이런 기록이 서버에 남아요`를 보인다([D175](ARCHITECTURE.md)). 로그인한 적이 있는데 서버에 닿지 않으면 깬 것을 올리지 않고 따로 적으며 `서버에 닿지 않아 이번 클리어는 기록되지 않아요`를 보인다([D178](ARCHITECTURE.md)). 정지 중이거나 닉네임 바꾸기 요구가 있으면 기록을 내지 않는다([D160](ARCHITECTURE.md), [D172](ARCHITECTURE.md)). `web/pages/memory.html`의 `<!--LOGIN-->` 사이다 |
 | `web/src/login/ping.js` | 로그인한 사람의 열린 페이지(시작, 보드, 메모리, 설정, 마이페이지)가 열 때와 1분마다 `/api/stats/ping`에 빈 접속 신호를 보낸다. 버튼이나 동작은 세지 않는다. 열린 동안 신호가 `401`을 받으면(다른 곳의 로그인으로 모두 로그아웃되었을 때 등) 깬 표시를 지우고 로그인 페이지로 간다([D218](ARCHITECTURE.md)). 로그인하지 않았거나 서버에 닿지 않으면 아무것도 보내지 않는다([D184](ARCHITECTURE.md), [D216](ARCHITECTURE.md)) |
+| `web/src/login/record.js` | 메모리 페이지의 기록. 로그인했으면 내 최고 기록 로직을 넣고, 클리어하면 로직을 한 번 기록으로 내고 결과를 로직 아래에 한 줄로 보인다. 비로그인이면 기록 안내만 보인다([D172](ARCHITECTURE.md), [D175](ARCHITECTURE.md)) |
 | `web/src/login/cleared.js` | 깬 표시. 비로그인이 이 브라우저에 남기는 것(`guest-cleared`), 로그인한 사람의 서버 기록 사본(`member-cleared`)과 서버에 닿지 않을 때 깬 것(`member-offline-cleared`)을 따로 둔다. 모두 메모리 id 목록이고 서버에 보내지 않는다([D178](ARCHITECTURE.md)) |
 | `web/src/storage.js` | `localStorage`를 읽고 쓰고 지운다. 쓸 수 없는 브라우저에서도 예외 없이 돈다 |
 | `css/login.css`, `css/login-stats.css`(시작 화면의 통계와 마이페이지), `images/login/`, `fonts/login-*` | 이름이 `login`으로 시작하는 CSS, 그림, 글꼴은 공개 판에 옮기지 않는다 |
@@ -121,7 +124,7 @@
 
 `memory.js`는 키 고르기 창을 띄우거나 기본 키로 들어간 뒤에 Python을 켠다([D201](ARCHITECTURE.md)). 그래서 Python이 대화창에 무엇을 보이기 전에 창이 먼저 뜬다.
 
-한 차례의 흐름은 [대화 한 차례](diagrams/chat-turn.md)에 그렸다. 대화는 `ai_chat.AIChat` 하나이고, 요청 형식과 답 읽기는 Anthropic 형식이면 `AnthropicWay`, OpenAI 호환 형식이면 `OpenAIWay`가 맡는다. `ai_chat.open_chat`이 `settings()`의 `api_format`으로 고른다. 둘은 같은 도구와 같은 검사를 쓴다. 페이지는 메모리 게임을 돌려, AI가 부르는 것은 [AI 함수](PRACTICE.md#ai-함수)이고 `ai_prompt.use_tool`이 `rules`의 규칙으로 명령마다 검사한 뒤에만 새 로직을 내고, `Chat`이 그것을 `Play.set_logic`으로 넣는다. 결과는 다시 AI에게 보낸다. AI가 도구를 그만 부르면 그 차례가 끝난다. 한 차례에 도구를 부른 응답이 16번(`MAX_TOOL_CALLS`)이 되면 그 도구 결과까지 기록에 남기고 멈춘다. 대화창에는 차례를 끝내는 응답의 글만 보인다. 도구를 부르는 응답에 함께 온 글은 AI의 작업 메모라 보이지 않고, 대화 기록에는 남아 AI에게 그대로 다시 간다. 시스템 프롬프트도 도구를 부르기 전과 사이에는 글을 쓰지 말고, 끝난 뒤 플레이어의 마지막 메시지와 같은 언어로 한 번만 답하라고 한다(`ai_prompt.system_prompt`). 실제 모델이 도구를 부르며 영어 메모를 함께 써서 한국어 대화에 영어 말풍선이 하나 더 나온 일이 있었다(사용자 보고).
+한 차례의 흐름은 [대화 한 차례](diagrams/chat-turn.md)에 그렸다. 대화는 `ai_chat.AIChat` 하나이고, 요청 형식과 답 읽기는 Anthropic 형식이면 `ai_formats.AnthropicWay`, OpenAI 호환 형식이면 `ai_formats.OpenAIWay`가 맡는다. `ai_chat.open_chat`이 `settings()`의 `api_format`으로 고른다. 둘은 같은 도구와 같은 검사를 쓴다. 페이지는 메모리 게임을 돌려, AI가 부르는 것은 [AI 함수](PRACTICE.md#ai-함수)이고 `ai_prompt.use_tool`이 `rules`의 규칙으로 명령마다 검사한 뒤에만 새 로직을 내고, `Chat`이 그것을 `Play.set_logic`으로 넣는다. 결과는 다시 AI에게 보낸다. AI가 도구를 그만 부르면 그 차례가 끝난다. 한 차례에 도구를 부른 응답이 16번(`MAX_TOOL_CALLS`)이 되면 그 도구 결과까지 기록에 남기고 멈춘다. 대화창에는 차례를 끝내는 응답의 글만 보인다. 도구를 부르는 응답에 함께 온 글은 AI의 작업 메모라 보이지 않고, 대화 기록에는 남아 AI에게 그대로 다시 간다. 시스템 프롬프트도 도구를 부르기 전과 사이에는 글을 쓰지 말고, 끝난 뒤 플레이어의 마지막 메시지와 같은 언어로 한 번만 답하라고 한다(`ai_prompt.system_prompt`). 실제 모델이 도구를 부르며 영어 메모를 함께 써서 한국어 대화에 영어 말풍선이 하나 더 나온 일이 있었다(사용자 보고).
 
 ### 숨은 AI 요청을 막는 곳
 
@@ -188,7 +191,7 @@
 1. 그 회사가 OpenAI 호환 API 형식(`POST {url}/chat/completions`, 도구 호출, `GET {url}/models`)을 말하는지 공식 문서로 본다.
 2. 브라우저에서 온 요청을 받아 주는지 본다. 공식 문서를 읽고, 키 없이 사전 요청(`OPTIONS`, `Origin`과 `Access-Control-Request-Headers: authorization,content-type`)을 보내 `access-control-allow-origin`이 오는지 본다.
 3. 둘 다 되면 `{"name", "api_format": "openai", "url", "connect"}`를 더한다. `url`은 `/chat/completions` 앞까지이고 끝에 `/`를 붙이지 않는다. `connect`는 그 주소의 `https://호스트`다. `tests/game/test_ai_prompt.py`가 이 꼴을 검사한다.
-4. 출력 토큰 상한의 이름이 `max_tokens`가 아니면 `ai_chat.TOKEN_FIELD`에 적는다(OpenAI는 `max_completion_tokens`).
+4. 출력 토큰 상한의 이름이 `max_tokens`가 아니면 `ai_formats.TOKEN_FIELD`에 적는다(OpenAI는 `max_completion_tokens`).
 5. 빌드하면 메모리 페이지의 CSP와 키 고르기 창의 제공사 목록에 들어간다. `checks/web_keys.py`의 `PLAY_CONNECT`도 명단에서 읽는다.
 
 ### 정한 것과 다른 곳
@@ -197,7 +200,7 @@
 
 | 무엇 | 정한 것 | 지금 코드 |
 | :--- | :--- | :--- |
-| Anthropic 모델 | 키를 넣으면 목록을 받아 고른다([D16](ARCHITECTURE.md)) | 모델 셋이 코드에 적혀 있다(`ai_chat.MODELS`). OpenAI 호환 형식은 목록을 불러온다 |
+| Anthropic 모델 | 키를 넣으면 목록을 받아 고른다([D16](ARCHITECTURE.md)) | 모델 셋이 코드에 적혀 있다(`ai_formats.MODELS`). OpenAI 호환 형식은 목록을 불러온다 |
 | AI의 답 | 정해진 글 형식([D16](ARCHITECTURE.md)) | 도구 `set_logic`의 호출([AI 함수](PRACTICE.md#ai-함수)) |
 
 ### 알아본 것

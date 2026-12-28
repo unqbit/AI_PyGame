@@ -24,7 +24,7 @@ def check_body(body):
 
 @router.post("/api/records")
 def submit(request: Request, body: dict = Body(...)):  # noqa: B008
-    official_memories = request.app.state.memories
+    """클리어한 로직을 받아 서버가 다시 돌려 보고, 맞으면 기록으로 남긴다."""
     with db.connect() as conn:
         # 1. 로그인한 회원인지, 너무 잦지 않은지
         member = members.need_member(conn, request)
@@ -34,55 +34,79 @@ def submit(request: Request, body: dict = Body(...)):  # noqa: B008
         # 2. 내용: 있는 메모리 버전인지, 쓰는 중인지, 로직 길이, 질문 수
         memory_id, logic, questions = check_body(body)
         version = body.get("memory_version")
-        rows = db.rows(
-            conn,
-            "SELECT version, hash, retired_at FROM memories WHERE id = %s ORDER BY version",
-            (memory_id,),
-        )
-        sent = [row for row in rows if row["version"] == version]
-        if not sent:
-            raise HTTPException(404, "memory")
-        if rows[-1]["retired_at"] is not None:
-            raise HTTPException(409, "retired_memory")
-        if memory_id not in official_memories:
-            raise HTTPException(503, "server_memory")  # 서버의 파일과 DB가 어긋났다
-        here = official_memories[memory_id]
-        memory = here["memory"]
-        limits = memory["limits"]
-        if limits is not None and len(logic) > limits["lines"]:
-            raise HTTPException(400, "logic")
+        latest, sent = memory_rows(conn, memory_id, version)
+        here = official_memory(request, memory_id, logic)
 
         # 3. 게임 판, 지금 버전, 메모리 해시
-        if body.get("game_version") != request.app.state.game_version:
-            raise HTTPException(409, "old_version")
-        if version != rows[-1]["version"]:
-            raise HTTPException(409, "old_memory")
-        if body.get("memory_hash") != sent[0]["hash"]:
-            raise HTTPException(409, "memory_changed")
-        if here["hash"] != sent[0]["hash"] or memory["version"] != version:
-            raise HTTPException(503, "server_memory")  # 서버의 파일과 DB가 어긋났다
+        check_versions(request, body, latest, sent, here)
 
         # 4~7. 서버가 고른 시작값으로 다시 돌린다
-        steps = recheck.recheck(memory, here["raw"], logic)
+        steps = recheck.recheck(here["memory"], here["raw"], logic)
         if steps is None:
             counts.add(conn, "check_fail", memory_id)
             return {"cleared": False}
         counts.add(conn, "check_pass", memory_id)
 
-        # 8. 더 나을 때만 기록을 바꾼다. 회원 줄을 잠가 같은 회원의 제출을 차례로 처리한다
-        conn.execute("SELECT 1 FROM members WHERE id = %s FOR UPDATE", (member["id"],))
+        # 8. 더 나을 때만 기록을 바꾼다
         game = request.app.state.game_version
-        if first_record(conn, member["id"]):
-            joined = member["joined_at"].astimezone(settings.KST).date()
-            counts.add(conn, "first_clear_days", (counts.now_hour()[0] - joined).days)
-        best = save_record(conn, member["id"], (memory_id, version, game), logic, steps, questions)
-        return {
-            "cleared": True,
-            "steps": steps,
-            "best": best["steps"],
-            "new_best": best["new_best"],
-            "fewest_questions": best["fewest_questions"],
-        }
+        return keep_record(conn, member, (memory_id, version, game), logic, steps, questions)
+
+
+def memory_rows(conn, memory_id, version):
+    """DB에 있는 그 메모리의 마지막 버전 줄과 보낸 버전의 줄. 없는 버전이거나 그만 쓰는 메모리면
+    거절한다."""
+    rows = db.rows(
+        conn,
+        "SELECT version, hash, retired_at FROM memories WHERE id = %s ORDER BY version",
+        (memory_id,),
+    )
+    sent = [row for row in rows if row["version"] == version]
+    if not sent:
+        raise HTTPException(404, "memory")
+    if rows[-1]["retired_at"] is not None:
+        raise HTTPException(409, "retired_memory")
+    return rows[-1], sent[0]
+
+
+def official_memory(request, memory_id, logic):
+    """서버가 켜질 때 읽은 공식 메모리. 로직이 그 메모리의 줄 수 상한보다 길면 거절한다."""
+    official_memories = request.app.state.memories
+    if memory_id not in official_memories:
+        raise HTTPException(503, "server_memory")  # 서버의 파일과 DB가 어긋났다
+    here = official_memories[memory_id]
+    limits = here["memory"]["limits"]
+    if limits is not None and len(logic) > limits["lines"]:
+        raise HTTPException(400, "logic")
+    return here
+
+
+def check_versions(request, body, latest, sent, here):
+    """보낸 게임 판과 메모리 버전이 지금 것인지, 메모리 해시가 DB와 서버의 파일과 같은지 본다."""
+    if body.get("game_version") != request.app.state.game_version:
+        raise HTTPException(409, "old_version")
+    if sent["version"] != latest["version"]:
+        raise HTTPException(409, "old_memory")
+    if body.get("memory_hash") != sent["hash"]:
+        raise HTTPException(409, "memory_changed")
+    if here["hash"] != sent["hash"] or here["memory"]["version"] != sent["version"]:
+        raise HTTPException(503, "server_memory")  # 서버의 파일과 DB가 어긋났다
+
+
+def keep_record(conn, member, memory, logic, steps, questions):
+    """클리어를 기록으로 남기고 페이지에 돌려줄 결과를 만든다. 회원 줄을 잠가 같은 회원의 제출을
+    차례로 처리한다. memory는 (메모리 id, 메모리 버전, 게임 판)이다."""
+    conn.execute("SELECT 1 FROM members WHERE id = %s FOR UPDATE", (member["id"],))
+    if first_record(conn, member["id"]):
+        joined = member["joined_at"].astimezone(settings.KST).date()
+        counts.add(conn, "first_clear_days", (counts.now_hour()[0] - joined).days)
+    best = save_record(conn, member["id"], memory, logic, steps, questions)
+    return {
+        "cleared": True,
+        "steps": steps,
+        "best": best["steps"],
+        "new_best": best["new_best"],
+        "fewest_questions": best["fewest_questions"],
+    }
 
 
 def first_record(conn, member_id):

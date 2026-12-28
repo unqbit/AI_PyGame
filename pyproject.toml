@@ -21,7 +21,7 @@ where = ["python"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests/game"]  # tests/online은 PostgreSQL이 있어야 해서 따로 돌린다
-pythonpath = ["python"]  # 설치하지 않아도 테스트가 aipygame을 import할 수 있게 한다
+pythonpath = ["python", "tools"]  # 설치하지 않아도 테스트가 aipygame과 build_web을 import할 수 있게 한다
 
 [tool.ruff]
 line-length = 100

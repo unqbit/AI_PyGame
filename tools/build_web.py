@@ -29,15 +29,10 @@ sys.path.insert(0, str(ROOT / "python"))
 
 from fetch_runtime import read_lock, runtime_dir  # noqa: E402 - 같은 tools/ 폴더의 파일
 
-from aipygame import ai_chat, lang  # noqa: E402 - 위의 경로를 더한 뒤에 읽는다
+from aipygame import ai_formats, lang  # noqa: E402 - 위의 경로를 더한 뒤에 읽는다
 from aipygame.memlang.parse import hex_address  # noqa: E402
-from aipygame.memories import (  # noqa: E402
-    file_hash,
-    load_memories,
-    memory_files,
-    page_memories,
-    read_json,
-)
+from aipygame.memories import load_memories, memory_files, read_json  # noqa: E402
+from aipygame.memory_hash import file_hash  # noqa: E402
 from aipygame.rules import is_ready  # noqa: E402
 from aipygame.starts import page_tests  # noqa: E402
 
@@ -131,7 +126,7 @@ def bundle() -> None:
     """페이지마다 시작 파일 하나를 SDK와 함께 묶는다. 모델 목록은 Python에서 가져온다.
     LOGIN_EDITION이 false인 판에서는 서버에 묻는 코드가 묶음에서 빠진다."""
     esbuild = ESBUILD
-    models = json.dumps({ai_chat.PROVIDER: ai_chat.MODELS})
+    models = json.dumps({ai_formats.PROVIDER: ai_formats.MODELS})
     version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
     shutil.rmtree(WEB / "dist", ignore_errors=True)
     run(
@@ -148,6 +143,21 @@ def bundle() -> None:
         "--define:PYODIDE_VERSION=" + json.dumps(read_lock()[0]),
         cwd=WEB,
     )
+
+
+def page_memories() -> list[dict]:
+    """페이지가 받을 메모리 파일들. 메모, 답, 범위는 빼고,
+    메모리 번호와 그때까지 나온 명령을 더한다."""
+    pages = []
+    for memory, path in zip(load_memories(), memory_files(), strict=True):
+        raw = read_json(path)
+        raw.pop("memo", None)
+        raw.pop("solution", None)
+        raw.pop("ranges", None)
+        raw["number"] = memory["number"]
+        raw["commands"] = memory["commands"]
+        pages.append(raw)
+    return pages
 
 
 def write_memories() -> None:
