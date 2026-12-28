@@ -17,7 +17,14 @@ def test_no_color_is_written_twice():
 
 
 @pytest.mark.parametrize(
-    "name", ["icons/icon.svg", "images/start.svg", "images/login/github.svg", "manifest.json"]
+    "name",
+    [
+        "icons/icon.svg",
+        "images/start.svg",
+        "images/chip.svg",
+        "images/login/github.svg",
+        "manifest.json",
+    ],
 )
 def test_files_outside_css_use_only_the_design_colors(name):
     used = COLOR.findall((WEB / name).read_text(encoding="utf-8"))

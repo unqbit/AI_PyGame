@@ -4,9 +4,11 @@
 // 서버에 닿지 않으면 한 줄로 알리고, 시작 버튼은 그대로 쓴다.
 
 import { publicStats } from "./account.js";
+import { loadPlaces } from "./places.js";
 import { $ } from "../util.js";
 
 let memories = []; // [{number, title, clearers, ...}]
+let places = new Map(); // 메모리 번호 → 화면에 보이는 번호("1-1")
 let order = "most"; // most, least, number
 
 // 막대 줄 하나: 이름, 막대, 수. 막대의 길이는 가장 큰 수에 맞춘다.
@@ -34,7 +36,10 @@ function sorted() {
 
 function drawMemories() {
   const most = Math.max(0, ...memories.map((memory) => memory.clearers));
-  const rows = sorted().map((memory) => barRow(`${memory.number} ${memory.title}`, memory.clearers, most));
+  const rows = sorted().map((memory) => {
+    const name = `${places.get(memory.number) ?? memory.number} ${memory.title}`;
+    return barRow(name, memory.clearers, most);
+  });
   $("memory-clearers").replaceChildren(...rows);
   for (const button of $("memory-sort").querySelectorAll("button")) {
     button.setAttribute("aria-pressed", String(button.dataset.sort === order));
@@ -50,7 +55,8 @@ export async function drawStats() {
       drawMemories();
     };
   }
-  const { status, data } = await publicStats();
+  const [{ status, data }, found] = await Promise.all([publicStats(), loadPlaces()]);
+  places = found;
   if (status !== 200) {
     $("stats-error").hidden = false;
     return;

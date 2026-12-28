@@ -49,7 +49,7 @@
       "manual_commands": "쓸 수 있는 명령 (로직 한 줄에 하나, 한 줄이 1스텝)",
       "manual_tips": "새 명령 팁",
       "manual_help": "{help}를 보내면 이 설명서를 다시 보여 줘요.",
-      "memory_number": "메모리 {number}",
+      "memory_number": "메모리 {place}",
       "unknown_tool": "쓸 수 없는 도구예요: {name}",
       "bad_lines": "lines는 글줄의 목록이어야 해요.",
       "too_many_lines": "로직은 {most}줄까지 적을 수 있어요.",
@@ -95,6 +95,10 @@
       "line_error": "{number}줄: {error}"
     }
   },
+  "boards": {
+    "move": "옮기기",
+    "add": "더하기"
+  },
   "page": {
     "common": {
       "settings": "설정",
@@ -114,7 +118,7 @@
       "privacy": "개인정보 처리방침",
       "saved_keys": "이 기기에 기억한 키",
       "memory": "메모리",
-      "memory_number": "메모리 {number}",
+      "memory_number": "메모리 {place}",
       "nickname_rule": "2~12자로 적어요.",
       "long_day": "{year}년 {month}월 {day}일",
       "contact": "GitHub 이슈",
@@ -139,7 +143,9 @@
       "to_board": "보드로 가기"
     },
     "board": {
-      "list": "메모리 목록",
+      "title": "보드 {number}. {name}",
+      "dot": "보드 {number}",
+      "boards": "보드 넘기기",
       "notices": "공지",
       "locked": "잠김",
       "cleared": "클리어",
@@ -153,7 +159,7 @@
       "hidden_title": "{name}의 기록을 숨겼어요",
       "hidden_body": "{reason} · 통계에서 빠졌어요. {after}",
       "offline_title": "다시 깨 주세요",
-      "offline_body": "서버에 닿지 않을 때 깬 것은 기록되지 않았어요: 메모리 {names}. 다시 깨야 기록에 남아요."
+      "offline_body": "서버에 닿지 않을 때 깬 것은 기록되지 않았어요: {names}. 다시 깨야 기록에 남아요."
     },
     "screen": {
       "memory_view": "메모리. 휠이나 두 손가락으로 크기를 바꿔요",

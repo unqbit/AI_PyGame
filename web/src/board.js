@@ -1,15 +1,14 @@
-// 보드 페이지의 시작점이다. 엔진은 없다.
+// 보드 페이지의 시작점이다. 엔진은 없다. 메모리를 고르기만 한다.
 //
-// 빌드가 memories/에서 만든 메모리 목록(board.json: 번호, 이름, 열림)만 읽는다. 메모리 내용은
-// 받지 않는다. 메모리 페이지와 같은 코드(screen/)로, 칸 하나가 메모리 하나인 보드를
-// 그린다. 레지스터 줄에는 레지스터 없이 고른 메모리의 이름만 보인다. 칸은 00번부터 있고 값은 그 칸의 번호이며, 메모리가 없는 번호와 열리지 않은
-// 메모리는 읽기 전용 칸처럼 회색이다. 칸, 줄, 재생 막대는 커서만 옮기고, ▶는 커서 아래
-// 메모리가 열려 있으면 그 메모리 페이지로 간다. 챕터 바는 메모리 하나가 한 구간이다.
-// 메모리를 고르면 ▶가 한 번 반짝인다.
-// 로그인 판은 서버의 공지를 목록 위에 글로만 띄운다. 서버에 닿지 않으면 공지 없이 돈다.
-// 로그인 판은 깬 메모리에 `클리어`를 붙인다. 로그인했으면 서버에 있는 내 기록만, 로그인하지
-// 않았으면 이 브라우저에 남긴 것만 쓴다. 서버에 닿지 않으면 로그인했을 때 베껴 둔 표시를 쓰고,
-// 로그인한 적이 없어 어느 쪽인지 모르면 붙이지 않는다.
+// 빌드가 만든 보드 목록(board.json: 보드와 메모리)만 읽는다. 메모리 내용은 받지 않는다.
+// 보드 한 장은 자리 8개이고, 메모리가 있는 자리에는 칩이, 없는 자리에는 점선 네모가 있다.
+// 칩에는 화면에 보이는 번호("1-1")와 이름이 있고, 누르면 그 메모리 페이지로 간다. 열리지 않은
+// 메모리의 칩은 누를 수 없다. 메모리 페이지에서 돌아오면(?memory=00) 그 칩이 있는 보드를 보인다.
+// 보드가 다 들어가지 않으면 옆으로 밀기, 휠, 아래 점 누르기로 넘긴다.
+// 로그인 판은 보드 위에 서버의 공지를 글로만 띄운다. 서버에 닿지 않으면 공지 없이 돈다.
+// 로그인 판은 깬 메모리의 칩 표시를 초록으로 채운다. 로그인했으면 서버에 있는 내 기록만,
+// 로그인하지 않았으면 이 브라우저에 남긴 것만 쓴다. 서버에 닿지 않으면 로그인했을 때 베껴 둔
+// 표시를 쓰고, 로그인한 적이 없어 어느 쪽인지 모르면 채우지 않는다.
 // 로그인했으면 공지 아래에 내 알림을 띄운다: 영구 정지, 숨긴 기록, 서버에 닿지 않을 때 깬 것.
 // 운영자가 닉네임을 바꾸라고 했으면 로그인 페이지로 보내 새 닉네임을 정하게 한다.
 // 로그인 판은 로그인했으면 열린 동안 접속 신호를 보낸다(login/ping.js).
@@ -18,100 +17,168 @@ import { me, myRecords, notices } from "./login/account.js";
 import { forgetMarks, guestCleared, keepServerMarks, offlineMarks } from "./login/cleared.js";
 import { fillContact } from "./contact.js";
 import { startPing } from "./login/ping.js";
-import { drawScreen, setupScreen } from "./screen/draw.js";
-import { blinkRun } from "./screen/player.js";
-import { $, clamp, hex, longDay } from "./util.js";
+import { $, longDay } from "./util.js";
 import * as lang from "./lang.js";
 
-const BOARD_ROW = 8; // 보드는 한 줄을 이만큼의 칸으로 꽉 채운다
+const PLACES = 8; // 보드 한 장의 자리 수
 
-let memories = []; // [{number, id, title, open}]
+let boards = []; // [{title, memories: ["00", ...]}]
+let memories = []; // [{number, id, title, open, place}]
 let cleared = new Set(); // 깬 메모리의 id
-let chosen = 0; // 커서가 있는 메모리
 let serverNotices = []; // 서버의 공지
 let myNotices = []; // 내 알림
 
-// 메모리 목록을 화면 상태 모양으로 만든다. 그래서 메모리 페이지와 같은 코드가 그린다.
-function memoriesState() {
-  const count = Math.ceil(memories.length / BOARD_ROW) * BOARD_ROW;
-  const cells = [];
-  const gray = [];
-  for (let address = 0; address < count; address++) {
-    cells.push(hex(address));
-    if (!memories[address]?.open) gray.push(address);
+// 화면 읽기만 듣는 글.
+function readerText(text) {
+  const span = document.createElement("span");
+  span.className = "reader";
+  span.textContent = text;
+  return span;
+}
+
+// 칩 하나. 열린 메모리는 링크이고, 잠긴 메모리는 누를 수 없는 칸이다.
+function drawChip(memory) {
+  const chip = document.createElement(memory.open ? "a" : "div");
+  chip.className = "chip";
+  chip.dataset.memory = memory.number;
+  if (memory.open) chip.href = `memory.html?memory=${memory.number}`;
+  const art = document.createElement("span");
+  art.className = "art";
+  const mark = document.createElement("span");
+  mark.className = "mark";
+  art.append(mark, memory.place);
+  const name = document.createElement("span");
+  name.className = "name";
+  name.textContent = memory.title;
+  chip.append(art, name);
+  if (!memory.open) {
+    chip.classList.add("locked");
+    chip.append(readerText(lang.text("page.board.locked")));
   }
-  const logic = memories.map((memory) => ({ number: memory.number, text: memory.title, note: noteOf(memory) }));
-  // 챕터 바의 위치는 1부터 센다. 메모리 하나가 한 스텝짜리 구간이다.
-  const chapters = memories.map((memory, index) => ({ name: lang.text("page.common.memory_number", { number: memory.number }), from: index + 1, to: index + 1 }));
-  const now = memories[chosen];
-  const note = noteOf(now);
-  return {
-    cells,
-    readonly: gray,
-    expected_addresses: [],
-    cursor: chosen,
-    register: null,
-    carry: false,
-    logic,
-    line: chosen,
-    position: chosen + 1,
-    total: memories.length,
-    first: 1,
-    chapters,
-    playing: false,
-    verdict: null,
-    notice: "",
-    count: `${chosen + 1} / ${memories.length}`,
-    status: `${now.number} ${now.title}${note ? ` · ${note}` : ""}`,
-    canRun: now.open,
-  };
+  return chip;
 }
 
-// 목록 줄 끝에 붙는 글. 잠긴 메모리는 `잠김`, 깬 메모리는 `클리어`다.
-function noteOf(memory) {
-  if (!memory.open) return lang.text("page.board.locked");
-  return cleared.has(memory.id) ? lang.text("page.board.cleared") : "";
+// 자리 하나. 메모리가 없으면 점선 네모만 있고 화면 읽기는 건너뛴다.
+function drawPlace(memory) {
+  const place = document.createElement("li");
+  place.className = "place";
+  if (memory) {
+    place.append(drawChip(memory));
+  } else {
+    place.setAttribute("aria-hidden", "true");
+    const empty = document.createElement("span");
+    empty.className = "empty";
+    place.append(empty);
+  }
+  return place;
 }
 
-// 메모리가 있는 칸은 누를 수 있다.
-function markMemories() {
-  const cells = $("memory").querySelectorAll("g[data-address]");
-  memories.forEach((memory, index) => {
-    cells[index].classList.add("choosable");
-    cells[index].onclick = () => choose(index);
+// 판의 모서리 동그라미 하나.
+function cornerDot() {
+  const dot = document.createElement("span");
+  dot.className = "corner";
+  dot.setAttribute("aria-hidden", "true");
+  return dot;
+}
+
+// 보드 한 장: 이름과 판. 판의 네 모서리에 작은 동그라미가 있다.
+function drawBoard(board, index) {
+  const card = document.createElement("section");
+  card.className = "board-card";
+  const title = document.createElement("h2");
+  title.id = `board-title-${index + 1}`;
+  title.textContent = lang.text("page.board.title", { number: index + 1, name: board.title });
+  card.setAttribute("aria-labelledby", title.id);
+  const plate = document.createElement("ol");
+  plate.className = "plate";
+  plate.append(cornerDot(), cornerDot(), cornerDot(), cornerDot());
+  for (let place = 0; place < PLACES; place++) {
+    const number = board.memories[place];
+    plate.append(drawPlace(memories.find((memory) => memory.number === number)));
+  }
+  card.append(title, plate);
+  return card;
+}
+
+// ---- 넘기기 ----
+// 보드가 다 들어가면 점이 없고 휠도 그대로 둔다.
+
+const cards = () => [...$("boards").querySelectorAll(".board-card")];
+const overflowing = () => $("boards").scrollWidth > $("boards").clientWidth + 1;
+
+// 가운데에 가장 가까운 보드의 순번.
+function shownBoard() {
+  const box = $("boards").getBoundingClientRect();
+  const middle = box.left + box.width / 2;
+  const gaps = cards().map((card) => {
+    const one = card.getBoundingClientRect();
+    return Math.abs(one.left + one.width / 2 - middle);
+  });
+  return gaps.indexOf(Math.min(...gaps));
+}
+
+// 보드 하나를 가운데로 넘긴다.
+function showBoard(index, smooth = true) {
+  const card = cards()[index];
+  if (!card) return;
+  const box = $("boards");
+  const left = card.offsetLeft - (box.clientWidth - card.offsetWidth) / 2;
+  box.scrollTo({ left, behavior: smooth ? "smooth" : "instant" });
+}
+
+function markDots() {
+  $("dots").hidden = !overflowing();
+  const now = shownBoard();
+  $("dots").querySelectorAll("button").forEach((dot, index) => {
+    dot.setAttribute("aria-current", String(index === now));
   });
 }
 
-function draw() {
-  drawScreen(memoriesState());
-  markMemories();
+function drawDots() {
+  const dots = boards.map((board, index) => {
+    const dot = document.createElement("button");
+    dot.type = "button";
+    dot.setAttribute("aria-label", lang.text("page.board.dot", { number: index + 1 }));
+    dot.onclick = () => showBoard(index);
+    return dot;
+  });
+  $("dots").replaceChildren(...dots);
+  markDots();
 }
 
-// 커서를 메모리로 옮긴다. 보드의 끝을 넘어가지 않는다. 시작할 수 있는 메모리면 ▶가 반짝인다.
-function choose(index) {
-  chosen = clamp(index, 0, memories.length - 1);
-  draw();
-  if (memories[chosen].open) blinkRun();
-}
-
-// 고른 메모리의 메모리 페이지로 간다.
-function enter() {
-  if (!memories[chosen].open) return;
-  location.href = `memory.html?memory=${memories[chosen].number}`;
+// 위아래 휠은 옆 보드로 넘긴다. 한 번 넘기는 동안 이어 오는 휠은 그 넘기기에 묶는다.
+let wheelUntil = 0;
+function onWheel(event) {
+  if (!overflowing() || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+  event.preventDefault();
+  if (event.timeStamp < wheelUntil) return;
+  wheelUntil = event.timeStamp + 400;
+  const next = shownBoard() + Math.sign(event.deltaY);
+  showBoard(Math.min(boards.length - 1, Math.max(0, next)));
 }
 
 async function load() {
   try {
-    memories = await (await fetch("board.json")).json();
+    const found = await (await fetch("board.json")).json();
+    boards = found.boards;
+    memories = found.memories;
   } catch (err) {
-    console.warn("loading the memory list failed:", err?.message ?? "");
+    console.warn("loading the board list failed:", err?.message ?? "");
     $("notice").textContent = lang.text("page.board.list_error");
     return;
   }
-  // 메모리 페이지에서 돌아오면 그 메모리에 커서를 둔다.
+  $("boards").replaceChildren(...boards.map(drawBoard));
+  // 메모리 페이지에서 돌아오면 그 칩이 있는 보드를 보이고 칩에 초점을 둔다.
   const back = new URLSearchParams(location.search).get("memory");
-  choose(Math.max(0, memories.findIndex((memory) => memory.number === back)));
+  const index = boards.findIndex((board) => board.memories.includes(back));
+  if (index >= 0) {
+    showBoard(index, false);
+    $("boards").querySelector(`[data-memory="${back}"]`)?.focus({ preventScroll: true });
+  }
+  drawDots();
 }
+
+// ---- 알림 ----
 
 // 알림 하나. 제목과 본문을 글로만 넣는다. inquiry가 있으면 문의 번호와 문의할 곳을 붙인다.
 function noticeItem(kind, title, body, inquiry = null) {
@@ -152,12 +219,13 @@ function banNotice(ban) {
   return noticeItem("stop", lang.text("page.board.ban_title"), body, ban.inquiry);
 }
 
+// 메모리 하나를 알림에 적는 이름("메모리 1-1").
+const memoryName = (memory) => lang.text("page.common.memory_number", { place: memory.place });
+
 // 숨긴 기록 하나의 알림.
 function hiddenNotice(record) {
   const memory = memories.find((item) => item.id === record.memory);
-  const name = memory
-    ? lang.text("page.common.memory_number", { number: memory.number })
-    : lang.text("page.board.gone_memory");
+  const name = memory ? memoryName(memory) : lang.text("page.board.gone_memory");
   const { reason, appeal, appeal_by: by, inquiry } = record.hidden;
   const after =
     appeal === "pending"
@@ -169,12 +237,27 @@ function hiddenNotice(record) {
 
 // 서버에 닿지 않을 때 깬 것 가운데 서버에 없는 것.
 function lostNotice(ids) {
-  const names = memories.filter((memory) => ids.includes(memory.id)).map((memory) => memory.number);
+  const names = memories.filter((memory) => ids.includes(memory.id)).map(memoryName);
   const body = lang.text("page.board.offline_body", { names: names.join(", ") });
   return noticeItem("notice", lang.text("page.board.offline_title"), body);
 }
 
-// 깬 메모리와 내 알림을 받아 다시 그린다. 비로그인 기록은 로그인해도 서버로 옮기지 않는다.
+// 칩의 표시만 다시 단다. 다시 그리지 않아야 고른 칩의 초점과 넘긴 자리가 남는다.
+function markCleared() {
+  for (const chip of $("boards").querySelectorAll(".chip")) {
+    const memory = memories.find((item) => item.number === chip.dataset.memory);
+    const done = cleared.has(memory.id);
+    chip.classList.toggle("cleared", done);
+    chip.querySelector(".reader.done")?.remove();
+    if (done) {
+      const text = readerText(lang.text("page.board.cleared"));
+      text.classList.add("done");
+      chip.append(text);
+    }
+  }
+}
+
+// 깬 메모리와 내 알림을 받아 다시 단다. 비로그인 기록은 로그인해도 서버로 옮기지 않는다.
 async function loadCleared() {
   const { status, data } = await myRecords();
   myNotices = [];
@@ -201,18 +284,13 @@ async function loadCleared() {
     if (mine.status === 200 && mine.data.ban) myNotices.unshift(banNotice(mine.data.ban));
   }
   await listed;
-  if (memories.length > 0) draw();
+  markCleared();
   drawNotices();
 }
 
-setupScreen({
-  runLabel: lang.text("page.common.enter"),
-  run: enter,
-  stop: () => {},
-  seek: (position) => choose(position - 1),
-  line: choose,
-  cell: choose,
-});
+$("boards").addEventListener("wheel", onWheel, { passive: false });
+$("boards").addEventListener("scroll", markDots, { passive: true });
+window.addEventListener("resize", markDots);
 const listed = load();
 if (LOGIN_EDITION) showNotices();
 if (LOGIN_EDITION) loadCleared();

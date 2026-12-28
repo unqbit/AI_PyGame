@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="referrer" content="no-referrer">
     <!--CSP-->
     <title>Explain It to Me</title>
@@ -11,15 +11,15 @@
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="stylesheet" href="css/design.css">
     <link rel="stylesheet" href="css/base.css">
-    <link rel="stylesheet" href="css/screen.css">
+    <link rel="stylesheet" href="css/board.css">
     <!--LOGIN-->
     <link rel="stylesheet" href="css/login.css">
     <!--/LOGIN-->
 </head>
-<!-- 보드 페이지. 메모리 목록 파일(board.json)만 읽어 메모리처럼 보여 준다. 엔진은 없다.
-     ▶를 누르면 고른 메모리의 메모리 페이지로 간다. 틀은 메모리 페이지와 같다. 좁은 화면은 한 열이고
-     탭 자리에 메모리 목록 탭 하나가 있다. 넓은 화면은 두 열이고 오른쪽에 메모리 목록이 있다.
-     로그인 판은 메모리 목록 위에 서버의 공지를 띄운다. -->
+<!-- 보드 페이지. 메모리를 고르기만 한다. 보드 목록 파일(board.json)만 읽고 엔진은 없다.
+     보드 한 장은 세로 판 하나에 자리 8개(가로 2, 세로 4)이고, 자리마다 메모리 칩 하나가 있다.
+     칩을 누르면 그 메모리 페이지로 간다. 보드가 다 들어가지 않으면 옆으로 넘긴다.
+     로그인 판은 보드 위에 서버의 공지와 내 알림을 띄운다. -->
 <body data-page="board">
     <header id="top">
         <a id="brand" href="index.html">Explain It to Me</a>
@@ -28,21 +28,13 @@
         </div>
     </header>
 
-    <main id="app">
-        <!--SCREEN-->
-
-        <div id="tabs" role="tablist" aria-label="{{page.board.list}}">
-            <button type="button" id="tab-memories" role="tab" aria-controls="logic-card" aria-selected="true">{{page.common.memory}}</button>
-        </div>
-
-        <section id="logic-card" role="tabpanel" aria-labelledby="tab-memories">
-            <h2 class="panel-title">{{page.common.memory}}</h2>
-            <!--LOGIN-->
-            <div id="notices" aria-label="{{page.board.notices}}" hidden></div>
-            <!--/LOGIN-->
-            <ol id="logic"></ol>
-            <p id="notice" aria-live="polite"></p>
-        </section>
+    <main id="board-page">
+        <!--LOGIN-->
+        <div id="notices" aria-label="{{page.board.notices}}" hidden></div>
+        <!--/LOGIN-->
+        <p id="notice" aria-live="polite"></p>
+        <div id="boards"></div>
+        <nav id="dots" aria-label="{{page.board.boards}}" hidden></nav>
     </main>
     <script type="module" src="board.js"></script>
 </body>

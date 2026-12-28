@@ -1,7 +1,8 @@
 """보드에서 메모리에 들어가 가짜 AI와 푸는 흐름을 검사한다.
 
-- 보드: 메모리 탭의 목록, 모두 열린 메모리, 시작 말풍선, 들어가기, 돌아오면 그 메모리에 커서.
-  보드는 메모리 목록만, 메모리 페이지는 고른 메모리 하나만 받는다.
+- 보드: 보드 두 장의 이름, 자리 8개(칩과 점선 네모), 칩의 번호와 이름과 표시, 넘기기,
+  키보드로 고르기, 돌아오면 그 칩에 초점. 보드는 보드 목록만, 메모리 페이지는 고른 메모리
+  하나만 받는다.
 - 키 고르기 창: 엔진을 싣는 동안 맨 앞에 뜨고, 고를 때까지 남고 대화창은 잠긴다.
 - 대화창은 진짜 키 입력을 받고, 시작 안내는 말을 걸면 사라지고, AI가 도구 호출 옆에
   쓴 글은 대화에 나오지 않는다. 한국어와 이모지는 Python을 오가도 그대로다.
@@ -24,7 +25,6 @@ from urllib.parse import urlsplit
 from playwright.async_api import TimeoutError as PlaywrightTimeout
 from web_common import (
     API,
-    BOARD_STACK,
     CORS,
     FAKE_KEY,
     NAME,
@@ -52,11 +52,9 @@ from web_common import (
     footprints,
     go_in,
     heads,
-    hover_seek,
     judged,
     logic_shown,
     main,
-    now_line,
     path_of,
     pick_tab,
     saved_names,
@@ -158,7 +156,7 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
     # 설명서가 그다음이다.
     said = await page.eval_on_selector_all(".msg.ai", "ms => ms.map(m => m.textContent)")
     first = said[0].split("\n\n")
-    if len(first) != 3 or first[0] != "메모리 00" or not first[1].startswith("기본 명령"):
+    if len(first) != 3 or first[0] != "메모리 1-1" or not first[1].startswith("기본 명령"):
         failures.append(f"the memory notice is not first: {said[:1]!r}")
     if not first[-1].startswith("하는 법:"):
         failures.append(f"the memory notice lacks how to play: {said[:1]!r}")
@@ -195,6 +193,7 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
     if titles != ["로직", "AI 대화"]:
         failures.append(f"the right column titles are wrong: {titles}")
     await check_splits(page, failures)
+    await check_top_line(page, failures, "memory page")
     await check_bar(page, failures, 1, "memory page")
     await check_notes(page, failures, "memory page")
     buttons = ["#change-ai", "#back-select", "#speed"]
@@ -367,7 +366,7 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
     await page.click("#chat-head #retry")
     await page.wait_for_function("() => document.querySelectorAll('#log .msg').length === 3")
     said = await page.eval_on_selector_all(".msg.ai", "ms => ms.map(m => m.textContent)")
-    if not said[0].startswith("메모리 00\n") or not said[1].startswith("복사하기"):
+    if not said[0].startswith("메모리 1-1\n") or not said[1].startswith("복사하기"):
         failures.append(f"retry did not show the notice and the manual: {said}")
     if await page.locator("#logic li").count():
         failures.append("retry did not clear the logic")
@@ -382,11 +381,9 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
     if await page.inner_text("#chat-head") != head:
         failures.append(f"chat head wrong: {await page.inner_text('#chat-head')!r}")
 
-    # 나가면 보드로 돌아가고, 커서는 그 메모리에 있다.
+    # 나가면 보드로 돌아가고, 그 메모리의 칩에 초점이 있다.
     await leave_memory(page, failures, "00")
-    await check_chosen(page, failures, 0, "00 복사하기", True, "back from 00")
-    # 다른 메모리를 목록에서 골라 들어간다. 기억한 키 하나가 골라져 있다.
-    await page.click("#logic li:nth-child(2) button.line")
+    # 다른 메모리에 들어간다. 기억한 키 하나가 골라져 있다.
     await enter_memory(page, failures, "memory 01", "01")
     if not await page.is_enabled("#start"):
         failures.append("the only saved key is not chosen")
@@ -398,7 +395,6 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
     if await cell_values(page) != ["5"] + ["0"] * 7 or sorted(await judged(page)) != goals:
         failures.append(f"memory 01 not drawn: {await cell_values(page)}")
     await leave_memory(page, failures, "01")
-    await check_chosen(page, failures, 1, "01 두 칸에 복사하기", True, "back from 01")
     if memories_loaded != ["memories/00.json", "memories/01.json"]:
         failures.append(f"the memory pages loaded other memories: {memories_loaded}")
 
@@ -523,15 +519,6 @@ async def check_top_line(page, failures: list[str], where: str) -> None:
         failures.append(f"the tab bar is not light green with a dark green tab ({where}): {tabs}")
 
 
-async def check_choose_blinks(page, failures: list[str], where: str) -> None:
-    """보드에서 메모리를 고르면 ▶가 한 번 반짝인다."""
-    await page.click("#forward")
-    blinking = await page.eval_on_selector("#run", "r => r.classList.contains('blink')")
-    await page.click("#back")
-    if not blinking:
-        failures.append(f"▶ did not blink when a memory was chosen ({where})")
-
-
 async def check_move(page, failures: list[str], where: str) -> None:
     """처음 크기와 키운 크기 모두에서 보드가 마우스를 정확히 따라가는지 본다."""
     for size in ["first size", "bigger"]:
@@ -564,143 +551,121 @@ async def leave_memory(page, failures: list[str], memory: str) -> None:
     await page.click("#back-select")
     await page.click("#leave-yes")
     await page.wait_for_url(lambda u: f"/board.html?memory={memory}" in u, timeout=10_000)
-    await page.wait_for_selector("#memory #cursor")
+    await page.wait_for_selector(".chip")
+    await check_back(page, failures, memory)
 
 
-async def check_chosen(
-    page, failures: list[str], index: int, name: str, can_play: bool, where: str
-) -> None:
-    """고르기 커서, 전체 화면의 세 줄, 목록, 재생 버튼이 같은 메모리를 가리키는지 본다."""
-    if await page.text_content("#brand") != NAME or await page.title() != NAME:
-        failures.append(f"the board title is not {NAME!r} ({where})")
-    pointed = await page.eval_on_selector_all("#memory g.pointed", "cells => cells.length")
-    if pointed != 1:
-        failures.append(f"{pointed} cells are marked under the cursor ({where})")
-    cursor = await page.locator("#memory #cursor").bounding_box()
-    cell = await page.locator(f"#memory g.cell >> nth={index}").bounding_box()
-    if abs(cursor["x"] + cursor["width"] / 2 - (cell["x"] + cell["width"] / 2)) > 1:
-        failures.append(f"select cursor is not on cell {index} ({where})")
-    if await now_line(page) != name:
-        failures.append(f"the chosen line is not {name!r} ({where}): {await now_line(page)!r}")
-    line = await page.get_attribute(f"#logic li:nth-child({index + 1})", "class")
-    if line != "current":
-        failures.append(f"line {index + 1} of the list is not the chosen one ({where}): {line}")
-    if await page.is_enabled("#run") != can_play:
-        failures.append(f"play button enabled should be {can_play} ({where})")
-    # 접힌 레지스터 줄의 오른쪽은 고른 메모리, 재생 막대의 글은 몇 번째 메모리인지다.
-    if await page.inner_text("#status") != name:
-        status = await page.inner_text("#status")
-        failures.append(f"the status is not {name!r} ({where}): {status!r}")
-    if await page.inner_text("#count") != f"{index + 1} / 8":
-        failures.append(f"the bar count is wrong ({where}): {await page.inner_text('#count')!r}")
+async def check_back(page, failures: list[str], memory: str) -> None:
+    """메모리 페이지에서 돌아오면 그 칩에 초점이 있고, 그 칩이 있는 보드가 보인다."""
+    await page.wait_for_timeout(300)
+    focused = await page.evaluate("document.activeElement?.dataset?.memory ?? null")
+    if focused != memory:
+        failures.append(f"back from {memory}, the focus is on {focused}")
+    chip = await page.locator(f".chip[data-memory='{memory}']").bounding_box()
+    if chip["x"] < 0 or chip["x"] + chip["width"] > page.viewport_size["width"]:
+        failures.append(f"back from {memory}, its board is not shown: {chip}")
+
+
+PLACES = ["1-1", "1-2", "1-3", "1-4", "2-1", "2-2", "2-3", "2-4"]  # 칩에 보이는 번호
+TITLES = ["보드 1. 옮기기", "보드 2. 더하기"]
 
 
 async def check_memories(page, failures: list[str], where: str) -> None:
-    """보드 페이지를 검사한다. 커서는 00에 둔다."""
+    """보드 페이지를 검사한다. 보드 두 장에 자리가 8개씩이고, 메모리가 있는 자리는 칩,
+    없는 자리는 점선 네모다. 칩에는 "1-1" 같은 번호와 이름, 왼쪽 위의 표시가 있고 누르면
+    그 메모리로 간다. 플레이 화면의 부품은 없다. 넓은 화면은 두 장이 나란히 다 보이고,
+    좁은 화면은 한 장씩 보이며 아래 점으로 넘긴다."""
     fetched = []
     page.on("request", lambda r: fetched.append(path_of(r.url)))
-    await page.wait_for_selector("#memory #cursor", timeout=30_000)
-    size, place = await page.get_attribute("#memory", "width"), await board_place(page)
-    if not await page.is_visible("#brand") or await page.locator("#back-select").count():
-        failures.append(f"board top bar is not the game's name ({where})")
-    for part in ["#memory", "#regline", "#player", "#run", "#full", "#logic-card"]:
-        if not await page.is_visible(part):
-            failures.append(f"{part} not on the board ({where})")
-    # 보드의 레지스터 줄에는 이름표도 레지스터 칸도 없고 고른 메모리의 이름만 있다.
-    # 접고 펴는 버튼은 없다.
-    for part in ["#reg-name", "#registers", "#carry"]:
-        if await page.is_visible(part):
-            failures.append(f"{part} is shown on the board ({where})")
-    if not await page.is_visible("#status") or await page.locator("#reg-toggle").count():
-        failures.append(f"the board register line is not just the chosen memory ({where})")
-    if await page.locator("#to-custom").count():
-        failures.append(f"the board still offers 주소 직접 입력 ({where})")
-    if await page.locator("#chat, #login, canvas").count():
-        failures.append(f"chat, key dialog or canvas on the board ({where})")
-    # 칸마다 00부터 번호가 나온다. 메모리 여덟은 모두 열려 있어 회색 칸이 없다. 깬 표시는 없다.
-    values, kinds = await cell_values(page), await cell_kinds(page)
-    if values != [f"{n:02d}" for n in range(8)]:
-        failures.append(f"cells on the select board should be 00 to 07 ({where}): {values}")
-    right = ["cell pointed choosable"] + ["cell choosable"] * 7
-    if kinds != right:
-        failures.append(f"select cells have the wrong colors ({where}): {kinds}")
-    if await page.locator("#logic .lock, #memory .lock").count():
-        failures.append(f"a memory is still locked ({where})")
-    # 메모리 페이지와 같은 틀이다. 넓은 화면은 두 열(왼쪽은 칸, 레지스터 줄, 재생 막대,
-    # 오른쪽은 메모리 목록)이고, 좁은 화면은 한 열에 메모리 탭 하나다. 시작 말풍선과 설명은 없다.
-    if await page.locator("#hint, .bubble, #explain, #memo").count():
-        failures.append(f"the start bubble or an explanation is still on the board ({where})")
-    tabs = await page.eval_on_selector_all("#tabs [role=tab]", "ts => ts.map(t => t.textContent)")
-    if tabs != ["메모리"]:
-        failures.append(f"the board tabs are not one 메모리 tab ({where}): {tabs}")
-    await check_top_line(page, failures, where)
-    await check_choose_blinks(page, failures, where)
-    if wide(page):
-        await check_columns(page, failures, LEFT_PARTS, ["#logic-card"], where)
-        titles = await page.eval_on_selector_all(".panel-title", "ts => ts.map(t => t.textContent)")
-        if titles != ["메모리"]:
-            failures.append(f"the board panel is not 메모리 ({where}): {titles}")
-    else:
-        await check_stack(page, failures, BOARD_STACK, where)
-        width = page.viewport_size["width"]
-        for part in ["#tabs", "#logic-card", "#player"]:
-            if (await page.locator(part).bounding_box())["width"] < width - 1:
-                failures.append(f"{part} does not use the whole width ({where})")
-    await check_bar(page, failures, 8, where)
-    await check_notes(page, failures, where)
+    await page.wait_for_selector(".chip", timeout=30_000)
+    if await page.text_content("#brand") != NAME or await page.title() != NAME:
+        failures.append(f"the board title is not {NAME!r} ({where})")
     await check_text_buttons(page, failures, ["#to-settings"], where)
-    if await heads(page) != [*"01234567", "00"] or await page.locator("#memory .expected").count():
-        failures.append(f"select board is not the game's memory ({where})")
-    await check_chosen(page, failures, 0, "00 복사하기", True, where)
-    # ◀와 ▶는 커서를 옆 칸(회색 칸도)으로 옮긴다. 더 갈 수 없는 쪽의 버튼은 꺼진다.
-    if await page.is_enabled("#back") or not await page.is_enabled("#forward"):
-        failures.append(f"on the first memory ◀ should be off and ▶ on ({where})")
-    await page.click("#forward")
-    await check_chosen(page, failures, 1, "01 두 칸에 복사하기", True, f"▶, {where}")
-    await page.click("#back")
-    await check_chosen(page, failures, 0, "00 복사하기", True, f"◀, {where}")
-    # 목록의 줄과 칸을 눌러도 메모리를 고른다.
-    if len(await logic_shown(page)) != 8:
-        failures.append(f"the list does not show every memory ({where})")
-    await page.click("#logic li:nth-child(8) button.line")
-    await check_chosen(page, failures, 7, "07 개수 세기", True, f"list, {where}")
-    if await page.is_enabled("#forward") or not await page.is_enabled("#back"):
-        failures.append(f"on the last memory ▶ should be off and ◀ on ({where})")
-    await page.click("#memory g.cell >> nth=0")
-    await check_chosen(page, failures, 0, "00 복사하기", True, f"cell, {where}")
-    # 챕터 바의 구간을 누르면 그 메모리를 고르고, 마우스를 올리면 메모리 번호가 뜬다.
-    await click_seek(page, 3.5 / 8)
-    await check_chosen(page, failures, 3, "03 자리 바꾸기", True, f"bar, {where}")
-    if page.viewport_size["width"] > 900:
-        tip = await hover_seek(page, 5.5 / 8)
-        if tip != "메모리 05":
-            failures.append(f"hovering the board bar did not name the memory ({where}): {tip!r}")
-    await click_seek(page, 0)
-    await check_chosen(page, failures, 0, "00 복사하기", True, f"bar start, {where}")
+    old = "#memory, #player, #run, #full, #logic, #tabs, #regline, #chat, #login, canvas"
+    if await page.locator(old).count():
+        failures.append(f"a part of the play screen is on the board ({where})")
+    titles = await page.eval_on_selector_all(".board-card h2", "hs => hs.map(h => h.textContent)")
+    if titles != TITLES:
+        failures.append(f"board names wrong ({where}): {titles}")
+    places = await page.eval_on_selector_all(
+        ".plate",
+        "ps => ps.map(p => [p.querySelectorAll('li').length,"
+        " p.querySelectorAll('.empty').length, p.querySelectorAll('.corner').length])",
+    )
+    if places != [[8, 4, 4], [8, 4, 4]]:
+        failures.append(f"places, empty places or corners wrong ({where}): {places}")
+    chips = await page.eval_on_selector_all(
+        ".chip",
+        "cs => cs.map(c => [c.querySelector('.art').textContent, c.querySelector('.name')"
+        ".textContent, c.getAttribute('href'), !!c.querySelector('.mark'), c.className])",
+    )
+    shown = [chip[0] for chip in chips]
+    links = [chip[2] for chip in chips]
+    if shown != PLACES or links != [f"memory.html?memory={n:02X}" for n in range(8)]:
+        failures.append(f"chip numbers or links wrong ({where}): {shown} {links}")
+    if chips[0][1] != "복사하기" or not all(chip[3] for chip in chips):
+        failures.append(f"a chip has no name or no mark ({where}): {chips[0]}")
+    # 공개 판에는 깬 표시가 없다. 메모리 여덟은 모두 열려 있다.
+    if any(chip[4] != "chip" for chip in chips):
+        failures.append(f"a chip is cleared or locked ({where}): {[c[4] for c in chips]}")
+    # 칩의 크기는 보드마다 같다.
+    sizes = await page.eval_on_selector_all(
+        ".chip .art", "as => as.map(a => a.getBoundingClientRect().width)"
+    )
+    if len(set(sizes)) != 1:
+        failures.append(f"the chips are not one size ({where}): {sizes}")
     if await page.evaluate("document.documentElement.scrollWidth > innerWidth"):
-        failures.append(f"select screen wider than the page ({where})")
-    # 따라가기는 크기와 위치를 되돌린다. 크기만 바꿨을 때도 그렇다.
-    if await page.is_visible("#to-cursor"):
-        failures.append(f"따라가기 shown before the board was moved ({where})")
-    box = await page.locator("#view").bounding_box()
-    await page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
-    await page.mouse.wheel(0, -300)
-    await page.wait_for_timeout(200)
-    for change in ["bigger", "bigger and moved"]:
-        if change == "bigger and moved":
-            await check_move(page, failures, f"select, {where}")
-        await page.click("#to-cursor")
-        await page.wait_for_timeout(300)
-        now = await board_place(page)
-        away = max(abs(now[0] - place[0]), abs(now[1] - place[1]))
-        if await page.get_attribute("#memory", "width") != size or away > 1:
-            failures.append(f"따라가기 did not undo {change} ({where}): {place} {now}")
-        if await page.is_visible("#to-cursor"):
-            failures.append(f"따라가기 still shown on the select screen ({where})")
-    # 메모리 목록만 받는다. 메모리 내용도 엔진도 받지 않는다.
+        failures.append(f"the board page is wider than the screen ({where})")
+    if wide(page):
+        if await page.is_visible("#dots"):
+            failures.append(f"the dots are shown though both boards fit ({where})")
+    else:
+        await check_paging(page, failures, where)
+    await check_keyboard(page, failures, where)
+    # 보드 목록만 받는다. 메모리 내용도 엔진도 받지 않는다.
     loaded = [p for p in fetched if p.startswith(("cdn/", "memories/")) or p.endswith(".tar.gz")]
     if loaded:
         failures.append(f"the board loaded memories or the engine ({where}): {loaded}")
+
+
+async def board_shown(page) -> int:
+    """화면 가운데에 있는 보드의 순번(0부터)."""
+    return await page.evaluate(
+        "() => [...document.querySelectorAll('.board-card')].findIndex(c => {"
+        " const r = c.getBoundingClientRect(); return r.left >= -1 && r.right <= innerWidth + 1 })"
+    )
+
+
+async def check_paging(page, failures: list[str], where: str) -> None:
+    """좁은 화면은 보드가 한 장씩 보이고, 점과 휠로 넘긴다."""
+    if not await page.is_visible("#dots") or await board_shown(page) != 0:
+        failures.append(f"one board with dots is not shown ({where})")
+    await page.click("#dots button >> nth=1")
+    await page.wait_for_timeout(800)
+    current = await page.get_attribute("#dots button >> nth=1", "aria-current")
+    if await board_shown(page) != 1 or current != "true":
+        failures.append(f"the second dot did not show board 2 ({where})")
+    box = await page.locator("#boards").bounding_box()
+    await page.mouse.move(box["x"] + box["width"] / 2, box["y"] + 200)
+    await page.mouse.wheel(0, -120)
+    await page.wait_for_timeout(800)
+    if await board_shown(page) != 0:
+        failures.append(f"the wheel did not turn back to board 1 ({where})")
+
+
+async def check_keyboard(page, failures: list[str], where: str) -> None:
+    """키보드로도 고른다. 탭으로 칩을 차례로 지나간다."""
+    await page.focus("#to-settings")
+    await page.keyboard.press("Tab")
+    first = await page.evaluate("document.activeElement?.dataset?.memory ?? null")
+    if first != "00":
+        failures.append(f"Tab after 설정 does not reach chip 1-1 ({where}): {first}")
+    for _ in range(4):
+        await page.keyboard.press("Tab")
+    fifth = await page.evaluate("document.activeElement?.dataset?.memory ?? null")
+    if fifth != "04":
+        failures.append(f"Tab does not go chip by chip to 2-1 ({where}): {fifth}")
+    await page.focus("#to-settings")
 
 
 async def check_real_run(page, failures: list[str]) -> None:
@@ -728,9 +693,10 @@ async def check_real_run(page, failures: list[str]) -> None:
 
 
 async def enter_memory(page, failures: list[str], where: str, memory: str = "00") -> None:
-    """보드에서 커서 아래의 메모리로 들어간다. 키 고르기 창이 먼저 뜬다."""
+    """보드에서 그 메모리의 칩을 키보드로 골라 들어간다. 키 고르기 창이 먼저 뜬다."""
     brand = await page.locator("#brand").bounding_box()
-    await page.click("#run")
+    await page.focus(f".chip[data-memory='{memory}']")
+    await page.keyboard.press("Enter")
     await page.wait_for_url(lambda u: f"/memory.html?memory={memory}" in u, timeout=10_000)
     await page.wait_for_selector("#login[open]", timeout=10_000)
     name = await page.locator("#memory-name").bounding_box()
@@ -761,7 +727,7 @@ async def check_without_key(browser, base: str, failures: list[str]) -> None:
         failures.append("no-key button did not close the key dialog")
     await page.wait_for_selector(".msg.ai >> nth=1", timeout=60_000)
     said = await page.eval_on_selector_all(".msg.ai", "ms => ms.map(m => m.textContent)")
-    if not said[0].startswith("메모리 02\n\n앞 칸부터") or not said[1].startswith("한 칸씩 밀기"):
+    if not said[0].startswith("메모리 1-3\n\n앞 칸부터") or not said[1].startswith("한 칸씩 밀기"):
         failures.append(f"no-key mode does not show the notice and the manual: {said[:2]}")
     # 키 없이 보기 안내 같은 고정 문장은 없다. 설명서만 있다.
     await page.wait_for_timeout(500)

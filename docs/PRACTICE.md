@@ -124,7 +124,7 @@
 | `resend` | `Chat.resend`가 잠깐의 문제로 실패한 요청을 그대로 다시 보낸다. 플레이어의 메시지였으면 메시지 수를 다시 쓴다 |
 | `leave` | `Play.stop`으로 재생을 멈추고 알리지 않은 불일치를 버리며, `Chat.end`로 대화를 닫고 페이지를 보드로 보낸다 |
 
-보드 페이지는 빌드가 만든 `board.json`(`{number, id, title, open}`의 목록)만 읽는다([D107](ARCHITECTURE.md#결정-기록)). `open`은 `is_ready`(필요한 명령이 모두 명령 목록에 있는가)다. 깬 기록은 두지 않아 풀 수 있는 메모리는 모두 열려 있다. `title`은 화면에서 `00 복사하기`처럼 번호와 이름으로 보인다.
+보드 페이지는 빌드가 만든 `board.json`(보드의 `{title, memories}`와 메모리의 `{number, id, title, open, place}`)만 읽는다([D107](ARCHITECTURE.md#결정-기록)). `open`은 `is_ready`(필요한 명령이 모두 명령 목록에 있는가)다. 깬 기록은 두지 않아 풀 수 있는 메모리는 모두 열려 있다. `place`는 화면에 보이는 번호(`1-1`)이고, `load_memories`가 `memories/boards.json`에서 붙인다([D228](ARCHITECTURE.md#결정-기록)). 메모리 페이지가 받는 메모리 파일에도 `place`가 있어 대화 맨 위 알림이 `메모리 1-1`로 보인다.
 
 AI에게 닿지 못하면 `Chat.failed`가 그 차례를 멈춘다. 페이지가 준 `kind`가 없으면(키가 없거나 나가는 중) 오류만 보이고 차례를 끝낸다. `kind`가 `retry`나 `change`면 플레이어의 메시지였을 때 메시지 수를 돌려주고, `retry`면 `다시 보내기`와 `AI 바꾸기`를, `change`면 `AI 바꾸기`만 보이게 하고(`offer`), 그동안은 새 메시지도 결과 알림도 보내지 않는다. 새 플레이가 되면(`Chat.start_play`) 이것을 숨긴다([D110](ARCHITECTURE.md#결정-기록)). 답을 기다리는 동안 새 플레이가 되면, 답이 온 뒤 그 답은 버리고 새 대화를 연다.
 

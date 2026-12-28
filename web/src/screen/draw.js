@@ -1,4 +1,4 @@
-// 메모리 화면을 그린다. 보드 페이지와 메모리 페이지가 같은 코드로 그린다.
+// 메모리 페이지의 화면을 그린다.
 //
 // 그리는 것: SVG 메모리, 커서, 목적지 칸의 색, 발자국, 레지스터 줄(판정), 목록(줄 번호와
 // 명령), 전체 화면 아래의 세 줄 로직. 읽기, 쓰기, 더하기 때는 건드릴 칸이 잠깐 드러나고,
@@ -114,16 +114,7 @@ function drawMemory(state) {
   $("memory").replaceChildren(...parts);
 }
 
-// 시작할 수 없는 메모리 옆에 그리는 작은 자물쇠.
-function drawLock() {
-  const lock = svg("svg", { class: "lock", viewBox: "0 0 24 24", "aria-hidden": "true" });
-  lock.append(svg("path", { d: "M5 10h14v11H5z" }));
-  lock.append(svg("path", { class: "ring", d: "M8 10V7a4 4 0 0 1 8 0v3" }));
-  return lock;
-}
-
-// 목록 한 줄. 번호와 글을 보여 준다. 보드의 잠긴 메모리는 자물쇠와 `잠김`이, 로그인 판에서
-// 깬 메모리는 `클리어`가 붙는다.
+// 목록 한 줄. 번호와 글을 보여 준다.
 // 누르면 그 줄 바로 앞으로 간다.
 function drawLine(line, index, state) {
   const item = document.createElement("li");
@@ -134,18 +125,6 @@ function drawLine(line, index, state) {
   number.className = "num";
   number.textContent = line.number ?? index + 1;
   button.append(number, line.text);
-  if (line.note === lang.text("page.board.locked")) {
-    const range = document.createElement("span");
-    range.className = "range";
-    range.append(drawLock(), line.note);
-    button.append(range);
-    button.classList.add("locked");
-  } else if (line.note === lang.text("page.board.cleared")) {
-    const range = document.createElement("span");
-    range.className = "range cleared";
-    range.textContent = line.note;
-    button.append(range);
-  }
   button.onclick = () => now.actions.line(index);
   // 지금 줄만 굵게 보인다. 지나간 줄과 남은 줄, 실행되지 않은 줄은 따로 표시하지 않는다.
   if (index === state.line) item.classList.add("current");
@@ -166,8 +145,7 @@ function showCurrentLine() {
 
 // ---- 레지스터 줄 ----
 // 재생 막대 바로 위. 레지스터마다 칸 하나이고 칸 위에 이름(r0, r1, …)이 있다. 넘치면 옆으로 민다.
-// 올림은 생긴 때만 보인다. 오른쪽에는 보드의 고른 메모리나
-// 메모리 페이지의 판정이 온다.
+// 올림은 생긴 때만 보인다. 오른쪽에는 판정이 온다.
 
 function drawRegisters(state) {
   const values = [state.register];
@@ -186,7 +164,6 @@ function drawRegisters(state) {
   });
   $("registers").replaceChildren(...cells);
   $("carry").hidden = !state.carry;
-  $("status").textContent = state.status ?? "";
 }
 
 // ---- 값이 옮겨 가는 모습 ----
@@ -271,14 +248,13 @@ export function setupScreen(given) {
 //   cells, readonly, expected_addresses, cursor, register, carry, footprints, logic, line, position, total,
 //   playing, verdict, notice  — 메모리와 레지스터와 목록과 재생
 //   aim, move  — 지금 사이클에 명령이 건드리는 칸, 값이 옮겨 가는 쪽("read", "write")
-//   marks  — 명령의 경계(스텝마다 끝나는 자리). 없으면 한 칸씩이다(보드)
-//   count  — 재생 막대에 보일 진행 글("스텝 1 / 8", "1 / 8")
-//   status  — 레지스터 줄 오른쪽에 보일 글(보드의 고른 메모리)
+//   marks  — 명령의 경계(스텝마다 끝나는 자리). 없으면 한 칸씩이다
+//   count  — 재생 막대에 보일 진행 글("스텝 1 / 8")
 //   chapters  — 챕터 바의 구간 [{name, from, to}]. 없으면 로직 줄로 만든다
 //   first, limit  — 갈 수 있는 첫 스텝과 마지막 스텝. 없으면 0과 total
 //   cleared  — 클리어했는가. false면 챕터 바가 회색으로 찬다(없으면 초록)
 //   speed  — 재생 속도. 없으면 속도 버튼을 숨긴다
-//   canRun  — 재생(보드에서는 들어가기) 버튼을 누를 수 있는가
+//   canRun  — 재생 버튼을 누를 수 있는가
 export function drawScreen(state) {
   const before = now.board;
   now.board = state;

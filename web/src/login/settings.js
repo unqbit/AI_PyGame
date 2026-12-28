@@ -10,6 +10,7 @@ import { errorText, goodNickname, leave, logout, me, myStats, rename } from "./a
 import { forgetMarks } from "./cleared.js";
 import { GUEST_NAME } from "./guest.js";
 import { startPing } from "./ping.js";
+import { loadPlaces } from "./places.js";
 import * as lang from "../lang.js";
 import { $, longDay } from "../util.js";
 
@@ -22,11 +23,11 @@ function cell(text, className = "") {
   return item;
 }
 
-function memoryRow(memory) {
+function memoryRow(memory, places) {
   const row = document.createElement("tr");
   const name = document.createElement("th");
   name.scope = "row";
-  name.textContent = `${memory.number} ${memory.title}`;
+  name.textContent = `${places.get(memory.number) ?? memory.number} ${memory.title}`;
   const mine = memory.steps === null ? cell(lang.text("page.settings.not_yet"), "none") : cell(String(memory.steps));
   const average = memory.average === null ? cell("-", "none") : cell(String(memory.average));
   const fewest = memory.fewest === null ? cell("-", "none") : cell(String(memory.fewest));
@@ -35,7 +36,7 @@ function memoryRow(memory) {
 }
 
 async function drawRecords() {
-  const { status, data } = await myStats();
+  const [{ status, data }, places] = await Promise.all([myStats(), loadPlaces()]);
   if (status !== 200) {
     $("my-error").textContent = errorText(data);
     $("my-error").hidden = false;
@@ -43,7 +44,7 @@ async function drawRecords() {
   }
   $("my-cleared").textContent = `${data.cleared} / ${data.total}`;
   $("my-last").textContent = data.last_cleared ? longDay(data.last_cleared) : lang.text("page.settings.none_yet");
-  $("my-memories").replaceChildren(...data.memories.map(memoryRow));
+  $("my-memories").replaceChildren(...data.memories.map((memory) => memoryRow(memory, places)));
 }
 
 // 로그인하지 않은 사람의 모습. 서버에 닿지 않았으면 그 까닭도 보인다.

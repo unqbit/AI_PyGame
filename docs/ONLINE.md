@@ -263,7 +263,7 @@ erDiagram
 
 | 칸 | 형 | 뜻 |
 | :--- | :--- | :--- |
-| `id` | `int` | 메모리 번호. 메모리 JSON의 `id`이고, 보드의 `메모리 00`과 다를 수 있다([D145](ARCHITECTURE.md#결정-기록)) |
+| `id` | `int` | 메모리 번호. 메모리 JSON의 `id`이고, 보드의 번호(`1-1`)와 다르다([D145](ARCHITECTURE.md#결정-기록)) |
 | `version` | `int` | 메모리 JSON의 `version`. 1부터 센다([D149](ARCHITECTURE.md#결정-기록)) |
 | `hash` | `text` | 그 버전 메모리 파일의 SHA-256(`sha256:…`) |
 | `retired_at` | `timestamptz`, 빈 값 허용 | 그 메모리를 더는 쓰지 않게 된 때. 비어 있으면 쓰는 중이다 |
@@ -583,7 +583,7 @@ erDiagram
 {"memory": 3, "memory_version": 2, "memory_hash": "sha256:9f2c…", "game_version": "0.7.0", "logic": ["move 00", "read", "move 01", "add", "move 02", "write"], "questions": 3}
 ```
 
-  `memory`는 메모리 번호다. 메모리 JSON에 적힌 바뀌지 않는 수(`id`)이고, 화면의 `메모리 00`과 다를 수 있다([D145](ARCHITECTURE.md#결정-기록)). `memory_version`은 메모리 JSON에 적힌 그 메모리의 버전, `game_version`은 게임 판 번호, `memory_hash`는 빌드가 페이지용 메모리 파일에 적어 둔 그 메모리 파일의 SHA-256이다. `logic`은 영어 id로 쓴 로직 줄 그대로다(`move 00`). 로직 탭에는 같은 줄이 화면 이름(`이동 00`)으로 보인다([D207](ARCHITECTURE.md#결정-기록)). `questions`는 이 클리어까지 AI에게 보낸 질문 수이고, AI 없이 풀었으면 0이다.
+  `memory`는 메모리 번호다. 메모리 JSON에 적힌 바뀌지 않는 수(`id`)이고, 화면의 번호(`1-1`)와 다르다([D145](ARCHITECTURE.md#결정-기록)). `memory_version`은 메모리 JSON에 적힌 그 메모리의 버전, `game_version`은 게임 판 번호, `memory_hash`는 빌드가 페이지용 메모리 파일에 적어 둔 그 메모리 파일의 SHA-256이다. `logic`은 영어 id로 쓴 로직 줄 그대로다(`move 00`). 로직 탭에는 같은 줄이 화면 이름(`이동 00`)으로 보인다([D207](ARCHITECTURE.md#결정-기록)). `questions`는 이 클리어까지 AI에게 보낸 질문 수이고, AI 없이 풀었으면 0이다.
 - 받는 것(`200`), 클리어면:
 
 ```json

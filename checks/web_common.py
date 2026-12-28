@@ -226,9 +226,6 @@ async def check_stack(page, failures: list[str], parts: list[str], where: str) -
         failures.append(f"{parts[-1]} goes past the bottom of the screen ({where})")
 
 
-BOARD_STACK = ["#view", "#regline", "#player", "#tabs", "#logic-card"]
-
-
 async def check_text_buttons(page, failures: list[str], buttons: list[str], where: str) -> None:
     """맨 윗줄과 재생 막대의 버튼은 테두리와 바탕이 없는 글자 버튼이다."""
     for button in buttons:

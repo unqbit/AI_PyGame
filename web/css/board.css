@@ -1,0 +1,80 @@
+/* 보드 페이지. 보드 한 장은 이름과 세로 판 하나이고, 판 위에 자리 8개(가로 2, 세로 4)가 있다.
+   판과 칩의 크기는 메모리 개수에 따라 바뀌지 않는다. 보드가 여러 장이면 옆으로 늘어서고,
+   다 들어가지 않을 때만 옆으로 밀어(스크롤 스냅) 넘긴다. 폰은 한 장씩 보인다.
+   칩 그림(images/chip.svg)은 120칸 가운데 몸통이 20~100이다. 번호와 표시는 그 비율로 놓는다. */
+#board-page { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 0 24px; }
+#notice { margin: 0 18px; font-weight: 600; color: var(--wrong); font-size: 13px; }
+#notice:empty { display: none; }
+
+#boards {
+    display: flex; gap: 32px; justify-content: safe center;
+    overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth;
+    padding: 0 24px; scrollbar-width: none; overscroll-behavior-x: contain;
+}
+#boards::-webkit-scrollbar { display: none; }
+.board-card { flex: none; scroll-snap-align: center; display: grid; gap: 10px; justify-items: center; }
+.board-card h2 { font-size: 16px; }
+
+/* 판. 네 모서리에 선 없는 작은 동그라미가 있다. */
+.plate {
+    --chip: 88px;
+    position: relative; margin: 0; padding: 28px 22px; list-style: none;
+    display: grid; grid-template-columns: repeat(2, 120px); grid-auto-rows: 128px; gap: 12px 20px;
+    background: var(--white); border: 1px solid var(--line); border-radius: 12px;
+}
+.plate .corner { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+.plate .corner:nth-child(1) { left: 10px; top: 10px; }
+.plate .corner:nth-child(2) { right: 10px; top: 10px; }
+.plate .corner:nth-child(3) { left: 10px; bottom: 10px; }
+.plate .corner:nth-child(4) { right: 10px; bottom: 10px; }
+.place { display: grid; justify-items: center; align-content: start; }
+
+/* 칩. 그림 위에 가운데 번호, 왼쪽 위의 표시, 아래에 이름이 온다. */
+.chip {
+    --body: calc(var(--chip) * 80 / 120);
+    --edge: calc(var(--chip) * 20 / 120);
+    --mark: calc(var(--body) * 14 / 64);
+    display: grid; justify-items: center; gap: 2px; width: 120px;
+    color: var(--text); text-decoration: none; border-radius: 8px;
+}
+.chip .art {
+    position: relative; width: var(--chip); height: var(--chip);
+    background: url("../images/chip.svg") center / 100% 100% no-repeat;
+    display: grid; place-items: center;
+    font: 700 16px/1 var(--mono);
+}
+/* 표시는 icon.svg의 초록 네모와 같은 비율로 둥글다. 아직이면 회색 테두리만, 클리어하면 초록이다. */
+.chip .mark {
+    position: absolute; left: calc(var(--edge) + var(--body) * 0.1); top: calc(var(--edge) + var(--body) * 0.1);
+    width: var(--mark); height: var(--mark); border-radius: calc(var(--mark) * 1.5 / 14);
+    border: 1.5px solid var(--strong);
+}
+.chip.cleared .mark { background: var(--accent); border-color: var(--accent); }
+.chip .name { font-size: 13px; line-height: 1.3; text-align: center; word-break: keep-all; }
+a.chip:hover .name { color: var(--accent-dark); }
+a.chip:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.chip.locked { color: var(--muted); }
+.chip.locked .art { opacity: 0.5; }
+/* 메모리가 없는 자리. 칩 몸통만 한 점선 네모다. */
+.empty {
+    --body: calc(var(--chip) * 80 / 120);
+    width: var(--body); height: var(--body); margin-top: calc(var(--chip) * 20 / 120);
+    border: 1.5px dashed var(--line); border-radius: calc(var(--body) * var(--round));
+}
+
+/* 화면 읽기만 듣는 글. */
+.reader { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* 넘기기 점. 보드가 다 들어가지 않을 때만 보인다. 누를 수 있는 곳은 44px이다. */
+#dots { display: flex; justify-content: center; margin-top: 8px; }
+#dots button { width: 44px; height: 44px; padding: 0; background: transparent; display: grid; place-items: center; }
+#dots button::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+#dots button[aria-current="true"]::before { background: var(--accent); }
+#dots button:focus-visible { outline: 3px solid var(--accent); outline-offset: -6px; }
+
+@media (max-width: 900px) {
+    #board-page { padding-top: 10px; }
+    /* 폰은 보드 한 장이 화면 폭을 다 쓴다. 그래서 한 번에 한 장씩 넘어간다. */
+    #boards { padding: 0; gap: 0; }
+    .board-card { width: 100%; }
+}

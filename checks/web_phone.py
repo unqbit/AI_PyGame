@@ -1,7 +1,7 @@
 """휴대폰(390px, 터치) 화면을 검사한다.
 
 - 화면 순서와 겹치지 않음, 탭, 손잡이, 손가락으로 확대와 이동, 페이지가 움직이지 않음,
-  전체 화면의 막대, 홈 화면용 manifest와 아이콘.
+  전체 화면의 막대, 홈 화면용 manifest와 아이콘, 보드를 손가락으로 밀어 넘기기.
 
     python checks/web_phone.py http://127.0.0.1:8090/
 """
@@ -10,7 +10,6 @@ import json
 
 from web_common import (
     API,
-    BOARD_STACK,
     CORS,
     PHONE,
     PLAYER_TEXT,
@@ -32,6 +31,7 @@ from web_common import (
     judged,
     main,
     now_line,
+    pick_tab,
     wait_where,
 )
 
@@ -270,26 +270,42 @@ async def fake_phone_api(route):
 MEMORY_STACK = ["#view", "#regline", "#player", "#tabs", "#chat"]
 
 
+async def shown_board(page) -> int:
+    """화면에 다 들어와 있는 보드의 순번(0부터)."""
+    return await page.evaluate(
+        "() => [...document.querySelectorAll('.board-card')].findIndex(c => {"
+        " const r = c.getBoundingClientRect(); return r.left >= -1 && r.right <= innerWidth + 1 })"
+    )
+
+
+async def check_swipe(page, failures: list[str]) -> None:
+    """보드는 한 장씩 보이고, 손가락으로 옆으로 밀어 넘긴다."""
+    if await shown_board(page) != 0:
+        failures.append("the phone does not show board 1 alone")
+    box = await page.locator("#boards").bounding_box()
+    y = box["y"] + 200
+    await finger(page, [(330 - 50 * n, y) for n in range(6)], 20)
+    await page.wait_for_timeout(800)
+    if await shown_board(page) != 1:
+        failures.append("swiping left did not show board 2")
+    await finger(page, [(60 + 50 * n, y) for n in range(6)], 20)
+    await page.wait_for_timeout(800)
+    if await shown_board(page) != 0:
+        failures.append("swiping right did not show board 1 again")
+
+
 async def check_phone(browser, base: str, failures: list[str]) -> None:
     """휴대폰 화면: 위에서부터 메모리, 레지스터 줄, 재생 막대, 탭, 목록 순서다."""
     page = await browser.new_page(viewport=PHONE, is_mobile=True, has_touch=True)
     page.on("pageerror", lambda e: failures.append(f"page error (phone): {e}"))
     await page.route(API + "**", fake_phone_api)
     await page.goto(base + "board.html")
-    await page.wait_for_selector("#memory #cursor", timeout=30_000)
+    await page.wait_for_selector(".chip", timeout=30_000)
     if await page.evaluate("document.documentElement.scrollWidth") > 390:
         failures.append("board wider than the phone")
     await check_home_screen(page, failures)
-    await check_page_still(page, failures, "select screen")
-    await check_handles(page, failures, "select screen")
-    await check_list_scrolls(page, failures)
-    await page.evaluate("document.activeElement.blur()")
-    await check_stack(page, failures, BOARD_STACK, "phone board")
-    await check_bar(page, failures, 8, "phone board")
-    await page.tap("#full")
-    await check_touch_bar(page, failures, "select screen")
-    await page.tap("#full")
-    await page.tap("#run")
+    await check_swipe(page, failures)
+    await page.tap(".chip[data-memory='00']")
     await page.wait_for_url(lambda u: "/memory.html?memory=00" in u, timeout=10_000)
     await page.wait_for_selector("#login[open]")
     if await page.evaluate("document.documentElement.scrollWidth") > 390:
@@ -344,6 +360,9 @@ async def check_phone(browser, base: str, failures: list[str]) -> None:
         failures.append(f"phone goal cell wrong: {await judged(page)}")
     await check_tab(page, failures, "chat", "phone, after a mismatch")
     await check_stack(page, failures, MEMORY_STACK, "phone, with the verdict")
+    await pick_tab(page, "logic")
+    await check_list_scrolls(page, failures)
+    await pick_tab(page, "chat")
 
     # 보드를 끌면 따라가기를 누를 때까지 커서를 따라가지 않는다.
     # 메모리 높이를 바꿔도 키운 크기와 옮긴 위치는 그대로다.

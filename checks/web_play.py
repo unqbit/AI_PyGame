@@ -293,18 +293,26 @@ async def check_loops(browser, base: str, failures: list[str]) -> None:
 async def check_rows(browser, base: str, failures: list[str]) -> None:
     """칸이 많은 메모리. 넓은 화면은 한 줄에 16칸(줄 앞 주소 00, 10, 20…), 좁은 화면은 8칸
     (00, 08, 10…)이다. 넓은 화면에서 메모리가 길면 휠은 메모리만 위아래로 스크롤하고,
-    따라가기가 켜져 있으면 커서 줄이 보이게 스크롤한다. 메모리 목록을 늘려 보드로 본다."""
-    many = [{"number": f"{n:02X}", "title": f"m{n}", "open": True} for n in range(256)]
+    따라가기를 누르면 커서 줄이 보이게 스크롤한다. 페이지가 받는 메모리 00을 256칸으로 늘려
+    키 없이 본다."""
+
+    async def big_memory(route):
+        answer = await route.fetch()
+        memory = await answer.json()
+        memory["size"] = 256
+        await route.fulfill(response=answer, body=json.dumps(memory))
+
     sizes = [
         (PC, [f"{n:X}" for n in range(16)], ["00", "10", "20"]),
         (PHONE, [f"{n}" for n in range(8)], ["00", "08", "10"]),
     ]
-    body = json.dumps(many)
     for viewport, columns, rows in sizes:
         page = await browser.new_page(viewport=viewport)
-        await page.route("**/board.json", lambda route: route.fulfill(body=body))
-        await page.goto(base + "board.html")
-        await page.wait_for_selector("#memory #cursor")
+        await page.route("**/memories/00.json", big_memory)
+        await page.goto(base + "memory.html?memory=00")
+        await page.wait_for_selector("#login[open]")
+        await page.click("#no-key")
+        await page.wait_for_selector("#memory #cursor", timeout=60_000)
         found = await heads(page)
         where = f"{viewport['width']}px"
         if found[: len(columns)] != columns or found[len(columns) : len(columns) + 3] != rows:
@@ -320,7 +328,6 @@ async def check_rows(browser, base: str, failures: list[str]) -> None:
             if moved[1] > top[1] - 100 or moved[0] != top[0]:
                 failures.append(f"the wheel did not scroll a long memory: {top} {moved} {size}")
             await page.click("#to-cursor")
-            await page.click("#logic li:nth-child(250) .line")
             await page.wait_for_timeout(500)
             cell = await page.locator("#memory g.pointed").bounding_box()
             view = await page.locator("#view").bounding_box()

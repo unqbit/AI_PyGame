@@ -43,6 +43,13 @@ memory_from_raw로 읽는다.
 
 화면에 보이는 메모리 이름(title)과 플레이어에게 하는 메모(intro)는 메모리 파일에 없고,
 언어 파일의 memories 갈래에 id마다 있다. 읽을 때 그 글을 붙인다.
+
+어느 메모리가 어느 보드의 몇째 자리인지는 memories/boards.json 한 곳에만 적는다.
+
+    [{"name": "move", "memories": ["00", "01", "02", "03"]}, ...]
+
+보드는 적힌 차례로 보드 1, 보드 2이고, memories의 차례가 자리 1, 자리 2다. 화면에 보이는
+번호는 "보드 번호-자리 번호"("1-1")다. 보드 이름은 언어 파일의 boards 갈래에 name마다 있다.
 """
 
 import json
@@ -53,6 +60,7 @@ from aipygame import lang
 HERE = Path(__file__).parent  # 이 파일이 있는 폴더
 MEMORIES_DIR = HERE.parent.parent / "memories"  # 저장소의 memories/. 검사, 빌드, 서버가 읽는다
 BIGGEST_VALUE = 255  # 한 칸에 들어가는 가장 큰 값
+BOARD_PLACES = 8  # 보드 한 장의 자리 수(가로 2, 세로 4)
 
 
 def read_json(path: Path):
@@ -132,14 +140,43 @@ def memory_files() -> list[Path]:
     return sorted(MEMORIES_DIR.glob("*/*.json"))
 
 
+def load_boards() -> list[dict]:
+    """보드 목록(memories/boards.json). 보드마다 이름과 자리에 놓는 메모리 번호("00")가 있다.
+    보드 한 장에 BOARD_PLACES보다 많은 메모리를 놓으면 거절한다."""
+    boards = read_json(MEMORIES_DIR / "boards.json")
+    for board in boards:
+        if len(board["memories"]) > BOARD_PLACES:
+            raise ValueError(f"boards.json: board {board['name']} has too many memories")
+    return boards
+
+
+def board_title(board: dict) -> str:
+    """보드 이름. 언어 파일의 boards 갈래에 있다."""
+    return lang.text(f"boards.{board['name']}")
+
+
+def places() -> dict[int, str]:
+    """메모리 번호 → 화면에 보이는 번호("1-1"). 보드에 없는 메모리는 빠진다."""
+    found = {}
+    for board_number, board in enumerate(load_boards(), start=1):
+        for place_number, text in enumerate(board["memories"], start=1):
+            found[int(text, 16)] = f"{board_number}-{place_number}"
+    return found
+
+
 def load_memories() -> list[dict]:
-    """모든 메모리를 읽고 메모리 번호와 그때까지 나온 명령을 붙인다."""
+    """모든 메모리를 읽고 메모리 번호, 화면에 보이는 번호, 그때까지 나온 명령을 붙인다.
+    보드에 놓이지 않은 메모리가 있으면 거절한다."""
     memories = []
     introduced = []
+    shown = places()
     for number, path in enumerate(memory_files()):
         memory = read_memory(path)
+        if number not in shown:
+            raise ValueError(f"boards.json: memory {number:02X} is on no board")
         introduced = introduced + memory["new"]
         memory["number"] = number
+        memory["place"] = shown[number]
         memory["commands"] = introduced  # 지금까지 나온 모든 명령의 id
         memories.append(memory)
     return memories

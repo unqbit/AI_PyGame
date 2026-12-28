@@ -6,7 +6,6 @@
 """
 
 from aipygame import lang
-from aipygame.memlang.parse import hex_address
 from aipygame.rules import commands_for, new_commands
 
 HELP = "/help"  # 이 메시지는 AI에게 가지 않고 설명서를 다시 보여 준다
@@ -47,8 +46,8 @@ def manual(memory: dict) -> str:
 
 
 def memory_notice(memory: dict) -> str:
-    """대화 맨 위에 게임이 넣는 알림: 메모리 번호, 플레이어에게 하는 메모, 하는 법.
+    """대화 맨 위에 게임이 넣는 알림: 화면에 보이는 번호("1-1"), 플레이어에게 하는 메모, 하는 법.
     AI가 쓴 글이 아니다."""
-    number = lang.text("game.ai.memory_number", number=hex_address(memory["number"]))
+    number = lang.text("game.ai.memory_number", place=memory["place"])
     how_to = lang.text("game.ai.how_to")
     return f"{number}\n\n{memory['intro']}\n\n{how_to}"

@@ -214,9 +214,6 @@ function onPointerDown(event) {
   if (event.isPrimary) touches.clear();
   touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
   startPress(event.clientX, event.clientY, false);
-  // 보드 페이지에서는 칸이 따로 버튼 노릇을 한다.
-  // 전체 화면은 재생만 보는 화면이라 칸도 빈 곳과 같다.
-  press.onCell = now.actions.cell !== undefined && !inFull() && event.target.closest("g[data-address]") !== null;
   if (touches.size === 2) {
     pinch = { ...twoFingers(), zoom: currentZoom() };
     press = null;
@@ -259,7 +256,7 @@ function onPointerUp(event) {
   if (touches.size < 2) pinch = null;
   if (touches.size > 0) return;
   $("view").classList.remove("dragging");
-  const tapped = press && !press.dragging && !press.onCell && event.type === "pointerup";
+  const tapped = press && !press.dragging && event.type === "pointerup";
   press = null;
   // 전체 화면에서 손가락으로 탭하면 막대를 보이거나 숨긴다. 옮기기와 크기 바꾸기는 막대를 건드리지 않는다.
   if (tapped && inFull() && event.pointerType !== "mouse") fullTap();

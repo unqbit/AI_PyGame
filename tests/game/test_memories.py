@@ -10,10 +10,14 @@ import re
 import pytest
 from build_web import page_memories
 
+from aipygame import memories
 from aipygame.memlang.language import COMMANDS
 from aipygame.memories import (
     BIGGEST_VALUE,
+    BOARD_PLACES,
     MEMORIES_DIR,
+    board_title,
+    load_boards,
     load_memories,
     memory_files,
     memory_from_raw,
@@ -59,7 +63,8 @@ def numbers_in_front(names):
 
 
 def test_folders_and_files_are_numbered_from_01_without_gaps():
-    folders = sorted(MEMORIES_DIR.iterdir())
+    # 주제 폴더 밖에는 보드 목록(boards.json) 하나만 있다.
+    folders = sorted(path for path in MEMORIES_DIR.iterdir() if path.name != "boards.json")
     for folder in folders:
         assert folder.is_dir(), f"{folder.name} is outside a topic folder"
         files = sorted(folder.iterdir())
@@ -269,3 +274,42 @@ def test_a_page_memory_with_a_broken_number_is_refused():
     raw = {**page_memories()[0], "number": "0"}
     with pytest.raises(ValueError):
         memory_from_page(raw)
+
+
+def test_a_page_memory_with_a_broken_place_is_refused():
+    raw = {**page_memories()[0], "place": 11}
+    with pytest.raises(ValueError):
+        memory_from_page(raw)
+
+
+# ---- 보드 ----
+
+
+def test_every_memory_is_on_exactly_one_board():
+    numbers = [text for board in load_boards() for text in board["memories"]]
+    assert sorted(numbers) == [f"{memory['number']:02X}" for memory in MEMORIES]
+
+
+def test_a_board_holds_at_most_eight_memories_and_has_a_name():
+    for board in load_boards():
+        assert 1 <= len(board["memories"]) <= BOARD_PLACES
+        assert board_title(board)
+
+
+def test_the_shown_number_is_board_dash_place():
+    assert [memory["place"] for memory in MEMORIES] == [
+        "1-1",
+        "1-2",
+        "1-3",
+        "1-4",
+        "2-1",
+        "2-2",
+        "2-3",
+        "2-4",
+    ]
+
+
+def test_a_memory_on_no_board_is_refused(monkeypatch):
+    monkeypatch.setattr(memories, "places", lambda: {0: "1-1"})
+    with pytest.raises(ValueError):
+        memories.load_memories()

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <!-- 보드의 칩 하나. 시작 화면의 칩(start.svg)과 같은 모양이고 다리만 한 변에 8개다.
+       몸통은 가운데 80칸(20~100)이다. css/board.css가 이 비율에 기대어 번호와 표시를 놓는다. -->
+  <defs>
+    <!-- 위쪽 한 변의 다리. 나머지 세 변은 이것을 돌려 쓴다. -->
+    <path id="legs" d="M28 19V14.5 M37.14 19V14.5 M46.29 19V14.5 M55.43 19V14.5 M64.57 19V14.5 M73.71 19V14.5 M82.86 19V14.5 M92 19V14.5"/>
+  </defs>
+  <g fill="none" stroke="#8a8d93" stroke-width="2.1">
+    <use href="#legs"/>
+    <use href="#legs" transform="rotate(90 60 60)"/>
+    <use href="#legs" transform="rotate(180 60 60)"/>
+    <use href="#legs" transform="rotate(270 60 60)"/>
+  </g>
+  <rect x="20" y="20" width="80" height="80" rx="6.8" fill="#ffffff" stroke="#222428" stroke-width="1.7"/>
+</svg>

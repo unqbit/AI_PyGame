@@ -353,7 +353,7 @@ async def check_offline(context, base: str, size: str, shots: Path | None) -> No
     await expect(page.locator("#stats-error")).to_be_visible()
     await page.click("#to-board")
     await page.wait_for_url("**/board.html")
-    await expect(page.locator("#logic li").first).to_be_visible()
+    await expect(page.locator(".chip").first).to_be_visible()
     await expect(page.locator("#notices")).to_be_hidden()
     # 처음 온 사람의 `로그인 없이 시작`도 서버 없이 된다.
     await page.evaluate("localStorage.removeItem('guest')")
@@ -408,12 +408,14 @@ async def clear_memory_04(page, base: str) -> None:
 
 
 async def cleared_lines(page, base: str) -> list[int]:
-    """보드에서 `클리어`가 붙은 줄의 차례(0부터)."""
+    """보드에서 클리어 표시가 채워진 칩의 차례(0부터). 칩마다 화면 읽기용 `클리어`도 있다."""
     await page.goto(base + "board.html")
-    await expect(page.locator("#logic li").first).to_be_visible()
+    await expect(page.locator(".chip").first).to_be_visible()
     await page.wait_for_timeout(300)
     return await page.eval_on_selector_all(
-        "#logic li", "items => items.flatMap((li, i) => li.querySelector('.cleared') ? [i] : [])"
+        ".chip",
+        "cs => cs.flatMap((c, i) => c.classList.contains('cleared')"
+        " && c.querySelector('.reader')?.textContent === '클리어' ? [i] : [])",
     )
 
 
@@ -425,11 +427,12 @@ async def check_start_stats(page, size: str, shots: Path | None) -> None:
     await expect(page.locator("#stat-today")).to_have_text("3")
     rows = page.locator("#memory-clearers li")
     await expect(rows).to_have_count(2)
-    await expect(rows.first).to_contain_text("04 두 수 더하기")
+    # 메모리는 보드와 같은 번호("2-1")로 적는다.
+    await expect(rows.first).to_contain_text("2-1 두 수 더하기")
     await page.click("#memory-sort [data-sort=least]")
-    await expect(rows.first).to_contain_text("00 한 칸 옮기기")
+    await expect(rows.first).to_contain_text("1-1 한 칸 옮기기")
     await page.click("#memory-sort [data-sort=number]")
-    await expect(rows.first).to_contain_text("00")
+    await expect(rows.first).to_contain_text("1-1")
     await expect(page.locator("#memory-sort [data-sort=number]")).to_have_attribute(
         "aria-pressed", "true"
     )
@@ -638,7 +641,7 @@ async def check_settings(page, base: str, size: str, shots: Path | None) -> None
     await expect(page.locator("#my-last")).to_have_text("아직 없어요")
     rows = page.locator("#my-memories tr")
     await expect(rows).to_have_count(2)
-    await expect(rows.nth(1)).to_contain_text("04 두 수 더하기")
+    await expect(rows.nth(1)).to_contain_text("2-1 두 수 더하기")
     await expect(rows.nth(1).locator("td").first).to_have_text("아직")
     await expect(rows.nth(1).locator("td").nth(1)).to_have_text("6.2")
     await look(page, f"{size}-settings", shots)
@@ -809,7 +812,7 @@ async def check_pings(page, server: FakeServer, base: str) -> None:
     before = len(server.pings)
     need(before >= 1, "a member page sent no ping")
     await page.goto(base + "board.html")
-    await expect(page.locator("#logic li").first).to_be_visible()
+    await expect(page.locator(".chip").first).to_be_visible()
     for _ in range(50):
         if len(server.pings) > before:
             break
@@ -821,7 +824,7 @@ async def check_pings(page, server: FakeServer, base: str) -> None:
     other = await page.context.new_page()
     await other.clock.install()
     await other.goto(base + "board.html")
-    await expect(other.locator("#logic li").first).to_be_visible()
+    await expect(other.locator(".chip").first).to_be_visible()
     server.session = False
     await other.clock.run_for(61_000)
     await other.wait_for_url("**/login.html")
@@ -839,7 +842,7 @@ async def check_moderation(
                        "logic": ["move 00"], "hidden": hidden}]  # fmt: skip
     await page.goto(base + "board.html")
     notices = page.locator("#notices")
-    await expect(notices).to_contain_text("메모리 04의 기록을 숨겼어요")
+    await expect(notices).to_contain_text("메모리 2-1의 기록을 숨겼어요")
     await expect(notices).to_contain_text("통계에서 빠졌어요")
     await expect(notices).to_contain_text("2027년 1월 24일까지 이의가 없으면")
     await expect(notices).to_contain_text("문의 번호 7 · 문의할 때 닉네임 대신 이 번호를")
@@ -898,7 +901,7 @@ async def check_member_offline(page, server: FakeServer, base: str, shots: Path 
     need(await cleared_lines(page, base) == [4], "the offline clear is not marked")
     server.down = False
     need(await cleared_lines(page, base) == [], "the board shows an offline clear after reconnect")
-    await expect(page.locator("#notices")).to_contain_text("메모리 04")
+    await expect(page.locator("#notices")).to_contain_text("않았어요: 메모리 2-1.")
     await expect(page.locator("#notices")).to_contain_text("다시 깨야 기록에 남아요")
     need(not server.records, "an offline clear went to the server")
     await look(page, "pc-lost", shots)
