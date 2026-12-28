@@ -8,5 +8,9 @@
   {"id": "add", "args": [], "cycles": 3, "needs": ["cursor", "register"], "flow": "read",
    "tip": "Add the value of the cursor cell to the register. Above 255 it starts again from 0 and the carry turns on."},
   {"id": "skip", "args": ["count"], "cycles": 2, "needs": ["register"], "flow": null,
-   "tip": "If the register is 0, skip that many next lines. Otherwise go on to the next line. A skip inside skipped lines must end inside them. Example: skip 4"}
+   "tip": "If the register is 0, skip that many next lines. Otherwise go on to the next line. A skip inside skipped lines must end inside them. Example: skip 4"},
+  {"id": "back", "args": ["count"], "cycles": 2, "needs": [], "flow": null,
+   "tip": "Go up that many lines and run again from there: back 2 on line 5 goes to line 3. It cannot go above the first line. Lines run again by a back and lines skipped by a skip must sit wholly inside each other or apart. Every run stops at the step limit. Example: back 3"},
+  {"id": "follow", "args": [], "cycles": 3, "needs": ["cursor"], "flow": null,
+   "tip": "Read the value of the cursor cell as an address and put the cursor on that cell. If there is no such cell, the run stops."}
 ]

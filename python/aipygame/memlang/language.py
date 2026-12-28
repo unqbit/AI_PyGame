@@ -2,7 +2,8 @@
 
 명령 하나는 딕셔너리다.
 
-    id      바뀌지 않는 영어 이름. 로직은 이것으로만 쓴다: move, read, write, add, skip
+    id      바뀌지 않는 영어 이름. 로직은 이것으로만 쓴다:
+            move, read, write, add, skip, back, follow
     args    이름 뒤에 쓰는 값: "address"(16진수 두 자리 주소)나 "count"(10진수)
     cycles  재생할 때 차지하는 사이클 수
     needs   실행하기 전에 있어야 하는 것: "cursor"(커서), "register"(레지스터의 값)

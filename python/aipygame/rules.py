@@ -14,7 +14,7 @@ from aipygame.memlang.language import COMMANDS
 
 
 def shown_line(line: dict) -> str:
-    """읽은 명령을 화면에 보일 글로 쓴다: "이동 00", "읽기", "0이면 건너뛰기 4"."""
+    """읽은 명령을 화면에 보일 글로 쓴다: "이동 00", "읽기", "0이면 건너뛰기 4", "돌아가기 3"."""
     words = [lang.text(f"commands.{line['id']}.name")]
     if line["address"] is not None:
         words.append(parse.hex_address(line["address"]))
@@ -55,10 +55,12 @@ def start_cells(memory: dict, test: dict) -> list[int]:
     return cells
 
 
-def step_limit(memory: dict):
-    """한 번 실행할 때 쓸 수 있는 스텝 수. 제한이 없으면 None이다."""
+def step_limit(memory: dict) -> int:
+    """한 번 실행할 때 쓸 수 있는 스텝 수. 제한이 없는 메모리도 mcu.MOST_STEPS에서 멈춘다."""
     limits = memory["limits"]
-    return None if limits is None else limits["steps"]
+    if limits is None:
+        return mcu.MOST_STEPS
+    return min(limits["steps"], mcu.MOST_STEPS)
 
 
 def run_logic(memory: dict, logic: list[dict], cells: list[int]) -> list[dict]:

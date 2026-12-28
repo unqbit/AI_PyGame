@@ -255,13 +255,15 @@ class Game:
         verdict = None
         if debugger.ended and debugger.at_end():
             verdict = "match" if play.matched else "mismatch"
+        texts = [rules.shown_line(line) for line in play.logic]
         return {
             "readonly": play.memory["readonly"],
             "expected_addresses": sorted(play.test["expected"]),
             "limits": play.memory["limits"],
             "left": play.messages_left(),
             "used": play.messages_used,
-            "logic": debugger.line_cycles([rules.shown_line(line) for line in play.logic]),
+            "logic": debugger.line_cycles(texts),
+            "chapters": debugger.chapters(texts),
             "lines": [line["text"] for line in play.logic],
             "position": debugger.position,
             "total": debugger.last(),

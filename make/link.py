@@ -49,6 +49,14 @@ def logic_rows(lines: list, ran: list) -> list:
     return rows
 
 
+def chapter_rows(lines: list, ran: list) -> list:
+    """챕터 바의 구간: 실행한 스텝마다 하나. 이름은 "줄 번호 로직 줄"이다."""
+    rows = []
+    for step, index in enumerate(ran, start=1):
+        rows.append({"name": f"{index + 1} {lines[index]}", "from": step, "to": step})
+    return rows
+
+
 def filled(values: dict, memory: dict, used: int = 0) -> dict:
     """game.py가 준 값에 빠진 값을 채운다. 웹 화면은 이 값을 모두 받아야 그린다.
     used는 AI에게 보낸 메시지 수다."""
@@ -60,6 +68,7 @@ def filled(values: dict, memory: dict, used: int = 0) -> dict:
         "left": limits["messages"] - used if limits else 0,
         "used": used,
         "logic": logic_rows(lines, ran),
+        "chapters": chapter_rows(lines, ran),
         "lines": lines,
         "position": 0,
         "total": 0,

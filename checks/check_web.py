@@ -6,7 +6,7 @@ AI 제공사(Anthropic, OpenAI, 내 컴퓨터)로 가는 요청은 검사가 대
 - web_pages.py: 시작, 설정, 보드 페이지와 파이썬을 켜지 못할 때
 - web_memory.py: 보드에서 메모리 00에 들어가 푸는 흐름, 키 없이 보기, 나가기
 - web_keys.py: 키 넣기, 기억한 키, 예전 키 저장소, 기본 키와 AI 바꾸기
-- web_play.py: 로직 재생과 칸이 많은 메모리
+- web_play.py: 로직 재생, 돌아가기를 쓰는 시험용 메모리, 칸이 많은 메모리
 - web_ai.py: OpenAI 호환 방식과 내 컴퓨터의 AI
 - web_phone.py: 휴대폰 화면
 - web_common.py: 위 파일들이 함께 쓰는 값과 함수
@@ -22,7 +22,7 @@ from web_keys import check_default_and_change, check_key, check_old_key_store, c
 from web_memory import check_leave, check_memory, check_without_key
 from web_pages import check_pages, check_python_start
 from web_phone import check_phone
-from web_play import check_played, check_rows
+from web_play import check_loops, check_played, check_rows
 
 if __name__ == "__main__":
     main(
@@ -35,6 +35,7 @@ if __name__ == "__main__":
             check_default_and_change,
             check_without_key,
             check_played,
+            check_loops,
             check_openai,
             check_local,
             check_leave,

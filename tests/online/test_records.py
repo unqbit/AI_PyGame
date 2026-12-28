@@ -27,6 +27,23 @@ def test_record_clear_and_best(client):
     assert mine[0]["current"] is True and mine[0]["hidden"] is None
 
 
+def test_a_loop_is_rechecked_only_up_to_the_step_limit(client):
+    from aipygame.memlang.language import COMMANDS
+    from api import recheck
+
+    sign_up(client)
+    memory = memory_file(ONE_CELL)
+    # 공식 메모리는 아직 돌아가기를 쓰지 않는다.
+    loop = ["move 00", "back 1"]
+    assert client.post("/api/records", json=record(memory, loop)).json() == {"cleared": False}
+    # 제한이 없고 모든 명령을 쓰는 메모리에서도 끝없는 로직은 스텝 상한에서 멈춘다.
+    here = recheck.load()[memory["id"]]
+    wide = {**here["memory"], "limits": None, "commands": [one["id"] for one in COMMANDS]}
+    raw = {key: value for key, value in here["raw"].items() if key != "solution"}
+    assert recheck.recheck(wide, raw, loop) is None
+    assert recheck.recheck(wide, raw, memory["solution"]) == 4
+
+
 def test_record_wrong_logic_is_not_clear(client):
     sign_up(client)
     memory = memory_file("01-copy/01-one-cell.json")

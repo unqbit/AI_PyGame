@@ -56,15 +56,20 @@ def judge_all(memory: dict, logic: list[dict]) -> list[dict]:
 
 def test_every_command_has_its_keys_and_can_be_run():
     wide = {**COUNT, "commands": [command["id"] for command in COMMANDS]}
-    assert [command["id"] for command in COMMANDS] == ["move", "read", "write", "add", "skip"]
+    ids = [command["id"] for command in COMMANDS]
+    assert ids == ["move", "read", "write", "add", "skip", "back", "follow"]
     for command in COMMANDS:
         assert set(command) == {"id", "args", "cycles", "needs", "flow", "tip"}
         assert set(KO[command["id"]]) == {"name", "line", "tip"}
         assert command["cycles"] in (2, 3)
         assert KO[command["id"]]["line"].startswith(KO[command["id"]]["name"])
         # 주소와 수 자리에 1을 넣어 그 명령의 파이썬 줄을 실제로 실행한다.
+        # back은 한 번 돌아간 뒤 레지스터가 0이 되어 끝까지 건너뛰게 한다.
         line = form_of(command).replace("address", "01").replace("count", "1")
-        frames = run(wide, parse_logic(wide, ["move 00", "read", line]), [1] + [0] * 7)
+        lines = ["move 00", "read", line]
+        if command["id"] == "back":
+            lines = ["move 00", "read", "skip 3", "move 01", "read", "back 3"]
+        frames = run(wide, parse_logic(wide, lines), [1] + [0] * 7)
         assert not frames[-1]["error"], frames[-1]["stop"]
 
 
@@ -289,6 +294,93 @@ def test_a_memory_without_limits_takes_any_message():
     memory = {**MEMORIES[0], "limits": None}
     assert messages_left(memory, 100) is None
     check_message(memory, 100, "가" * 1000)
+
+
+# 시험용 메모리: 일곱 명령을 모두 쓰고 제한이 없다. 실제 메모리는 back과 follow를 아직 쓰지 않는다.
+WIDE = {**COUNT, "commands": [command["id"] for command in COMMANDS], "limits": None}
+# 00의 수만큼 02에 1을 더한다. 01은 255(1 빼기), 03은 1이다.
+COUNT_DOWN = [
+    "move 00",
+    "read",
+    "skip 11",
+    "move 01",
+    "add",
+    "move 00",
+    "write",
+    "move 02",
+    "read",
+    "move 03",
+    "add",
+    "move 02",
+    "write",
+    "back 13",
+]
+
+
+def test_no_memory_uses_back_or_follow_yet():
+    for memory in MEMORIES:
+        assert "back" not in memory["commands"] and "follow" not in memory["commands"]
+
+
+def test_back_goes_up_and_runs_again():
+    frames = run(WIDE, parse_logic(WIDE, COUNT_DOWN), [3, 255, 0, 1, 0, 0, 0, 0])
+    assert not frames[-1]["error"]
+    assert frames[-1]["cells"][:4] == [0, 255, 3, 1]
+    assert len(frames) - 1 == 3 * 14 + 3  # 세 번 돌고, 마지막에 세 줄
+    assert [frame["line"] for frame in frames[13:17]] == [12, 13, 0, 1]
+
+
+def test_back_is_shown_by_its_korean_name():
+    shown = [shown_line(line) for line in parse_logic(WIDE, ["move 00", "back 1", "follow"])]
+    assert shown == ["이동 00", "돌아가기 1", "따라가기"]
+
+
+def test_back_cannot_go_above_the_first_line():
+    with pytest.raises(ValueError, match="^2줄: 첫 줄보다 위로 갈 수 없어요.$"):
+        parse_logic(WIDE, ["move 00", "back 2"])
+    assert len(parse_logic(WIDE, ["move 00", "back 1"])) == 2
+
+
+@pytest.mark.parametrize("count", ["0", "100", "a"])
+def test_back_takes_a_count_like_skip(count):
+    with pytest.raises(ValueError, match="^수는 1~99 사이의 10진수로 써요."):
+        parse_command(WIDE, f"back {count}")
+
+
+def test_back_and_skip_must_not_cross():
+    # 3줄 skip은 4~6줄을, 5줄 back은 3~5줄을 묶는다. 6줄이 back 구간 밖이다.
+    crossing = ["move 00", "read", "skip 3", "move 01", "back 2", "move 02"]
+    with pytest.raises(ValueError, match="^5줄: back이 다시 하는 줄과 skip이 건너뛰는 줄이"):
+        parse_logic(WIDE, crossing)
+    # skip이 back을 감싸거나, back 구간 안에 skip이 다 들어가면 된다.
+    assert len(parse_logic(WIDE, ["move 00", "read", "skip 2", "read", "back 1"])) == 5
+    assert len(parse_logic(WIDE, COUNT_DOWN)) == 14
+
+
+def test_a_loop_without_an_end_stops_at_the_step_limit():
+    frames = run(WIDE, parse_logic(WIDE, ["move 00", "back 1"]), [0] * 8)
+    assert len(frames) == mcu.MOST_STEPS + 2  # 처음, 상한까지의 스텝, 멈춘 프레임
+    assert frames[-1]["stop"] == f"스텝 상한 {mcu.MOST_STEPS}에 닿아 멈췄어요"
+
+
+def test_a_memory_limit_above_the_cap_still_stops_at_the_cap():
+    memory = {**WIDE, "limits": {**COUNT["limits"], "steps": mcu.MOST_STEPS * 10}}
+    frames = run(memory, parse_logic(memory, ["move 00", "back 1"]), [0] * 8)
+    assert len(frames) == mcu.MOST_STEPS + 2
+
+
+def test_follow_moves_the_cursor_to_the_address_in_the_cell():
+    logic = parse_logic(WIDE, ["move 00", "follow", "read", "move 01", "write"])
+    frames = run(WIDE, logic, [5, 0, 0, 0, 0, 9, 0, 0])
+    assert [frame["cursor"] for frame in frames] == [None, 0, 5, 5, 1, 1]
+    assert frames[-1]["cells"][1] == 9 and not frames[-1]["error"]
+
+
+def test_follow_stops_without_the_cell_or_the_cursor():
+    frames = run(WIDE, parse_logic(WIDE, ["move 00", "follow"]), [8] + [0] * 7)
+    assert frames[-1]["stop"] == "따라갈 주소의 칸이 없어요." and frames[-1]["cursor"] == 0
+    frames = run(WIDE, parse_logic(WIDE, ["follow"]), [0] * 8)
+    assert frames[-1]["stop"] == "커서가 없어요."
 
 
 def test_the_language_runs_without_a_memory():

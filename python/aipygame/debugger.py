@@ -156,6 +156,15 @@ class Debugger:
             shown.append({"text": text, "from": start, "to": end})
         return shown
 
+    def chapters(self, texts: list[str]) -> list[dict]:
+        """챕터 바의 구간: 실행한 명령마다 하나, 실행한 차례대로. back으로 다시 한 줄은
+        다시 구간이 생긴다. 이름은 "줄 번호 화면 글"이다."""
+        shown = []
+        for step, frame in enumerate(self.frames[1:], start=1):
+            name = f"{frame['line'] + 1} {texts[frame['line']]}"
+            shown.append({"name": name, "from": self.marks[step - 1] + 1, "to": self.marks[step]})
+        return shown
+
     def footprints(self) -> list[int]:
         """진행한 곳까지 커서가 거쳐 간 칸의 주소. 처음 거친 차례대로다."""
         visited = []

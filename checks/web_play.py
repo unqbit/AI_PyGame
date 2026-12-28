@@ -2,6 +2,7 @@
 
 - 재생: 레지스터 칸과 발자국, 판정, 클리어가 보인다. ◀, ▶를 빨리 여러 번 눌러도 누른
   만큼 간다. 더하기와 0이면 건너뛰기를 쓰는 메모리도 열린다.
+- 돌아가기: 시험용 메모리에서 도는 로직의 재생, 챕터 바, 실제 코드.
 - 칸이 많은 메모리: 넓은 화면과 좁은 화면에서 한 줄의 칸 수와 줄 앞 주소.
 
     python checks/web_play.py http://127.0.0.1:8090/
@@ -248,6 +249,47 @@ async def check_played(browser, base: str, failures: list[str]) -> None:
     await page.close()
 
 
+# 00의 수만큼 02에 1을 더한다. 01은 255(1 빼기), 03은 1이다. 마지막 줄이 1줄로 돌아간다.
+COUNT_DOWN = ["move 00", "read", "skip 11", "move 01", "add", "move 00", "write"]
+COUNT_DOWN += ["move 02", "read", "move 03", "add", "move 02", "write", "back 13"]
+
+
+async def check_loops(browser, base: str, failures: list[str]) -> None:
+    """돌아가기를 쓰는 시험용 메모리. 페이지가 받는 메모리 07을 제한 없이 일곱 명령을 모두
+    쓰는 메모리로 바꾼다. 설명서에 새 명령이 보이고, 두 번 도는 로직이 31스텝으로
+    재생되며, 챕터 바는 실행한 명령마다 한 구간이고, 실제 코드는 for 블록이다."""
+
+    async def test_memory(route):
+        answer = await route.fetch()
+        memory = await answer.json()
+        memory["commands"] = memory["commands"] + ["back", "follow"]
+        memory["new"] = ["back", "follow"]
+        memory["limits"] = None
+        memory["tests"] = [{"start": {"00": 2, "01": 255, "03": 1}, "expected": {"02": 2}}]
+        await route.fulfill(response=answer, body=json.dumps(memory))
+
+    async def prepare(page):
+        await page.route("**/memories/07.json", test_memory)
+
+    page = await logic_memory(browser, base, "07", COUNT_DOWN, failures, prepare)
+    manual = await page.inner_text(".msg.ai >> nth=1")
+    if "- 돌아가기 수\n" not in manual or "- 따라가기\n" not in manual:
+        failures.append(f"the test memory does not offer 돌아가기 and 따라가기: {manual!r}")
+    await set_speed(page, "4×")
+    await page.click("#run")
+    await page.wait_for_selector("#verdict.match", timeout=60_000)
+    await wait_where(page, "스텝 31 / 31")
+    parts = await page.locator("#seek .chapters span").count()
+    if parts != 31:
+        failures.append(f"the play bar is not one part per run command: {parts}")
+    await page.click("#real-run")
+    await page.wait_for_selector("#real-code:visible", timeout=10_000)
+    code = await page.inner_text("#real-code")
+    if "for turn in range(1024):" not in code or "continue  # 14 돌아가기 13" not in code:
+        failures.append(f"the real code does not loop: {code!r}")
+    await page.close()
+
+
 async def check_rows(browser, base: str, failures: list[str]) -> None:
     """칸이 많은 메모리. 넓은 화면은 한 줄에 16칸(줄 앞 주소 00, 10, 20…), 좁은 화면은 8칸
     (00, 08, 10…)이다. 넓은 화면에서 메모리가 길면 휠은 메모리만 위아래로 스크롤하고,
@@ -300,4 +342,4 @@ async def set_speed(page, speed: str) -> None:
 
 
 if __name__ == "__main__":
-    main([check_played, check_rows])
+    main([check_played, check_loops, check_rows])

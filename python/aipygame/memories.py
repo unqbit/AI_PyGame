@@ -25,7 +25,8 @@ memory_from_raw로 읽는다.
                  to는 마지막 칸이어야 한다. 정말 필요한 메모리만 쓰고, 없으면 뺀다
     limits       제한. 없으면 null이다
                    messages       권장 메시지 수
-                   steps          한 번 돌릴 때 실행하는 스텝의 상한. 넘으면 멈춘다
+                   steps          한 번 돌릴 때 실행하는 스텝의 상한. 넘으면 멈춘다.
+                                  제한이 없어도 mcu.MOST_STEPS에서 멈춘다
                    lines          로직 줄 수의 상한
                    message_bytes  플레이어 메시지 하나의 UTF-8 바이트 상한. 넘으면 보내지 않는다
                    reply_bytes    AI 답 하나(보이는 말)의 UTF-8 바이트 상한. 넘으면 잘라 보인다
