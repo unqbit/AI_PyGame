@@ -1,19 +1,22 @@
 // 메모리 페이지의 시작점이다.
 //
 // 주소의 memory=03에서 고른 메모리를 읽고, 그 메모리 파일 하나만 받아 Python(브라우저 안에서
-// 돈다, python.js)에 넘긴다. 설정에서 정한 기본 키가 있으면 그 키와 모델로 바로 시작하고, 없으면
-// 엔진을 싣는 동안 키 고르기 창이 맨 앞에 뜬다. Python이 놀이와 AI 대화를
+// 돈다, python.js)에 넘긴다. 설정에서 정한 기본 키가 있으면 그 키와 모델로 바로 시작한다. 없으면
+// 대화 입력칸 자리에 키가 필요하다는 글과 버튼이 있고, 기억한 키가 있을 때만 엔진을 싣는 동안
+// 키 고르기 창이 맨 앞에 뜬다. 키는 설정 창의 AI 키 탭에서 넣는다. Python이 놀이와 AI 대화를
 // 모두 쥐고, 이 파일은 Python, 페이지, AI 제공사 사이에서 문자열을 옮기기만 한다.
 // Python과 주고받는 값은 모두 ASCII 문자만 쓴 JSON이라서 한글이 가는 길에 깨지지 않는다.
 // 고른 키는 이 페이지의 메모리에만 있다. Python에 넘기지 않고, 제공사 말고는 어디에도
 // 보내지 않는다. 페이지를 떠나면 함께 사라진다.
 // 키와 모델은 "AI 바꾸기"로만 바뀐다. 바꾸면 Python이 메모리를 처음부터 한다.
+// 윗줄에는 메모리 이름("1-1 복사하기")과 그 앞의 작은 네모가 있다. 네모는 깬 적이 있거나
+// 지금 깨면 초록으로 찬다.
 // 로그인 판은 기록을 미리 넣고 클리어하면 서버에 낸다(login/record.js). 로그인했으면 열린 동안
 // 접속 신호를 보낸다(login/ping.js).
 
 import { apiFormatOf, askAI, describeError, errorKind } from "./ai.js";
 import { clearLog, giveBack, lockChat, openChat, playerMessages, setBusy, show, showTrouble } from "./chat.js";
-import { defaultPick, openKeyDialog, setupKeyDialog } from "./keydialog.js";
+import { defaultPick, haveKeys, openKeyDialog, setupKeyDialog } from "./keydialog.js";
 import { startPing } from "./login/ping.js";
 import { drawRecord, loadRecord } from "./login/record.js";
 import { startPython } from "./python.js";
@@ -21,6 +24,7 @@ import { drawScreen, setupScreen } from "./screen/draw.js";
 import { blinkRun } from "./screen/player.js";
 import { leaveFull } from "./screen/full.js";
 import { startFollowing } from "./screen/view.js";
+import { openSettings, setupSettings } from "./settings/dialog.js";
 import * as lang from "./lang.js";
 import { $ } from "./util.js";
 
@@ -58,6 +62,7 @@ async function fetchMemory() {
     if (!answer.ok) throw new Error(String(answer.status));
     const memory = await answer.json();
     memoryForPython = toPython({ ok: true, memory });
+    $("memory-name").textContent = `${memory.place} ${memory.title}`;
     return memory;
   } catch (err) {
     console.warn("loading the memory failed:", err?.message ?? "");
@@ -66,9 +71,19 @@ async function fetchMemory() {
   }
 }
 
-// 보드 페이지로 간다. 고른 메모리에 커서를 둔다.
+// 보드 페이지로 간다. 고른 메모리의 칩에 초점을 둔다.
+// 한 번만 간다. 두 번 가면 화면이 밀리는 움직임이 중간에 끊긴다.
+let wentBack = false;
 function goBack() {
+  if (wentBack) return;
+  wentBack = true;
   location.href = memoryNumber === null ? "board.html" : `board.html?memory=${memoryNumber}`;
+}
+
+// 윗줄의 작은 네모를 초록으로 채운다. 깬 적이 있거나 지금 깼을 때 부른다. 한 번 채우면 그대로다.
+function markCleared() {
+  $("memory-mark").classList.add("cleared");
+  $("memory-mark").setAttribute("aria-label", lang.text("page.board.cleared"));
 }
 
 // 메모리를 나간다. Python이 재생과 대화를 멈추고 알려 주면(page.leave) 간다. 게임이 아직
@@ -91,26 +106,44 @@ function showAI() {
   $("ai-name").textContent = picked ? `${picked.name} · ${picked.model}` : "";
 }
 
+let keyFromButton = false; // 입력칸 자리의 `AI 키 추가하기`로 설정 창을 열었는가
+
 function enter(chosen) {
   picked = chosen;
   showAI();
   openChat();
+  // 키를 얻으려고 연 설정 창은 키가 생기면 닫아, 바로 이야기할 수 있게 한다.
+  if (keyFromButton) $("settings").close();
+  keyFromButton = false;
 }
 
-// 키 없이 보다가 대화하려 하면 키 고르기 창을 다시 연다.
-function askForKey() {
-  openKeyDialog(enter, () => {}, lang.text("page.common.no_key"));
+function addKey() {
+  keyFromButton = true;
+  openSettings("keys", true);
 }
 
-// 키 없이 보기. 문제만 보이고 로직은 비어 있다. 대화하려 하면 키를 다시 묻는다.
-function withoutKey() {
-  lockChat(askForKey);
+// 플레이어가 창을 닫으면 버튼으로 연 창이 아니다. 다음에 `설정`으로 연 창은 저절로 닫지 않는다.
+$("settings").addEventListener("close", () => {
+  keyFromButton = false;
+});
+
+// 키가 없다. 문제만 보이고 로직은 비어 있다. 입력칸 자리에 키가 필요하다는 글과 버튼이 있다.
+// 기억한 키가 하나도 없으면 버튼은 설정 창의 새 키 칸을, 있으면 키 고르기 창을 연다.
+async function withoutKey() {
+  if (await haveKeys()) lockChat(lang.text("page.chat.pick_ai"), () => openKeyDialog(null, enter));
+  else lockChat(lang.text("page.chat.add_key"), addKey);
 }
 
-// AI 바꾸기 창에서 새 키를 골랐다. 게임이 돌고 있으면 Python에 알려 메모리를 처음부터
-// 하게 하고, 새 키는 그때부터 쓴다(page.switchAI). 게임이 아직 돌지 않으면 바로 쓴다.
+// AI 바꾸기 창에서 골랐다. 지금과 같은 키와 모델이면 아무것도 바꾸지 않는다. 쓰던 키가 없었으면
+// 그 키로 대화를 연다. 다른 AI면 게임이 돌고 있을 때 Python에 알려 메모리를 처음부터 하게 하고,
+// 새 키는 그때부터 쓴다(page.switchAI). 게임이 아직 돌지 않으면 바로 쓴다.
 function changeTo(chosen) {
   if (leaving) return;
+  if (picked && chosen.id === picked.id && chosen.model === picked.model) return;
+  if (!picked) {
+    enter(chosen);
+    return;
+  }
   if (engineReady && latest) {
     nextPicked = chosen;
     actions.push({ do: "change_ai" });
@@ -121,16 +154,33 @@ function changeTo(chosen) {
   openChat();
 }
 
-function askToChange() {
-  if (!leaving) $("change-ask").showModal();
+// AI 바꾸기. 기억한 키가 없으면 설정 창의 새 키 칸을 연다.
+async function askToChange() {
+  if (leaving) return;
+  if (await haveKeys()) openKeyDialog(picked, changeTo);
+  else addKey();
 }
 
-// 처음 시작: 기본 키가 있으면 창 없이 그 키와 모델로, 없으면 키 고르기 창을 연다.
+// 처음 시작: 기본 키가 있으면 창 없이 그 키와 모델로 시작한다. 없으면 입력칸 자리에 버튼을 두고,
+// 기억한 키가 있을 때만 키 고르기 창을 연다.
 async function begin() {
   const pick = await defaultPick();
-  if (pick) enter(pick);
-  else await openKeyDialog(enter, withoutKey, lang.text("page.common.no_key"));
+  if (pick) {
+    enter(pick);
+    return;
+  }
+  await withoutKey();
+  if (await haveKeys()) await openKeyDialog(null, enter);
 }
+
+// 설정 창에서 키가 바뀌었다(저장, 지우기, 기본). 키 없이 있던 중이면 기본 키로 대화를 연다.
+// 지금 쓰는 키는 이미 풀어 두었으므로, 그 키를 지우거나 기본을 바꿔도 대화는 그대로다.
+window.addEventListener("keys-changed", async () => {
+  if (picked || leaving) return;
+  const pick = await defaultPick();
+  if (pick) enter(pick);
+  else await withoutKey();
+});
 
 // 로직 탭이나 AI 대화 탭 하나만 보인다. 대화는 지우지 않아서 언제든 오갈 수 있다.
 function showTab(name) {
@@ -213,6 +263,7 @@ function drawMemory(state) {
   if (wasPlaying && !state.playing && state.verdict === "mismatch") showTab("chat");
   if (state.logic.length > 0 && logicText(state) !== logicText(before)) blinkRun();
   drawRealRun(state);
+  if (state.cleared) markCleared();
   if (LOGIN_EDITION) drawRecord(state);
 }
 
@@ -255,15 +306,10 @@ $("resend").onclick = () => {
   showTrouble([]);
   actions.push({ do: "resend" });
 };
-// AI 바꾸기는 먼저 묻는다. 바꾸면 메모리를 처음부터 다시 한다.
+// AI 바꾸기. 키 고르기 창에서 다른 AI를 고르면 메모리를 처음부터 다시 한다.
 $("change-ai").onclick = askToChange;
 $("trouble-change").onclick = askToChange;
-$("change-no").onclick = () => $("change-ask").close();
-$("change-yes").onclick = () => {
-  $("change-ask").close();
-  openKeyDialog(changeTo, () => {}, lang.text("page.common.cancel"));
-};
-// 나가기는 먼저 묻는다. 예라고 해야만 메모리를 그만두고 보드로 돌아간다.
+// 윗줄의 화살표(보드로)는 먼저 묻는다. 예라고 해야만 메모리를 그만두고 나간다.
 $("back-select").onclick = () => $("leave").showModal();
 $("leave-no").onclick = () => $("leave").close();
 $("leave-yes").onclick = () => {
@@ -369,9 +415,10 @@ function tellPython(kind) {
 $("python-retry").onclick = () => location.reload();
 
 const memoryReady = fetchMemory();
-if (LOGIN_EDITION) loadRecord(memoryReady, (action) => actions.push(action));
+if (LOGIN_EDITION) loadRecord(memoryReady, (action) => actions.push(action), markCleared);
 if (LOGIN_EDITION) startPing();
 setupKeyDialog();
+setupSettings();
 // 키 고르기 창을 띄우거나 기본 키로 들어간 뒤에 Python을 켠다. Python을 켜는 동안은 페이지가 바빠서,
 // 함께 시작하면 창이 Python보다 늦게 뜨고 그동안 화면이 비어 있을 수 있다.
 begin().finally(() => startPython(page, tellPython));

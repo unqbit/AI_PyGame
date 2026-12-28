@@ -1,7 +1,8 @@
 """휴대폰(390px, 터치) 화면을 검사한다.
 
 - 화면 순서와 겹치지 않음, 탭, 손잡이, 손가락으로 확대와 이동, 페이지가 움직이지 않음,
-  전체 화면의 막대, 홈 화면용 manifest와 아이콘, 보드를 손가락으로 밀어 넘기기.
+  전체 화면의 막대, 홈 화면용 manifest와 아이콘, PC와 같은 크기의 판, 아래에서 올라오는
+  설정 창, 320px 폭에서도 넘치지 않는 판.
 
     python checks/web_phone.py http://127.0.0.1:8090/
 """
@@ -31,6 +32,7 @@ from web_common import (
     judged,
     main,
     now_line,
+    page_errors,
     pick_tab,
     wait_where,
 )
@@ -270,49 +272,77 @@ async def fake_phone_api(route):
 MEMORY_STACK = ["#view", "#regline", "#player", "#tabs", "#chat"]
 
 
-async def shown_board(page) -> int:
-    """화면에 다 들어와 있는 보드의 순번(0부터)."""
+async def plate_inside(page) -> bool:
+    """판 한 장이 화면 폭 안에 다 들어와 있는가."""
     return await page.evaluate(
-        "() => [...document.querySelectorAll('.board-card')].findIndex(c => {"
-        " const r = c.getBoundingClientRect(); return r.left >= -1 && r.right <= innerWidth + 1 })"
+        "() => { const r = document.querySelector('.plate').getBoundingClientRect();"
+        " return r.left >= 0 && r.right <= innerWidth }"
     )
 
 
-async def check_swipe(page, failures: list[str]) -> None:
-    """보드는 한 장씩 보이고, 손가락으로 옆으로 밀어 넘긴다."""
-    if await shown_board(page) != 0:
-        failures.append("the phone does not show board 1 alone")
+async def check_plate(page, failures: list[str]) -> None:
+    """폰의 판은 PC와 같은 크기(355×540px)로 화면 안에 다 보인다. 한 장뿐이라 옆으로 밀어도
+    그대로다."""
+    plate = await page.locator(".plate").bounding_box()
+    if abs(plate["width"] - 355) > 1 or abs(plate["height"] - 540) > 1:
+        failures.append(f"the phone plate is not 355x540: {plate}")
+    if not await plate_inside(page):
+        failures.append("the plate is not inside the phone screen")
     box = await page.locator("#boards").bounding_box()
-    y = box["y"] + 200
-    await finger(page, [(330 - 50 * n, y) for n in range(6)], 20)
+    await finger(page, [(330 - 50 * n, box["y"] + 200) for n in range(6)], 20)
     await page.wait_for_timeout(800)
-    if await shown_board(page) != 1:
-        failures.append("swiping left did not show board 2")
-    await finger(page, [(60 + 50 * n, y) for n in range(6)], 20)
-    await page.wait_for_timeout(800)
-    if await shown_board(page) != 0:
-        failures.append("swiping right did not show board 1 again")
+    if not await plate_inside(page):
+        failures.append("swiping moved the only plate away")
+
+
+async def check_small_phone(browser, base: str, failures: list[str]) -> None:
+    """320px 폭의 폰에서도 판이 화면 안에 다 들어오고 페이지가 옆으로 넓어지지 않는다."""
+    page = await browser.new_page(viewport={"width": 320, "height": 640}, is_mobile=True)
+    page.on("pageerror", page_errors(failures, "320px phone"))
+    await page.goto(base + "board.html")
+    await page.wait_for_selector(".chip", timeout=30_000)
+    wider = await page.evaluate("document.documentElement.scrollWidth > innerWidth")
+    names = await page.eval_on_selector_all(
+        ".chip .name", "ns => ns.map(n => n.scrollHeight > n.clientHeight + 1)"
+    )
+    if wider or not await plate_inside(page) or any(names):
+        failures.append(f"the board does not fit a 320px phone: {wider} {names}")
+    await page.close()
+
+
+async def check_sheet(page, failures: list[str]) -> None:
+    """폰의 설정 창은 아래에서 올라와 화면을 거의 채운다. 닫으면 보던 화면이 그대로다."""
+    await page.tap("#to-settings")
+    await page.wait_for_selector("#settings", state="visible")
+    await page.wait_for_timeout(500)
+    sheet = await page.locator("#settings").bounding_box()
+    bottom = sheet["y"] + sheet["height"]
+    if sheet["width"] < 389 or abs(bottom - 844) > 1 or sheet["height"] < 0.85 * 844:
+        failures.append(f"the phone settings are not a sheet from the bottom: {sheet}")
+    close = await page.locator("#settings-close").bounding_box()
+    if close["width"] < 44 or close["height"] < 44:
+        failures.append(f"the settings close button is too small to tap: {close}")
+    await page.tap("#settings-close")
+    await page.wait_for_selector("#settings", state="hidden")
 
 
 async def check_phone(browser, base: str, failures: list[str]) -> None:
     """휴대폰 화면: 위에서부터 메모리, 레지스터 줄, 재생 막대, 탭, 목록 순서다."""
     page = await browser.new_page(viewport=PHONE, is_mobile=True, has_touch=True)
-    page.on("pageerror", lambda e: failures.append(f"page error (phone): {e}"))
+    page.on("pageerror", page_errors(failures, "phone"))
     await page.route(API + "**", fake_phone_api)
     await page.goto(base + "board.html")
     await page.wait_for_selector(".chip", timeout=30_000)
     if await page.evaluate("document.documentElement.scrollWidth") > 390:
         failures.append("board wider than the phone")
     await check_home_screen(page, failures)
-    await check_swipe(page, failures)
+    await check_plate(page, failures)
+    await check_sheet(page, failures)
     await page.tap(".chip[data-memory='00']")
     await page.wait_for_url(lambda u: "/memory.html?memory=00" in u, timeout=10_000)
-    await page.wait_for_selector("#login[open]")
+    await page.wait_for_selector("#need-key", state="visible", timeout=30_000)
     if await page.evaluate("document.documentElement.scrollWidth") > 390:
         failures.append("game page wider than the phone")
-    box = await page.locator("#login").bounding_box()
-    if abs(box["x"] - (390 - box["x"] - box["width"])) > 1:
-        failures.append(f"key dialog not centered on the phone: {box}")
     await add_key(page, "폰")
     await go_in(page)
     await check_page_still(page, failures, "memory")
@@ -324,9 +354,10 @@ async def check_phone(browser, base: str, failures: list[str]) -> None:
         failures.append(f"phone message count wrong: {await page.inner_text('#limits')!r}")
     if REQUIREMENT in await page.inner_text("body"):
         failures.append("the requirement is on the phone screen")
-    # 위쪽 막대의 AI 바꾸기와 나가기는 테두리 없는 글자 버튼이고, 누를 곳은 44px 높이다.
-    await check_text_buttons(page, failures, ["#change-ai", "#back-select"], "phone")
-    for button in ["#change-ai", "#back-select"]:
+    # 대화 머리의 AI 바꾸기와 윗줄의 설정은 테두리 없는 글자 버튼이다. 그 둘과 윗줄의 화살표는
+    # 누를 곳이 44px 높이다.
+    await check_text_buttons(page, failures, ["#change-ai", "#to-settings"], "phone")
+    for button in ["#change-ai", "#back-select", "#to-settings"]:
         if (await page.locator(button).bounding_box())["height"] < 44:
             failures.append(f"{button} is too small to tap on the phone")
     await check_stack(page, failures, MEMORY_STACK, "phone, at the start")
@@ -415,4 +446,4 @@ async def check_phone(browser, base: str, failures: list[str]) -> None:
 
 
 if __name__ == "__main__":
-    main([check_phone])
+    main([check_phone, check_small_phone])

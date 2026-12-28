@@ -15,18 +15,24 @@
     <link rel="stylesheet" href="css/screen.css">
     <link rel="stylesheet" href="css/chat.css">
     <link rel="stylesheet" href="css/keys.css">
+    <link rel="stylesheet" href="css/settings.css">
+    <link rel="stylesheet" href="css/slide.css">
     <link rel="stylesheet" href="css/memory.css">
+    <!--LOGIN-->
+    <link rel="stylesheet" href="css/login.css">
+    <link rel="stylesheet" href="css/login-stats.css">
+    <!--/LOGIN-->
 </head>
-
-
-<!-- 메모리 페이지. 고른 메모리 하나를 엔진에 싣고 플레이한다. -->
+<!-- 메모리 페이지. 고른 메모리 하나를 엔진에 싣고 플레이한다.
+     윗줄에는 보드로 돌아가는 화살표, 깼는지 보이는 작은 네모와 메모리 이름("1-1 복사하기"), 설정이 있다.
+     화살표는 나가기 전에 먼저 묻는다. 설정은 보던 화면 위에 창으로 떠서, 닫으면 하던 것이 그대로 있다. -->
 <body data-page="memory">
     <header id="top">
-        <b id="memory-name">Explain It to Me</b>
+        <button type="button" id="back-select" class="top-back" aria-label="{{page.common.to_board}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8"/></svg></button>
+        <h1 id="top-title"><span id="memory-mark" class="top-mark" role="img" aria-label="{{page.memory.not_cleared}}"></span><span id="memory-name"></span></h1>
         <span id="transfer">{{page.memory.starting}}</span>
         <div id="top-buttons">
-            <button type="button" id="change-ai" class="plain">{{page.common.change_ai}}</button>
-            <button type="button" id="back-select" class="plain">{{page.common.leave}}</button>
+            <button type="button" id="to-settings" class="plain" aria-haspopup="dialog">{{page.common.settings}}</button>
         </div>
     </header>
     <div id="python-note" role="status" hidden>
@@ -62,6 +68,7 @@
                 <h2 class="panel-title">{{page.memory.chat}}</h2>
                 <span id="ai-name"></span>
                 <span id="limits"></span>
+                <button type="button" id="change-ai" class="plain">{{page.common.change_ai}}</button>
                 <button type="button" id="retry" class="plain" disabled aria-label="{{page.memory.retry}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v5h5"/></svg><span>{{page.memory.retry}}</span></button>
             </div>
             <div id="log" aria-live="polite"></div>
@@ -74,48 +81,19 @@
                 <span id="bytes" hidden></span>
                 <button id="send" disabled>{{page.memory.send}}</button>
             </div>
+            <div id="need-key" hidden>
+                <p>{{page.chat.need_key}}</p>
+                <button type="button" id="get-key"></button>
+            </div>
         </form>
     </main>
+    <!--SETTINGS-->
 
     <dialog id="login" aria-labelledby="login-title">
         <form id="setup" autocomplete="off">
-            <p id="key-advice">{{page.keydialog.advice}}</p>
             <h2 id="login-title">{{page.keydialog.title}}</h2>
             <p>{{page.keydialog.how}}</p>
-            <section id="saved" aria-labelledby="saved-title">
-                <h3 id="saved-title">{{page.common.saved_keys}}</h3>
-                <p id="no-saved" class="note">{{page.keydialog.no_saved}}</p>
-                <ul id="saved-list"></ul>
-            </section>
-            <button type="button" id="add-key" class="plain">{{page.keydialog.add}}</button>
-            <div id="new-key" hidden>
-                <label>{{page.keydialog.provider}} <select id="provider"></select></label>
-                <div id="key-part">
-                    <label for="key">{{page.keydialog.api_key}}</label>
-                    <div id="key-row">
-                        <input id="key" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="key-advice">
-                        <button type="button" id="paste-key" class="plain">{{page.keydialog.paste}}</button>
-                    </div>
-                </div>
-                <div id="port-part" hidden>
-                    <label for="port">{{page.keydialog.port}}</label>
-                    <input id="port" type="text" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="{{page.keydialog.port_hint}}">
-                    <div id="local-advice">
-                        <p>{{page.keydialog.local_where}}</p>
-                        <p>{{page.keydialog.local_cors}}</p>
-                        <p>{{page.keydialog.local_lmstudio}}</p>
-                        <p>{{page.keydialog.local_ask}}</p>
-                    </div>
-                </div>
-                <label for="key-name">{{page.keydialog.name}}</label>
-                <input id="key-name" type="text" maxlength="40" autocomplete="off" placeholder="{{page.keydialog.name_hint_key}}">
-                <p>{{page.keydialog.name_note}}</p>
-                <p id="lock-note">{{page.keydialog.lock_note}}</p>
-                <div class="row">
-                    <button type="button" id="save-key">{{page.keydialog.save}}</button>
-                    <button type="button" id="cancel-key" class="plain">{{page.common.cancel}}</button>
-                </div>
-            </div>
+            <ul id="pick-list" aria-labelledby="login-title"></ul>
             <label id="model-pick">{{page.keydialog.model}} <select id="model"></select></label>
             <div id="model-type" hidden>
                 <label for="model-name">{{page.keydialog.model}}</label>
@@ -127,8 +105,10 @@
             </div>
             <p id="key-problem" aria-live="polite"></p>
             <p id="key-goes">{{page.keydialog.key_goes}}</p>
-            <button id="start" disabled>{{page.common.enter}}</button>
-            <button type="button" id="no-key" class="plain">{{page.common.no_key}}</button>
+            <div class="buttons">
+                <button type="button" id="close-pick" class="plain">{{page.common.close}}</button>
+                <button id="pick" disabled>{{page.keydialog.pick}}</button>
+            </div>
         </form>
     </dialog>
 
@@ -137,15 +117,6 @@
         <div class="row">
             <button type="button" id="leave-no" class="plain">{{page.common.cancel}}</button>
             <button type="button" id="leave-yes">{{page.common.leave}}</button>
-        </div>
-    </dialog>
-
-    <dialog id="change-ask" aria-labelledby="change-question">
-        <h2 id="change-question">{{page.memory.change_question}}</h2>
-        <p>{{page.memory.change_note}}</p>
-        <div class="row">
-            <button type="button" id="change-no" class="plain">{{page.common.cancel}}</button>
-            <button type="button" id="change-yes">{{page.common.change}}</button>
         </div>
     </dialog>
 

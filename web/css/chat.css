@@ -1,13 +1,15 @@
 /* 메모리 페이지의 대화창. 흔한 AI 채팅처럼 생겼다. */
 #chat { display: flex; flex-direction: column; min-height: 0; margin: 0; }
-/* 대화창의 머리. 고른 AI와 남은 메시지, 보낸 바이트가 있다. */
+/* 대화창의 머리. 고른 AI, 남은 메시지와 `AI 바꾸기`, 다시 하기가 있다. */
 #chat-head { display: flex; align-items: center; gap: 12px; padding: 6px 12px 6px 16px; border-bottom: 1px solid var(--line); }
+/* 머리가 좁아도 제목은 한 줄로 두고, 고른 AI의 이름이 먼저 줄어든다. */
+#chat-head .panel-title { flex: none; white-space: nowrap; }
 #ai-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 13px; }
 #limits { margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap; }
 /* AI에게 닿지 못했을 때 고칠 길. */
 #trouble { display: flex; justify-content: center; gap: 8px; padding: 8px 16px; border-top: 1px solid var(--line); }
 #trouble button { min-height: 40px; padding: 0 16px; }
-#retry { flex: none; white-space: nowrap; padding: 4px 10px; }
+#retry, #change-ai { flex: none; white-space: nowrap; padding: 4px 10px; }
 #retry svg { display: none; }
 #log { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 16px; display: grid; gap: 10px; align-content: start; }
 .msg { padding: 10px 14px; border-radius: 12px; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 85%; font-size: 14px; }
@@ -16,6 +18,10 @@
 .msg.system, .msg.hint { color: var(--muted); font-size: 12px; max-width: none; padding: 0 4px; justify-self: center; }
 #chat .row { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); }
 #message { flex: 1; min-width: 0; }
+/* 키가 없을 때 입력칸 자리에 오는 글과 버튼. */
+#need-key { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-top: 1px solid var(--line); }
+#need-key p { flex: 1; margin: 0; color: var(--muted); font-size: 14px; word-break: keep-all; }
+#get-key { flex: none; min-height: 44px; padding: 0 16px; }
 #bytes { align-self: center; color: var(--muted); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 #bytes.over { color: var(--wrong); }
 /* AI의 답을 기다리는 동안 답이 올 자리에 뜨는 말풍선. 점 세 개가 차례로 떠오른다. */
@@ -34,6 +40,7 @@
 @media (max-width: 900px) {
     #chat-head { padding: 0 4px 0 14px; }
     #limits { font-size: 12px; }
+    #change-ai { min-height: 44px; padding: 0 8px; font-size: 13px; }
     #retry { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border: 0; }
     #retry span { display: none; }
     #retry svg { display: block; width: 20px; height: 20px; fill: none; stroke: var(--text); stroke-width: 2; }

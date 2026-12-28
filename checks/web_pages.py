@@ -1,8 +1,10 @@
-"""엔진이 없는 페이지(시작, 설정, 보드)와, 파이썬을 켜지 못할 때의 메모리 페이지를 검사한다.
+"""엔진이 없는 페이지(시작, 보드)와 설정 창, 파이썬을 켜지 못할 때의 메모리 페이지를 검사한다.
 
 - 페이지마다 CSP가 다르고, 자기 사이트에서만 불러오며, 받는 파일이 정해져 있다.
-- 로그인 화면은 공개 사이트에 없다. 로그인 판은 checks/check_login.py가 검사한다.
+- 로그인 화면과 설정 페이지는 공개 사이트에 없다. 로그인 판은 checks/check_login.py가 검사한다.
 - 시작 화면의 칩, 로고, 제목, 버튼 자리.
+- 공개 판의 설정 창은 AI 키 탭뿐이라 탭 줄이 없고, X, Esc, 바깥 누르기로 닫힌다.
+- 페이지 사이는 옆으로 밀리며 바뀌고, 움직임 줄이기 설정에서는 밀리지 않는다.
 - 파이썬을 켜지 못하는 브라우저에는 안내와 다시 해 보기가 나온다.
 
     python checks/web_pages.py http://127.0.0.1:8090/
@@ -55,14 +57,13 @@ async def check_start_layout(page, failures: list[str], width: int, height: int)
 
 
 async def check_pages(browser, base: str, failures: list[str]) -> None:
-    """엔진이 없는 세 페이지: 정책, 링크, 받는 파일."""
+    """엔진이 없는 두 페이지: 정책, 링크, 받는 파일. 보드 위에 뜨는 설정 창."""
     page = await browser.new_page(viewport=PC)
     page.on("pageerror", lambda e: failures.append(f"page error (pages): {e}"))
     fetched = []
     page.on("request", lambda r: fetched.append(path_of(r.url)))
     plain = {
         "": ["'none'", ["'none'"]],
-        "settings.html": ["'self'", ["'none'"]],
         "board.html": ["'self'", ["'self'"]],
     }
     for name, (scripts, connect) in plain.items():
@@ -81,7 +82,7 @@ async def check_pages(browser, base: str, failures: list[str]) -> None:
         ]
         if engine or "memory.js" in fetched:
             failures.append(f"{name or 'first page'} loaded the engine or memories: {engine}")
-        if await page.text_content("#brand" if name else "#title") != NAME:
+        if await page.title() != NAME or (not name and await page.text_content("#title") != NAME):
             failures.append(f"{name or 'first page'} does not show {NAME!r}")
         fonts = await page.evaluate("[...document.fonts].map(f => f.status)")
         if "loaded" not in fonts or "error" in fonts:
@@ -100,38 +101,98 @@ async def check_pages(browser, base: str, failures: list[str]) -> None:
     await page.set_viewport_size(PC)
     await page.click("#start-game")
     await page.wait_for_url(lambda u: "/board.html" in u)
-    if await page.get_attribute("#to-settings", "href") != "settings.html":
-        failures.append("설정 does not go to the settings page")
-    # 공개 판에는 로그인이 없다. 페이지도, 그리로 가는 링크도, 서버에 묻는 코드도 없다.
-    for name in ("login.html", "welcome.html", "terms.html", "privacy.html", "login.js"):
+    # 공개 판에는 로그인도 설정 페이지도 없다. 페이지도, 그리로 가는 링크도, 서버에 묻는 코드도
+    # 없다.
+    gone = ("login.html", "welcome.html", "terms.html", "privacy.html", "login.js")
+    for name in (*gone, "settings.html", "settings.js"):
         if (await page.request.get(base + name)).status != 404:
             failures.append(f"{name} is on the public site")
-    for name in ("memory.js", "board.js", "settings.js", "memory.html", "board.html"):
+    for name in ("memory.js", "board.js", "memory.html", "board.html"):
         if "/api/" in await (await page.request.get(base + name)).text():
             failures.append(f"{name} on the public site asks our server")
     if (await page.request.get(base + "fonts/login-GoogleSans-Medium.woff2")).status != 404:
         failures.append("the login font is on the public site")
-    # 설정 페이지: 키가 없으면 그렇다고 하고, 열어 보는 것만으로 저장소를 만들지 않는다.
+    await check_settings_dialog(page, failures)
+    await page.close()
+
+
+async def check_settings_dialog(page, failures: list[str]) -> None:
+    """공개 판의 설정 창: 보드 위에 뜨고 페이지는 그대로다. AI 키 탭뿐이라 탭 줄과 계정 부분이
+    없다. 키가 없으면 그렇다고 하고, 열어 보는 것만으로 저장소를 만들지 않는다. X, Esc, 창 바깥
+    누르기로 닫히고, 닫으면 `설정`에 초점이 돌아온다."""
+    url = page.url
     await page.click("#to-settings")
-    await page.wait_for_url(lambda u: "/settings.html" in u)
+    await page.wait_for_selector("#settings", state="visible")
+    if page.url != url:
+        failures.append(f"설정 went to another page: {page.url}")
     await page.wait_for_selector("#no-saved:not([hidden])")
     if await page.is_visible("#forget-all"):
         failures.append("전부 지우기 shown with no saved key")
-    if (
-        await page.locator(".group, dialog:not(#forget-ask)").count()
-        or await page.locator("a").count() != 2
-    ):
-        failures.append("the settings page shows the account parts")
+    if await page.locator("#settings-tabs, #panel-account, #panel-records, #settings a").count():
+        failures.append("the public settings show tabs, the account parts or links")
+    title = await page.inner_text("#settings-title")
+    if title != "설정":
+        failures.append(f"the settings title is wrong: {title!r}")
+    if await page.get_attribute("#settings-close", "aria-label") != "설정 닫기":
+        failures.append("the settings close button has no name")
     if await key_store_exists(page):
-        failures.append("the settings page made a key store")
-    await page.close()
+        failures.append("opening the settings made a key store")
+    await page.click("#settings-close")
+    await page.wait_for_selector("#settings", state="hidden")
+    if await page.evaluate("document.activeElement?.id") != "to-settings":
+        failures.append("closing the settings did not bring the focus back to 설정")
+    await page.click("#to-settings")
+    await page.keyboard.press("Escape")
+    await page.wait_for_selector("#settings", state="hidden")
+    await page.click("#to-settings")
+    await page.mouse.click(10, page.viewport_size["height"] - 10)
+    await page.wait_for_selector("#settings", state="hidden")
+    if not await page.is_visible(".chip"):
+        failures.append("the board went away under the settings")
+
+
+async def check_slides(browser, base: str, failures: list[str]) -> None:
+    """페이지 사이의 움직임: 모든 페이지가 같은 사이트 안의 이동을 밀리며 바꾸게 하고, 윗줄은
+    제자리에 둔다. 움직임 줄이기 설정에서는 밀리게 하지 않는다."""
+    for motion, want in [("no-preference", "auto"), ("reduce", "none")]:
+        context = await browser.new_context(viewport=PC, reduced_motion=motion)
+        page = await context.new_page()
+        for name in ("", "board.html", "memory.html?memory=00"):
+            await page.goto(base + name)
+            # 지금 맞는 @media 안의 @view-transition 규칙들의 navigation 값을 모은다.
+            found = await page.evaluate(
+                """() => {
+                    const found = [];
+                    const walk = (rules) => {
+                        for (const rule of rules) {
+                            if (rule instanceof CSSMediaRule) {
+                                if (matchMedia(rule.media.mediaText).matches) walk(rule.cssRules);
+                            } else if (rule instanceof CSSViewTransitionRule) {
+                                found.push(rule.navigation);
+                            }
+                        }
+                    };
+                    for (const sheet of document.styleSheets) walk(sheet.cssRules);
+                    return found;
+                }"""
+            )
+            on = "auto" if "auto" in found else "none"
+            if on != want:
+                failures.append(f"page slides are {on} with {motion} motion on {name or 'start'}")
+            top = await page.evaluate(
+                "() => getComputedStyle(document.querySelector('#top') ?? document.body)"
+                ".viewTransitionName"
+            )
+            if name and top != "top-bar":
+                failures.append(f"the top bar does not stay in place on {name}: {top}")
+        await context.close()
 
 
 async def check_python_start(browser, base: str, failures: list[str]) -> None:
     """파이썬을 켜지 못하는 브라우저에는 멈춘 화면 대신 안내와 다시 해 보기가 나온다.
 
     WebAssembly가 없으면 브라우저 안내, 우리 서버에 닿지 않으면 네트워크 안내다. 둘 다 키 고르기
-    창을 닫아 안내가 보인다. 오래 걸리면 계속 켜면서 알리고, 켜지면 안내가 사라진다. 지난번에
+    창 없이 안내가 보인다. 오래 걸리면 계속 켜면서 알리고, 켜지면 안내가 사라진다. 지난번에
     켜다가 끝나지 않은 표시가 남아 있으면 알리되 그대로 켠다. 켜지면 표시를 지운다.
     """
     memory = base + "memory.html?memory=00"
@@ -195,4 +256,4 @@ async def check_python_start(browser, base: str, failures: list[str]) -> None:
 
 
 if __name__ == "__main__":
-    main([check_pages, check_python_start])
+    main([check_pages, check_slides, check_python_start])

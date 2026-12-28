@@ -1,13 +1,12 @@
-// 메모리 페이지의 키 고르기 창이다. 엔진을 싣는 동안 맨 앞에 뜬다.
+// 메모리 페이지의 키 고르기 창이다(AI 바꾸기).
 //
-// 기억한 키 하나와 모델을 고르고 들어간다. 키가 없으면 "새 키 추가"로 넣는데, 넣은 키는
-// 늘 잠가 저장한다(기억하지 않는 키는 없다). 고른 키는 그때 저장소에서 풀어서 메모리 페이지의
-// 메모리에만 둔다. 내 컴퓨터의 AI는 키 없이 포트를 이름표로 기억한다.
-// 모델은 Anthropic이면 목록에서 고르고, OpenAI 호환 방식이면 이름을 넣거나 그 AI의
-// 모델 목록(/models)에서 불러온다. 설정에서 정한 기본 키가 있으면 미리 골라 둔다.
+// 기억한 키 하나와 모델을 고르기만 한다. 버튼은 `닫기`와 `선택` 둘이다. 닫으면 아무것도 바뀌지
+// 않는다. 키를 넣고 지우는 곳은 설정 창의 AI 키 탭이다. 고른 키는 그때 저장소에서 풀어서 메모리
+// 페이지의 메모리에만 둔다. 모델은 Anthropic이면 목록에서 고르고, OpenAI 호환 방식이면 이름을
+// 넣거나 그 AI의 모델 목록(/models)에서 불러온다. 지금 쓰는 키가 없으면 기본 키를 미리 골라 둔다.
 
 import { describeError, listModels, apiFormatOf } from "./ai.js";
-import { PROVIDER_NAMES, defaultChoice, openKey, saveKey, saveLocal, savedKeys } from "./keys.js";
+import { PROVIDER_NAMES, defaultChoice, openKey, savedKeys } from "./keys.js";
 import * as lang from "./lang.js";
 import { $ } from "./util.js";
 
@@ -17,8 +16,7 @@ const MODELS = AI_MODELS;
 let list = []; // 기억한 키들: {id, name, provider, port}
 let chosenId = null; // 목록에서 고른 기억한 키
 let modelsFor = null; // 모델 칸이 지금 어느 키의 것인가
-let onEnter = null; // 들어갈 때 부른다: {key, provider, port, model, name}
-let onSkip = null; // 아래 버튼(키 없이 보기, 취소)을 누르면 부른다
+let onPick = null; // 선택할 때 부른다: {id, key, provider, port, model, name}
 
 const chosen = () => list.find((saved) => saved.id === chosenId);
 
@@ -49,10 +47,9 @@ async function drawSavedKeys() {
     row.append(label);
     return row;
   });
-  $("saved-list").replaceChildren(...rows);
-  $("no-saved").hidden = rows.length > 0;
+  $("pick-list").replaceChildren(...rows);
   if (chosen()) showModels(chosen());
-  $("start").disabled = chosenId === null;
+  $("pick").disabled = chosenId === null;
 }
 
 // 명단에 모델 목록이 있는 제공사의 모델 고르기 칸을 채운다.
@@ -86,7 +83,7 @@ function chosenModel() {
 function choose(saved) {
   chosenId = saved.id;
   showModels(saved);
-  $("start").disabled = false;
+  $("pick").disabled = false;
   $("key-problem").textContent = "";
 }
 
@@ -112,83 +109,9 @@ async function loadModels() {
   }
 }
 
-// 새 키 칸을 고른 제공사에 맞춘다. 내 컴퓨터는 키 대신 포트를 받는다.
-function showProvider() {
-  const local = $("provider").value === "local";
-  $("key-part").hidden = local;
-  $("port-part").hidden = !local;
-  $("lock-note").hidden = local;
-  $("key-name").placeholder = local
-    ? lang.text("page.keydialog.name_hint_local")
-    : lang.text("page.keydialog.name_hint_key");
-}
-
-// 새 키 칸을 열고 닫는다. 닫으면 넣던 글은 지운다.
-function showNewKey(open) {
-  $("new-key").hidden = !open;
-  $("add-key").hidden = open;
-  $("key").value = "";
-  $("port").value = "";
-  $("key-name").value = "";
-  $("key-problem").textContent = "";
-  if (open) {
-    showProvider();
-    ($("provider").value === "local" ? $("port") : $("key")).focus();
-  }
-}
-
-// 넣은 포트. 1~65535의 수가 아니면 null이다.
-function portGiven() {
-  const text = $("port").value.trim();
-  const port = Number(text);
-  return /^[0-9]{1,5}$/.test(text) && port >= 1 && port <= 65535 ? port : null;
-}
-
-// 새 키(또는 내 컴퓨터의 AI)를 저장하고, 그것을 고른다.
-async function saveNewKey() {
-  const provider = $("provider").value;
-  const local = provider === "local";
-  const key = $("key").value.trim();
-  const port = portGiven();
-  if (local && port === null) {
-    $("key-problem").textContent = lang.text("page.keydialog.bad_port");
-    return;
-  }
-  if (!local && !key) {
-    $("key-problem").textContent = lang.text("page.keydialog.no_key");
-    return;
-  }
-  try {
-    const name = $("key-name").value;
-    chosenId = local ? await saveLocal(name, port) : await saveKey(name, provider, key);
-  } catch (err) {
-    console.warn("saving the key failed:", err?.name ?? "");
-    $("key-problem").textContent = lang.text("page.keydialog.cannot_save");
-    return;
-  }
-  showNewKey(false);
-  await drawSavedKeys();
-}
-
-// 이 버튼은 칸을 채우기만 한다. 저장은 플레이어가 직접 누른다.
-async function pasteKey() {
-  $("key-problem").textContent = "";
-  try {
-    $("key").value = (await navigator.clipboard.readText()).trim();
-  } catch {
-    $("key-problem").textContent = lang.text("page.keydialog.paste_blocked");
-    $("key").focus();
-  }
-}
-
-// 들어가기: 고른 키를 풀어서 게임에 넘긴다. 이 뒤로는 AI 바꾸기로만 바꾼다.
-async function start(event) {
+// 선택: 고른 키를 풀어서 메모리 페이지에 넘긴다.
+async function pick(event) {
   event.preventDefault();
-  // 새 키 칸에서 Enter를 누르면 들어가지 않고 그 키를 저장한다.
-  if (!$("new-key").hidden) {
-    await saveNewKey();
-    return;
-  }
   const saved = chosen();
   if (!saved) return;
   const model = chosenModel();
@@ -205,25 +128,18 @@ async function start(event) {
     return;
   }
   $("login").close();
-  onEnter({ key: opened.key, provider: saved.provider, port: opened.port, model, name: saved.name });
+  onPick({ id: saved.id, key: opened.key, provider: saved.provider, port: opened.port, model, name: saved.name });
 }
 
-// 기본 키를 미리 고른다. 기본이 없거나 읽지 못하면 그대로 둔다.
-async function chooseDefault() {
-  let choice = null;
-  try {
-    choice = await defaultChoice();
-  } catch (err) {
-    console.warn("reading the default key failed:", err?.name ?? "");
-  }
-  if (!choice || !modelAllowed(choice)) return;
-  chosenId = choice.id;
-  modelsFor = choice.id;
-  if (apiFormatOf(choice.provider) === "anthropic") {
-    fillModels(choice.provider);
-    $("model").value = choice.model;
+// 모델 칸에 이 키와 모델을 미리 넣는다.
+function preselect(id, provider, model) {
+  chosenId = id;
+  modelsFor = id;
+  if (apiFormatOf(provider) === "anthropic") {
+    fillModels(provider);
+    $("model").value = model;
   } else {
-    $("model-name").value = choice.model;
+    $("model-name").value = model;
   }
 }
 
@@ -239,42 +155,48 @@ export async function defaultPick() {
     const choice = await defaultChoice();
     if (!choice || !modelAllowed(choice)) return null;
     const opened = await openKey(choice.id);
-    return { key: opened.key, provider: choice.provider, port: opened.port, model: choice.model, name: choice.name };
+    return {
+      id: choice.id,
+      key: opened.key,
+      provider: choice.provider,
+      port: opened.port,
+      model: choice.model,
+      name: choice.name,
+    };
   } catch (err) {
     console.warn("opening the default key failed:", err?.name ?? "");
     return null;
   }
 }
 
-// 창을 연다. enter는 들어갈 때, skip은 아래 버튼(이름은 skipLabel)을 누를 때 부른다.
-export async function openKeyDialog(enter, skip, skipLabel) {
-  onEnter = enter;
-  onSkip = skip;
-  $("no-key").textContent = skipLabel;
-  showNewKey(false);
-  if (chosenId === null) await chooseDefault();
+// 기억한 키가 있는가.
+export async function haveKeys() {
+  try {
+    return (await savedKeys()).length > 0;
+  } catch (err) {
+    console.warn("reading saved keys failed:", err?.name ?? "");
+    return false;
+  }
+}
+
+// 창을 연다. now는 지금 쓰는 키와 모델({id, provider, model}, 없으면 null)이고 미리 골라 둔다.
+// 없으면 기본 키를 미리 고른다. 선택하면 picked를 부른다.
+export async function openKeyDialog(now, picked) {
+  onPick = picked;
+  $("key-problem").textContent = "";
+  if (now) {
+    preselect(now.id, now.provider, now.model);
+  } else {
+    const choice = await defaultChoice().catch(() => null);
+    if (choice && modelAllowed(choice)) preselect(choice.id, choice.provider, choice.model);
+  }
   await drawSavedKeys();
   if (!$("login").open) $("login").showModal();
 }
 
 // 창의 버튼을 단다. 창은 openKeyDialog가 연다.
 export function setupKeyDialog() {
-  $("provider").replaceChildren(
-    ...Object.entries(PROVIDER_NAMES).map(([provider, name]) => new Option(name, provider)),
-  );
-  for (const place of document.querySelectorAll(".site-origin")) place.textContent = location.origin;
-  $("provider").onchange = showProvider;
-  $("add-key").onclick = () => showNewKey(true);
-  $("cancel-key").onclick = () => showNewKey(false);
-  $("save-key").onclick = saveNewKey;
-  $("paste-key").onclick = pasteKey;
   $("load-models").onclick = loadModels;
-  $("no-key").onclick = () => {
-    showNewKey(false);
-    $("login").close();
-    onSkip();
-  };
-  $("setup").addEventListener("submit", start);
-  // 키 고르기 창은 플레이어가 고를 때까지 남는다. Escape로 닫히면 안 된다.
-  $("login").addEventListener("cancel", (event) => event.preventDefault());
+  $("close-pick").onclick = () => $("login").close();
+  $("setup").addEventListener("submit", pick);
 }

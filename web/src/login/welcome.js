@@ -32,7 +32,7 @@ function showError(text) {
 function termsRow(item) {
   const label = LABELS[item.kind] ?? item.name;
   const row = document.createElement("div");
-  row.className = "row";
+  row.className = "item";
   const check = document.createElement("label");
   check.className = "check";
   const box = document.createElement("input");

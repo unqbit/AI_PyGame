@@ -1,13 +1,44 @@
-/* 키 고르기 창(메모리 페이지)과 기억한 키 목록(설정 페이지). */
+/* 키를 다루는 곳: 메모리 페이지의 키 고르기 창과 설정 창의 AI 키 탭. */
+
+/* 키 고르기 창. 기억한 키와 모델을 고르기만 한다. */
 #login { width: min(420px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); border: 1px solid var(--line); border-radius: 12px; padding: 0; color: var(--text); }
 #login::backdrop { background: var(--shade); }
 #login h2 { font-size: 18px; margin: 0; color: var(--text); }
 #setup { padding: 20px; display: grid; gap: 12px; }
 #setup p { margin: 0; color: var(--muted); font-size: 13px; }
-
-#setup #key-advice { padding: 10px 12px; border-radius: 8px; background: var(--accent-soft); color: var(--text); }
 #setup #key-problem { color: var(--wrong); }
 #setup #key-problem:empty { display: none; }
+#setup .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#setup .buttons button { min-height: 44px; }
+
+/* 기억한 키 목록. 키 고르기 창에서는 한 줄을 눌러 고르고, 설정 창에서는 줄을 누르면 기본이 되며 줄마다 지우기가 있다. */
+#pick-list, #saved-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+#pick-list li, #saved-list li { display: flex; align-items: center; gap: 8px; }
+#pick-list label, #saved-list label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 15px; padding: 10px 12px; background: var(--white); border: 1px solid var(--line); border-radius: var(--corner); cursor: pointer; }
+#pick-list label:has(input:checked), #saved-list label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+#pick-list input, #saved-list input { margin: 0; accent-color: var(--accent); }
+#saved-list button { flex: none; min-height: 44px; padding: 0 12px; }
+#saved-list + .note { margin-top: 8px; }
+.saved-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.saved-provider { color: var(--muted); font-size: 12px; }
+.saved-default { color: var(--accent); font-size: 12px; font-weight: 700; }
+
+/* 기본 키의 모델. */
+#default-part { display: grid; gap: 8px; }
+#default-part h3 { margin-bottom: 0; }
+#default-part label { display: flex; align-items: center; gap: 8px; color: var(--text); }
+#default-model-name { flex: 1; min-width: 0; }
+#forget-all { margin-top: 16px; padding-left: 0; color: var(--wrong); }
+#add-key { min-height: 44px; margin-bottom: 16px; padding-left: 0; color: var(--accent-dark); }
+
+/* 새 키를 넣는 칸들. 새 키 추가를 눌렀을 때만 보인다. */
+#new-key { display: grid; gap: 8px; padding: 16px; background: var(--white); border: 1px solid var(--line); border-radius: var(--corner); }
+#new-key p { margin: 0; color: var(--muted); font-size: 13px; }
+#new-key #key-advice { padding: 10px 12px; border-radius: 8px; background: var(--accent-soft); color: var(--text); }
+#new-key #add-problem { color: var(--wrong); }
+#new-key #add-problem:empty { display: none; }
+#new-key .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+#new-key .buttons button { min-height: 44px; }
 #key-row { display: flex; gap: 8px; }
 /* 점으로 보이는 보통 글 칸이다. password 칸이면 브라우저가 키를 저장하자고 묻는다. */
 #key { flex: 1; min-width: 0; -webkit-text-security: disc; }
@@ -16,29 +47,8 @@
 @supports not (-webkit-text-security: disc) {
     #key, #key::selection { color: transparent; caret-color: var(--text); }
 }
-
-/* 기억한 키 목록. 키 고르기 창에서는 한 줄을 눌러 고르고, 설정 페이지에서는 줄마다 지우기가 있다. */
-#saved { display: grid; gap: 8px; }
-#saved h3 { font-size: 14px; margin: 0; color: var(--text); }
-#saved-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-#saved-list li { display: flex; align-items: center; gap: 8px; }
-#saved-list label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 15px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
-#saved-list label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
-#saved-list input { margin: 0; accent-color: var(--accent); }
-.saved-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.saved-provider { color: var(--muted); font-size: 12px; }
-.saved-default { color: var(--accent); font-size: 12px; font-weight: 700; }
-#default-part { display: grid; gap: 8px; }
-#default-part label { display: flex; align-items: center; gap: 8px; }
-#no-default { justify-self: start; }
-#saved-list button { flex: none; padding: 6px 12px; }
-
-/* 새 키를 넣는 칸들. 새 키 추가를 눌렀을 때만 보인다. */
-#new-key { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
 #key-part, #port-part, #local-advice, #model-type { display: grid; gap: 8px; }
 #local-advice code { font-size: 12px; overflow-wrap: anywhere; }
 #model-row { display: flex; gap: 8px; }
 #model-name { flex: 1; min-width: 0; }
 #load-models { flex: none; }
-#new-key .row { display: flex; gap: 8px; }
-#default-model-name { flex: 1; min-width: 0; }

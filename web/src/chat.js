@@ -1,7 +1,7 @@
 // 대화창이다. 메모리 페이지만 쓴다.
 //
 // AI와 주고받은 말을 보이고, 플레이어의 메시지를 Python이 가져갈 때까지 쌓아 둔다.
-// 로직과 탭을 나눠 쓰고, 둘 중 하나만 보인다. 키가 없으면 잠겨 있다.
+// 로직과 탭을 나눠 쓰고, 둘 중 하나만 보인다. 키가 없으면 입력칸 대신 키를 얻는 버튼이 있다.
 
 import * as lang from "./lang.js";
 import { $, phone } from "./util.js";
@@ -75,34 +75,23 @@ export function showTrouble(choices) {
   setBusy($("chat").classList.contains("busy"));
 }
 
-// 키를 골랐으니 대화창을 연다.
+// 키를 골랐으니 입력칸을 보이고 대화창을 연다.
 export function openChat() {
   open = true;
-  document.body.classList.remove("no-key");
+  $("need-key").hidden = true;
+  $("message").closest(".row").hidden = false;
   setBusy(false);
 }
 
-// 키가 없으면 AI는 꺼진다. 대화창은 남지만 보내려면 키가 있어야 해서,
-// 입력하려 하면 키 고르기 창을 다시 연다(askForKey).
-export function lockChat(askForKey) {
+// 키가 없으면 AI는 꺼진다. 입력칸 자리에 키가 필요하다는 글과 버튼 하나를 보인다.
+// label은 버튼의 글이고, 누르면 getKey를 부른다(설정 창의 새 키 칸, 또는 키 고르기 창).
+export function lockChat(label, getKey) {
   open = false;
   showTyping(false);
-  document.body.classList.add("no-key");
-  $("message").disabled = false;
-  $("message").readOnly = true;
-  $("message").placeholder = lang.text("page.chat.need_key");
-  $("send").disabled = true;
-  const ask = (event) => {
-    if (open) return;
-    event.preventDefault();
-    $("message").blur();
-    const last = $("log").lastElementChild;
-    const notice = lang.text("page.chat.need_key_notice");
-    if (!last || last.textContent !== notice) show("system", notice);
-    askForKey();
-  };
-  $("message").onpointerdown = ask;
-  $("message").onkeydown = ask;
+  $("message").closest(".row").hidden = true;
+  $("get-key").textContent = label;
+  $("get-key").onclick = getKey;
+  $("need-key").hidden = false;
 }
 
 function send(event) {
@@ -120,8 +109,7 @@ function send(event) {
 // 휴대폰에서 입력하는 동안은 키보드가 아래를 차지하므로, 재생 막대를 숨겨
 // 메모리와 대화가 키보드 위에 남게 한다.
 $("message").addEventListener("focus", () => {
-  const typing = phone.matches && !document.body.classList.contains("no-key");
-  $("app").classList.toggle("typing", typing);
+  $("app").classList.toggle("typing", phone.matches);
 });
 $("message").addEventListener("blur", () => $("app").classList.remove("typing"));
 // 보내기를 눌러도 입력칸 focus를 지켜서, 다음 메시지를 위해 키보드가 열린 채로 있다.

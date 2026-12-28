@@ -11,20 +11,28 @@
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="stylesheet" href="css/design.css">
     <link rel="stylesheet" href="css/base.css">
+    <link rel="stylesheet" href="css/slide.css">
     <link rel="stylesheet" href="css/board.css">
+    <link rel="stylesheet" href="css/settings.css">
+    <link rel="stylesheet" href="css/keys.css">
     <!--LOGIN-->
     <link rel="stylesheet" href="css/login.css">
+    <link rel="stylesheet" href="css/login-stats.css">
     <!--/LOGIN-->
+    <!-- 메모리 페이지에서 돌아올 때 밀리는 쪽을 board.js가 정한다. 그것이 돌 때까지 첫 화면을
+         그리지 않는다(blocking). 모듈이라 페이지를 다 읽은 뒤에 돈다. -->
+    <script type="module" src="board.js" blocking="render"></script>
 </head>
 <!-- 보드 페이지. 메모리를 고르기만 한다. 보드 목록 파일(board.json)만 읽고 엔진은 없다.
      보드 한 장은 세로 판 하나에 자리 8개(가로 2, 세로 4)이고, 자리마다 메모리 칩 하나가 있다.
      칩을 누르면 그 메모리 페이지로 간다. 보드가 다 들어가지 않으면 옆으로 넘긴다.
-     로그인 판은 보드 위에 서버의 공지와 내 알림을 띄운다. -->
+     로그인 판은 보드 위에 서버의 공지와 내 알림을 띄운다. 윗줄의 `설정`은 설정 창(SETTINGS 자리)을 연다. -->
 <body data-page="board">
     <header id="top">
-        <a id="brand" href="index.html">Explain It to Me</a>
+        <a id="to-start" class="top-back" href="index.html" aria-label="{{page.common.to_start}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8"/></svg></a>
+        <h1 id="top-title">{{page.board.pick}}</h1>
         <div id="top-buttons">
-            <a id="to-settings" class="button plain" href="settings.html">{{page.common.settings}}</a>
+            <button type="button" id="to-settings" class="plain" aria-haspopup="dialog">{{page.common.settings}}</button>
         </div>
     </header>
 
@@ -36,6 +44,6 @@
         <div id="boards"></div>
         <nav id="dots" aria-label="{{page.board.boards}}" hidden></nav>
     </main>
-    <script type="module" src="board.js"></script>
+    <!--SETTINGS-->
 </body>
 </html>

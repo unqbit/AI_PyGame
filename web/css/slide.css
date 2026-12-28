@@ -1,0 +1,20 @@
+/* 시작 화면, 보드, 메모리 페이지 사이를 옮길 때 옆으로 밀리는 움직임. 셋 모두 이 파일을 싣는다.
+   앞으로 갈 때(시작 → 보드 → 메모리)는 새 화면이 오른쪽에서 들어오고, 돌아올 때(type이 back)는
+   왼쪽에서 들어온다. 윗줄은 이름(top-bar)이 따로 있어 밀리지 않고 제자리에서 바뀐다(base.css).
+   페이지 사이의 움직임을 모르는 브라우저는 바로 바뀌고, 움직임 줄이기 설정이면 움직이지 않는다. */
+@media (prefers-reduced-motion: no-preference) {
+    @view-transition { navigation: auto; }
+}
+
+::view-transition-old(root),
+::view-transition-new(root) { animation: 280ms cubic-bezier(0.3, 0.7, 0.2, 1) both; }
+::view-transition-old(root) { animation-name: slide-out-left; }
+::view-transition-new(root) { animation-name: slide-in-right; }
+html:active-view-transition-type(back)::view-transition-old(root) { animation-name: slide-out-right; }
+html:active-view-transition-type(back)::view-transition-new(root) { animation-name: slide-in-left; }
+::view-transition-group(top-bar) { animation-duration: 280ms; }
+
+@keyframes slide-out-left { to { transform: translateX(-100%); } }
+@keyframes slide-in-right { from { transform: translateX(100%); } }
+@keyframes slide-out-right { to { transform: translateX(100%); } }
+@keyframes slide-in-left { from { transform: translateX(-100%); } }

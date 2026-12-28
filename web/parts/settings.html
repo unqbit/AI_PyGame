@@ -1,0 +1,146 @@
+<!-- 설정 창. 시작 화면(로그인 판), 보드 페이지, 메모리 페이지가 빌드 때 이 자리를 똑같이 받는다.
+     보던 화면 위에 뜨고, 닫으면 보던 화면이 그대로 있다. 폰에서는 아래에서 올라와 화면을 거의 채운다.
+     로그인 판은 로그인했으면 탭이 넷(계정, 내 기록, AI 키, 약관)이고, 아니면 둘(계정, AI 키)이다.
+     공개 판은 AI 키뿐이라 탭 줄이 없다. -->
+    <dialog id="settings" aria-labelledby="settings-title">
+        <header class="sheet-head">
+            <h2 id="settings-title">{{page.common.settings}}</h2>
+            <button type="button" id="settings-close" class="icon" aria-label="{{page.settings.close}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        </header>
+        <!--LOGIN-->
+        <div id="settings-tabs" role="tablist" aria-label="{{page.common.settings}}">
+            <button type="button" role="tab" id="tab-account" data-tab="account" aria-controls="panel-account" aria-selected="false">{{page.settings.account}}</button>
+            <button type="button" role="tab" id="tab-records" data-tab="records" aria-controls="panel-records" aria-selected="false">{{page.settings.records}}</button>
+            <button type="button" role="tab" id="tab-keys" data-tab="keys" aria-controls="panel-keys" aria-selected="false">{{page.settings.keys}}</button>
+            <button type="button" role="tab" id="tab-terms" data-tab="terms" aria-controls="panel-terms" aria-selected="false">{{page.settings.terms_title}}</button>
+        </div>
+        <!--/LOGIN-->
+        <div class="sheet-body">
+            <!--LOGIN-->
+            <section id="panel-account" role="tabpanel" aria-labelledby="tab-account" hidden>
+                <div id="guest" hidden>
+                    <div class="list">
+                        <p id="guest-name" class="item"></p>
+                        <a id="guest-login" class="item" href="login.html">{{page.common.log_in}}<span class="arrow" aria-hidden="true"></span></a>
+                    </div>
+                    <p id="guest-error" class="note error" role="alert" hidden></p>
+                </div>
+                <div id="member" hidden>
+                    <div class="list group">
+                        <button type="button" id="change-nickname" class="item">{{page.settings.nickname}}<span id="nickname" class="value"></span><span class="arrow" aria-hidden="true"></span></button>
+                        <button type="button" id="logout" class="item">{{page.common.logout}}</button>
+                    </div>
+                    <div class="list quit-part">
+                        <button type="button" id="quit" class="item danger">{{page.settings.quit}}</button>
+                    </div>
+                </div>
+            </section>
+            <section id="panel-records" role="tabpanel" aria-labelledby="tab-records" hidden>
+                <p id="my-error" class="note error" role="alert" hidden></p>
+                <dl id="my-summary">
+                    <div><dt>{{page.settings.cleared}}</dt><dd id="my-cleared">-</dd></div>
+                    <div><dt>{{page.settings.last}}</dt><dd id="my-last">-</dd></div>
+                </dl>
+                <table class="my-table">
+                    <thead>
+                        <tr><th scope="col">{{page.common.memory}}</th><th scope="col">{{page.settings.my_steps}}</th><th scope="col">{{page.settings.average}}</th><th scope="col">{{page.settings.least}}</th></tr>
+                    </thead>
+                    <tbody id="my-memories"></tbody>
+                </table>
+            </section>
+            <!--/LOGIN-->
+            <section id="panel-keys" role="tabpanel" aria-label="{{page.settings.keys}}">
+                <div class="group">
+                    <h3>{{page.common.saved_keys}}</h3>
+                    <p id="no-saved" class="list item">{{page.settings.no_saved}}</p>
+                    <ul id="saved-list"></ul>
+                    <p class="note">{{page.settings.saved_note}}</p>
+                </div>
+                <div id="default-part" class="group" hidden>
+                    <h3>{{page.settings.default_title}}</h3>
+                    <p class="note">{{page.settings.default_note}}</p>
+                    <label id="default-model-row" hidden>{{page.settings.default_model}} <select id="default-model"></select></label>
+                    <label id="default-name-row" hidden>{{page.settings.default_name}} <input id="default-model-name" type="text" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="{{page.settings.default_name_hint}}"></label>
+                    <p id="default-name-note" class="note" hidden>{{page.settings.default_name_note}}</p>
+                </div>
+                <button type="button" id="add-key" class="plain">{{page.keydialog.add}}</button>
+                <form id="new-key" class="group" autocomplete="off" hidden>
+                    <h3>{{page.keydialog.add}}</h3>
+                    <p id="key-advice">{{page.keydialog.advice}}</p>
+                    <label>{{page.keydialog.provider}} <select id="provider"></select></label>
+                    <div id="key-part">
+                        <label for="key">{{page.keydialog.api_key}}</label>
+                        <div id="key-row">
+                            <input id="key" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="key-advice">
+                            <button type="button" id="paste-key" class="plain">{{page.keydialog.paste}}</button>
+                        </div>
+                    </div>
+                    <div id="port-part" hidden>
+                        <label for="port">{{page.keydialog.port}}</label>
+                        <input id="port" type="text" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="{{page.keydialog.port_hint}}">
+                        <div id="local-advice">
+                            <p>{{page.keydialog.local_where}}</p>
+                            <p>{{page.keydialog.local_cors}}</p>
+                            <p>{{page.keydialog.local_lmstudio}}</p>
+                            <p>{{page.keydialog.local_ask}}</p>
+                        </div>
+                    </div>
+                    <label for="key-name">{{page.keydialog.name}}</label>
+                    <input id="key-name" type="text" maxlength="40" autocomplete="off" placeholder="{{page.keydialog.name_hint_key}}">
+                    <p>{{page.keydialog.name_note}}</p>
+                    <p id="lock-note">{{page.keydialog.lock_note}}</p>
+                    <p id="add-problem" aria-live="polite"></p>
+                    <div class="buttons">
+                        <button type="button" id="cancel-key" class="plain">{{page.common.cancel}}</button>
+                        <button id="save-key">{{page.keydialog.save}}</button>
+                    </div>
+                </form>
+                <p class="note">{{page.keydialog.key_goes}}</p>
+                <button type="button" id="forget-all" class="plain" hidden>{{page.settings.forget_all}}</button>
+                <p class="note">{{page.settings.wipe_note}}</p>
+            </section>
+            <!--LOGIN-->
+            <section id="panel-terms" role="tabpanel" aria-labelledby="tab-terms" hidden>
+                <div class="list">
+                    <a id="to-terms" class="item" href="terms.html?mine">{{page.common.terms}}<span class="arrow" aria-hidden="true"></span></a>
+                    <a id="to-privacy" class="item" href="privacy.html?mine">{{page.common.privacy}}<span class="arrow" aria-hidden="true"></span></a>
+                </div>
+            </section>
+            <!--/LOGIN-->
+        </div>
+    </dialog>
+    <dialog id="forget-ask" aria-labelledby="forget-question">
+        <h2 id="forget-question"></h2>
+        <p>{{page.settings.forget_note}}</p>
+        <div class="buttons">
+            <button type="button" id="forget-no" class="plain">{{page.common.cancel}}</button>
+            <button type="button" id="forget-yes">{{page.common.delete}}</button>
+        </div>
+    </dialog>
+    <!--LOGIN-->
+    <dialog id="rename" class="ask" aria-labelledby="rename-title">
+        <form id="rename-form" autocomplete="off">
+            <h2 id="rename-title">{{page.settings.rename_title}}</h2>
+            <input id="new-nickname" type="text" maxlength="24" autocapitalize="off" spellcheck="false" aria-label="{{page.login.new_nickname}}" aria-describedby="rename-note">
+            <p id="rename-note" class="note">{{page.common.nickname_rule}}</p>
+            <div class="pair">
+                <button type="button" id="rename-no" class="plain">{{page.common.cancel}}</button>
+                <button id="rename-yes">{{page.common.change}}</button>
+            </div>
+        </form>
+    </dialog>
+    <dialog id="quit-ask" class="ask" aria-labelledby="quit-title">
+        <h2 id="quit-title">{{page.settings.quit_title}}</h2>
+        <ul>
+            <li>{{page.settings.quit_records}}</li>
+            <li>{{page.settings.quit_undo}}</li>
+            <li>{{page.settings.quit_keys}}</li>
+        </ul>
+        <label class="check"><input id="quit-sure" type="checkbox"><span>{{page.settings.quit_sure}}</span></label>
+        <p id="quit-error" class="note error" role="alert" hidden></p>
+        <div class="pair">
+            <button type="button" id="quit-no" class="plain">{{page.common.cancel}}</button>
+            <button type="button" id="quit-yes" class="danger">{{page.settings.quit}}</button>
+        </div>
+    </dialog>
+    <!--/LOGIN-->

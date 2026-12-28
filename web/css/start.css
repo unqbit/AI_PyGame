@@ -2,6 +2,10 @@
    칩은 화면의 긴 변의 108% × 3/16과 240px 가운데 작은 쪽이고, 그림(정사각형, 칩은 그 3/16)은
    칩을 따라 커진다. 큰 화면에서는 그림이 화면을 다 덮지 않고 남는 곳은 페이지 바탕색이다.
    로고와 글자의 자리는 칩의 크기(--chip)에서 나온다. */
+/* 시작 화면에는 보드에서 돌아오며 들어온다. slide.css의 규칙 대신 이것을 써서 왼쪽에서 들어온다. */
+@media (prefers-reduced-motion: no-preference) {
+    @view-transition { navigation: auto; types: back; }
+}
 #start { flex: 1; min-height: 0; overflow: hidden auto; }
 #stage {
     --chip: min(calc(108vmax * 3 / 16), 240px);

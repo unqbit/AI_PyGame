@@ -20,9 +20,12 @@ from web_common import (
     PROVIDERS,
     RIGHT,
     add_key,
+    close_settings,
     go_in,
     logic_shown,
     main,
+    open_key_tab,
+    page_errors,
     saved_names,
     say,
 )
@@ -81,20 +84,27 @@ def fake_chat(sent: list, models: list[str]):
 
 
 async def check_openai(browser, base: str, failures: list[str]) -> None:
-    """OpenAI: 키로 모델 목록을 불러오고, Chat Completions로 보내 도구 호출로 로직을 적는다."""
+    """OpenAI: 키로 모델 목록을 불러오고, Chat Completions로 보내 도구 호출로 로직을 적는다.
+    모델 목록이 없는 제공사라 첫 키는 모델 없는 기본이 되고, 입력칸 자리에 `AI 고르기`가 나온다."""
     context = await browser.new_context(viewport=PC)
     page = await context.new_page()
-    page.on("pageerror", lambda e: failures.append(f"page error (openai): {e}"))
+    page.on("pageerror", page_errors(failures, "openai"))
     sent = []
     await page.route(OPENAI + "/**", fake_chat(sent, ["gpt-b", "gpt-a"]))
     await page.goto(base + "memory.html?memory=00")
-    await page.wait_for_selector("#login[open]")
     await add_key(page, "오픈", FAKE_KEY, "openai")
     if await saved_names(page) != ["오픈/OpenAI"]:
         failures.append(f"the OpenAI key is not listed: {await saved_names(page)}")
+    rows = [await page.is_visible("#default-model-row"), await page.is_visible("#default-name-row")]
+    if rows != [False, True]:
+        failures.append("the settings do not ask for the OpenAI default model name")
+    await close_settings(page)
+    await page.wait_for_selector("#get-key:has-text('AI 고르기')")
+    await page.click("#get-key")
+    await page.wait_for_selector("#login[open]")
     if await page.is_visible("#model-pick") or not await page.is_visible("#model-name"):
         failures.append("an OpenAI key does not ask for a model name")
-    await page.click("#start")
+    await page.click("#pick")
     if not await page.locator("#key-problem:has-text('모델 이름')").count():
         failures.append("went in with no model name")
     await page.click("#load-models")
@@ -131,12 +141,12 @@ async def check_local(browser, base: str, failures: list[str]) -> None:
     게임을 싣고 난 뒤로는 우리 서버에 묻지 않고 메모리를 깬다."""
     context = await browser.new_context(viewport=PC)
     page = await context.new_page()
-    page.on("pageerror", lambda e: failures.append(f"page error (local): {e}"))
+    page.on("pageerror", page_errors(failures, "local"))
     sent = []
     await page.route(LOCAL + "/**", fake_chat(sent, ["llama3.1"]))
     await page.goto(base + "memory.html?memory=00")
-    await page.wait_for_selector("#login[open]")
-    await page.click("#add-key")
+    await page.click("#get-key")
+    await page.wait_for_selector("#new-key", state="visible")
     await page.select_option("#provider", "local")
     if await page.is_visible("#key") or not await page.is_visible("#port"):
         failures.append("내 컴퓨터 asks for a key instead of a port")
@@ -146,26 +156,31 @@ async def check_local(browser, base: str, failures: list[str]) -> None:
         failures.append(f"the local advice does not name this site: {advice!r}")
     await page.fill("#port", "70000")
     await page.click("#save-key")
-    if not await page.locator("#key-problem:has-text('포트')").count():
+    if not await page.locator("#add-problem:has-text('포트')").count():
         failures.append("a wrong port was taken")
     await page.click("#cancel-key")
     await add_key(page, "", str(LOCAL_PORT), "local")
     if await saved_names(page) != ["내 컴퓨터 1/내 컴퓨터"]:
         failures.append(f"the local AI is not listed: {await saved_names(page)}")
+    # 키 고르기 창은 내 컴퓨터의 AI가 켜 둔 모델을 바로 불러온다.
+    await close_settings(page)
+    await page.click("#get-key")
+    await page.wait_for_selector("#login[open]")
     await page.wait_for_function("() => document.querySelector('#model-name').value")
     if await page.input_value("#model-name") != "llama3.1":
         failures.append("the local models were not loaded")
+    await page.click("#close-pick")
 
-    # 설정에서 기본으로 정하면 모델 이름을 적는 칸이 나온다.
-    await page.goto(base + "settings.html")
-    await page.wait_for_selector("#saved-list li")
-    await page.check("input[aria-label='내 컴퓨터 1을 기본으로']")
+    # 첫 키라 기본이 되었고, 모델 이름은 설정 창에서 적는다. 적으면 그 AI로 대화가 열린다.
+    await open_key_tab(page)
     await page.wait_for_selector("#default-model-name:visible")
     await page.fill("#default-model-name", "llama3.1")
     await page.dispatch_event("#default-model-name", "change")
     kept = await page.evaluate("() => localStorage.getItem('aipygame-default')")
     if kept != json.dumps({"id": 1, "model": "llama3.1"}, separators=(",", ":")):
         failures.append(f"the local default was not kept: {kept}")
+    await close_settings(page)
+    await page.wait_for_selector("#message", state="visible", timeout=10_000)
 
     # 기본이 있으니 창 없이 시작한다. 실린 뒤로는 우리 서버로 가는 요청을 막고 센다.
     await page.goto(base + "memory.html?memory=00")

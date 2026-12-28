@@ -6,7 +6,14 @@
 // 알린다. 로그인한 적이 있는데 서버에 닿지 않으면 그때 깬 것은 올리지 않고 이 브라우저에 따로 적는다.
 
 import { errorText, me, myRecords, submitRecord } from "./account.js";
-import { addServerMark, forgetMarks, markGuestCleared, markOffline, offlineMarks } from "./cleared.js";
+import {
+  addServerMark,
+  forgetMarks,
+  guestCleared,
+  markGuestCleared,
+  markOffline,
+  offlineMarks,
+} from "./cleared.js";
 import * as lang from "../lang.js";
 import { $ } from "../util.js";
 
@@ -23,8 +30,9 @@ function recordNote(text) {
 
 // 로그인했으면 이 메모리의 내 최고 기록을 받아 그 로직을 미리 넣는다(로직이 비어 있을 때만).
 // memoryReady는 받아 온 메모리 파일(받지 못했으면 null)을 주는 Promise이고,
-// addAction은 Python에 넘길 동작을 줄에 세운다.
-export async function loadRecord(memoryReady, addAction) {
+// addAction은 Python에 넘길 동작을 줄에 세운다. 이 메모리를 깬 적이 있으면 markDone을 부른다.
+// 깬 적은 보드의 칩과 같게 본다: 로그인했으면 서버의 내 기록, 아니면 이 브라우저에 남긴 것이다.
+export async function loadRecord(memoryReady, addAction, markDone) {
   memoryReady.then((memory) => {
     if (memory) memoryInfo = { id: memory.id, version: memory.version, hash: memory.hash };
   });
@@ -32,11 +40,15 @@ export async function loadRecord(memoryReady, addAction) {
   guest = status === 401;
   if (guest) forgetMarks();
   offline = status === 0 && offlineMarks() !== null;
+  await memoryReady;
+  if (!memoryInfo) return;
+  if (guest && guestCleared().includes(memoryInfo.id)) markDone();
+  if (offline && offlineMarks().includes(memoryInfo.id)) markDone();
   if (status !== 200 || data.leaving || !data.terms_ok || data.stopped || data.rename) return;
   member = true;
-  await memoryReady;
   const records = await myRecords();
-  if (!memoryInfo || records.status !== 200) return;
+  if (records.status !== 200) return;
+  if (records.data.records.some((record) => record.memory === memoryInfo.id)) markDone();
   const mine = records.data.records.find(
     (record) => record.memory === memoryInfo.id && record.memory_version === memoryInfo.version,
   );

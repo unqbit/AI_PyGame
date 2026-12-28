@@ -1,10 +1,13 @@
 // 보드 페이지의 시작점이다. 엔진은 없다. 메모리를 고르기만 한다.
 //
-// 빌드가 만든 보드 목록(board.json: 보드와 메모리)만 읽는다. 메모리 내용은 받지 않는다.
-// 보드 한 장은 자리 8개이고, 메모리가 있는 자리에는 칩이, 없는 자리에는 점선 네모가 있다.
-// 칩에는 화면에 보이는 번호("1-1")와 이름이 있고, 누르면 그 메모리 페이지로 간다. 열리지 않은
-// 메모리의 칩은 누를 수 없다. 메모리 페이지에서 돌아오면(?memory=00) 그 칩이 있는 보드를 보인다.
-// 보드가 다 들어가지 않으면 옆으로 밀기, 휠, 아래 점 누르기로 넘긴다.
+// 빌드가 만든 보드 목록(board.json: 판 한 장의 자리 수, 보드, 메모리)만 읽는다. 메모리 내용은
+// 받지 않는다. 보드 하나는 주제 하나이고, 판 한 장에 자리가 16개(가로 4, 세로 4) 있다. 메모리가
+// 더 많은 보드는 같은 이름의 판이 더 붙고 번호가 이어진다("1-17"). 메모리가 있는 자리에는 칩이,
+// 없는 자리에는 그 자리 번호를 적은 점선 네모가 있다. 칩에는 화면에 보이는 번호("1-1")와 이름이
+// 있고, 누르면 그 메모리 페이지로 간다. 열리지 않은 메모리의 칩은 누를 수 없다. 메모리 페이지에서
+// 돌아오면(?memory=00) 그 칩이 있는 판을 보인다.
+// 판이 다 들어가지 않으면 옆으로 밀기, 휠, 아래 점 누르기로 넘긴다.
+// 윗줄 왼쪽의 화살표는 시작 화면으로 가고, 오른쪽의 `설정`은 설정 창을 연다(settings/dialog.js).
 // 로그인 판은 보드 위에 서버의 공지를 글로만 띄운다. 서버에 닿지 않으면 공지 없이 돈다.
 // 로그인 판은 깬 메모리의 칩 표시를 초록으로 채운다. 로그인했으면 서버에 있는 내 기록만,
 // 로그인하지 않았으면 이 브라우저에 남긴 것만 쓴다. 서버에 닿지 않으면 로그인했을 때 베껴 둔
@@ -17,12 +20,13 @@ import { me, myRecords, notices } from "./login/account.js";
 import { forgetMarks, guestCleared, keepServerMarks, offlineMarks } from "./login/cleared.js";
 import { fillContact } from "./contact.js";
 import { startPing } from "./login/ping.js";
+import { setupSettings } from "./settings/dialog.js";
 import { $, longDay } from "./util.js";
 import * as lang from "./lang.js";
 
-const PLACES = 8; // 보드 한 장의 자리 수
-
+let places = 16; // 판 한 장의 자리 수. board.json의 값을 쓴다
 let boards = []; // [{title, memories: ["00", ...]}]
+let plates = []; // 화면에 놓는 판: [{board: 보드 번호, title, start: 첫 자리 번호, memories}]
 let memories = []; // [{number, id, title, open, place}]
 let cleared = new Set(); // 깬 메모리의 id
 let serverNotices = []; // 서버의 공지
@@ -58,8 +62,8 @@ function drawChip(memory) {
   return chip;
 }
 
-// 자리 하나. 메모리가 없으면 점선 네모만 있고 화면 읽기는 건너뛴다.
-function drawPlace(memory) {
+// 자리 하나. 메모리가 없으면 자리 번호("1-9")를 적은 점선 네모만 있고 화면 읽기는 건너뛴다.
+function drawPlace(memory, number) {
   const place = document.createElement("li");
   place.className = "place";
   if (memory) {
@@ -68,6 +72,7 @@ function drawPlace(memory) {
     place.setAttribute("aria-hidden", "true");
     const empty = document.createElement("span");
     empty.className = "empty";
+    empty.textContent = number;
     place.append(empty);
   }
   return place;
@@ -81,20 +86,33 @@ function cornerDot() {
   return dot;
 }
 
-// 보드 한 장: 이름과 판. 판의 네 모서리에 작은 동그라미가 있다.
-function drawBoard(board, index) {
+// 보드마다 메모리를 places개씩 잘라 판을 만든다. 둘째 판의 첫 자리는 places + 1이다.
+function cutPlates() {
+  const found = [];
+  boards.forEach((board, index) => {
+    for (let start = 0; start < board.memories.length; start += places) {
+      const memories = board.memories.slice(start, start + places);
+      found.push({ board: index + 1, title: board.title, start: start + 1, memories });
+    }
+  });
+  return found;
+}
+
+// 판 한 장: 보드 이름과 판. 판의 네 모서리에 작은 동그라미가 있다.
+function drawPlate(one, index) {
   const card = document.createElement("section");
   card.className = "board-card";
   const title = document.createElement("h2");
   title.id = `board-title-${index + 1}`;
-  title.textContent = lang.text("page.board.title", { number: index + 1, name: board.title });
+  title.textContent = lang.text("page.board.title", { number: one.board, name: one.title });
   card.setAttribute("aria-labelledby", title.id);
   const plate = document.createElement("ol");
   plate.className = "plate";
   plate.append(cornerDot(), cornerDot(), cornerDot(), cornerDot());
-  for (let place = 0; place < PLACES; place++) {
-    const number = board.memories[place];
-    plate.append(drawPlace(memories.find((memory) => memory.number === number)));
+  for (let place = 0; place < places; place++) {
+    const number = one.memories[place];
+    const memory = memories.find((item) => item.number === number);
+    plate.append(drawPlace(memory, `${one.board}-${one.start + place}`));
   }
   card.append(title, plate);
   return card;
@@ -135,7 +153,7 @@ function markDots() {
 }
 
 function drawDots() {
-  const dots = boards.map((board, index) => {
+  const dots = plates.map((plate, index) => {
     const dot = document.createElement("button");
     dot.type = "button";
     dot.setAttribute("aria-label", lang.text("page.board.dot", { number: index + 1 }));
@@ -154,12 +172,13 @@ function onWheel(event) {
   if (event.timeStamp < wheelUntil) return;
   wheelUntil = event.timeStamp + 400;
   const next = shownBoard() + Math.sign(event.deltaY);
-  showBoard(Math.min(boards.length - 1, Math.max(0, next)));
+  showBoard(Math.min(plates.length - 1, Math.max(0, next)));
 }
 
 async function load() {
   try {
     const found = await (await fetch("board.json")).json();
+    places = found.places;
     boards = found.boards;
     memories = found.memories;
   } catch (err) {
@@ -167,10 +186,11 @@ async function load() {
     $("notice").textContent = lang.text("page.board.list_error");
     return;
   }
-  $("boards").replaceChildren(...boards.map(drawBoard));
-  // 메모리 페이지에서 돌아오면 그 칩이 있는 보드를 보이고 칩에 초점을 둔다.
+  plates = cutPlates();
+  $("boards").replaceChildren(...plates.map(drawPlate));
+  // 메모리 페이지에서 돌아오면 그 칩이 있는 판을 보이고 칩에 초점을 둔다.
   const back = new URLSearchParams(location.search).get("memory");
-  const index = boards.findIndex((board) => board.memories.includes(back));
+  const index = plates.findIndex((plate) => plate.memories.includes(back));
   if (index >= 0) {
     showBoard(index, false);
     $("boards").querySelector(`[data-memory="${back}"]`)?.focus({ preventScroll: true });
@@ -288,9 +308,17 @@ async function loadCleared() {
   drawNotices();
 }
 
+// 메모리 페이지에서 돌아올 때는 돌아오는 쪽으로 밀린다(css/slide.css의 back).
+// 페이지 사이의 움직임을 모르는 브라우저에는 viewTransition이 없다.
+window.addEventListener("pagereveal", (event) => {
+  const from = window.navigation?.activation?.from?.url ?? "";
+  if (event.viewTransition && from.includes("/memory.html")) event.viewTransition.types.add("back");
+});
+
 $("boards").addEventListener("wheel", onWheel, { passive: false });
 $("boards").addEventListener("scroll", markDots, { passive: true });
 window.addEventListener("resize", markDots);
+setupSettings();
 const listed = load();
 if (LOGIN_EDITION) showNotices();
 if (LOGIN_EDITION) loadCleared();

@@ -1,16 +1,20 @@
 """보드에서 메모리에 들어가 가짜 AI와 푸는 흐름을 검사한다.
 
-- 보드: 보드 두 장의 이름, 자리 8개(칩과 점선 네모), 칩의 번호와 이름과 표시, 넘기기,
-  키보드로 고르기, 돌아오면 그 칩에 초점. 보드는 보드 목록만, 메모리 페이지는 고른 메모리
-  하나만 받는다.
-- 키 고르기 창: 엔진을 싣는 동안 맨 앞에 뜨고, 고를 때까지 남고 대화창은 잠긴다.
+- 보드: 판 한 장(355×540px)의 이름, 자리 16개(칩과 번호를 적은 점선 네모), 칩의 번호와
+  이름과 표시, 판이 한 장이면 점이 없음, 키보드로 고르기, 돌아오면 그 칩에 초점. 보드는
+  보드 목록만, 메모리 페이지는 고른 메모리 하나만 받는다.
+- 윗줄: 높이 56px, 왼쪽의 화살표와 깨지 않은 표시와 "1-1 복사하기", 오른쪽 끝의 `설정`.
+- 키가 없으면 키 고르기 창이 뜨지 않고, 입력칸 자리에 `AI 키 추가하기`가 있다. 누르면 설정
+  창의 새 키 칸이 열리고, 저장하면 창이 닫히며 그 키로 바로 이야기한다.
+- 설정 창을 열고 닫거나, 기본 키를 바꾸거나, 지금 쓰는 키를 지워도 대화, 로직, 쓰던 글이
+  그대로다. 키 값은 저장한 뒤 화면 어디에도 보이지 않는다.
 - 대화창은 진짜 키 입력을 받고, 시작 안내는 말을 걸면 사라지고, AI가 도구 호출 옆에
   쓴 글은 대화에 나오지 않는다. 한국어와 이모지는 Python을 오가도 그대로다.
 - 메모리 00: 요구사항은 화면에 없음, 설명서, /help, 바이트 제한, 틀린 로직과 맞는 로직의
   실행과 판정 줄, 판정한 칸의 기대값, 로직과 AI 대화 탭의 저절로 바뀜, 재생 버튼,
   명령 한 줄이 한 구간인 챕터 바, 글자 버튼, 메시지 수 제한, 다시 하기, 나가기,
   전체 화면의 세 줄 로직, 휠과 마우스로 보드 움직이기.
-- 키 없이 보기: 로직 칸은 비어 있고, 로직을 쓸 수 없고 AI에 아무것도 보내지 않는다.
+- 키 없이 열면: 로직 칸은 비어 있고, 로직을 쓸 수 없고 AI에 아무것도 보내지 않는다.
 - 메모리를 나가면 AI에 더 보내지 않는다.
 
     python checks/web_memory.py http://127.0.0.1:8090/ [screenshot.png]
@@ -22,7 +26,6 @@ import json
 import re
 from urllib.parse import urlsplit
 
-from playwright.async_api import TimeoutError as PlaywrightTimeout
 from web_common import (
     API,
     CORS,
@@ -46,6 +49,7 @@ from web_common import (
     check_text_buttons,
     check_waiting,
     click_seek,
+    close_settings,
     done,
     drag,
     fake_reply,
@@ -55,6 +59,8 @@ from web_common import (
     judged,
     logic_shown,
     main,
+    open_key_tab,
+    page_errors,
     path_of,
     pick_tab,
     saved_names,
@@ -79,7 +85,7 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
     await context.grant_permissions(["clipboard-read", "clipboard-write"])
     await context.add_init_script(DIALOG_WATCH)
     page = await context.new_page()
-    page.on("pageerror", lambda e: failures.append(f"page error: {e}"))
+    page.on("pageerror", page_errors(failures))
 
     def watch(request):
         if not request.url.startswith((origin, API, OPENAI, "blob:", "data:")):
@@ -125,31 +131,29 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
     if await page.evaluate("document.characterSet") != "UTF-8":
         failures.append("document is not decoded as UTF-8")
 
-    # 키 고르기 창은 엔진을 싣는 동안 맨 앞에 뜬다. 고를 때까지 남는다.
-    # 창이 뜬 바로 그때 Python이 아직 켜지는 중이고 대화에 아무것도 없어야 한다.
-    seen = await page.evaluate("window.dialogOpened")
-    if seen != {"messages": 0, "loading": True}:
-        failures.append(f"the key dialog did not come before the engine: {seen}")
-    if await page.inner_text("#memory-name") != NAME:
-        failures.append(f"memory name wrong: {await page.inner_text('#memory-name')!r}")
-    if await page.is_enabled("#start") or not await page.is_visible("#no-saved"):
-        failures.append("들어가기 enabled with no saved key")
-    if await page.is_enabled("#message") and not await page.get_attribute("#message", "readonly"):
-        failures.append("chat box is open before the player goes in")
-    await page.keyboard.press("Escape")
-    if not await page.is_visible("#login"):
-        failures.append("Escape closed the key dialog")
+    # 키가 하나도 없으면 키 고르기 창은 뜨지 않는다. 입력칸 자리에 키가 필요하다는 글과
+    # `AI 키 추가하기`가 있다.
+    await check_need_key(page, failures, "no saved key")
+    if await page.evaluate("window.dialogOpened ?? null") is not None:
+        failures.append("the key dialog opened with no saved key")
     await check_key_field(page, failures)
+    # `AI 키 추가하기`로 넣은 첫 키는 기본이 되고, 설정 창이 닫히며 바로 이야기할 수 있다.
     await add_key(page, "연습용")
-    if await saved_names(page) != ["연습용/Anthropic"] or not await page.is_enabled("#start"):
-        failures.append(f"the new key is not listed and chosen: {await saved_names(page)}")
-    # 모델 목록은 키를 고르면 그 제공사의 것으로 채워진다.
-    models = await page.eval_on_selector_all("#model option", "els => els.map(e => e.value)")
+    await page.wait_for_selector("#settings", state="hidden", timeout=10_000)
+    if await saved_names(page) != ["연습용/Anthropic"]:
+        failures.append(f"the new key is not listed: {await saved_names(page)}")
+    if await page.is_visible("#need-key") or not await page.is_visible("#message"):
+        failures.append("the chat box did not come back after the first key")
+    # 기본 키의 모델 칸은 그 제공사의 모델로 채워진다.
+    models = await page.eval_on_selector_all(
+        "#default-model option", "els => els.map(e => e.value)"
+    )
     if "claude-opus-5-5" not in models:
         failures.append(f"model list not filled: {models}")
     await go_in(page)
     if await page.input_value("#key"):
         failures.append("key field was not cleared")
+    await check_key_hidden(page, failures, "after saving")
 
     # 설명서가 AI의 첫 메시지이고, 보드는 첫 테스트를 보여 준다.
     # 대화 맨 위는 게임이 넣는 알림(메모리 번호, 플레이어에게 하는 메모, 하는 법)이고,
@@ -286,6 +290,7 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
     await page.wait_for_selector(f".msg.ai:has-text('{EXPLAIN_TEXT}')", timeout=30_000)
     if shot:
         await page.screenshot(path=shot)
+    await check_settings_keep(page, failures)
 
     # AI가 로직을 고친다. 4배 속도로 돌려 성공한다.
     await say(page, FIX_TEXT)
@@ -377,17 +382,18 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
     if await page.inner_text("#limits") != "남은 메시지 3 / 3 · 한 번에 90바이트":
         failures.append("retry did not give the messages back")
     head = "AI 대화\n연습용 · claude-opus-5-5\n남은 메시지 3 / 3 · 한 번에 90바이트"
-    head += "\n다시 하기"
+    head += "\nAI 바꾸기\n다시 하기"
     if await page.inner_text("#chat-head") != head:
         failures.append(f"chat head wrong: {await page.inner_text('#chat-head')!r}")
 
     # 나가면 보드로 돌아가고, 그 메모리의 칩에 초점이 있다.
     await leave_memory(page, failures, "00")
-    # 다른 메모리에 들어간다. 기억한 키 하나가 골라져 있다.
+    # 다른 메모리에 들어간다. 창 없이 기본 키(설정에서 바꾼 `둘째`)로 바로 이야기한다.
     await enter_memory(page, failures, "memory 01", "01")
-    if not await page.is_enabled("#start"):
-        failures.append("the only saved key is not chosen")
     await go_in(page)
+    using = await page.inner_text("#ai-name")
+    if not using.startswith("둘째 · "):
+        failures.append(f"memory 01 did not start with the default key: {using!r}")
     await page.wait_for_function(
         "() => document.querySelector('#memory g.cell .value')?.textContent === '5'"
     )
@@ -398,11 +404,16 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
     if memories_loaded != ["memories/00.json", "memories/01.json"]:
         failures.append(f"the memory pages loaded other memories: {memories_loaded}")
 
+    # 브라우저 저장소에는 기본 키의 id와 모델 이름만 있다. 키 값은 없다.
     stored = await page.evaluate(
-        "() => JSON.stringify(localStorage) + JSON.stringify(sessionStorage) + document.cookie"
+        "() => [Object.keys(localStorage), localStorage.getItem('aipygame-default'),"
+        " JSON.stringify(sessionStorage) + document.cookie]"
     )
-    if FAKE_KEY in stored or stored != "{}{}":
-        failures.append(f"something was kept in browser storage: {stored!r}")
+    kept = json.loads(stored[1] or "{}")
+    if stored[0] != ["aipygame-default"] or sorted(kept) != ["id", "model"] or stored[2] != "{}":
+        failures.append(f"something else was kept in browser storage: {stored!r}")
+    if FAKE_KEY in json.dumps(stored):
+        failures.append("the key was kept in browser storage")
     await context.close()
 
     if REPLY_TEXT not in log:
@@ -538,9 +549,11 @@ async def check_move(page, failures: list[str], where: str) -> None:
 
 
 async def leave_memory(page, failures: list[str], memory: str) -> None:
-    """나가기는 먼저 묻는다. 취소면 메모리에 남고, 나가면 보드 페이지로 돌아간다."""
-    if await page.inner_text("#back-select") != "나가기":
-        failures.append(f"나가기 button wrong: {await page.inner_text('#back-select')!r}")
+    """왼쪽 위의 화살표(보드로)는 먼저 묻는다. 취소면 메모리에 남고, 나가면 보드 페이지로
+    돌아간다."""
+    label = await page.get_attribute("#back-select", "aria-label")
+    if label != "보드로 돌아가기":
+        failures.append(f"the back arrow has a wrong name: {label!r}")
     await page.click("#back-select")
     if await page.inner_text("#leave h2") != "정말 나가시겠습니까?":
         failures.append("나가기 did not ask first")
@@ -566,21 +579,46 @@ async def check_back(page, failures: list[str], memory: str) -> None:
         failures.append(f"back from {memory}, its board is not shown: {chip}")
 
 
-PLACES = ["1-1", "1-2", "1-3", "1-4", "2-1", "2-2", "2-3", "2-4"]  # 칩에 보이는 번호
-TITLES = ["보드 1. 옮기기", "보드 2. 더하기"]
+PLACES = [f"1-{n}" for n in range(1, 9)]  # 칩에 보이는 번호
+EMPTY = [f"1-{n}" for n in range(9, 17)]  # 빈 자리의 점선 네모에 적힌 번호
+TITLES = ["보드 1. 값 옮기고 더하기"]
+
+
+async def check_top(page, failures: list[str], title: str, back: str, where: str) -> None:
+    """윗줄: 높이 56px, 왼쪽 끝의 화살표(화면 읽기용 이름 `back`), 그 옆의 `title`, 오른쪽 끝의
+    `설정`. 화살표와 `설정`은 누를 곳이 44px 이상이다."""
+    top = await page.locator("#top").bounding_box()
+    if abs(top["height"] - 56) > 0.5:
+        failures.append(f"the top bar is not 56px high ({where}): {top['height']}")
+    shown = await page.inner_text("#top-title")
+    if shown != title:
+        failures.append(f"the top title is not {title!r} ({where}): {shown!r}")
+    arrow = await page.locator(".top-back").bounding_box()
+    if arrow["x"] > 16 or arrow["height"] < 44 or arrow["width"] < 44:
+        failures.append(f"the back arrow is not a 44px button at the left ({where}): {arrow}")
+    if await page.get_attribute(".top-back", "aria-label") != back:
+        failures.append(f"the back arrow is not named {back!r} ({where})")
+    settings = await page.locator("#to-settings").bounding_box()
+    if page.viewport_size["width"] - settings["x"] - settings["width"] > 24:
+        failures.append(f"설정 is not at the right end ({where}): {settings}")
+    if settings["height"] < 44:
+        failures.append(f"설정 is lower than 44px ({where}): {settings}")
+    if await page.get_attribute("#to-settings", "aria-haspopup") != "dialog":
+        failures.append(f"설정 does not say it opens a dialog ({where})")
+    await check_text_buttons(page, failures, ["#to-settings"], where)
 
 
 async def check_memories(page, failures: list[str], where: str) -> None:
-    """보드 페이지를 검사한다. 보드 두 장에 자리가 8개씩이고, 메모리가 있는 자리는 칩,
-    없는 자리는 점선 네모다. 칩에는 "1-1" 같은 번호와 이름, 왼쪽 위의 표시가 있고 누르면
-    그 메모리로 간다. 플레이 화면의 부품은 없다. 넓은 화면은 두 장이 나란히 다 보이고,
-    좁은 화면은 한 장씩 보이며 아래 점으로 넘긴다."""
+    """보드 페이지를 검사한다. 판 한 장에 자리가 16개(가로 4, 세로 4)이고, 메모리가 있는 자리는
+    칩, 없는 자리는 그 자리 번호를 적은 점선 네모다. 칩에는 "1-1" 같은 번호와 이름, 왼쪽 위의
+    표시가 있고 누르면 그 메모리로 간다. 플레이 화면의 부품은 없다. 판은 폰과 PC에서 같은
+    크기(355×540px)이고, 한 장뿐이라 넘기기 점이 없다."""
     fetched = []
     page.on("request", lambda r: fetched.append(path_of(r.url)))
     await page.wait_for_selector(".chip", timeout=30_000)
-    if await page.text_content("#brand") != NAME or await page.title() != NAME:
-        failures.append(f"the board title is not {NAME!r} ({where})")
-    await check_text_buttons(page, failures, ["#to-settings"], where)
+    if await page.title() != NAME:
+        failures.append(f"the board page title is not {NAME!r} ({where})")
+    await check_top(page, failures, "메모리 고르기", "처음 화면으로 돌아가기", where)
     old = "#memory, #player, #run, #full, #logic, #tabs, #regline, #chat, #login, canvas"
     if await page.locator(old).count():
         failures.append(f"a part of the play screen is on the board ({where})")
@@ -592,8 +630,17 @@ async def check_memories(page, failures: list[str], where: str) -> None:
         "ps => ps.map(p => [p.querySelectorAll('li').length,"
         " p.querySelectorAll('.empty').length, p.querySelectorAll('.corner').length])",
     )
-    if places != [[8, 4, 4], [8, 4, 4]]:
+    if places != [[16, 8, 4]]:
         failures.append(f"places, empty places or corners wrong ({where}): {places}")
+    empty = await page.eval_on_selector_all(".empty", "es => es.map(e => e.textContent)")
+    if empty != EMPTY:
+        failures.append(f"the empty places do not show their numbers ({where}): {empty}")
+    plate = await page.locator(".plate").bounding_box()
+    columns = await page.eval_on_selector(
+        ".plate", "p => getComputedStyle(p).gridTemplateColumns.split(' ').length"
+    )
+    if abs(plate["width"] - 355) > 1 or abs(plate["height"] - 540) > 1 or columns != 4:
+        failures.append(f"the plate is not 355x540 with 4 columns ({where}): {plate} {columns}")
     chips = await page.eval_on_selector_all(
         ".chip",
         "cs => cs.map(c => [c.querySelector('.art').textContent, c.querySelector('.name')"
@@ -616,41 +663,13 @@ async def check_memories(page, failures: list[str], where: str) -> None:
         failures.append(f"the chips are not one size ({where}): {sizes}")
     if await page.evaluate("document.documentElement.scrollWidth > innerWidth"):
         failures.append(f"the board page is wider than the screen ({where})")
-    if wide(page):
-        if await page.is_visible("#dots"):
-            failures.append(f"the dots are shown though both boards fit ({where})")
-    else:
-        await check_paging(page, failures, where)
+    if await page.is_visible("#dots"):
+        failures.append(f"the dots are shown though there is one plate ({where})")
     await check_keyboard(page, failures, where)
     # 보드 목록만 받는다. 메모리 내용도 엔진도 받지 않는다.
     loaded = [p for p in fetched if p.startswith(("cdn/", "memories/")) or p.endswith(".tar.gz")]
     if loaded:
         failures.append(f"the board loaded memories or the engine ({where}): {loaded}")
-
-
-async def board_shown(page) -> int:
-    """화면 가운데에 있는 보드의 순번(0부터)."""
-    return await page.evaluate(
-        "() => [...document.querySelectorAll('.board-card')].findIndex(c => {"
-        " const r = c.getBoundingClientRect(); return r.left >= -1 && r.right <= innerWidth + 1 })"
-    )
-
-
-async def check_paging(page, failures: list[str], where: str) -> None:
-    """좁은 화면은 보드가 한 장씩 보이고, 점과 휠로 넘긴다."""
-    if not await page.is_visible("#dots") or await board_shown(page) != 0:
-        failures.append(f"one board with dots is not shown ({where})")
-    await page.click("#dots button >> nth=1")
-    await page.wait_for_timeout(800)
-    current = await page.get_attribute("#dots button >> nth=1", "aria-current")
-    if await board_shown(page) != 1 or current != "true":
-        failures.append(f"the second dot did not show board 2 ({where})")
-    box = await page.locator("#boards").bounding_box()
-    await page.mouse.move(box["x"] + box["width"] / 2, box["y"] + 200)
-    await page.mouse.wheel(0, -120)
-    await page.wait_for_timeout(800)
-    if await board_shown(page) != 0:
-        failures.append(f"the wheel did not turn back to board 1 ({where})")
 
 
 async def check_keyboard(page, failures: list[str], where: str) -> None:
@@ -664,7 +683,7 @@ async def check_keyboard(page, failures: list[str], where: str) -> None:
         await page.keyboard.press("Tab")
     fifth = await page.evaluate("document.activeElement?.dataset?.memory ?? null")
     if fifth != "04":
-        failures.append(f"Tab does not go chip by chip to 2-1 ({where}): {fifth}")
+        failures.append(f"Tab does not go chip by chip to 1-5 ({where}): {fifth}")
     await page.focus("#to-settings")
 
 
@@ -693,60 +712,83 @@ async def check_real_run(page, failures: list[str]) -> None:
 
 
 async def enter_memory(page, failures: list[str], where: str, memory: str = "00") -> None:
-    """보드에서 그 메모리의 칩을 키보드로 골라 들어간다. 키 고르기 창이 먼저 뜬다."""
-    brand = await page.locator("#brand").bounding_box()
+    """보드에서 그 메모리의 칩을 키보드로 골라 들어간다. 윗줄은 제자리에 있고, 제목 자리에
+    깨지 않은 표시와 "1-1 복사하기"가 온다. `AI 바꾸기`는 대화의 남은 메시지 줄에 있다."""
+    board_title = await page.locator("#top-title").bounding_box()
+    name = await page.inner_text(f".chip[data-memory='{memory}'] .name")
+    place = await page.inner_text(f".chip[data-memory='{memory}'] .art")
     await page.focus(f".chip[data-memory='{memory}']")
     await page.keyboard.press("Enter")
     await page.wait_for_url(lambda u: f"/memory.html?memory={memory}" in u, timeout=10_000)
-    await page.wait_for_selector("#login[open]", timeout=10_000)
-    name = await page.locator("#memory-name").bounding_box()
-    if abs(name["x"] - brand["x"]) > 0.5:
-        failures.append(f"names start at {brand['x']} and {name['x']} ({where})")
-    # 맨 윗줄은 게임 이름만, 한 줄로 적는다. 메모리 번호는 대화 맨 위의 알림에 있다.
-    title = await page.inner_text("#memory-name")
-    if title != NAME or name["height"] > 30:
-        failures.append(f"memory title wrong or wrapped ({where}): {title!r} {name['height']}")
-    await check_text_buttons(page, failures, ["#change-ai", "#back-select"], where)
-    button = await page.locator("#back-select").bounding_box()
-    if page.viewport_size["width"] - button["x"] - button["width"] > 24:
-        failures.append(f"나가기 is not at the right end ({where}): {button}")
-    if await page.locator("#brand").count():
-        failures.append(f"the game's name is shown in a memory ({where})")
+    await page.wait_for_function(
+        "t => document.querySelector('#memory-name').textContent === t", arg=f"{place} {name}"
+    )
+    await check_top(page, failures, f"{place} {name}", "보드로 돌아가기", where)
+    title = await page.locator("#top-title").bounding_box()
+    if abs(title["x"] - board_title["x"]) > 0.5 or title["height"] > 30:
+        failures.append(f"the top title moved or wrapped ({where}): {board_title} {title}")
+    mark = await page.eval_on_selector(
+        "#memory-mark",
+        "m => [m.getAttribute('role'), m.getAttribute('aria-label'), m.className,"
+        " getComputedStyle(m).backgroundColor]",
+    )
+    if mark[:3] != ["img", "아직 깨지 않았어요", "top-mark"] or mark[3] not in TRANSPARENT:
+        failures.append(f"the mark is not an empty square named for a reader ({where}): {mark}")
+    head = await page.locator("#chat-head").bounding_box()
+    change = await page.locator("#change-ai").bounding_box()
+    if not head["y"] <= change["y"] < head["y"] + head["height"]:
+        failures.append(f"AI 바꾸기 is not in the chat head ({where}): {change}")
+    await check_text_buttons(page, failures, ["#change-ai"], where)
+    if await page.locator("#top #change-ai, #brand").count():
+        failures.append(f"the top bar still has AI 바꾸기 or the game's name ({where})")
+
+
+TRANSPARENT = ["rgba(0, 0, 0, 0)", "transparent"]
+
+
+async def check_need_key(page, failures: list[str], where: str) -> None:
+    """키가 하나도 없으면 입력칸 자리에 키가 필요하다는 글과 `AI 키 추가하기`만 있다.
+    키 고르기 창은 열리지 않는다."""
+    await page.wait_for_selector("#need-key", state="visible", timeout=30_000)
+    said = await page.inner_text("#need-key")
+    button = await page.inner_text("#get-key")
+    if "AI와 이야기하려면 키가 필요해요" not in said or button != "AI 키 추가하기":
+        failures.append(f"the no-key bar says something else ({where}): {said!r}")
+    if await page.is_visible("#message") or await page.is_visible("#send"):
+        failures.append(f"the chat box is shown without a key ({where})")
+    if await page.is_visible("#login"):
+        failures.append(f"the key dialog opened without a saved key ({where})")
 
 
 async def check_without_key(browser, base: str, failures: list[str]) -> None:
-    """키 없이 보기만 한다. 로직 칸은 비어 있고, 실행을 눌러도 아무것도 돌지 않는다."""
+    """키 없이 연다. 로직 칸은 비어 있고, 실행을 눌러도 아무것도 돌지 않는다.
+    `AI 키 추가하기`는 설정 창의 AI 키 탭을 새 키 칸이 열린 채로 띄운다. 키를 넣지 않고 닫으면
+    그대로 키 없이 있다."""
     page = await browser.new_page(viewport=PC)
     page.on("pageerror", lambda e: failures.append(f"page error (no key): {e}"))
     asked_ai = []
     page.on("request", lambda r: asked_ai.append(r.url) if r.url.startswith(API) else None)
     await page.goto(base + "memory.html?memory=02")
-    await page.wait_for_selector("#login[open]")
-    await page.click("#no-key")
-    if await page.is_visible("#login"):
-        failures.append("no-key button did not close the key dialog")
+    await check_need_key(page, failures, "memory 02")
     await page.wait_for_selector(".msg.ai >> nth=1", timeout=60_000)
     said = await page.eval_on_selector_all(".msg.ai", "ms => ms.map(m => m.textContent)")
     if not said[0].startswith("메모리 1-3\n\n앞 칸부터") or not said[1].startswith("한 칸씩 밀기"):
         failures.append(f"no-key mode does not show the notice and the manual: {said[:2]}")
-    # 키 없이 보기 안내 같은 고정 문장은 없다. 설명서만 있다.
+    # 고정 안내 문장은 없다. 설명서만 있다.
     await page.wait_for_timeout(500)
     if await page.locator(".msg.system").count():
         failures.append(f"no-key mode still says a guide: {await page.inner_text('.msg.system')!r}")
     await check_notes(page, failures, "no key")
-    await check_waiting(page, failures, False, "no key")
-    # 대화창은 남는다. 쓰려고 하면 키를 골라야 한다고 하고 키 고르기 창을 다시 연다.
-    if not await page.is_visible("#message") or await page.is_enabled("#send"):
-        failures.append("no-key chat box hidden, or 보내기 enabled")
-    await page.click("#message")
-    await page.wait_for_selector(".msg.system:has-text('키를 골라야')", timeout=5_000)
-    try:
-        await page.wait_for_selector("#login[open]", timeout=5_000)
-    except PlaywrightTimeout:
-        failures.append("trying to write without a key did not open the key dialog")
-    await page.click("#no-key")
-    if await page.is_visible("#login"):
-        failures.append("키 없이 보기 did not close the key dialog again")
+    await page.click("#get-key")
+    await page.wait_for_selector("#settings", state="visible")
+    shown = [await page.is_visible("#panel-keys"), await page.is_visible("#new-key")]
+    focused = await page.evaluate("document.activeElement?.id")
+    if shown != [True, True] or focused != "key":
+        failures.append(f"AI 키 추가하기 did not open the new key field: {shown} {focused}")
+    await page.keyboard.press("Escape")
+    await page.wait_for_selector("#settings", state="hidden")
+    if not await page.is_visible("#need-key"):
+        failures.append("closing the settings without a key took the no-key bar away")
     if await page.locator("#builder, #features, #logic .remove").count():
         failures.append("no-key mode still offers a way to write logic")
     if await page.locator(".msg.hint").count():
@@ -783,8 +825,6 @@ async def check_without_key(browser, base: str, failures: list[str]) -> None:
         page = await browser.new_page(viewport=PC)
         page.on("pageerror", lambda e: failures.append(f"page error (no key): {e}"))
         await page.goto(base + f"memory.html?memory={number}")
-        await page.wait_for_selector("#login[open]")
-        await page.click("#no-key")
         await page.wait_for_selector(".msg.ai >> nth=1", timeout=60_000)
         await page.wait_for_timeout(500)
         if await page.locator("#logic li").count():
@@ -793,11 +833,16 @@ async def check_without_key(browser, base: str, failures: list[str]) -> None:
 
 
 async def check_key_field(page, failures: list[str]) -> None:
-    """키 고르기 창: 맨 위의 조언, 새 키의 점으로 보이는 글자 칸, 붙여 넣기를 본다."""
-    first = await page.eval_on_selector("#setup", "form => form.firstElementChild.textContent")
+    """설정 창의 새 키 칸: 맨 위의 조언, 점으로 보이는 글자 칸, 붙여 넣기, 취소, 빈 키 거절을
+    본다. `AI 키 추가하기`로 열고, 끝나면 창을 닫는다."""
+    await page.click("#get-key")
+    await page.wait_for_selector("#new-key", state="visible")
+    # 조언은 새 키 칸의 제목 바로 아래에 있다.
+    first = await page.eval_on_selector(
+        "#new-key", "form => form.firstElementChild.nextElementSibling.textContent"
+    )
     if first != ADVICE or not await page.is_visible("#key-advice"):
-        failures.append(f"the advice is not on top of the key dialog: {first!r}")
-    await page.click("#add-key")
+        failures.append(f"the advice is not on top of the new key field: {first!r}")
     look = await page.eval_on_selector(
         "#key", "e => [e.type, e.autocomplete, getComputedStyle(e).webkitTextSecurity, e.name]"
     )
@@ -814,7 +859,7 @@ async def check_key_field(page, failures: list[str]) -> None:
         "() => { navigator.clipboard.readText = () => Promise.reject(new Error('no')); }"
     )
     await page.click("#paste-key")
-    if not await page.locator("#key-problem:has-text('직접 붙여 넣어')").count():
+    if not await page.locator("#add-problem:has-text('직접 붙여 넣어')").count():
         failures.append("no word about a paste the browser refused")
     # 취소하면 넣던 키를 지우고 닫는다. 빈 키는 저장하지 않는다.
     await page.click("#cancel-key")
@@ -822,9 +867,69 @@ async def check_key_field(page, failures: list[str]) -> None:
         failures.append("취소 did not close the new key and clear it")
     await page.click("#add-key")
     await page.click("#save-key")
-    if not await page.locator("#key-problem:has-text('API 키를 넣어 주세요')").count():
+    if not await page.locator("#add-problem:has-text('API 키를 넣어 주세요')").count():
         failures.append("an empty key was not refused")
     await page.click("#cancel-key")
+    await close_settings(page)
+    await check_need_key(page, failures, "after the key field")
+
+
+async def check_key_hidden(page, failures: list[str], where: str) -> None:
+    """저장한 키의 값은 화면 어디에도(닫힌 창과 입력칸까지) 없다."""
+    seen = await page.evaluate(
+        "() => document.documentElement.textContent"
+        " + [...document.querySelectorAll('input, textarea, select')].map(e => e.value).join(' ')"
+    )
+    if FAKE_KEY in seen or FAKE_KEY[-12:] in seen:
+        failures.append(f"the key value is on the page ({where})")
+
+
+async def check_settings_keep(page, failures: list[str]) -> None:
+    """설정 창을 열고 닫거나(X, Esc), 기본 키를 바꾸거나, 지금 쓰는 키를 지워도 대화, 로직,
+    쓰던 글, 지금 쓰는 AI가 그대로다. 끝나면 기본 키는 `둘째`이고 `연습용`은 지워져 있다."""
+    await page.fill("#message", "쓰던 글")
+
+    async def now() -> list:
+        return [
+            await page.text_content("#log"),
+            await logic_shown(page),
+            await page.input_value("#message"),
+            await page.inner_text("#ai-name"),
+            await page.inner_text("#limits"),
+        ]
+
+    before = await now()
+    await page.click("#to-settings")
+    await page.wait_for_selector("#settings", state="visible")
+    await close_settings(page)
+    if await now() != before:
+        failures.append("opening and closing the settings changed the play")
+    await page.click("#to-settings")
+    await page.keyboard.press("Escape")
+    await page.wait_for_selector("#settings", state="hidden")
+    if await now() != before:
+        failures.append("closing the settings with Escape changed the play")
+    # 키를 하나 더 넣고 기본으로 고른다.
+    await add_key(page, "둘째")
+    await page.check("#saved-list li:nth-child(2) input")
+    await page.wait_for_selector("#saved-list li:nth-child(2) .saved-default")
+    await close_settings(page)
+    if await now() != before:
+        failures.append("changing the default key changed the play")
+    # 지금 쓰는 키(연습용)를 지운다.
+    await open_key_tab(page)
+    await page.click("#saved-list li:first-child button")
+    await page.click("#forget-yes")
+    await page.wait_for_function("() => document.querySelectorAll('#saved-list li').length === 1")
+    if await saved_names(page) != ["둘째/Anthropic"]:
+        failures.append(f"deleting the key in use left {await saved_names(page)}")
+    await check_key_hidden(page, failures, "in the settings")
+    await close_settings(page)
+    if await now() != before:
+        failures.append("deleting the key in use changed the play")
+    if not await page.is_visible("#message") or await page.is_visible("#need-key"):
+        failures.append("deleting the key in use locked the chat")
+    await page.fill("#message", "")
 
 
 async def check_view(page, failures: list[str]) -> None:
@@ -969,7 +1074,7 @@ async def check_leave(browser, base: str, failures: list[str]) -> None:
     """메모리를 나가면 AI에 더 보내지 않는다. 실행 중의 결과 알림도, 답을 기다리던 대화도."""
     context = await browser.new_context(viewport=PC)
     page = await context.new_page()
-    page.on("pageerror", lambda e: failures.append(f"page error (leave): {e}"))
+    page.on("pageerror", page_errors(failures, "leave"))
     sent = []
     slow = []
 
@@ -1006,7 +1111,6 @@ async def check_leave(browser, base: str, failures: list[str]) -> None:
         failures.append(f"leaving while running still sent to the AI: {sent}")
     # AI의 답을 기다리는 중에 나가면 그 답으로 이어지는 요청이 없다.
     await page.goto(base + "memory.html?memory=00")
-    await page.wait_for_selector("#login[open]")
     await go_in(page)
     slow.append(True)
     await say(page, PLAYER_TEXT)

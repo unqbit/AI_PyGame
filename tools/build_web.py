@@ -32,6 +32,7 @@ from fetch_runtime import read_lock, runtime_dir  # noqa: E402 - 같은 tools/ �
 from aipygame import ai_formats, lang  # noqa: E402 - 위의 경로를 더한 뒤에 읽는다
 from aipygame.memlang.parse import hex_address  # noqa: E402
 from aipygame.memories import (  # noqa: E402
+    BOARD_PLACES,
     board_title,
     load_boards,
     load_memories,
@@ -49,7 +50,7 @@ PACKAGE = ROOT / "python" / "aipygame"
 
 # 페이지마다 묶을 시작 파일: 묶은 파일의 이름 → web/src/ 안의 시작 파일. 공개 판의 첫 페이지는
 # 스크립트가 없다. 로그인 판에만 있는 것은 web/src/login/에 있다.
-ENTRIES = {"memory": "memory.js", "board": "board.js", "settings": "settings.js"}
+ENTRIES = {"memory": "memory.js", "board": "board.js"}
 LOGIN_PAGES = ["login.html", "welcome.html", "terms.html", "privacy.html"]
 if LOGIN:
     ENTRIES |= {
@@ -57,7 +58,6 @@ if LOGIN:
         "login": "login/login.js",
         "welcome": "login/welcome.js",
         "terms": "login/terms.js",
-        "account-settings": "login/settings.js",
     }
 
 # AI 제공사의 명단. 메모리 페이지는 여기 적힌 곳(connect)에만 연결할 수 있다. 페이지도 같은
@@ -102,6 +102,14 @@ def with_screen(html: str) -> str:
         raise ValueError("page has no <!--SCREEN--> place")
     screen = (WEB / "parts" / "screen.html").read_text(encoding="utf-8")
     return html.replace("<!--SCREEN-->", screen)
+
+
+def with_settings(html: str) -> str:
+    """설정 창(web/parts/settings.html)을 <!--SETTINGS--> 자리에 넣는다. 자리가 없는 페이지는
+    그대로 둔다. 창 안에도 로그인 판에만 있는 부분이 있어, 넣은 뒤에 with_login을 한 번 더 한다.
+    공개 판의 시작 화면은 자리가 로그인 판에만 있어서 창을 받지 않는다."""
+    settings = (WEB / "parts" / "settings.html").read_text(encoding="utf-8")
+    return with_login(html.replace("<!--SETTINGS-->", settings))
 
 
 def with_texts(html: str) -> str:
@@ -152,7 +160,7 @@ def bundle() -> None:
 
 def page_memories() -> list[dict]:
     """페이지가 받을 메모리 파일들. 메모, 답, 범위는 빼고,
-    메모리 번호, 화면에 보이는 번호, 그때까지 나온 명령을 더한다."""
+    메모리 번호, 화면에 보이는 번호, 이름, 그때까지 나온 명령을 더한다. 이름은 윗줄에 보인다."""
     pages = []
     for memory, path in zip(load_memories(), memory_files(), strict=True):
         raw = read_json(path)
@@ -161,6 +169,7 @@ def page_memories() -> list[dict]:
         raw.pop("ranges", None)
         raw["number"] = memory["number"]
         raw["place"] = memory["place"]
+        raw["title"] = memory["title"]
         raw["commands"] = memory["commands"]
         pages.append(raw)
     return pages
@@ -168,8 +177,8 @@ def page_memories() -> list[dict]:
 
 def write_memories() -> None:
     """보드 목록(board.json)과, 플레이할 수 있는 메모리의 파일(memories/NN.json)을 쓴다.
-    board.json에는 보드(이름, 자리에 놓인 메모리 번호)와 메모리(번호, id, 이름, 열림,
-    화면에 보이는 번호)가 있다.
+    board.json에는 판 한 장의 자리 수, 보드(이름, 자리에 놓인 메모리 번호)와 메모리(번호, id,
+    이름, 열림, 화면에 보이는 번호)가 있다.
     메모리 파일의 테스트는 검증에 쓸 시작값 여러 벌로 늘린다. 저장소 파일의 해시를 함께 적어
     기록을 낼 때 서버가 같은 파일인지 본다."""
     (DIST / "memories").mkdir()
@@ -194,7 +203,7 @@ def write_memories() -> None:
     boards = [
         {"title": board_title(board), "memories": board["memories"]} for board in load_boards()
     ]
-    shown = {"boards": boards, "memories": memories}
+    shown = {"places": BOARD_PLACES, "boards": boards, "memories": memories}
     (DIST / "board.json").write_text(
         json.dumps(shown, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
     )
@@ -228,27 +237,24 @@ def same_every_time(info: tarfile.TarInfo) -> tarfile.TarInfo:
 
 def write_pages() -> None:
     memory = with_login(with_screen((WEB / "pages" / "memory.html").read_text(encoding="utf-8")))
-    memory = with_texts(memory)
+    memory = with_texts(with_settings(memory))
     memory_connect = "'self' " + " ".join(AI_HOSTS)
     memory_policy = page_policy(ENGINE_SCRIPTS, memory_connect)
     (DIST / "memory.html").write_text(with_policy(memory, memory_policy), encoding="utf-8")
 
     policies = {
         "index.html": page_policy("'none'", "'none'"),
-        "settings.html": page_policy("'self'", "'none'"),
         "board.html": page_policy("'self'", "'self'"),
     }
     if LOGIN:
-        # 로그인 판의 페이지는 우리 서버의 /api/에 묻는다.
-        policies["settings.html"] = page_policy("'self'", "'self'")
-        # 로그인 판의 첫 페이지는 로그인했는지와 전체 통계를 묻는다.
+        # 로그인 판의 첫 페이지는 로그인했는지와 깬 사람 수를 묻는다.
         policies["index.html"] = page_policy("'self'", "'self'")
         policies |= {name: page_policy("'self'", "'self'") for name in LOGIN_PAGES}
     for name, policy in policies.items():
         html = with_login((WEB / "pages" / name).read_text(encoding="utf-8"))
         if "<!--SCREEN-->" in html:
             html = with_screen(html)
-        html = with_texts(html)
+        html = with_texts(with_settings(html))
         (DIST / name).write_text(with_policy(html, policy), encoding="utf-8")
 
 

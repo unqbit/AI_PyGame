@@ -618,7 +618,7 @@ erDiagram
 
 ### 전체 통계
 
-`GET /api/stats` — 누구나 읽는다. 로그인 판의 시작 화면 아래에 보인다.
+`GET /api/stats` — 누구나 읽는다. 로그인 판의 대시보드는 이 가운데 메모리마다의 `clearers`만 메모리 목록의 `12명`으로 보인다. 나머지 값은 화면에 보이지 않는다.
 
 ```json
 {"online": {"now": 3, "today_peak": 5},

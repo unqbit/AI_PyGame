@@ -27,6 +27,7 @@ from web_common import (
     hover_seek,
     judged,
     main,
+    page_errors,
     pick_tab,
     say,
     wait_where,
@@ -60,12 +61,11 @@ async def logic_memory(browser, base: str, number: str, lines: list[str], failur
     """메모리 하나를 가짜 키로 열고, 가짜 AI가 `lines`를 로직으로 적을 때까지 기다린다.
     `prepare`가 있으면 페이지를 열기 전에 그것으로 페이지를 손본다."""
     page = await browser.new_page(viewport=PC)
-    page.on("pageerror", lambda e: failures.append(f"page error (memory {number}): {e}"))
+    page.on("pageerror", page_errors(failures, f"memory {number}"))
     await page.route(API + "**", lambda route: answer_logic(route, lines))
     if prepare:
         await prepare(page)
     await page.goto(base + f"memory.html?memory={number}")
-    await page.wait_for_selector("#login[open]")
     await add_key(page, "검사")
     await go_in(page)
     await say(page, fake_ai.ASK)
@@ -240,8 +240,6 @@ async def check_played(browser, base: str, failures: list[str]) -> None:
     page = await browser.new_page(viewport=PC)
     page.on("pageerror", lambda e: failures.append(f"page error (memory 07): {e}"))
     await page.goto(base + "memory.html?memory=07")
-    await page.wait_for_selector("#login[open]")
-    await page.click("#no-key")
     await page.wait_for_selector(".msg.ai >> nth=1", timeout=60_000)
     manual = await page.inner_text(".msg.ai >> nth=1")
     if "- 0이면 건너뛰기 수\n" not in manual or "- 더하기\n" not in manual:
@@ -310,8 +308,6 @@ async def check_rows(browser, base: str, failures: list[str]) -> None:
         page = await browser.new_page(viewport=viewport)
         await page.route("**/memories/00.json", big_memory)
         await page.goto(base + "memory.html?memory=00")
-        await page.wait_for_selector("#login[open]")
-        await page.click("#no-key")
         # 로직이 돌기 전에는 커서가 없다. 칸 256개가 그려질 때까지 기다린다.
         await page.wait_for_selector("#memory g.cell >> nth=255", state="attached", timeout=60_000)
         found = await heads(page)

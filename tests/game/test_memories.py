@@ -290,23 +290,26 @@ def test_every_memory_is_on_exactly_one_board():
     assert sorted(numbers) == [f"{memory['number']:02X}" for memory in MEMORIES]
 
 
-def test_a_board_holds_at_most_eight_memories_and_has_a_name():
+def test_a_board_has_a_name_and_memories():
+    assert BOARD_PLACES == 16
     for board in load_boards():
-        assert 1 <= len(board["memories"]) <= BOARD_PLACES
+        assert board["memories"]
         assert board_title(board)
 
 
-def test_the_shown_number_is_board_dash_place():
-    assert [memory["place"] for memory in MEMORIES] == [
-        "1-1",
-        "1-2",
-        "1-3",
-        "1-4",
-        "2-1",
-        "2-2",
-        "2-3",
-        "2-4",
-    ]
+def test_the_shown_number_is_board_dash_place_in_decimal():
+    assert [memory["place"] for memory in MEMORIES] == [f"1-{n}" for n in range(1, 9)]
+
+
+def test_a_board_past_one_plate_keeps_counting(monkeypatch):
+    # 판 한 장을 넘는 보드는 번호가 1-17부터 이어지고, 다음 보드는 2-1부터다.
+    first = [f"{n:02X}" for n in range(18)]
+    boards = [{"title": "a", "memories": first}, {"title": "b", "memories": ["12"]}]
+    monkeypatch.setattr(memories, "load_boards", lambda: boards)
+    shown = memories.places()
+    assert shown[16] == "1-17"
+    assert shown[17] == "1-18"
+    assert shown[18] == "2-1"
 
 
 def test_a_memory_on_no_board_is_refused(monkeypatch):

@@ -142,12 +142,56 @@ async def page_policy(page) -> dict[str, list[str]]:
     )
 
 
+ADD_KEY_TEXT = "AI 키 추가하기"  # 키가 하나도 없을 때 입력칸 자리의 버튼
+
+# 검사가 요청을 가로채면(page.route) Chromium은 페이지 사이의 밀리는 움직임을 끄고, 끈 움직임을
+# 페이지 오류로 알린다. 가로채지 않는 실제 방문에는 없는 일이라 이 오류만 세지 않는다.
+DROPPED_SLIDE = "ViewTransition opt-in disabled"
+
+
+def page_errors(failures: list[str], label: str = ""):
+    """페이지 오류를 실패로 적는 함수. 검사가 요청을 가로채서 꺼진 움직임의 오류는 뺀다."""
+    where = f" ({label})" if label else ""
+
+    def note(error) -> None:
+        if DROPPED_SLIDE not in str(error):
+            failures.append(f"page error{where}: {error}")
+
+    return note
+
+
+async def open_key_tab(page) -> None:
+    """윗줄의 `설정`으로 설정 창을 열고 AI 키 탭을 보인다. 이미 열려 있으면 탭만 바꾼다."""
+    if not await page.is_visible("#settings"):
+        await page.click("#to-settings")
+        await page.wait_for_selector("#settings", state="visible")
+    if await page.is_visible("#tab-keys"):
+        await page.click("#tab-keys")
+    await page.wait_for_selector("#panel-keys", state="visible")
+
+
+async def close_settings(page) -> None:
+    """설정 창이 열려 있으면 X로 닫는다."""
+    if await page.is_visible("#settings"):
+        await page.click("#settings-close")
+    await page.wait_for_selector("#settings", state="hidden")
+
+
 async def add_key(page, name: str, key: str = FAKE_KEY, provider: str = "anthropic") -> None:
-    """키 고르기 창에서 새 키를 넣어 저장한다. 저장한 키가 골라진다.
+    """설정 창의 AI 키 탭에서 새 키를 넣어 저장한다. 입력칸 자리에 `AI 키 추가하기`가 있으면
+    그것으로 창을 연다. 처음 저장한 키는 기본이 되고, 키 없이 있던 메모리 페이지는 그 키로
+    대화를 열며 창을 닫는다. 다른 때는 창이 열린 채로 남는다.
 
     provider가 local이면 key 대신 포트를 넣는다."""
+    button = page.locator("#get-key")
+    by_button = await button.is_visible() and not await page.is_visible("#settings")
+    if by_button and await button.inner_text() == ADD_KEY_TEXT:
+        await button.click()
+        await page.wait_for_selector("#new-key", state="visible")
+    else:
+        await open_key_tab(page)
+        await page.click("#add-key")
     rows = await page.locator("#saved-list li").count()
-    await page.click("#add-key")
     await page.select_option("#provider", provider)
     await page.fill("#port" if provider == "local" else "#key", key)
     await page.fill("#key-name", name)
@@ -159,9 +203,12 @@ async def add_key(page, name: str, key: str = FAKE_KEY, provider: str = "anthrop
 
 
 async def go_in(page) -> None:
-    """고른 키로 들어가고 AI와 대화를 열 때까지 기다린다."""
-    await page.click("#start")
-    await page.wait_for_selector("#login", state="hidden", timeout=10_000)
+    """설정 창이 열려 있으면 닫고, 키 고르기 창이 열려 있으면 고른 키로 `선택`한다.
+    AI와 대화를 열 때까지 기다린다."""
+    await close_settings(page)
+    if await page.is_visible("#login"):
+        await page.click("#pick")
+        await page.wait_for_selector("#login", state="hidden", timeout=10_000)
     await page.wait_for_selector(".msg.hint", state="attached", timeout=60_000)
 
 
@@ -297,9 +344,10 @@ async def hover_seek(page, ratio: float) -> str:
     return shown
 
 
-async def saved_names(page) -> list[str]:
+async def saved_names(page, where: str = "#saved-list") -> list[str]:
+    """기억한 키의 "이름표/제공사" 목록. 설정 창(#saved-list)이나 키 고르기 창(#pick-list)."""
     return await page.eval_on_selector_all(
-        "#saved-list li",
+        f"{where} li",
         "rows => rows.map(r => r.querySelector('.saved-name').textContent"
         " + '/' + r.querySelector('.saved-provider').textContent)",
     )

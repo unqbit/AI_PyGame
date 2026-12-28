@@ -87,18 +87,15 @@ def wait_text(page, selector: str, text: str) -> None:
 def open_memory(page, base: str, number: str, key: bool) -> None:
     """메모리를 연다. key면 가짜 키를 넣고, 아니면 키 없이 본다."""
     page.goto(f"{base}memory.html?memory={number}")
-    page.wait_for_selector("#login[open]", timeout=20_000)
+    page.wait_for_selector("#need-key", state="visible", timeout=20_000)
     if key:
-        page.click("#add-key")
+        # 입력칸 자리의 `AI 키 추가하기`로 넣는다. 첫 키로 바로 이야기한다.
+        page.click("#get-key")
         page.select_option("#provider", "anthropic")
         page.fill("#key", FAKE_KEY)
         page.fill("#key-name", "확인용")
         page.click("#save-key")
-        page.wait_for_selector("#new-key", state="hidden", timeout=10_000)
-        page.click("#start")
-    else:
-        page.click("#no-key")
-    page.wait_for_selector("#login", state="hidden", timeout=10_000)
+        page.wait_for_selector("#settings", state="hidden", timeout=10_000)
     wait_text(page, "#count", "스텝")
 
 

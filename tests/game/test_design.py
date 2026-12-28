@@ -22,6 +22,7 @@ def test_no_color_is_written_twice():
         "icons/icon.svg",
         "images/start.svg",
         "images/chip.svg",
+        "images/logo-chip.svg",
         "images/login/github.svg",
         "manifest.json",
     ],
@@ -45,6 +46,5 @@ def test_other_styles_use_color_names_and_every_name_is_used():
         "--left",
         "--upper",
         "--at",
-        "--share",
     }
     assert set(re.findall(r"var\((--[\w-]+)", text)) <= known

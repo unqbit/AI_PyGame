@@ -12,62 +12,55 @@
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="stylesheet" href="css/design.css">
     <link rel="stylesheet" href="css/base.css">
+    <link rel="stylesheet" href="css/slide.css">
     <link rel="stylesheet" href="css/start.css">
     <!--LOGIN-->
+    <link rel="stylesheet" href="css/settings.css">
+    <link rel="stylesheet" href="css/keys.css">
     <link rel="stylesheet" href="css/login.css">
     <link rel="stylesheet" href="css/login-stats.css">
     <!--/LOGIN-->
 </head>
-<!-- 시작 화면. 배경의 칩 위에 로고, 그 아래 제목과 시작 버튼이 있다. 엔진은 없다.
-     공개 판은 스크립트가 없다. 로그인 판은 시작 화면이 곧 대시보드다. 제목 아래에는 처음 온
-     사람의 버튼 둘이나, 로그인한 사람과 로그인 없이 시작한 사람의 닉네임과 `보드로 가기`가 있고,
-     그 아래로 전체 통계가 이어진다. -->
+<!-- 시작 화면. 엔진은 없다.
+     공개 판은 스크립트가 없고, 배경의 칩 위에 로고, 그 아래 제목과 시작 버튼이 있다.
+     로그인 판은 시작 화면이 곧 대시보드다. 윗줄에 작은 로고 칩과 이름, 그 아래 작은 글이 있고,
+     윗줄 아래에 버튼 한 줄(처음 온 사람은 `로그인하고 시작`과 `로그인 없이 시작`, 나머지는
+     `보드로 가기`), 그 아래에 보드별 메모리 목록이 있다. 윗줄의 `설정`은 설정 창(SETTINGS 자리)을 연다. -->
 <body data-page="start">
+    <!--PUBLIC-->
     <main id="start">
         <div id="stage">
             <div id="logo"><img src="icons/icon.svg" alt=""></div>
             <div id="words">
                 <h1 id="title">Explain It to Me</h1>
-                <!--PUBLIC-->
                 <a id="start-game" class="button" href="board.html">{{page.start.start}}</a>
-                <!--/PUBLIC-->
-                <!--LOGIN-->
-                <div id="choose" class="start-choice" hidden>
-                    <a id="start-login" class="button start-button" href="login.html">{{page.start.login_start}}</a>
-                    <button type="button" id="start-guest" class="start-button second">{{page.start.guest_start}}</button>
-                    <p class="start-note">{{page.start.guest_note}}</p>
-                </div>
-                <div id="player" class="start-choice" hidden>
-                    <p id="player-name"></p>
-                    <a id="to-board" class="button start-button" href="board.html">{{page.start.to_board}}</a>
-                    <a id="side-link" class="start-link" href="login.html"></a>
-                </div>
-                <!--/LOGIN-->
             </div>
         </div>
-        <!--LOGIN-->
-        <section id="stats" aria-labelledby="stats-title">
-            <h2 id="stats-title">{{page.start.stats_title}}</h2>
-            <p id="stats-error" class="note" hidden>{{page.start.stats_error}}</p>
-            <dl id="stat-tiles">
-                <div><dt>{{page.start.online}}</dt><dd id="stat-online">-</dd></div>
-                <div><dt>{{page.start.visitors}}</dt><dd id="stat-visitors">-</dd></div>
-                <div><dt>{{page.start.members}}</dt><dd id="stat-members">-</dd></div>
-                <div><dt>{{page.start.today}}</dt><dd id="stat-today">-</dd></div>
-            </dl>
-            <div class="stat-head">
-                <h3>{{page.start.clearers}}</h3>
-                <div id="memory-sort" role="group" aria-label="{{page.start.sort}}">
-                    <button type="button" data-sort="most" aria-pressed="true">{{page.start.sort_most}}</button>
-                    <button type="button" data-sort="least" aria-pressed="false">{{page.start.sort_least}}</button>
-                    <button type="button" data-sort="number" aria-pressed="false">{{page.start.sort_number}}</button>
-                </div>
-            </div>
-            <ol id="memory-clearers" class="bars"></ol>
-        </section>
-        <!--/LOGIN-->
     </main>
+    <!--/PUBLIC-->
     <!--LOGIN-->
+    <header id="top">
+        <img id="logo-chip" src="images/logo-chip.svg" alt="">
+        <div id="home-words">
+            <h1 id="brand">Explain It to Me</h1>
+            <p id="top-sub">{{page.start.lead}}</p>
+        </div>
+        <div id="top-buttons">
+            <button type="button" id="to-settings" class="plain" aria-haspopup="dialog">{{page.common.settings}}</button>
+        </div>
+    </header>
+    <main id="dashboard">
+        <div id="go">
+            <div id="choose" hidden>
+                <a id="start-login" class="button start-button" href="login.html">{{page.start.login_start}}</a>
+                <button type="button" id="start-guest" class="start-button second">{{page.start.guest_start}}</button>
+            </div>
+            <a id="to-board" class="button start-button" href="board.html" hidden>{{page.start.to_board}}</a>
+        </div>
+        <p id="stats-error" class="note" hidden>{{page.start.stats_error}}</p>
+        <div id="memory-lists"></div>
+    </main>
+    <!--SETTINGS-->
     <script type="module" src="start.js"></script>
     <!--/LOGIN-->
 </body>
