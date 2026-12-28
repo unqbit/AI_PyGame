@@ -60,7 +60,7 @@ ZIP으로 받았으면 폴더 이름이 `AI_PyGame-main`이다.
 | :--- | :--- |
 | `.venv\Scripts\python -m pytest` | `.venv/bin/python -m pytest` |
 
-마지막 줄에 `passed`가 나오고 `failed`가 없으면 된다. 테스트는 `tests/`에 있고, 메모리 파일과 게임 규칙을 화면 없이 검사한다.
+마지막 줄에 `passed`가 나오고 `failed`가 없으면 된다. 테스트는 `tests/game/`에 있고, 메모리 파일과 게임 규칙을 화면 없이 검사한다.
 
 ## 5. 띄우기
 

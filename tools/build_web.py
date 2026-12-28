@@ -217,7 +217,7 @@ def write_pages() -> None:
 
 
 def main() -> int:
-    run(sys.executable, "-m", "pytest", "-q", "tests/test_memories.py")
+    run(sys.executable, "-m", "pytest", "-q", "tests/game/test_memories.py")
     if not ESBUILD.exists():
         print("run 'npm ci --prefix web' first to install esbuild and the SDK")
         return 1

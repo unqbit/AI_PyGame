@@ -42,6 +42,6 @@
 | — | 다시 하기 횟수를 제한할지 정한다 | [Q43](../QUESTIONS.md) |
 | — | 플레이 중에 들여다보기 창이나 프롬프트 바꿔 보기를 둘지 정한다 | [Q13](../QUESTIONS.md) |
 | — | `memories/`를 `python/` 안으로 옮길지 정한다 | [Q51](../QUESTIONS.md) |
-| — | 웹 화면, SDK, 브라우저 검사를 어디까지 줄일지 정한다 | [Q52](../QUESTIONS.md), [Q53](../QUESTIONS.md), [Q56](../QUESTIONS.md) |
+| — | 웹 화면과 SDK를 어디까지 줄일지 정한다 | [Q52](../QUESTIONS.md), [Q53](../QUESTIONS.md) |
 | — | 따라 만드는 사람을 위해 더 갖출 것을 정한다 | [Q57](../QUESTIONS.md) |
 | — | 로그인과 기록을 공개한다: 서버 쪽과 게임 쪽 코드는 만들었다([D166](ARCHITECTURE.md#결정-기록), [D172](ARCHITECTURE.md#결정-기록)). 사람이 이용약관 초안을 확인한 뒤 [로그인 판 공개하기](COMMANDS.md#로그인-판-공개하기)의 차례대로 설치하고 공개한다. 메시지 권장 횟수에 닿았을 때의 `끝까지 진행해 보기`는 아직 만들지 않았다 | [Q66](../QUESTIONS.md), [Q77](../QUESTIONS.md), [로그인과 기록](ONLINE.md) |

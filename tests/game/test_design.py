@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-WEB = Path(__file__).resolve().parent.parent / "web"
+WEB = Path(__file__).resolve().parents[2] / "web"
 DESIGN = WEB / "css" / "design.css"
 COLOR = re.compile(r"#[0-9a-fA-F]{3,8}\b")
 

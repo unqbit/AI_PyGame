@@ -1,0 +1,409 @@
+"""웹 검사 파일들이 함께 쓰는 값, 도움 함수, 검사를 돌리는 틀.
+
+가짜 키와 가짜 AI의 답, 화면 크기, 화면에서 값을 읽는 함수, 실패를 찍는 함수가 여기 있다.
+한 파일에서만 쓰는 것은 그 파일에 둔다.
+"""
+
+import asyncio
+import json
+import os
+import re
+import sys
+import traceback
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from playwright.async_api import async_playwright
+
+NAME = "Explain It to Me"
+PC = {"width": 1280, "height": 800}  # PC 크기 화면
+PHONE = {"width": 390, "height": 844}  # 폰 크기 화면
+FAKE_KEY = "sk-ant-fake-key-for-checking-0000"
+PROVIDERS_FILE = Path(__file__).parent.parent / "python" / "aipygame" / "providers.json"
+PROVIDERS = json.loads(PROVIDERS_FILE.read_text(encoding="utf-8"))
+API = PROVIDERS["anthropic"]["url"] + "/"
+OPENAI = PROVIDERS["openai"]["url"]
+PLAYER_TEXT = "00을 읽어서 01에 써 줘"
+# 한글, BMP 밖의 이모지, Latin-1 글자, 인쇄용 문장 부호를 섞는다.
+REPLY_TEXT = "로직을 적었어요 🙂 café — “끝”"
+REQUIREMENT = "00에 있는 값을 01에도 똑같이 만들어라"  # AI에게만 가고 화면에는 없다
+WRONG = ["move 00", "read", "move 02", "write"]
+RIGHT = ["move 00", "read", "move 01", "write"]
+
+
+def call(n, name, **arguments):
+    return {"type": "tool_use", "id": f"toolu_{n}", "name": name, "input": arguments}
+
+
+def done(text):
+    return {"stop_reason": "end_turn", "content": [{"type": "text", "text": text}]}
+
+
+CORS = {
+    "access-control-allow-origin": "*",
+    "access-control-allow-headers": "*",
+    "access-control-allow-methods": "POST, OPTIONS",
+}
+
+
+async def heads(page) -> list[str]:
+    """열 머리글과 그 뒤의 행 이름들을 돌려준다."""
+    return await page.eval_on_selector_all(
+        "#memory > text.head:not(.address)", "texts => texts.map(t => t.textContent)"
+    )
+
+
+async def judged(page) -> list[str]:
+    """목적지 칸을 "01 cell goal zero" 꼴(주소, 종류)로 돌려준다. 클리어하면 goal 대신 won이다."""
+    # 값이 칸에 닿는 움직임(arriving)이 끝난 뒤의 모습을 본다.
+    await page.wait_for_selector("#memory .arriving", state="detached", timeout=5_000)
+    return await page.eval_on_selector_all(
+        "#memory g.goal, #memory g.won",
+        "gs => gs.map(g => [g.dataset.address, g.getAttribute('class')].join(' '))",
+    )
+
+
+async def footprints(page) -> dict[str, str]:
+    """발자국이 있는 칸의 주소와 번호."""
+    return await page.eval_on_selector_all(
+        "#memory g[data-address]",
+        """gs => Object.fromEntries(gs.filter(g => g.querySelector('.foot'))
+            .map(g => [g.dataset.address, g.querySelector('.foot').textContent]))""",
+    )
+
+
+async def now_line(page) -> str:
+    """세 줄 로직의 가운데(지금) 줄. 아직 시작 전이면 빈 글이다."""
+    return await page.evaluate(
+        "() => document.querySelector('#lyrics-lines p.now')?.textContent ?? ''"
+    )
+
+
+def wide(page) -> bool:
+    """넓은 화면(두 열)인가. 좁은 화면은 한 열이고 탭이 있다."""
+    return page.viewport_size["width"] > 900
+
+
+async def pick_tab(page, name: str) -> None:
+    """`name`(logic, chat) 탭을 누른다. 넓은 화면은 둘 다 보여서 탭이 숨어 있다."""
+    if wide(page):
+        # 숨은 탭도 고른 것은 기억한다. 좁은 화면으로 바뀌면 그 탭이 열린다.
+        await page.eval_on_selector(f"#tab-{name}", "b => b.click()")
+    else:
+        await page.click(f"#tab-{name}")
+
+
+async def check_tab(page, failures: list[str], name: str, where: str) -> None:
+    """좁은 화면에서는 로직 탭과 AI 대화 탭 가운데 `name`(logic, chat)만 열려 있는지 본다.
+    넓은 화면에서는 둘 다 보이고, 고른 탭은 좁은 화면으로 바뀔 때를 위해 그대로 기억한다."""
+    shown = [await page.is_visible("#logic-card"), await page.is_visible("#chat")]
+    picked = await page.get_attribute(f"#tab-{name}", "aria-selected")
+    right = [True, True] if wide(page) else [name == "logic", name == "chat"]
+    if shown != right or picked != "true":
+        failures.append(f"the {name} tab is not the one open ({where}): {shown} {picked}")
+
+
+async def where(page) -> str:
+    """스텝 수와 실행 중인 줄을 "스텝 2 / 4 · 2 읽기" 꼴로 돌려준다."""
+    step = await page.inner_text("#count")
+    return f"{step} · {await now_line(page)}"
+
+
+async def wait_where(page, text: str) -> None:
+    """스텝 수가 `text`("스텝 2 / 4" 꼴)가 될 때까지 기다린다."""
+    await page.wait_for_function(
+        "t => document.querySelector('#count').textContent === t", arg=text
+    )
+
+
+async def logic_shown(page) -> list[str]:
+    return await page.eval_on_selector_all("#logic button.line", "bs => bs.map(b => b.textContent)")
+
+
+async def board_place(page) -> tuple[float, float]:
+    """보드의 왼쪽 위 모서리가 보이는 틀에서 어디에 있는지 돌려준다."""
+    board = await page.locator("#memory").bounding_box()
+    view = await page.locator("#view").bounding_box()
+    return board["x"] - view["x"], board["y"] - view["y"]
+
+
+def path_of(url: str) -> str:
+    """주소에서 사이트 뒤의 경로만 꺼낸다(맨 앞의 / 없이)."""
+    return urlsplit(url).path.lstrip("/")
+
+
+def policy_of(html_policy: str) -> dict[str, list[str]]:
+    return {rule.split()[0]: rule.split()[1:] for rule in html_policy.split(";")}
+
+
+async def page_policy(page) -> dict[str, list[str]]:
+    return policy_of(
+        await page.get_attribute("meta[http-equiv=Content-Security-Policy]", "content")
+    )
+
+
+async def add_key(page, name: str, key: str = FAKE_KEY, provider: str = "anthropic") -> None:
+    """키 고르기 창에서 새 키를 넣어 저장한다. 저장한 키가 골라진다.
+
+    provider가 local이면 key 대신 포트를 넣는다."""
+    rows = await page.locator("#saved-list li").count()
+    await page.click("#add-key")
+    await page.select_option("#provider", provider)
+    await page.fill("#port" if provider == "local" else "#key", key)
+    await page.fill("#key-name", name)
+    await page.click("#save-key")
+    await page.wait_for_selector("#new-key", state="hidden", timeout=10_000)
+    await page.wait_for_function(
+        "n => document.querySelectorAll('#saved-list li').length === n", arg=rows + 1
+    )
+
+
+async def go_in(page) -> None:
+    """고른 키로 들어가고 AI와 대화를 열 때까지 기다린다."""
+    await page.click("#start")
+    await page.wait_for_selector("#login", state="hidden", timeout=10_000)
+    await page.wait_for_selector(".msg.hint", state="attached", timeout=60_000)
+
+
+async def say(page, text: str) -> None:
+    await page.fill("#message", text)
+    await page.click("#send")
+
+
+async def check_followed(page, failures: list[str], width: float, where: str) -> None:
+    """따라가기 뒤에는 보통 크기로 돌아오고, 커서가 보이고, 버튼이 사라진다."""
+    await page.wait_for_timeout(300)
+    if abs(float(await page.get_attribute("#memory", "width")) - width) > 0.5:
+        failures.append(f"따라가기 did not bring the size back ({where})")
+    view = await page.locator("#view").bounding_box()
+    cursor = await page.locator("#memory #cursor").bounding_box()
+    middle = cursor["x"] + cursor["width"] / 2, cursor["y"] + cursor["height"] / 2
+    if not (
+        view["x"] <= middle[0] <= view["x"] + view["width"]
+        and view["y"] <= middle[1] <= view["y"] + view["height"]
+    ):
+        failures.append(f"따라가기 did not bring the cursor in sight ({where})")
+    if await page.is_visible("#to-cursor"):
+        failures.append(f"따라가기 still shown after it was used ({where})")
+
+
+async def check_full_button(page, failures: list[str], where: str) -> None:
+    """따라가기는 메모리 위에 뜨지 않고 재생 막대의 아랫줄 오른쪽(속도 왼쪽)에 있다.
+    전체 화면에서 막대가 숨으면 함께 숨는다."""
+    button = await page.locator("#to-cursor").bounding_box()
+    count = await page.locator("#count").bounding_box()
+    full = await page.locator("#full").bounding_box()
+    if not button or not count:
+        failures.append(f"따라가기 not in the play bar ({where})")
+        return
+    if abs(button["y"] + button["height"] / 2 - (full["y"] + full["height"] / 2)) > 2:
+        failures.append(f"따라가기 is not on the play bar row ({where}): {button}")
+    if not count["x"] + count["width"] <= button["x"] < full["x"]:
+        failures.append(f"따라가기 is not on the right of the play bar ({where}): {button}")
+
+
+async def drag(page, selector: str, dx: float, dy: float) -> None:
+    """`selector`의 가운데를 누르고 마우스를 (dx, dy)만큼 옮긴다."""
+    box = await page.locator(selector).bounding_box()
+    x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + dx, y + dy, steps=6)
+    await page.mouse.up()
+    await page.wait_for_timeout(150)
+
+
+async def check_stack(page, failures: list[str], parts: list[str], where: str) -> None:
+    """`parts`가 이 순서로 겹치지 않고 화면 안에 위에서 아래로 쌓이는지 본다.
+    메모리는 가장 작은 높이보다 작지 않다."""
+    boxes = [await page.locator(part).bounding_box() for part in parts]
+    for i in range(len(parts) - 1):
+        if boxes[i]["y"] + boxes[i]["height"] > boxes[i + 1]["y"] + 1:
+            failures.append(f"{parts[i]} is not above {parts[i + 1]} ({where})")
+    if boxes[0]["height"] < 89:
+        failures.append(f"the memory is too small ({where}): {boxes[0]['height']}")
+    if boxes[-1]["y"] + boxes[-1]["height"] > page.viewport_size["height"] + 1:
+        failures.append(f"{parts[-1]} goes past the bottom of the screen ({where})")
+
+
+BOARD_STACK = ["#view", "#regline", "#player", "#tabs", "#logic-card"]
+
+
+async def check_text_buttons(page, failures: list[str], buttons: list[str], where: str) -> None:
+    """맨 윗줄과 재생 막대의 버튼은 테두리와 바탕이 없는 글자 버튼이다."""
+    for button in buttons:
+        look = await page.eval_on_selector(
+            button,
+            "b => [getComputedStyle(b).borderTopWidth, getComputedStyle(b).backgroundColor]",
+        )
+        if look[0] != "0px" or look[1] not in ["rgba(0, 0, 0, 0)", "transparent"]:
+            failures.append(f"{button} is not a text button ({where}): {look}")
+
+
+async def check_bar(page, failures: list[str], parts: int, where: str) -> None:
+    """두 줄 재생 막대: 윗줄은 화면 폭의 얇은 챕터 바(구간 `parts`개, 지금 자리의 점),
+    아랫줄은 원 없는 뒤로·재생·앞으로, 스텝 글, 그리고 오른쪽의 속도와 전체 화면이다.
+    처음·끝 버튼과 칸 위에 뜬 따라가기는 없다."""
+    # ▶의 반짝임이 끝난 뒤의 모양과 자리를 본다.
+    await page.wait_for_function("() => !document.querySelector('#run.blink')")
+    if await page.locator("#first, #last, #stop, #full-bar, #exit, #frame #to-cursor").count():
+        failures.append(f"an old play bar button is still there ({where})")
+    seek = await page.locator("#seek").bounding_box()
+    player = await page.locator("#player").bounding_box()
+    line = await page.eval_on_selector("#seek .chapters", "c => c.getBoundingClientRect().height")
+    if line > 3.5 or seek["width"] < player["width"] - 40:
+        failures.append(f"the chapter bar is not a thin line across ({where}): {line} {seek}")
+    count = await page.locator("#seek .chapters span").count()
+    if count != parts:
+        failures.append(f"the chapter bar has {count} parts, not {parts} ({where})")
+    if not await page.is_visible("#seek .dot"):
+        failures.append(f"no dot on the chapter bar ({where})")
+    names = ["#back", "#run", "#forward", "#count", "#full"]
+    row = [await page.locator(name).bounding_box() for name in names]
+    if any(box["y"] < seek["y"] + seek["height"] - 1 for box in row):
+        failures.append(f"the play buttons are not under the chapter bar ({where})")
+    if not row[0]["x"] < row[1]["x"] < row[2]["x"] < row[3]["x"] < row[4]["x"]:
+        failures.append(f"the play bar row is out of order ({where})")
+    if player["x"] + player["width"] - row[4]["x"] - row[4]["width"] > 24:
+        failures.append(f"the full screen button is not at the right end ({where})")
+    look = await page.eval_on_selector(
+        "#run", "b => [getComputedStyle(b).backgroundColor, getComputedStyle(b).borderRadius]"
+    )
+    if look[0] not in ["rgba(0, 0, 0, 0)", "transparent"]:
+        failures.append(f"the play button is still a filled circle ({where}): {look}")
+
+
+async def seek_point(page, ratio: float) -> tuple[float, float]:
+    box = await page.locator("#seek").bounding_box()
+    x = box["x"] + min(max(ratio * box["width"], 1), box["width"] - 1)
+    return x, box["y"] + box["height"] / 2
+
+
+async def click_seek(page, ratio: float) -> None:
+    """챕터 바의 `ratio`(0~1) 자리를 누른다. 0은 맨 앞, 1은 맨 끝이다."""
+    x, y = await seek_point(page, ratio)
+    await page.mouse.click(x, y)
+    await page.wait_for_timeout(200)
+
+
+async def hover_seek(page, ratio: float) -> str:
+    """챕터 바 위에 마우스를 올려 뜬 구간 이름을 돌려준다. 뜨지 않으면 빈 글이다."""
+    x, y = await seek_point(page, ratio)
+    await page.mouse.move(x, y)
+    await page.wait_for_timeout(150)
+    tip = page.locator("#seek .chapter-tip")
+    shown = await tip.inner_text() if await tip.is_visible() else ""
+    thick = await page.eval_on_selector("#seek .chapters", "c => c.getBoundingClientRect().height")
+    if thick <= 3.5:
+        shown += " (bar not thicker)"
+    await page.mouse.move(0, 0)
+    return shown
+
+
+async def saved_names(page) -> list[str]:
+    return await page.eval_on_selector_all(
+        "#saved-list li",
+        "rows => rows.map(r => r.querySelector('.saved-name').textContent"
+        " + '/' + r.querySelector('.saved-provider').textContent)",
+    )
+
+
+async def key_store_exists(page) -> bool:
+    names = await page.evaluate("async () => (await indexedDB.databases()).map(d => d.name)")
+    return "aipygame-keys" in names
+
+
+def fake_reply(body: dict, reply: dict) -> dict:
+    return {
+        "id": "msg_x",
+        "type": "message",
+        "role": "assistant",
+        "model": body.get("model"),
+        "stop_sequence": None,
+        "usage": {"input_tokens": 10, "output_tokens": 10},
+        **reply,
+    }
+
+
+WAITING_TEXT = "AI가 답하고 있어요"
+
+
+async def check_waiting(page, failures: list[str], waiting: bool, where: str) -> None:
+    """AI의 답을 기다리는 표시. 기다리는 동안만 대화의 마지막에 점 세 개 말풍선이 있고
+    입력칸 안내가 바뀐다. 입력칸 왼쪽의 작은 표시는 없다."""
+    state = await page.evaluate(
+        """() => ({
+            typing: !!document.querySelector('#typing'),
+            last: document.querySelector('#log').lastElementChild?.id || '',
+            dots: document.querySelectorAll('#typing span').length,
+            placeholder: document.querySelector('#message').placeholder,
+            mark: getComputedStyle(document.querySelector('#chat .row'), '::before').content,
+        })"""
+    )
+    if state["mark"] not in ("none", "normal"):
+        failures.append(f"{where}: the small mark beside the box is still there: {state['mark']}")
+    if waiting:
+        if state["last"] != "typing" or state["dots"] != 3:
+            failures.append(f"{where}: no three-dot bubble at the end of the chat: {state}")
+        if state["placeholder"] != WAITING_TEXT:
+            failures.append(f"{where}: the box does not say the AI is answering: {state}")
+    elif state["typing"]:
+        failures.append(f"{where}: the three-dot bubble is left behind")
+
+
+def where_stopped(err: BaseException) -> str:
+    """예외가 난 검사 파일의 줄들을 바깥에서 안으로 적는다. 어느 검사에서 멈췄는지 보인다."""
+    frames = traceback.extract_tb(err.__traceback__)
+    folder = Path(__file__).parent
+    here = [f"{f.name}:{f.lineno}" for f in frames if Path(f.filename).parent == folder]
+    return " > ".join(here) or "?"
+
+
+def masked(text: str) -> str:
+    """키처럼 보이는 글을 가린다. 공개되는 CI 화면에 키가 나오지 않게 한다."""
+    text = re.sub(r"sk-[A-Za-z0-9_-]{4,}", "sk-****", text)
+    return re.sub(r"(Bearer|x-api-key:?)\s+\S+", r"\1 ****", text, flags=re.I)
+
+
+def print_failures(failures: list[str]) -> None:
+    """실패를 FAIL 줄로 찍는다. GitHub Actions에서는 로그인 없이 보이는 주석으로도 찍는다."""
+    for f in failures:
+        print("FAIL", masked(f))
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        for f in failures:
+            # 주석은 한 줄이어야 하므로 %, 줄바꿈을 GitHub의 방식으로 바꾼다.
+            text = masked(f)[:2000].replace("%", "%25").replace("\r", "%0D")
+            print("::error title=check_web::" + text.replace("\n", "%0A"))
+    print("ok" if not failures else f"{len(failures)} failure(s)")
+
+
+async def run(checks: list, base: str) -> int:
+    """브라우저 하나로 검사들을 차례로 돌리고 실패를 찍는다. 실패가 있으면 1을 돌려준다."""
+    failures: list[str] = []
+    try:
+        async with async_playwright() as p:
+            browser = await p.chromium.launch()
+            for check in checks:
+                await check(browser, base, failures)
+            await browser.close()
+    except Exception as err:  # 멈춘 곳까지의 실패도 보인다
+        traceback.print_exc()
+        failures.append(f"the check stopped at {where_stopped(err)}: {err}")
+    print_failures(failures)
+    return 1 if failures else 0
+
+
+def main(checks: list) -> None:
+    """명령줄의 주소로 검사들을 돌리고 그 결과로 끝난다."""
+    try:
+        code = asyncio.run(run(checks, sys.argv[1]))
+    except BaseException as err:  # run 밖에서 멈춰도 까닭이 보이게 한다
+        traceback.print_exc()
+        print_failures([f"the check could not run: {type(err).__name__}: {err}"])
+        code = 1
+    sys.exit(code)
+
+
+def screenshot_path() -> str | None:
+    """명령줄의 두 번째 인자. 메모리 검사가 마지막 화면을 이 파일로 남긴다."""
+    return sys.argv[2] if len(sys.argv) > 2 else None

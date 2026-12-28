@@ -20,7 +20,7 @@ where = ["python"]
 "aipygame.memlang" = ["commands.json"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests/game"]  # tests/online은 PostgreSQL이 있어야 해서 따로 돌린다
 pythonpath = ["python"]  # 설치하지 않아도 테스트가 aipygame을 import할 수 있게 한다
 
 [tool.ruff]
@@ -34,5 +34,5 @@ select = ["E", "F", "W", "I", "B", "UP", "S"]
 known-first-party = ["aipygame", "api", "conftest"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101"]
-"online/tests/**" = ["S101", "S608"]
+"tests/game/**" = ["S101"]
+"tests/online/**" = ["S101", "S608"]

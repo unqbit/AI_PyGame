@@ -1,7 +1,7 @@
 """브라우저 검사가 쓰는 가짜 Anthropic AI. 진짜 AI에는 아무것도 보내지 않는다.
 
 플레이어의 말을 받으면 정해 둔 로직을 set_logic으로 적고, 도구 결과를 받으면 짧게 답한다.
-check_web.py, check_login.py, check_engine.py가 함께 쓴다.
+웹 검사(web_*.py), check_login.py, check_engine.py, check_make.py가 함께 쓴다.
 """
 
 import json

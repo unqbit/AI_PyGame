@@ -4,7 +4,7 @@
 
 ## 파일
 
-파이썬 코드는 세 층이다([D203](ARCHITECTURE.md#결정-기록)). 위층만 아래층을 import하고, 아래층은 위층을 모른다. 맨 아래 `memlang`은 게임 코드를 import하지 않는다. `tests/test_layers.py`가 이것을 검사한다.
+파이썬 코드는 세 층이다([D203](ARCHITECTURE.md#결정-기록)). 위층만 아래층을 import하고, 아래층은 위층을 모른다. 맨 아래 `memlang`은 게임 코드를 import하지 않는다. `tests/game/test_layers.py`가 이것을 검사한다.
 
 | 층 | 파일 | 하는 일 |
 | :--- | :--- | :--- |
@@ -24,7 +24,7 @@
 | 문제 | `memories/` | 저장소 맨 위. 주제 폴더마다 메모리 파일이 있고, 파일 하나가 메모리 하나다. 폴더 이름, 파일 이름 차례대로 메모리 목록에 나온다([D53](ARCHITECTURE.md#결정-기록)) |
 | 화면 | `web/src/screen/`, `web/src/memory.js` | `Game.screen_values`가 보낸 값을 SVG 메모리(목적지 칸의 색, 발자국), 레지스터 줄(레지스터 칸, 올림, 판정), 로직 목록과 탭, 두 줄 재생 막대(챕터 바, 스텝 글), 전체 화면의 로직 세 줄로 그리고, 읽기, 쓰기, 더하기의 주소 사이클에 건드릴 칸을 잠깐 드러내고 메모리 사이클에 값이 칸과 레지스터 사이를 옮겨 가는 모습을 보인다 |
 
-`python/aipygame/` 안의 것은 화면도 브라우저도 모른다. 테스트는 `tests/`에 파일마다 하나씩 있고(`test_memlang.py`, `test_run.py`, `test_memories.py`, `test_ai_prompt.py`, `test_ai_chat.py`, `test_debugger.py`, `test_play.py`, `test_chat.py`, `test_web.py`, `test_layers.py`), 화면은 `tools/check_web.py`가 확인한다. [게임 직접 만들어보기](MAKE.md)의 단계 파일(`make/steps/`)은 `tests/test_make.py`가 본다.
+`python/aipygame/` 안의 것은 화면도 브라우저도 모른다. 테스트는 `tests/game/`에 파일마다 하나씩 있고(`test_memlang.py`, `test_run.py`, `test_memories.py`, `test_ai_prompt.py`, `test_ai_chat.py`, `test_debugger.py`, `test_play.py`, `test_chat.py`, `test_web.py`, `test_layers.py`), 화면은 `checks/check_web.py`가 확인한다. [게임 직접 만들어보기](MAKE.md)의 단계 파일(`make/steps/`)은 `tests/game/test_make.py`가 본다.
 
 ## 메모리
 

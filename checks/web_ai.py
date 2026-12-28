@@ -1,0 +1,200 @@
+"""Anthropic 말고 다른 방식의 AI를 검사한다. 요청은 이 검사가 대신 답한다.
+
+- OpenAI 호환 방식: OpenAI 키로 모델 목록을 불러오고, Chat Completions로 보내 도구 호출로
+  로직을 적는다.
+- 내 컴퓨터의 AI: 키 없이 포트로 저장하고, 모델을 불러오고, 기본으로 정할 수 있다.
+  게임을 싣고 난 뒤에는 우리 서버에 아무것도 묻지 않고 메모리를 깬다.
+
+    python checks/web_ai.py http://127.0.0.1:8090/
+"""
+
+import json
+from urllib.parse import urlsplit
+
+from web_common import (
+    API,
+    FAKE_KEY,
+    OPENAI,
+    PC,
+    PLAYER_TEXT,
+    PROVIDERS,
+    RIGHT,
+    add_key,
+    go_in,
+    logic_shown,
+    main,
+    saved_names,
+    say,
+)
+
+LOCAL_PORT = 11434
+LOCAL = PROVIDERS["local"]["url"].replace("{port}", str(LOCAL_PORT))
+RIGHT_SHOWN = ["이동 00", "읽기", "이동 01", "쓰기"]
+
+
+def chat_reply(message: dict, finish: str) -> dict:
+    """OpenAI 호환 방식(Chat Completions)의 응답 하나."""
+    return {
+        "id": "chatcmpl-x",
+        "object": "chat.completion",
+        "choices": [
+            {"index": 0, "message": {"role": "assistant", **message}, "finish_reason": finish}
+        ],
+    }
+
+
+def logic_call(lines: list[str]) -> dict:
+    arguments = json.dumps({"lines": lines}, ensure_ascii=False)
+    function = {"name": "set_logic", "arguments": arguments}
+    return {"id": "call_1", "type": "function", "function": function}
+
+
+def fake_chat(sent: list, models: list[str]):
+    """OpenAI 호환 AI를 흉내 낸다. 처음에는 맞는 로직을 적고, 도구 결과를 받으면 말로 답한다.
+    받은 요청은 (주소, Authorization, 본문)으로 sent에 쌓는다."""
+
+    async def answer(route):
+        request = route.request
+        headers = {
+            "access-control-allow-origin": request.headers.get("origin", "*"),
+            "access-control-allow-headers": "authorization, content-type",
+            "access-control-allow-methods": "GET, POST, OPTIONS",
+        }
+        if request.method == "OPTIONS":
+            await route.fulfill(status=204, headers=headers)
+            return
+        auth = (await request.all_headers()).get("authorization")
+        if request.url.endswith("/models"):
+            sent.append((request.url, auth, None))
+            data = [{"id": model, "object": "model"} for model in models]
+            await route.fulfill(json={"object": "list", "data": data}, headers=headers)
+            return
+        body = json.loads(request.post_data or "{}")
+        sent.append((request.url, auth, body))
+        if body["messages"][-1]["role"] == "tool":
+            reply = chat_reply({"content": "적었어요."}, "stop")
+        else:
+            reply = chat_reply({"content": None, "tool_calls": [logic_call(RIGHT)]}, "tool_calls")
+        await route.fulfill(json=reply, headers=headers)
+
+    return answer
+
+
+async def check_openai(browser, base: str, failures: list[str]) -> None:
+    """OpenAI: 키로 모델 목록을 불러오고, Chat Completions로 보내 도구 호출로 로직을 적는다."""
+    context = await browser.new_context(viewport=PC)
+    page = await context.new_page()
+    page.on("pageerror", lambda e: failures.append(f"page error (openai): {e}"))
+    sent = []
+    await page.route(OPENAI + "/**", fake_chat(sent, ["gpt-b", "gpt-a"]))
+    await page.goto(base + "memory.html?memory=00")
+    await page.wait_for_selector("#login[open]")
+    await add_key(page, "오픈", FAKE_KEY, "openai")
+    if await saved_names(page) != ["오픈/OpenAI"]:
+        failures.append(f"the OpenAI key is not listed: {await saved_names(page)}")
+    if await page.is_visible("#model-pick") or not await page.is_visible("#model-name"):
+        failures.append("an OpenAI key does not ask for a model name")
+    await page.click("#start")
+    if not await page.locator("#key-problem:has-text('모델 이름')").count():
+        failures.append("went in with no model name")
+    await page.click("#load-models")
+    await page.wait_for_function("() => document.querySelector('#model-name').value")
+    if await page.input_value("#model-name") != "gpt-a":
+        failures.append(f"the model list was not loaded: {await page.input_value('#model-name')!r}")
+    await go_in(page)
+    if await page.inner_text("#ai-name") != "오픈 · gpt-a":
+        failures.append(f"the AI in use is not shown: {await page.inner_text('#ai-name')!r}")
+    await say(page, PLAYER_TEXT)
+    await page.wait_for_selector(".msg.ai:has-text('적었어요.')", timeout=20_000)
+    if await logic_shown(page) != [f"{n}{text}" for n, text in enumerate(RIGHT_SHOWN, 1)]:
+        failures.append(f"the tool call did not set the logic: {await logic_shown(page)}")
+    urls = [url for url, _, _ in sent]
+    chat = OPENAI + "/chat/completions"
+    if urls != [OPENAI + "/models", chat, chat]:
+        failures.append(f"OpenAI requests went wrong: {urls}")
+    elif any(auth != f"Bearer {FAKE_KEY}" for _, auth, _ in sent):
+        failures.append("the OpenAI key was not sent as Authorization")
+    else:
+        first, second = sent[1][2], sent[2][2]
+        if first["model"] != "gpt-a" or first.get("max_completion_tokens") != 662:
+            failures.append(f"the OpenAI request is wrong: {first.get('model')}")
+        if first["messages"][0]["role"] != "system" or first["tools"][0]["type"] != "function":
+            failures.append("the OpenAI request has no system message or tools")
+        result = second["messages"][-1]
+        if result["tool_call_id"] != "call_1" or not result["content"].startswith("로직을 4줄로"):
+            failures.append(f"the tool result was not sent back: {result}")
+    await context.close()
+
+
+async def check_local(browser, base: str, failures: list[str]) -> None:
+    """내 컴퓨터의 AI: 키 없이 포트로 저장하고, 모델을 불러오고, 기본으로 정한다.
+    게임을 싣고 난 뒤로는 우리 서버에 묻지 않고 메모리를 깬다."""
+    context = await browser.new_context(viewport=PC)
+    page = await context.new_page()
+    page.on("pageerror", lambda e: failures.append(f"page error (local): {e}"))
+    sent = []
+    await page.route(LOCAL + "/**", fake_chat(sent, ["llama3.1"]))
+    await page.goto(base + "memory.html?memory=00")
+    await page.wait_for_selector("#login[open]")
+    await page.click("#add-key")
+    await page.select_option("#provider", "local")
+    if await page.is_visible("#key") or not await page.is_visible("#port"):
+        failures.append("내 컴퓨터 asks for a key instead of a port")
+    advice = await page.inner_text("#local-advice")
+    origin = "{0.scheme}://{0.netloc}".format(urlsplit(base))
+    if f"OLLAMA_ORIGINS={origin}" not in advice or "*" not in advice:
+        failures.append(f"the local advice does not name this site: {advice!r}")
+    await page.fill("#port", "70000")
+    await page.click("#save-key")
+    if not await page.locator("#key-problem:has-text('포트')").count():
+        failures.append("a wrong port was taken")
+    await page.click("#cancel-key")
+    await add_key(page, "", str(LOCAL_PORT), "local")
+    if await saved_names(page) != ["내 컴퓨터 1/내 컴퓨터"]:
+        failures.append(f"the local AI is not listed: {await saved_names(page)}")
+    await page.wait_for_function("() => document.querySelector('#model-name').value")
+    if await page.input_value("#model-name") != "llama3.1":
+        failures.append("the local models were not loaded")
+
+    # 설정에서 기본으로 정하면 모델 이름을 적는 칸이 나온다.
+    await page.goto(base + "settings.html")
+    await page.wait_for_selector("#saved-list li")
+    await page.check("input[aria-label='내 컴퓨터 1을 기본으로']")
+    await page.wait_for_selector("#default-model-name:visible")
+    await page.fill("#default-model-name", "llama3.1")
+    await page.dispatch_event("#default-model-name", "change")
+    kept = await page.evaluate("() => localStorage.getItem('aipygame-default')")
+    if kept != json.dumps({"id": 1, "model": "llama3.1"}, separators=(",", ":")):
+        failures.append(f"the local default was not kept: {kept}")
+
+    # 기본이 있으니 창 없이 시작한다. 실린 뒤로는 우리 서버로 가는 요청을 막고 센다.
+    await page.goto(base + "memory.html?memory=00")
+    await page.wait_for_selector(".msg.hint", state="attached", timeout=60_000)
+    asked_server = []
+
+    async def offline(route):
+        asked_server.append(route.request.url)
+        await route.abort("internetdisconnected")
+
+    await page.route(origin + "/**", offline)
+    await page.route(API + "**", offline)
+    await page.route(OPENAI + "/**", offline)
+    before = len(sent)
+    await say(page, PLAYER_TEXT)
+    await page.wait_for_selector(".msg.ai:has-text('적었어요.')", timeout=20_000)
+    await page.click("#run")
+    await page.wait_for_selector("#verdict.match", timeout=30_000)
+    if asked_server:
+        failures.append(f"after loading, the game asked a server: {asked_server}")
+    chats = [(url, auth, body) for url, auth, body in sent[before:] if body]
+    if [url for url, _, _ in chats] != [LOCAL + "/chat/completions"] * 2:
+        failures.append(f"local requests went wrong: {[url for url, _, _ in sent]}")
+    elif any(auth for _, auth, _ in chats) or chats[0][2]["model"] != "llama3.1":
+        failures.append("the local AI got a key or the wrong model")
+    elif "max_tokens" not in chats[0][2]:
+        failures.append("the local request has no max_tokens")
+    await context.close()
+
+
+if __name__ == "__main__":
+    main([check_openai, check_local])

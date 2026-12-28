@@ -14,7 +14,7 @@ from test_web import FakeBrowserPage
 from aipygame.memories import page_memories
 from aipygame.web import Game
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 MAKE = ROOT / "make"
 DOC = (ROOT / "docs" / "MAKE.md").read_text(encoding="utf-8")
 STEPS = sorted((MAKE / "steps").glob("*.py"))

@@ -1,6 +1,6 @@
 /* 디자인 규칙: 색, 글꼴, 둥글기. 모든 페이지가 맨 먼저 불러온다.
    색 값은 여기에만 적는다. CSS는 이름으로 쓰고, 이름을 못 쓰는 파일(icons/icon.svg, images/start.svg,
-   manifest.json)은 여기 있는 값만 쓴다. 어긋나면 tests/test_design.py가 막는다. */
+   manifest.json)은 여기 있는 값만 쓴다. 어긋나면 tests/game/test_design.py가 막는다. */
 :root {
     --bg: #f6f6f4;          /* 페이지 바탕 */
     --white: #ffffff;       /* 패널, 칸, 진한 바탕 위의 글자 */

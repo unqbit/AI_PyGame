@@ -5,7 +5,7 @@ PC 크기와 폰 크기에서 메모리 04를 가짜 키로 열어, 가짜 AI가
 check_web.py는 Chromium으로 화면 전체를 보고, 이 파일은 다른 브라우저(WebKit 등)에서
 Python이 도는지만 본다.
 
-    python tools/check_engine.py http://127.0.0.1:8090/ webkit
+    python checks/check_engine.py http://127.0.0.1:8090/ webkit
 """
 
 import json

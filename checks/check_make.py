@@ -5,8 +5,8 @@
 가짜 Anthropic 답으로 AI가 적은 로직을 받는다. 웹 화면은 저장소의 dist/를 쓰므로 먼저
 tools/build_web.py로 빌드해 둔다.
 
-    python tools/check_make.py              확인만 한다
-    python tools/check_make.py <폴더>       단계마다의 화면 그림도 그 폴더에 남긴다
+    python checks/check_make.py              확인만 한다
+    python checks/check_make.py <폴더>       단계마다의 화면 그림도 그 폴더에 남긴다
 
 모두 통과하면 ok, 아니면 FAIL과 까닭을 찍고 종료 코드 1로 끝난다.
 """

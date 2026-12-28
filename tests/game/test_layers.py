@@ -1,7 +1,7 @@
 import re
 from pathlib import Path
 
-PACKAGE = Path(__file__).resolve().parent.parent / "python" / "aipygame"
+PACKAGE = Path(__file__).resolve().parents[2] / "python" / "aipygame"
 
 # 층이 높을수록 위다. 위층만 아래층을 import한다.
 LAYERS = {

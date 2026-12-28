@@ -45,7 +45,7 @@ D53~D59를 코드로 옮기며 결정에 적히지 않은 곳을 아래처럼 �
 - 2(건너뛰어 끝에 닿았을 때의 판정)와 3(테스트 목록의 꼴)은 답했다. 클리어 전에는 재생 막대가 꺼져 있어 건너뛸 수 없고([D121](docs/ARCHITECTURE.md)), 검증 도구가 시작값을 바꿔 가며 판정한다([D120](docs/ARCHITECTURE.md)).
 - **지금 코드(임시)**: 4의 정보 창은 아직 없다. 전체 화면에서는 정보 창을 열지 않는다([D70](docs/ARCHITECTURE.md)).
 
-- **영향**: `web/pages/memory.html`, `web/src/`, `python/aipygame/play.py`, `python/aipygame/rules.py`, `memories/`, `tools/check_web.py`, [게임 설계](docs/GAME_DESIGN.md), [PLAY](docs/PLAY.md).
+- **영향**: `web/pages/memory.html`, `web/src/`, `python/aipygame/play.py`, `python/aipygame/rules.py`, `memories/`, `checks/check_web.py`, [게임 설계](docs/GAME_DESIGN.md), [PLAY](docs/PLAY.md).
 
 ---
 
@@ -59,7 +59,7 @@ D53~D59를 코드로 옮기며 결정에 적히지 않은 곳을 아래처럼 �
 | 8 | 메모리를 밀 수 있다는 것을 어떻게 알리는가 | 따로 알리지 않는다. 밀면 `따라가기` 버튼이 나온다 |
 | 9 | 폰을 가로로 들었을 때(전체 화면이 아닐 때)의 배치 | 세로와 같은 배치라 탭 내용 자리가 좁다 |
 
-- **영향**: `web/pages/memory.html`, `web/src/`, `tools/check_web.py`, [게임 설계의 폰 화면](docs/GAME_DESIGN.md#폰-화면), [PLAY](docs/PLAY.md).
+- **영향**: `web/pages/memory.html`, `web/src/`, `checks/check_web.py`, [게임 설계의 폰 화면](docs/GAME_DESIGN.md#폰-화면), [PLAY](docs/PLAY.md).
 
 ---
 
@@ -76,7 +76,7 @@ D53~D59를 코드로 옮기며 결정에 적히지 않은 곳을 아래처럼 �
 지금은 풀 수 있는 메모리가 모두 열려 있다([D107](docs/ARCHITECTURE.md)). 로그인 판은 깬 메모리에 `클리어`를 붙인다([D175](docs/ARCHITECTURE.md)). 공개 판에는 깬 표시가 없다.
 
 - **고를 것**: 지금처럼 차례로 연다, 모두 열어 두고 추천 순서만 보인다. 필요한 명령이 없는 메모리([D80](docs/ARCHITECTURE.md))은 어느 쪽이든 풀 수 없다.
-- **영향**: `tools/build_web.py`, `web/src/board.js`, `tools/check_web.py`, [게임 설계](docs/GAME_DESIGN.md).
+- **영향**: `tools/build_web.py`, `web/src/board.js`, `checks/check_web.py`, [게임 설계](docs/GAME_DESIGN.md).
 
 ---
 
@@ -99,7 +99,7 @@ AI 연결 설계([D16](docs/ARCHITECTURE.md), [D97](docs/ARCHITECTURE.md), [D99]
 | 4 | 로직을 받는 글 형식의 꼴, 형식이 어긋났을 때 다시 묻는 횟수. 지금은 도구 호출로 받아, 도구를 부르지 못하는 로컬 모델은 로직을 적지 못한다 | 다시 물을 때마다 플레이어의 비용이 든다. 지금 한 차례 상한은 16번이다 |
 | 6 | 맨 위 안내([D94](docs/ARCHITECTURE.md))를 AI마다 다르게 적는가 | "워크스페이스"는 Anthropic의 말이다. `내 컴퓨터`에는 키가 없고, 지금은 새 키 칸에서 내 컴퓨터를 고를 때만 따로 안내가 나온다 |
 
-- **영향**: `web/pages/memory.html`, `web/src/`, `python/aipygame/providers.json`, `tools/build_web.py`, `tools/check_web.py`, `python/aipygame/web.py`, `python/aipygame/`, [WEB](docs/WEB.md), [PLAY](docs/PLAY.md).
+- **영향**: `web/pages/memory.html`, `web/src/`, `python/aipygame/providers.json`, `tools/build_web.py`, `checks/check_web.py`, `python/aipygame/web.py`, `python/aipygame/`, [WEB](docs/WEB.md), [PLAY](docs/PLAY.md).
 
 ## Q51. 폴더를 더 나누는가
 
@@ -120,7 +120,7 @@ AI 연결 설계([D16](docs/ARCHITECTURE.md), [D97](docs/ARCHITECTURE.md), [D99]
 | 6 | 재생 속도 바꾸기 등 디버거의 재생 상태(`debugger.py`) | 속도 바꾸기를 빼고 남기기 | [D54](docs/ARCHITECTURE.md) |
 
 - 안의 권함은 2와 1부터 줄이고, 3은 써 보며 정하는 것이었다.
-- **영향**: `web/src/`, `web/css/`, `web/parts/`, `python/aipygame/debugger.py`, `tools/check_web.py`, [WEB](docs/WEB.md), [게임 설계](docs/GAME_DESIGN.md).
+- **영향**: `web/src/`, `web/css/`, `web/parts/`, `python/aipygame/debugger.py`, `checks/check_web.py`, [WEB](docs/WEB.md), [게임 설계](docs/GAME_DESIGN.md).
 
 ## Q53. Anthropic 형식도 SDK 대신 fetch로 보내는가
 
@@ -128,13 +128,6 @@ OpenAI 호환 형식은 이미 브라우저 기본 `fetch`로 보내고, Anthrop
 
 - **고를 것**: SDK를 그대로 둔다(공식 방식, 다시 시도와 오류 나누기를 SDK가 한다) / `fetch`로 바꾼다(내려받기가 줄고 두 형식이 같은 방식이 된다. D9를 바꾸고 다시 시도와 오류 나누기를 직접 적는다).
 - **영향**: `web/src/ai.js`, `web/package.json`, `tools/build_web.py`, [WEB](docs/WEB.md).
-
-## Q56. 브라우저 검사를 줄이는가
-
-`tools/check_web.py`는 2133줄이고 `main` 함수 하나가 350줄이다 (2026-12-19). 실패를 리스트에 손으로 모은다.
-
-- **고를 것**: 그대로 둔다 / 키, 메모리, 보드, 폰처럼 일별로 나눈다(게임에는 영향 없음) / `pytest-playwright`의 `expect`로 옮긴다(의존성 하나가 늘고, 키를 지키는 검사를 빠짐없이 옮겨야 한다). [Q52](#q52-확정한-웹-화면을-어디까지-단순하게-하는가)로 화면을 줄이면 검사도 함께 준다.
-- **영향**: `tools/check_web.py`, `requirements-check.txt`, [COMMANDS의 브라우저 검사](docs/COMMANDS.md#브라우저-검사).
 
 ## Q57. 따라 만드는 사람을 위해 무엇을 더 갖추는가
 
@@ -213,7 +206,7 @@ AI는 플레이어의 말을 명령으로 옮기는 일을 뒤에서 한다([D12
 Chromium에서는 `'wasm-unsafe-eval'`만으로 Python이 켜지고 메모리를 푼다 (2026-12-26). `'unsafe-eval'`은 `'wasm-unsafe-eval'`을 모르는 Safari 15를 위해 남겼다([D21](docs/ARCHITECTURE.md)). 진짜 Safari 15에서는 해 보지 않았다.
 
 - **고를 것**: 그대로 둔다(아이폰 6s, 7, SE 1세대도 켜진다) / 뺀다(문자열 eval이 막혀 정책이 더 좁아진다. Safari 15에서는 켜지지 않고 안내가 뜬다, [D197](docs/ARCHITECTURE.md)).
-- **영향**: `tools/build_web.py`, `tools/check_web.py`의 CSP 검사, [WEB의 CSP](docs/WEB.md#csp), D21.
+- **영향**: `tools/build_web.py`, `checks/check_web.py`의 CSP 검사, [WEB의 CSP](docs/WEB.md#csp), D21.
 
 ## Q85. 코드 정리에서 고치지 않고 남긴 것
 

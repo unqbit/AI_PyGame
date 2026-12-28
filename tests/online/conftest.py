@@ -6,6 +6,7 @@
 
 import base64
 import hashlib
+import json
 import os
 import shutil
 import subprocess  # noqa: S404 - PostgreSQL 도구만 돌린다
@@ -17,7 +18,11 @@ from pathlib import Path
 import httpx2 as httpx
 import pytest
 
-ONLINE = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
+ONLINE = ROOT / "online"
+VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+CLEANUP = (ONLINE / "cleanup.sql").read_text(encoding="utf-8")
+ONE_CELL = "01-copy/01-one-cell.json"
 PG_BIN = Path(os.environ.get("AIPYGAME_PG_BIN", "/usr/lib/postgresql/16/bin"))
 PORT = "5439"
 ORIGIN = "https://explain.unqbit.com"
@@ -175,3 +180,63 @@ def sign_up(client, nickname="메모리왕", company="github", user="1001"):
     response = client.post("/api/signup", json=body)
     assert response.status_code == 201, response.text
     return response.json()
+
+
+def memory_file(name):
+    path = ROOT / "memories" / name
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    raw["hash"] = "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
+    return raw
+
+
+def record(source, logic, questions=2, **changes):
+    body = {
+        "memory": source["id"],
+        "memory_version": source["version"],
+        "memory_hash": source["hash"],
+        "game_version": VERSION,
+        "logic": logic,
+        "questions": questions,
+    }
+    body.update(changes)
+    return body
+
+
+def unlock(database, nickname="메모리왕"):
+    admin(
+        database,
+        "UPDATE members SET nickname_set_at = now() - interval '25 hours'"
+        f" WHERE nickname = '{nickname}';",
+    )
+
+
+def record_id(database, client):
+    """지금 로그인한 회원이 메모리 01을 깬 기록의 번호."""
+    memory = memory_file(ONE_CELL)
+    client.post("/api/records", json=record(memory, memory["solution"]))
+    return admin_value(database, "SELECT max(id) FROM records")
+
+
+def leave_for_good(client, database):
+    """탈퇴하고 15일이 지나 정리가 회원 줄을 지운 것처럼 한다."""
+    client.post("/api/me/leave")
+    admin(database, "UPDATE members SET leave_at = now() - interval '16 days';")
+    as_game(database, CLEANUP)
+    client.cookies.clear()
+
+
+def admin_value(database, sql):
+    """postgres로 값 하나를 읽는다."""
+    found = subprocess.run(  # noqa: S603
+        ["psql", "-X", "-A", "-t", "-d", "aipygame", "-c", sql],  # noqa: S607
+        env=database["env"],
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+    return found.stdout.strip()
+
+
+def my_steps(client, memory):
+    found = client.get("/api/stats/me").json()["memories"]
+    return next(item for item in found if item["memory"] == memory["id"])["steps"]

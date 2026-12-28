@@ -7,7 +7,7 @@ from aipygame.memories import load_memories, page_memories
 from aipygame.rules import parse_logic
 from aipygame.web import Game, self_check
 
-PACKAGE = Path(__file__).resolve().parent.parent / "python" / "aipygame"
+PACKAGE = Path(__file__).resolve().parents[2] / "python" / "aipygame"
 SOLUTION = ["move 00", "read", "move 01", "write"]
 WRONG = ["move 00", "read", "move 02", "write"]
 COPY = load_memories()[0]

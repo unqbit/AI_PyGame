@@ -88,14 +88,14 @@ python3 -m venv .venv
 
 포맷이 어긋났다고 나오면 `--check`를 빼고 돌려 고친다. `ruff check --fix .`는 고칠 수 있는 린트 오류를 고친다.
 
-API(`online/`)의 시험은 게임과 따로 `online/.venv/`에서 돌린다. CI는 이 시험을 돌리지 않고 개발 서버의 `check_all.sh`만 돌린다([D215](ARCHITECTURE.md)). 처음 한 번 가상환경을 만든다. 시험은 PostgreSQL 16의 `initdb`(`/usr/lib/postgresql/16/bin/`, 다른 곳이면 `AIPYGAME_PG_BIN`)로 임시 DB를 만들어 쓰고 끝나면 지운다. 운영 DB와 `/etc/aipygame/`은 쓰지 않는다. PostgreSQL이 없으면 건너뛴다.
+`pytest`는 게임 테스트(`tests/game/`)만 돈다. API(`online/`)의 시험(`tests/online/`)은 게임과 따로 `online/.venv/`에서 돌린다. CI는 이 시험을 돌리지 않고 개발 서버의 `check_all.sh`만 돌린다([D215](ARCHITECTURE.md)). 처음 한 번 가상환경을 만든다. 시험은 PostgreSQL 16의 `initdb`(`/usr/lib/postgresql/16/bin/`, 다른 곳이면 `AIPYGAME_PG_BIN`)로 임시 DB를 만들어 쓰고 끝나면 지운다. 운영 DB와 `/etc/aipygame/`은 쓰지 않는다. PostgreSQL이 없으면 건너뛴다.
 
 ```bash
 python3 -m venv online/.venv && online/.venv/bin/pip install -r online/requirements-dev.txt
 ```
 
 ```bash
-online/.venv/bin/python -m pytest -q -p no:cacheprovider online/tests
+online/.venv/bin/python -m pytest -q -p no:cacheprovider tests/online
 ```
 
 ## 웹 빌드
@@ -257,7 +257,7 @@ sudo systemctl start aipygame-cleanup.service
 sudo journalctl -u aipygame-cleanup -n 5 --no-pager
 ```
 
-`--check`가 `적용할 파일:` 줄로 0002~0006을 보이면(먼저 넣은 것은 빠진다) 다음 줄로 간다. 적용하면 `적용함:` 줄이 같은 수만큼 나온다. `\d terms`의 칸 목록에 `changes | jsonb | not null | '[]'::jsonb`가 있고 `\d bans`, `\d blocked_accounts`, `\d stat_counts`, `\d visits`가 칸 목록을 보이면 된다. 정리를 한 번 돌려 로그에 오류가 없으면 새 정리 SQL이 0003의 함수와 0005의 표를 부를 수 있는 것이다. 0006은 한 회원의 겹치는 세션을 지운 뒤 `UNIQUE`를 건다. 0002~0006은 작업 계정이 임시 PostgreSQL 16에서 0001 다음에 적용해 시험했다(`online/tests/`) (2026-12-28).
+`--check`가 `적용할 파일:` 줄로 0002~0006을 보이면(먼저 넣은 것은 빠진다) 다음 줄로 간다. 적용하면 `적용함:` 줄이 같은 수만큼 나온다. `\d terms`의 칸 목록에 `changes | jsonb | not null | '[]'::jsonb`가 있고 `\d bans`, `\d blocked_accounts`, `\d stat_counts`, `\d visits`가 칸 목록을 보이면 된다. 정리를 한 번 돌려 로그에 오류가 없으면 새 정리 SQL이 0003의 함수와 0005의 표를 부를 수 있는 것이다. 0006은 한 회원의 겹치는 세션을 지운 뒤 `UNIQUE`를 건다. 0002~0006은 작업 계정이 임시 PostgreSQL 16에서 0001 다음에 적용해 시험했다(`tests/online/`) (2026-12-28).
 
 백업 스크립트나 정리 SQL을 고쳤을 때는 3만 다시 한다. 정리 SQL이 새 마이그레이션에 기대면 4까지 한다. systemd 파일을 고쳤으면 6의 `install`과 `daemon-reload`도 다시 한다. 백업 보관을 15일로 늘린 것은 3을 다시 해 넣었다 (2026-12-24).
 
@@ -394,7 +394,7 @@ curl -sI https://explain.unqbit.com/ | grep -iE '^(HTTP|cache-control)'
 sudo -u postgres psql -X -d aipygame -v ON_ERROR_STOP=1 --single-transaction -c "DELETE FROM records" -c "DELETE FROM agreements" -c "DELETE FROM members" -c "DELETE FROM terms"
 ```
 
-API 코드는 작업 계정이 임시 PostgreSQL 16과 가짜 로그인 회사로 시험했고(`online/tests/`, 31개 통과), 실제 uvicorn을 소켓 활성화로 띄워 약관 목록, 로그인 시작의 302와 쿠키, `bad_origin`을 확인했다. nginx 설정은 임시 폴더에서 `nginx -t`로 문법만 확인했다 (2026-12-25).
+API 코드는 작업 계정이 임시 PostgreSQL 16과 가짜 로그인 회사로 시험했고(`tests/online/`, 31개 통과), 실제 uvicorn을 소켓 활성화로 띄워 약관 목록, 로그인 시작의 302와 쿠키, `bad_origin`을 확인했다. nginx 설정은 임시 폴더에서 `nginx -t`로 문법만 확인했다 (2026-12-25).
 
 ## 운영자가 하는 일
 
@@ -503,20 +503,26 @@ for p in / /memory.html /memory.js /board.json /memories/00.json /python.tar.gz 
 ```
 
 ```bash
-.venv/bin/python tools/check_web.py http://127.0.0.1:8090/ check_web.png
+.venv/bin/python checks/check_web.py http://127.0.0.1:8090/ check_web.png
+```
+
+`check_web.py`는 화면별 검사를 모두 돌린다. 한 화면만 볼 때는 그 파일(`web_pages.py`, `web_memory.py`, `web_keys.py`, `web_play.py`, `web_ai.py`, `web_phone.py`)을 같은 주소로 돌린다.
+
+```bash
+.venv/bin/python checks/web_phone.py http://127.0.0.1:8090/
 ```
 
 다른 브라우저 엔진에서 Python이 켜지고 메모리를 푸는지는 `check_engine.py`로 본다. 두 번째 인자는 `chromium`, `webkit`, `firefox` 가운데 하나이고 그 브라우저를 먼저 설치해야 한다. CI는 WebKit으로 돌린다. 개발 서버에서는 WebKit의 시스템 라이브러리가 없어 Chromium만 돈다 (2026-12-26).
 
 ```bash
-.venv/bin/python tools/check_engine.py http://127.0.0.1:8090/ chromium
+.venv/bin/python checks/check_engine.py http://127.0.0.1:8090/ chromium
 ```
 
 [게임 직접 만들어보기](MAKE.md)는 `check_make.py`로 본다. 빌드한 `dist/`를 웹 화면으로 쓰고, 단계 파일마다 `make/start.py`를 켜서 확인한다. 서버를 따로 띄우지 않는다. 폴더를 주면 단계마다의 화면 그림(1280×800, 2배)을 그 폴더에 남긴다. MAKE의 그림은 이것으로 찍는다.
 
 ```bash
-.venv/bin/python tools/check_make.py
-.venv/bin/python tools/check_make.py .cache/make-shots
+.venv/bin/python checks/check_make.py
+.venv/bin/python checks/check_make.py .cache/make-shots
 ```
 
 로그인 화면을 바꿨으면 [로그인 판](#웹-빌드)도 띄워 검사한다. 두 번째 인자를 주면 화면마다 PNG를 그 폴더에 남긴다.
@@ -526,7 +532,7 @@ for p in / /memory.html /memory.js /board.json /memories/00.json /python.tar.gz 
 ```
 
 ```bash
-.venv/bin/python tools/check_login.py http://127.0.0.1:8091/ .cache/login-shots
+.venv/bin/python checks/check_login.py http://127.0.0.1:8091/ .cache/login-shots
 ```
 
 배포한 뒤에는 공개 주소 `https://explain.unqbit.com/`을 같은 방법으로 검사한다. 작업 계정에서 두 방법 모두 통과한다 (2026-12-19). 모두 통과하면 `ok`, 아니면 `FAIL`과 까닭을 찍고 종료 코드 1로 끝난다. 두 번째 인자를 주면 마지막 화면을 PNG로 남긴다. `check_web.py`는 GitHub Actions 안에서는 `FAIL` 줄을 GitHub 주석(`::error::`)으로도 찍어, 로그인하지 않아도 그 실행의 화면에서 까닭이 보인다. 예외로 멈추면 멈춘 곳의 함수와 줄 번호를 함께 적는다. 키처럼 보이는 글(`sk-`로 시작하는 것, `Bearer` 뒤의 값)은 `FAIL` 줄과 주석 모두에서 가린다([D201](ARCHITECTURE.md#결정-기록)).

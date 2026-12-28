@@ -1,0 +1,45 @@
+"""웹 빌드를 headless Chromium에서 가짜 AI와 함께 끝까지 검사한다. 화면별 검사를 모두 돌린다.
+
+AI 제공사(Anthropic, OpenAI, 내 컴퓨터)로 가는 요청은 검사가 대신 답하므로 진짜 키도,
+내 컴퓨터의 AI도 없어도 된다. 화면별 검사는 파일마다 따로도 돌 수 있다.
+
+- web_pages.py: 시작, 설정, 보드 페이지와 파이썬을 켜지 못할 때
+- web_memory.py: 보드에서 메모리 00에 들어가 푸는 흐름, 키 없이 보기, 나가기
+- web_keys.py: 키 넣기, 기억한 키, 예전 키 저장소, 기본 키와 AI 바꾸기
+- web_play.py: 로직 재생과 칸이 많은 메모리
+- web_ai.py: OpenAI 호환 방식과 내 컴퓨터의 AI
+- web_phone.py: 휴대폰 화면
+- web_common.py: 위 파일들이 함께 쓰는 값과 함수
+
+    python checks/check_web.py http://127.0.0.1:8090/ [screenshot.png]
+
+Playwright와 Chromium이 있어야 한다(requirements-check.txt).
+"""
+
+from web_ai import check_local, check_openai
+from web_common import main
+from web_keys import check_default_and_change, check_key, check_old_key_store, check_saved_keys
+from web_memory import check_leave, check_memory, check_without_key
+from web_pages import check_pages, check_python_start
+from web_phone import check_phone
+from web_play import check_played, check_rows
+
+if __name__ == "__main__":
+    main(
+        [
+            check_pages,
+            check_memory,
+            check_key,
+            check_saved_keys,
+            check_old_key_store,
+            check_default_and_change,
+            check_without_key,
+            check_played,
+            check_openai,
+            check_local,
+            check_leave,
+            check_phone,
+            check_rows,
+            check_python_start,
+        ]
+    )

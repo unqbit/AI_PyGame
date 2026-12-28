@@ -20,7 +20,7 @@
   다시 열면 내 최고 기록의 로직이 들어 있다.
 - 우리 주소 밖으로 연결하지 않고, 옆으로 넘치는 화면이 없고, 버튼의 둥글기는 높이의 6/64다.
 
-    python tools/check_login.py http://127.0.0.1:8091/ [화면을 저장할 폴더]
+    python checks/check_login.py http://127.0.0.1:8091/ [화면을 저장할 폴더]
 """
 
 import asyncio
