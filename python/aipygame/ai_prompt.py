@@ -21,23 +21,18 @@ MAX_TOOL_CALLS = 16
 # 토큰 상한으로 보낸다. 도구 호출과 생각에 쓰는 몫이다. 토큰 하나는 1바이트 이상이라
 # 보이는 말이 바이트 상한보다 먼저 잘리지 않는다.
 TOOL_ROOM_TOKENS = 512
-# 제한이 없는 메모리의 토큰 상한
-NO_LIMIT_TOKENS = 1024
 
 
 def output_tokens(memory: dict) -> int:
     """AI 회사에 보낼 답 한 번의 토큰 상한."""
-    limits = memory["limits"]
-    if limits is None:
-        return NO_LIMIT_TOKENS
-    return limits["reply_bytes"] + TOOL_ROOM_TOKENS
+    return memory["limits"]["reply_bytes"] + TOOL_ROOM_TOKENS
 
 
 def cut_reply(memory: dict, text: str) -> tuple[str, bool]:
     """AI의 말이 바이트 상한을 넘으면 글자가 깨지지 않는 자리까지만 남기고 …을 붙인다.
     (남긴 글, 잘랐는가)를 돌려준다."""
     limits = memory["limits"]
-    if limits is None or rules.utf8_bytes(text) <= limits["reply_bytes"]:
+    if rules.utf8_bytes(text) <= limits["reply_bytes"]:
         return text, False
     kept = text.encode("utf-8")[: limits["reply_bytes"]].decode("utf-8", errors="ignore")
     return kept.rstrip() + "…", True
@@ -56,8 +51,6 @@ def cut_note_for_ai(memory: dict) -> str:
 def reply_rule(memory: dict) -> str:
     """시스템 프롬프트의 답 길이 규칙."""
     limits = memory["limits"]
-    if limits is None:
-        return "When you are done, reply once, in one or two short sentences."
     return (
         "When you are done, reply once, in one or two short sentences, "
         f"at most {limits['reply_bytes']} bytes of UTF-8 (a Korean letter is 3 bytes). "
@@ -142,7 +135,7 @@ def use_tool(memory: dict, name: str, arguments: dict) -> tuple[list[dict], str]
     if not isinstance(lines, list) or not all(isinstance(line, str) for line in lines):
         raise ValueError(lang.text("game.ai.bad_lines"))
     limits = memory["limits"]
-    if limits is not None and len(lines) > limits["lines"]:
+    if len(lines) > limits["lines"]:
         raise ValueError(lang.text("game.ai.too_many_lines", most=limits["lines"]))
     logic = rules.parse_logic(memory, lines)
     return logic, lang.text("game.ai.logic_set", count=len(logic))

@@ -198,13 +198,11 @@ const logicText = (state) => (state?.logic ?? []).map((line) => line.text).join(
 function drawMemory(state) {
   const before = latest;
   latest = state;
-  $("limits").textContent = state.limits
-    ? lang.text("page.memory.limits", {
-        left: state.left,
-        messages: state.limits.messages,
-        bytes: state.limits.message_bytes,
-      })
-    : lang.text("page.memory.no_limits");
+  $("limits").textContent = lang.text("page.memory.limits", {
+    left: state.left,
+    messages: state.limits.messages,
+    bytes: state.limits.message_bytes,
+  });
   drawBytes();
   $("retry").disabled = false;
   drawVerdict(state);

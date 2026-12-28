@@ -35,7 +35,7 @@ def addresses(memory: dict) -> dict:
         end = int(memory["readonly"]["to"], 16)
         readonly = list(range(start, end + 1))
     expected = sorted(int(address, 16) for address in memory["tests"][0]["expected"])
-    return {"readonly": readonly, "expected_addresses": expected, "limits": memory.get("limits")}
+    return {"readonly": readonly, "expected_addresses": expected, "limits": memory["limits"]}
 
 
 def logic_rows(lines: list, ran: list) -> list:
@@ -63,9 +63,8 @@ def filled(values: dict, memory: dict, used: int = 0) -> dict:
     values = dict(values)
     lines = values.get("lines", [])
     ran = values.pop("ran", [])
-    limits = memory.get("limits")
     shown = {
-        "left": limits["messages"] - used if limits else 0,
+        "left": memory["limits"]["messages"] - used,
         "used": used,
         "logic": logic_rows(lines, ran),
         "chapters": chapter_rows(lines, ran),

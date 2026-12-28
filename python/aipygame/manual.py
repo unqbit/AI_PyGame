@@ -15,8 +15,6 @@ HELP = "/help"  # 이 메시지는 AI에게 가지 않고 설명서를 다시 �
 def limits_text(memory: dict) -> str:
     """설명서의 제한 한 줄."""
     limits = memory["limits"]
-    if limits is None:
-        return lang.text("game.ai.no_limits")
     return lang.text(
         "game.ai.limits",
         messages=limits["messages"],

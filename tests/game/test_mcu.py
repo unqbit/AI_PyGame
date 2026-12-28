@@ -88,12 +88,12 @@ def test_nested_and_far_skips_give_the_same_result_as_the_rules(first):
     assert code_of(last_line)[-1] == "pass  # 3 0이면 건너뛰기 1"
 
 
-def test_a_back_puts_its_lines_in_a_for_block():
+def test_a_back_puts_its_lines_in_a_while_block():
     code = code_of(["move 00", "read", "skip 2", "write", "back 3"])
-    # 0이면 건너뛰기가 돌아가기를 건너뛰면 for 블록을 나온다.
+    # 0이면 건너뛰기가 돌아가기를 건너뛰면 while 블록을 나온다.
     assert code[-7:] == [
         "cursor = 0x00  # 1 이동 00",
-        f"for turn in range({mcu.MOST_STEPS}):",
+        "while True:",
         "    register = memory[cursor]  # 2 읽기",
         "    if register != 0:  # 3 0이면 건너뛰기 2",
         "        memory[cursor] = register  # 4 쓰기",
@@ -105,7 +105,7 @@ def test_a_back_puts_its_lines_in_a_for_block():
 def test_a_back_that_is_not_skipped_loops_and_the_block_ends_with_break():
     code = code_of(["move 00", "follow", "back 1"])
     assert code[-4:] == [
-        f"for turn in range({mcu.MOST_STEPS}):",
+        "while True:",
         "    cursor = memory[cursor]  # 2 따라가기",
         "    continue  # 3 돌아가기 1",
         "    break",
@@ -113,7 +113,7 @@ def test_a_back_that_is_not_skipped_loops_and_the_block_ends_with_break():
 
 
 def test_loops_give_the_same_result_as_the_rules():
-    wide = {**COUNT, "limits": None}
+    wide = {**COUNT, "limits": {**COUNT["limits"], "steps": 1024}}
     count_down = ["move 00", "read", "skip 11", "move 01", "add", "move 00", "write"]
     count_down += ["move 02", "read", "move 03", "add", "move 02", "write", "back 13"]
     cells = [0] * COUNT["size"]
@@ -128,10 +128,11 @@ def test_loops_give_the_same_result_as_the_rules():
 
 def test_random_logic_with_loops_gives_the_same_result_as_the_rules():
     # 실행이 상한 안에서 끝나는 아무 로직이든 모은 코드와 결과가 같아야 한다.
+    # 모은 코드에는 상한이 없으므로 끝나지 않는 로직은 돌리지 않는다.
     rng = random.Random(7)  # noqa: S311
     words = ["move 00", "move 01", "move 02", "read", "write", "add", "follow"]
     words += ["skip 1", "skip 2", "skip 3", "back 1", "back 2", "back 3", "back 4"]
-    small = {**COUNT, "size": 8, "limits": None}
+    small = {**COUNT, "size": 8, "limits": {**COUNT["limits"], "steps": 1024}}
     checked = 0
     for _ in range(3000):
         lines = [rng.choice(words) for _ in range(rng.randint(1, 9))]

@@ -113,7 +113,7 @@ class Play:
     # ---- 메시지 수 ----
 
     def messages_left(self):
-        """더 보낼 수 있는 메시지 수. 제한이 없으면 None이다."""
+        """더 보낼 수 있는 메시지 수."""
         return rules.messages_left(self.memory, self.messages_used)
 
     def check_message(self, text: str) -> None:

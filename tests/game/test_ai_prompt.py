@@ -5,10 +5,8 @@ import pytest
 
 from aipygame.ai_formats import PROVIDER
 from aipygame.ai_prompt import (
-    NO_LIMIT_TOKENS,
     TOOLS,
     cut_reply,
-    output_tokens,
     result_notice,
     system_prompt,
     use_tool,
@@ -31,11 +29,6 @@ def use(name, **arguments):
 
 def test_the_ai_has_one_tool_that_writes_the_logic():
     assert [tool["name"] for tool in TOOLS] == ["set_logic"]
-
-
-def test_a_memory_without_limits_says_so():
-    assert output_tokens({**COPY, "limits": None}) == NO_LIMIT_TOKENS
-    assert "bytes" not in system_prompt({**COPY, "limits": None})
 
 
 def test_the_prompt_tells_the_reply_byte_limit():

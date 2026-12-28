@@ -300,7 +300,7 @@ def self_check() -> bool:
         "size": 4,
         "readonly": [],
         "commands": [command["id"] for command in COMMANDS],
-        "limits": None,
+        "limits": {"steps": 16},
     }
     lines = ["move 00", "read", "move 01", "write", "add", "move 02", "write"]
     test = {"start": {0: 3}, "expected": {1: 3, 2: 6}}

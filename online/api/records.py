@@ -75,7 +75,7 @@ def official_memory(request, memory_id, logic):
         raise HTTPException(503, "server_memory")  # 서버의 파일과 DB가 어긋났다
     here = official_memories[memory_id]
     limits = here["memory"]["limits"]
-    if limits is not None and len(logic) > limits["lines"]:
+    if len(logic) > limits["lines"]:
         raise HTTPException(400, "logic")
     return here
 

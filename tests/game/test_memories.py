@@ -105,18 +105,24 @@ def test_texts_are_filled_in(name):
 
 
 @every_memory
+def test_every_memory_has_a_step_limit(name):
+    # 스텝 상한은 메모리 파일만 정한다. 없으면 서버가 기록을 확인하다 끝없이 돌 수 있다.
+    limits = raw_of(name).get("limits")
+    assert isinstance(limits, dict), f"{name}: limits가 없어요"
+    assert is_count(limits.get("steps"), 1, 1000), f"{name}: limits.steps가 없어요"
+
+
+@every_memory
 def test_numbers_are_in_range(name):
     raw = raw_of(name)
     assert is_count(raw["size"], 1, 256)
-    if raw["limits"] is not None:
-        limits = raw["limits"]
-        assert set(limits) == {"messages", "steps", "lines", "message_bytes", "reply_bytes"}
-        assert all(is_count(value, 1, 1000) for value in limits.values())
-        # 0이면 건너뛰기는 앞으로만 건너뛰어 스텝이 줄 수를 넘지 않는다.
-        # 스텝 상한이 줄 수보다 작으면 못 푼다.
-        assert limits["steps"] >= limits["lines"]
-        if "solution" in raw:
-            assert len(raw["solution"]) <= limits["lines"]
+    limits = raw["limits"]
+    assert set(limits) == {"messages", "steps", "lines", "message_bytes", "reply_bytes"}
+    assert all(is_count(value, 1, 1000) for value in limits.values())
+    # 줄마다 한 번씩만 실행하는 로직도 끝까지 돌 수 있어야 한다.
+    assert limits["steps"] >= limits["lines"]
+    if "solution" in raw:
+        assert len(raw["solution"]) <= limits["lines"]
 
 
 @every_memory

@@ -19,7 +19,3 @@ def test_the_memory_notice_carries_the_number_the_intro_and_how_to_play():
     text = memory_notice(COPY)
     assert text.startswith("메모리 00\n\n기본 명령 셋")
     assert text.endswith(lang.text("game.ai.how_to"))
-
-
-def test_a_memory_without_limits_says_so():
-    assert "제한: 없음" in manual({**COPY, "limits": None})

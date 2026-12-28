@@ -8,7 +8,7 @@ ALL = ["move", "read", "write", "add", "skip"]
 
 def frames_of(lines, cells=(3, 0, 0, 0)):
     """메모리 없이 memlang만으로 만든 실행 기록."""
-    return run(parse_logic(lines, len(cells), ALL), list(cells), readonly=[])
+    return run(parse_logic(lines, len(cells), ALL), list(cells), readonly=[], most_steps=16)
 
 
 def loaded(lines):

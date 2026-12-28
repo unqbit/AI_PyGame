@@ -15,7 +15,7 @@
 
 기록은 프레임 목록이다. 프레임 0은 첫 스텝 전의 모습이고, 프레임 n은 스텝 n(n번째로
 실행한 명령) 뒤의 모습이다. 명령 하나가 1스텝이다. back으로 끝없이 도는 로직도 있으므로
-실행은 늘 스텝 상한(MOST_STEPS)에서 멈춘다.
+실행은 늘 받은 스텝 상한에서 멈춘다.
 
 파이썬 줄은 parse_command를 지난 명령으로만 만든다. 그래서 줄에 들어가는 글은 정해진 꼴과
 주소, 수뿐이고, 플레이어나 AI가 적은 글이 그대로 들어가지 않는다.
@@ -27,7 +27,6 @@ from aipygame import lang
 from aipygame.memlang.language import command_of
 
 BYTE = 256  # 한 칸과 레지스터에 담기는 값의 수. 더해서 이것을 넘으면 0부터 다시 센다
-MOST_STEPS = 1024  # 어느 메모리든 한 번 실행할 때 넘지 않는 스텝 수. 없으면 끝없이 돈다
 
 # 명령마다 하는 일을 적은 파이썬 한 줄. {address}에는 0x0F 꼴의 주소가 들어간다.
 PYTHON = {
@@ -133,15 +132,13 @@ def frame(machine: dict, index, line=None, stop: str = "") -> dict:
     }
 
 
-def run(logic: list[dict], cells: list[int], readonly: list[int], most_steps=MOST_STEPS):
+def run(logic: list[dict], cells: list[int], readonly: list[int], most_steps: int) -> list[dict]:
     """칸의 복사본에 로직을 실행해 모든 프레임을 돌려준다.
 
     실행한 명령마다 프레임을 하나 더한다. skip이 건너뛴 줄은 프레임이 없다.
     거절된 명령은 이유를 담은 프레임 하나를 더하고 실행을 중단한다.
-    most_steps만큼 실행하고도 끝나지 않으면 거기서 멈춘다. MOST_STEPS보다 크게 줘도
-    MOST_STEPS에서 멈춘다.
+    most_steps만큼 실행하고도 끝나지 않으면 거기서 멈춘다.
     """
-    most_steps = min(most_steps, MOST_STEPS)
     machine = new_machine(cells)
     frames = [frame(machine, None)]
     index = 0
@@ -170,9 +167,9 @@ def python_code(logic: list[dict], notes: list[str]) -> list[str]:
     앞에 쓰는 함수와 처음 값이 오고, 그 뒤로 명령마다 한 줄이다. 줄 끝의 주석에 그 명령의
     줄 번호와 notes의 같은 자리 글(화면 글)을 적는다. skip은 `if 조건:` 블록이 되고,
     건너뛰는 줄은 그 블록 안으로 들어간다. back은 돌아가는 줄부터 그 back 줄까지를 감싼
-    `for` 블록이 되고, back 줄은 `continue`, 블록 끝은 `break`다. 그래서 back을 건너뛰면
-    블록을 나온다. `for`는 MOST_STEPS번까지만 돈다. 구간이 엇갈리는 로직은 parse_logic이
-    먼저 거절하므로 늘 블록으로 바꿀 수 있다.
+    `while True` 블록이 되고, back 줄은 `continue`, 블록 끝은 `break`다. 그래서 back을
+    건너뛰면 블록을 나온다. 스텝 상한이 없으므로 끝나는 로직(클리어한 로직)만 돌린다.
+    구간이 엇갈리는 로직은 parse_logic이 먼저 거절하므로 늘 블록으로 바꿀 수 있다.
     """
     code = []
     if any(line["id"] == "add" for line in logic):
@@ -180,15 +177,15 @@ def python_code(logic: list[dict], notes: list[str]) -> list[str]:
     code += START
     opened = []  # 아직 열려 있는 블록: {"kind", "last"}. 안쪽 블록이 뒤에 온다
     for index, line in enumerate(logic):
-        # 이 줄로 돌아오는 back마다 for 블록을 연다. 긴 구간(바깥 블록)이 먼저다.
+        # 이 줄로 돌아오는 back마다 while 블록을 연다. 긴 구간(바깥 블록)이 먼저다.
         lasts = []
         for later_index in range(index, len(logic)):
             later = logic[later_index]
             if later["id"] == "back" and later_index - later["count"] == index:
                 lasts.append(later_index)
         for last in sorted(lasts, reverse=True):
-            code.append("    " * len(opened) + f"for turn in range({MOST_STEPS}):")
-            opened.append({"kind": "for", "last": last})
+            code.append("    " * len(opened) + "while True:")
+            opened.append({"kind": "while", "last": last})
         indent = "    " * len(opened)
         text = python_line(line)
         if line["id"] in CONDITIONS:
@@ -198,10 +195,10 @@ def python_code(logic: list[dict], notes: list[str]) -> list[str]:
                 text = f"if {text}:"
                 opened.append({"kind": "if", "last": min(index + line["count"], len(logic) - 1)})
         code.append(f"{indent}{text}  # {index + 1} {notes[index]}")
-        # 이 줄에서 끝나는 블록을 닫는다. for 블록은 back을 하지 않았으면 나온다.
+        # 이 줄에서 끝나는 블록을 닫는다. while 블록은 back을 하지 않았으면 나온다.
         while opened and opened[-1]["last"] == index:
             block = opened.pop()
-            if block["kind"] == "for":
+            if block["kind"] == "while":
                 code.append("    " * (len(opened) + 1) + "break")
     return code
 

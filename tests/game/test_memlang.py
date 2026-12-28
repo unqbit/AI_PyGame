@@ -290,14 +290,12 @@ def test_a_run_stops_at_the_step_limit():
     assert frames[-1]["error"] and "스텝 상한 2" in frames[-1]["stop"]
 
 
-def test_a_memory_without_limits_takes_any_message():
-    memory = {**MEMORIES[0], "limits": None}
-    assert messages_left(memory, 100) is None
-    check_message(memory, 100, "가" * 1000)
-
-
-# 시험용 메모리: 일곱 명령을 모두 쓰고 제한이 없다. 실제 메모리는 back과 follow를 아직 쓰지 않는다.
-WIDE = {**COUNT, "commands": [command["id"] for command in COMMANDS], "limits": None}
+# 시험용 메모리: 일곱 명령을 모두 쓴다. 실제 메모리는 back과 follow를 아직 쓰지 않는다.
+WIDE = {
+    **COUNT,
+    "commands": [command["id"] for command in COMMANDS],
+    "limits": {**COUNT["limits"], "steps": 100},
+}
 # 00의 수만큼 02에 1을 더한다. 01은 255(1 빼기), 03은 1이다.
 COUNT_DOWN = [
     "move 00",
@@ -359,14 +357,14 @@ def test_back_and_skip_must_not_cross():
 
 def test_a_loop_without_an_end_stops_at_the_step_limit():
     frames = run(WIDE, parse_logic(WIDE, ["move 00", "back 1"]), [0] * 8)
-    assert len(frames) == mcu.MOST_STEPS + 2  # 처음, 상한까지의 스텝, 멈춘 프레임
-    assert frames[-1]["stop"] == f"스텝 상한 {mcu.MOST_STEPS}에 닿아 멈췄어요"
+    assert len(frames) == 100 + 2  # 처음, 상한까지의 스텝, 멈춘 프레임
+    assert frames[-1]["stop"] == "스텝 상한 100에 닿아 멈췄어요"
 
 
-def test_a_memory_limit_above_the_cap_still_stops_at_the_cap():
-    memory = {**WIDE, "limits": {**COUNT["limits"], "steps": mcu.MOST_STEPS * 10}}
+def test_only_the_memory_file_sets_the_step_limit():
+    memory = {**WIDE, "limits": {**COUNT["limits"], "steps": 5000}}
     frames = run(memory, parse_logic(memory, ["move 00", "back 1"]), [0] * 8)
-    assert len(frames) == mcu.MOST_STEPS + 2
+    assert len(frames) == 5000 + 2
 
 
 def test_follow_moves_the_cursor_to_the_address_in_the_cell():
@@ -386,5 +384,5 @@ def test_follow_stops_without_the_cell_or_the_cursor():
 def test_the_language_runs_without_a_memory():
     # memlang과 mcu는 메모리를 모른다. 칸 수, 쓸 수 있는 명령, 칸 값만 받는다.
     logic = parse.parse_logic(["move 00", "read", "move 01", "write"], 2, ["move", "read", "write"])
-    frames = mcu.run(logic, [3, 0], readonly=[])
+    frames = mcu.run(logic, [3, 0], readonly=[], most_steps=16)
     assert frames[-1]["cells"] == [3, 3] and len(frames) == 5

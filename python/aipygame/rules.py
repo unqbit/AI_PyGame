@@ -55,17 +55,10 @@ def start_cells(memory: dict, test: dict) -> list[int]:
     return cells
 
 
-def step_limit(memory: dict) -> int:
-    """한 번 실행할 때 쓸 수 있는 스텝 수. 제한이 없는 메모리도 mcu.MOST_STEPS에서 멈춘다."""
-    limits = memory["limits"]
-    if limits is None:
-        return mcu.MOST_STEPS
-    return min(limits["steps"], mcu.MOST_STEPS)
-
-
 def run_logic(memory: dict, logic: list[dict], cells: list[int]) -> list[dict]:
-    """이 메모리의 읽기 전용 칸과 스텝 상한으로 로직을 실행해 실행 기록(프레임 목록)을 돌려준다."""
-    return mcu.run(logic, cells, memory["readonly"], step_limit(memory))
+    """이 메모리의 읽기 전용 칸과 스텝 상한(limits.steps)으로 로직을 실행해
+    실행 기록(프레임 목록)을 돌려준다."""
+    return mcu.run(logic, cells, memory["readonly"], memory["limits"]["steps"])
 
 
 def judge(memory: dict, logic: list[dict], test: dict) -> dict:
@@ -93,18 +86,13 @@ def utf8_bytes(text: str) -> int:
 
 
 def messages_left(memory: dict, used: int):
-    """플레이어가 더 보낼 수 있는 메시지 수. used는 이미 보낸 수다. 제한이 없으면 None이다."""
-    limits = memory["limits"]
-    if limits is None:
-        return None
-    return limits["messages"] - used
+    """플레이어가 더 보낼 수 있는 메시지 수. used는 이미 보낸 수다."""
+    return memory["limits"]["messages"] - used
 
 
 def check_message(memory: dict, used: int, text: str) -> None:
     """제한을 넘는 메시지를 보내기 전에 거절한다."""
     limits = memory["limits"]
-    if limits is None:
-        return
     if messages_left(memory, used) <= 0:
         raise ValueError(lang.text("game.rules.messages_used"))
     size = utf8_bytes(text)

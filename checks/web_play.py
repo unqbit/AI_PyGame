@@ -255,16 +255,16 @@ COUNT_DOWN += ["move 02", "read", "move 03", "add", "move 02", "write", "back 13
 
 
 async def check_loops(browser, base: str, failures: list[str]) -> None:
-    """돌아가기를 쓰는 시험용 메모리. 페이지가 받는 메모리 07을 제한 없이 일곱 명령을 모두
-    쓰는 메모리로 바꾼다. 설명서에 새 명령이 보이고, 두 번 도는 로직이 31스텝으로
-    재생되며, 챕터 바는 실행한 명령마다 한 구간이고, 실제 코드는 for 블록이다."""
+    """돌아가기를 쓰는 시험용 메모리. 페이지가 받는 메모리 07을 일곱 명령을 모두 쓰는
+    메모리로 바꾼다. 제한은 07의 것을 그대로 쓴다. 설명서에 새 명령이 보이고, 두 번 도는
+    로직이 31스텝으로 재생되며, 챕터 바는 실행한 명령마다 한 구간이고, 실제 코드는
+    while 블록이다."""
 
     async def test_memory(route):
         answer = await route.fetch()
         memory = await answer.json()
         memory["commands"] = memory["commands"] + ["back", "follow"]
         memory["new"] = ["back", "follow"]
-        memory["limits"] = None
         memory["tests"] = [{"start": {"00": 2, "01": 255, "03": 1}, "expected": {"02": 2}}]
         await route.fulfill(response=answer, body=json.dumps(memory))
 
@@ -285,7 +285,7 @@ async def check_loops(browser, base: str, failures: list[str]) -> None:
     await page.click("#real-run")
     await page.wait_for_selector("#real-code:visible", timeout=10_000)
     code = await page.inner_text("#real-code")
-    if "for turn in range(1024):" not in code or "continue  # 14 돌아가기 13" not in code:
+    if "while True:" not in code or "continue  # 14 돌아가기 13" not in code:
         failures.append(f"the real code does not loop: {code!r}")
     await page.close()
 
