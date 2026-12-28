@@ -5,16 +5,17 @@
 모양으로 답하고, 쓰기 요청에 Origin이 있는지 본다.
 
 - 서버에 닿지 않으면 로그인 버튼이 꺼지고 로그인 없이 시작은 그대로다. 시작 화면은 통계를
-  못 불러와도 시작되고, 보드와 설정도 돈다.
-- 시작 화면: `시작` 하나와 오른쪽 위의 `로그인`(로그인하면 `마이페이지`), 아래의 전체 통계와
-  메모리 차례 바꾸기. 로그인하지 않았으면 시작할 때마다 안내 창을 띄운다.
-- 시작 → 로그인 → 첫 로그인 → 보드. 로그인한 사람은 로그인 화면을 건너뛴다. 회사에서
+  못 불러와도 Guest로 시작되고, 보드와 설정(Guest와 기억한 키)도 돈다.
+- 시작 화면의 세 모습: 처음 온 사람의 버튼 둘, 로그인 없이 시작한 사람의 Guest, 로그인한
+  사람의 닉네임과 설정. 아래의 전체 통계와 메모리 차례 바꾸기.
+- 시작 → 로그인 → 첫 로그인 → 시작. 로그인한 사람은 로그인 화면을 건너뛴다. 회사에서
   실패하고 돌아오면 알린다. 보드에 공지가 글로 보인다.
 - 첫 로그인의 동의 줄은 서버의 약관 목록으로 만들고, 닉네임과 필수가 다 있어야 가입하기가
   켜진다. 서버가 거절하면 까닭을 보인다.
 - 약관 페이지는 본문을 서버에서 받는다. 설정에서 오면 내가 동의한 때를 보인다.
-- 마이페이지의 내 기록, 닉네임(바꾼 뒤 24시간 잠김), 로그아웃, 탈퇴와 탈퇴 취소. 설정에는
-  키와 약관만 있다. 바뀐 약관 동의.
+- 설정: 로그인한 사람은 계정, 내 기록, 기억한 키, 약관, 탈퇴 차례이고 닉네임(바꾼 뒤
+  24시간 잠김), 로그아웃, 탈퇴와 탈퇴 취소가 된다. Guest는 Guest와 로그인하기, 기억한 키만
+  본다. 바뀐 약관 동의.
 - 로그인한 사람의 페이지만 서버에 신호를 보내고, 신호에는 아무것도 담지 않는다.
 - 메모리 페이지: 클리어하면 기록을 내고 결과를 보이며, 실제 코드로 돌려 볼 수 있다.
   다시 열면 내 최고 기록의 로직이 들어 있다.
@@ -359,10 +360,12 @@ async def check_offline(context, base: str, size: str, shots: Path | None) -> No
     await page.goto(base)
     await page.click("#start-guest")
     await expect(page.locator("#player-name")).to_have_text("Guest")
+    # 설정은 Guest 모습으로 열려 서버에 닿지 않는다고 알리고, 기억한 키는 그대로 보인다.
     await page.goto(base + "settings.html")
+    await expect(page.locator("#guest-name")).to_have_text("Guest")
+    await expect(page.locator("#guest-error")).to_contain_text("서버에 닿지 않아요")
     await expect(page.locator("#saved")).to_be_visible()
-    await page.goto(base + "mypage.html")
-    await expect(page.locator("#my-error")).to_contain_text("서버에 닿지 않아요")
+    need(page.url.endswith("settings.html"), "the offline settings went somewhere else")
     await page.goto(base + "terms.html")
     await expect(page.locator("#paper-error")).to_contain_text("서버에 닿지 않아")
     await page.close()
@@ -479,6 +482,20 @@ async def check_guest(page, server: FakeServer, base: str, size: str, shots: Pat
     await expect(page.locator("#player-name")).to_have_text("Guest")
     await page.click("#to-board")
     await page.wait_for_url("**/board.html")
+    # Guest의 설정: 로그인 페이지로 보내지 않고 맨 위에 Guest와 로그인하기, 그 아래 키만 보인다.
+    await page.goto(base + "settings.html")
+    await expect(page.locator("#guest-name")).to_have_text("Guest")
+    await expect(page.locator("#guest-login")).to_have_text("로그인하기")
+    need(
+        await page.get_attribute("#guest-login", "href") == "login.html",
+        "로그인하기 in settings does not go to login",
+    )
+    await expect(page.locator("#guest-error")).to_be_hidden()
+    await expect(page.locator("#saved")).to_be_visible()
+    for part in ("#member", "#member-end"):
+        await expect(page.locator(part)).to_be_hidden()
+    need(page.url.endswith("settings.html"), "a guest is sent away from the settings")
+    await look(page, f"{size}-settings-guest", shots)
     if size == "pc":
         # 깨면 기록이 서버에 남는다고 알린다. 서버에는 보내지 않고 보드에 클리어가 붙는다.
         await clear_memory_04(page, base)
@@ -589,14 +606,15 @@ async def check_first_login(page, base: str, size: str, shots: Path | None) -> N
             await terms.click("#back")
     await expect(join).to_be_enabled()
     await join.click()
-    # 가입하면 시작 화면으로 돌아와 내 닉네임과 마이페이지가 보인다. 비로그인 표시는 지운다.
+    # 가입하면 시작 화면으로 돌아와 내 닉네임과 설정이 보인다. 비로그인 표시는 지운다.
     await page.wait_for_url(base)
     await expect(page.locator("#player-name")).to_have_text("포인터")
-    await expect(page.locator("#side-link")).to_have_text("마이페이지")
+    await expect(page.locator("#side-link")).to_have_text("설정")
     need(
-        await page.get_attribute("#side-link", "href") == "mypage.html",
-        "마이페이지 does not go to the my page",
+        await page.get_attribute("#side-link", "href") == "settings.html",
+        "설정 does not go to the settings",
     )
+    need(await page.locator("#my-summary").count() == 0, "my records are on the dashboard")
     need(await page.evaluate("localStorage.getItem('guest')") is None, "the guest mark stays")
     await look(page, f"{size}-start-member", shots)
     # 로그인한 사람은 로그인 화면을 건너뛴다.
@@ -607,12 +625,14 @@ async def check_first_login(page, base: str, size: str, shots: Path | None) -> N
 
 
 async def check_settings(page, base: str, size: str, shots: Path | None) -> None:
-    """설정에는 키와 약관만 있고, 닉네임과 로그아웃과 탈퇴는 마이페이지에 있다."""
+    """로그인한 사람의 설정: 위에서부터 계정, 내 기록, 기억한 키, 약관, 탈퇴."""
     await page.goto(base + "settings.html")
     await expect(page.locator("#to-terms")).to_be_visible()
-    need(await page.locator("#nickname, #logout, #quit").count() == 0, "account rows in settings")
-    await look(page, f"{size}-settings", shots)
-    await page.goto(base + "mypage.html")
+    await expect(page.locator("#guest")).to_be_hidden()
+    order = await page.evaluate("""() => ["#account-title", "#records-title", "#saved",
+        "#terms-title", "#quit"].map((s) => document.querySelector(s))
+        .map((e) => e.getBoundingClientRect().top)""")
+    need(order == sorted(order), f"the settings parts are out of order: {order}")
     await expect(page.locator("#nickname")).to_have_text("포인터")
     await expect(page.locator("#my-cleared")).to_have_text("0 / 2")
     await expect(page.locator("#my-last")).to_have_text("아직 없어요")
@@ -621,7 +641,7 @@ async def check_settings(page, base: str, size: str, shots: Path | None) -> None
     await expect(rows.nth(1)).to_contain_text("04 두 수 더하기")
     await expect(rows.nth(1).locator("td").first).to_have_text("아직")
     await expect(rows.nth(1).locator("td").nth(1)).to_have_text("6.2")
-    await look(page, f"{size}-mypage", shots)
+    await look(page, f"{size}-settings", shots)
 
     # 가입한 뒤 24시간은 바꿀 수 없다고 알린다. 가짜 서버가 잠금을 풀어 준다.
     await page.click("#change-nickname")
@@ -632,7 +652,7 @@ async def check_settings(page, base: str, size: str, shots: Path | None) -> None
 
 async def check_rename(page, server: FakeServer, base: str, size: str, shots: Path | None) -> None:
     server.member["change"] = {"after": "2000-01-01T00:00:00+09:00", "tries_left": 3}
-    await page.goto(base + "mypage.html")
+    await page.goto(base + "settings.html")
     await page.click("#change-nickname")
     await expect(page.locator("#rename-note")).to_contain_text("3번 남았어요")
     await page.fill("#new-nickname", "x")
@@ -658,7 +678,7 @@ async def check_rename(page, server: FakeServer, base: str, size: str, shots: Pa
         await page.wait_for_url("**/settings.html")
 
     # 로그아웃하면 시작 화면으로 간다. 다시 로그인하면 첫 로그인 화면은 나오지 않는다.
-    await page.goto(base + "mypage.html")
+    await page.goto(base + "settings.html")
     await page.click("#logout")
     await page.wait_for_url("**/index.html")
     await expect(page.locator("#choose")).to_be_visible()
@@ -687,9 +707,9 @@ async def check_changed_terms(
     await expect(changed).to_be_visible()
     await page.click("#changed-no")
     await expect(changed).to_be_hidden()
-    # 동의하지 않으면 로그인되지 않는다. 마이페이지는 로그인 페이지로 보낸다.
-    await page.goto(base + "mypage.html")
-    await page.wait_for_url("**/login.html")
+    # 동의하지 않으면 로그인되지 않는다. 설정은 Guest 모습이다.
+    await page.goto(base + "settings.html")
+    await expect(page.locator("#guest-name")).to_have_text("Guest")
 
     server.changes["terms"] = ["제3조의 문의 창구를 고쳤어요.", "제9조를 더했어요."]
     await page.goto(base + "login.html")
@@ -706,7 +726,7 @@ async def check_changed_terms(
 
 
 async def check_quit(page, server: FakeServer, base: str, size: str, shots: Path | None) -> None:
-    await page.goto(base + "mypage.html")
+    await page.goto(base + "settings.html")
     await page.click("#quit")
     await look(page, f"{size}-quit", shots)
     await page.click("#quit-no")
@@ -777,11 +797,11 @@ async def check_record(page, server: FakeServer, base: str, shots: Path | None) 
     )
     need(await cleared_lines(page, base) == [4], "the board does not mark the server record")
     await check_pings(page, server, base)
-    await page.goto(base + "mypage.html")
+    await page.goto(base + "settings.html")
     await expect(page.locator("#my-cleared")).to_have_text("1 / 2")
     await expect(page.locator("#my-last")).to_have_text("2026년 12월 25일")
     await expect(page.locator("#my-memories tr").nth(1).locator("td").first).to_have_text("5")
-    await look(page, "pc-mypage-record", shots)
+    await look(page, "pc-settings-record", shots)
 
 
 async def check_pings(page, server: FakeServer, base: str) -> None:
@@ -830,7 +850,7 @@ async def check_moderation(
     )
     await look(page, f"{size}-my-notices", shots)
 
-    # 영구 정지 중에는 보드가 까닭과 문의 번호를 보이고, 마이페이지에 머물러 탈퇴를 쓸 수 있다.
+    # 영구 정지 중에는 보드가 까닭과 문의 번호를 보이고, 설정에 머물러 탈퇴를 쓸 수 있다.
     server.stopped = True
     server.ban = {"inquiry": 8, "reason": "부정한 기록을 냈어요", "at": "2026-12-25"}
     await page.goto(base + "board.html")
@@ -840,10 +860,10 @@ async def check_moderation(
     await expect(notices).to_contain_text("문의 번호 8")
     need(await notices.locator(".stop a").count() == 1, "the ban notice has no contact link")
     await look(page, f"{size}-stopped", shots)
-    await page.goto(base + "mypage.html")
+    await page.goto(base + "settings.html")
     await expect(page.locator("#quit")).to_be_visible()
     await page.wait_for_timeout(300)
-    need(page.url.endswith("mypage.html"), "a stopped member is sent away from the my page")
+    need(page.url.endswith("settings.html"), "a stopped member is sent away from the settings")
     server.stopped = False
     server.ban = None
     server.records = []
@@ -882,7 +902,7 @@ async def check_member_offline(page, server: FakeServer, base: str, shots: Path 
     await expect(page.locator("#notices")).to_contain_text("다시 깨야 기록에 남아요")
     need(not server.records, "an offline clear went to the server")
     await look(page, "pc-lost", shots)
-    await page.goto(base + "mypage.html")
+    await page.goto(base + "settings.html")
     await page.click("#logout")
     await page.wait_for_url("**/index.html")
     kept = await page.evaluate("localStorage.getItem('member-cleared')")

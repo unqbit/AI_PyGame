@@ -2,7 +2,7 @@
 //
 // 시작 화면이 곧 대시보드다. 제목 아래는 세 모습 가운데 하나다.
 //   처음 온 사람: `로그인하고 시작`과 `로그인 없이 시작`
-//   로그인한 사람: 내 닉네임, `보드로 가기`, `마이페이지`
+//   로그인한 사람: 내 닉네임, `보드로 가기`, `설정`
 //   로그인 없이 시작한 사람: `Guest`, `보드로 가기`, `로그인하기`
 // 로그인했는지 서버에 물은 뒤에 그린다. 서버에 닿지 않으면 로그인하지 않은 것으로 본다.
 // 아래의 전체 통계는 세 모습 모두 stats.js가 그린다.
@@ -23,7 +23,7 @@ function showPlayer(name, link) {
   $("player").hidden = false;
 }
 
-const showGuest = () => showPlayer(GUEST_NAME, { text: lang.text("page.start.log_in"), href: "login.html" });
+const showGuest = () => showPlayer(GUEST_NAME, { text: lang.text("page.common.log_in"), href: "login.html" });
 
 $("start-guest").onclick = () => {
   markGuest();
@@ -33,7 +33,7 @@ $("start-guest").onclick = () => {
 me().then(({ status, data }) => {
   if (status === 200) forgetGuest();
   if (status === 200 && !data.leaving) {
-    showPlayer(data.nickname, { text: lang.text("page.common.mypage"), href: "mypage.html" });
+    showPlayer(data.nickname, { text: lang.text("page.common.settings"), href: "settings.html" });
   } else if (isGuest()) {
     showGuest();
   } else {

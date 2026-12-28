@@ -1,4 +1,4 @@
-/* 로그인 판에만 있는 통계 화면: 시작 화면 아래의 전체 통계와 마이페이지. */
+/* 로그인 판에만 있는 통계 화면: 시작 화면 아래의 전체 통계와 설정의 내 기록. */
 
 /* 시작 화면. 제목 아래 가운데에 버튼 둘, 또는 닉네임과 `보드로 가기`가 있다. 첫 화면 아래 끝에
    통계 제목이 살짝 보여 내려 보면 통계가 이어진다는 것을 알린다. */
@@ -45,7 +45,7 @@
 .bar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--share) * 100%); background: var(--accent); border-radius: 4px; }
 .bars b { text-align: right; font-weight: 600; }
 
-/* 마이페이지 */
+/* 설정의 내 기록 */
 #my-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0 0 8px; }
 #my-summary div { padding: 12px; background: var(--white); border: 1px solid var(--line); border-radius: var(--corner); text-align: center; }
 #my-summary dt { color: var(--muted); font-size: 13px; }

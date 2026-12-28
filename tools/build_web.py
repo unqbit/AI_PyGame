@@ -44,7 +44,7 @@ PACKAGE = ROOT / "python" / "aipygame"
 # 페이지마다 묶을 시작 파일: 묶은 파일의 이름 → web/src/ 안의 시작 파일. 공개 판의 첫 페이지는
 # 스크립트가 없다. 로그인 판에만 있는 것은 web/src/login/에 있다.
 ENTRIES = {"memory": "memory.js", "board": "board.js", "settings": "settings.js"}
-LOGIN_PAGES = ["login.html", "welcome.html", "terms.html", "privacy.html", "mypage.html"]
+LOGIN_PAGES = ["login.html", "welcome.html", "terms.html", "privacy.html"]
 if LOGIN:
     ENTRIES |= {
         "start": "login/start.js",
@@ -52,7 +52,6 @@ if LOGIN:
         "welcome": "login/welcome.js",
         "terms": "login/terms.js",
         "account-settings": "login/settings.js",
-        "mypage": "login/mypage.js",
     }
 
 # AI 제공사의 명단. 메모리 페이지는 여기 적힌 곳(connect)에만 연결할 수 있다. 페이지도 같은
