@@ -23,9 +23,11 @@ def limits_text(memory: dict) -> str:
 
 
 def manual(memory: dict) -> str:
-    """설명서: 메모리 이름, 쓸 수 있는 명령, 새 명령의 팁, 제한. 번호는 memory_notice에 있다."""
+    """설명서: 메모리 이름, 할 일, 쓸 수 있는 명령, 새 명령의 팁, 제한.
+    번호는 memory_notice에 있다."""
     lines = [
         memory["title"],
+        memory["task"],
         "",
         lang.text("game.ai.manual_commands"),
     ]

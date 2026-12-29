@@ -1,0 +1,16 @@
+{
+  "id": 11,
+  "version": 1,
+  "memo": "0을 만드는 명령은 없다. 0이 든 빈 칸을 읽어 쓴다.",
+  "size": 4,
+  "limits": {"messages": 3, "steps": 24, "lines": 16, "message_bytes": 150, "reply_bytes": 180},
+  "ranges": {"00": [1, 255], "01": [1, 255], "02": [1, 255]},
+  "tests": [
+    {"start": {"00": 8, "01": 6, "02": 3}, "expected": {"00": 0, "01": 0, "02": 0}},
+    {"start": {"00": 17, "01": 250, "02": 64}, "expected": {"00": 0, "01": 0, "02": 0}}
+  ],
+  "solution": [
+    "move 03", "read",
+    "move 00", "write", "move 01", "write", "move 02", "write"
+  ]
+}

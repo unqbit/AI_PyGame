@@ -19,24 +19,26 @@ from aipygame.rules import (
 KO = lang.TEXTS["commands"]  # 명령마다 화면 이름, 설명서의 꼴, 팁
 MEMORIES = load_memories()
 COPY = MEMORIES[0]
-COUNT = MEMORIES[-1]  # add와 skip을 모두 쓸 수 있는 메모리
+EIGHT = {**COPY, "size": 8}  # 칸이 여덟인 복사하기. 주소 검사에 쓴다
+COUNT = MEMORIES[-1]  # 일곱 명령을 모두 쓸 수 있는 메모리
 ALLOWED = "쓸 수 있는 명령: move, read, write"  # COPY의 명령
 SOLUTION = ["move 00", "read", "move 01", "write"]
 
 
 def test_the_first_memory_is_read_from_its_file():
     assert COPY["number"] == 0 and COPY["title"] == "복사하기"
-    assert COPY["size"] == 8 and COPY["readonly"] == []
-    assert COPY["id"] == 1 and COPY["version"] == 4
+    assert COPY["task"] == "00의 값을 01에 복사해요."
+    assert COPY["size"] == 2 and COPY["readonly"] == []
+    assert COPY["id"] == 1 and COPY["version"] == 5
     assert COPY["limits"] == {
         "messages": 3,
         "steps": 16,
         "lines": 8,
-        "message_bytes": 90,
-        "reply_bytes": 150,
+        "message_bytes": 120,
+        "reply_bytes": 180,
     }
     assert COPY["tests"] == [
-        {"start": {0x00: 3}, "expected": {0x01: 3}},
+        {"start": {0x00: 7}, "expected": {0x01: 7}},
         {"start": {0x00: 120}, "expected": {0x01: 120}},
     ]
 
@@ -93,7 +95,7 @@ def test_a_memory_with_a_bad_address_or_value_is_refused(tmp_path):
 
 
 def test_a_line_is_read_by_its_command():
-    line = parse_command(COPY, "move 07")
+    line = parse_command(EIGHT, "move 07")
     assert line == {"text": "move 07", "id": "move", "address": 7, "count": None, "cycles": 2}
     assert parse_command(COPY, "read")["address"] is None
     skip = parse_command(COUNT, "skip 12")
@@ -120,7 +122,7 @@ def test_a_line_is_read_by_its_command():
 )
 def test_bad_lines_are_refused(text, error):
     with pytest.raises(ValueError) as caught:
-        parse_command(COPY, text)
+        parse_command(EIGHT, text)
     assert str(caught.value) == error
 
 
@@ -241,7 +243,7 @@ def test_a_refused_line_stops_the_run(lines, error):
 
 
 def test_writing_into_the_read_only_block_stops_the_run():
-    rom = {**COPY, "readonly": [6, 7]}
+    rom = {**EIGHT, "readonly": [6, 7]}
     frames = run(rom, parse_logic(rom, ["move 00", "read", "move 07", "write"]), [3] + [0] * 7)
     assert frames[-1]["error"] and frames[-1]["stop"] == "읽기 전용 칸이에요."
     assert frames[-1]["cells"][7] == 0
@@ -254,10 +256,10 @@ def test_the_solution_passes_every_test():
 
 
 def test_only_the_expected_cells_are_graded():
-    # 3을 쓰면 첫 테스트만 통과한다. 다른 칸을 건드려도 상관없다.
-    results = judge_all(COPY, parse_logic(COPY, ["move 00", "read", "move 02", "write"]))
+    # 02에 쓰면 목적지 01이 그대로라 틀린다. 목적지가 아닌 칸은 맞춰 보지 않는다.
+    results = judge_all(EIGHT, parse_logic(EIGHT, ["move 00", "read", "move 02", "write"]))
     assert [result["mismatched"] for result in results] == [[1], [1]]
-    assert judge_all(COPY, [])[0]["frames"][-1]["cells"] == [3, 0, 0, 0, 0, 0, 0, 0]
+    assert judge_all(EIGHT, [])[0]["frames"][-1]["cells"] == [7, 0, 0, 0, 0, 0, 0, 0]
 
 
 def test_a_stopped_run_never_passes():
@@ -275,10 +277,10 @@ def test_messages_are_counted_in_utf8_bytes():
 def test_messages_are_limited_by_count_and_bytes():
     memory = MEMORIES[0]
     assert messages_left(memory, 0) == 3
-    check_message(memory, 0, "가" * 30)
-    with pytest.raises(ValueError, match="93바이트라 .* 90바이트를 넘어요. 3바이트 줄여"):
-        check_message(memory, 0, "가" * 31)
-    check_message(memory, 0, "a" * 90)
+    check_message(memory, 0, "가" * 40)
+    with pytest.raises(ValueError, match="123바이트라 .* 120바이트를 넘어요. 3바이트 줄여"):
+        check_message(memory, 0, "가" * 41)
+    check_message(memory, 0, "a" * 120)
     with pytest.raises(ValueError, match="메시지를 다 썼어요"):
         check_message(memory, 3, "안녕")
 
@@ -290,7 +292,7 @@ def test_a_run_stops_at_the_step_limit():
     assert frames[-1]["error"] and "스텝 상한 2" in frames[-1]["stop"]
 
 
-# 시험용 메모리: 일곱 명령을 모두 쓴다. 실제 메모리는 back과 follow를 아직 쓰지 않는다.
+# 시험용 메모리: 일곱 명령을 모두 쓰고 스텝 상한이 100이다.
 WIDE = {
     **COUNT,
     "commands": [command["id"] for command in COMMANDS],
@@ -315,9 +317,8 @@ COUNT_DOWN = [
 ]
 
 
-def test_no_memory_uses_back_or_follow_yet():
-    for memory in MEMORIES:
-        assert "back" not in memory["commands"] and "follow" not in memory["commands"]
+def test_the_last_memory_can_use_every_command():
+    assert MEMORIES[-1]["commands"] == [command["id"] for command in COMMANDS]
 
 
 def test_back_goes_up_and_runs_again():

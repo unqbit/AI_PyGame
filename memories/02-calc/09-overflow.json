@@ -1,0 +1,16 @@
+{
+  "id": 20,
+  "version": 1,
+  "memo": "한 칸에는 255까지 담긴다. 넘으면 0부터 다시 세고 올림이 켜진다.",
+  "size": 4,
+  "readonly": {"from": "03", "to": "03"},
+  "limits": {"messages": 3, "steps": 24, "lines": 16, "message_bytes": 150, "reply_bytes": 180},
+  "ranges": {"00": [128, 255], "01": [128, 255]},
+  "tests": [
+    {"start": {"00": 250, "01": 10}, "expected": {"02": 4}},
+    {"start": {"00": 200, "01": 100}, "expected": {"02": 44}}
+  ],
+  "solution": [
+    "move 00", "read", "move 01", "add", "move 02", "write"
+  ]
+}

@@ -32,15 +32,15 @@ def test_the_ai_has_one_tool_that_writes_the_logic():
 
 
 def test_the_prompt_tells_the_reply_byte_limit():
-    assert "at most 150 bytes of UTF-8" in system_prompt(COPY)
+    assert "at most 180 bytes of UTF-8" in system_prompt(COPY)
 
 
 def test_a_long_reply_is_cut_without_breaking_a_letter():
-    assert cut_reply(COPY, "가" * 50) == ("가" * 50, False)
-    shown, cut = cut_reply(COPY, "가" * 51)
-    assert cut and shown == "가" * 50 + "…"
-    shown, cut = cut_reply(COPY, "a" + "가" * 50)  # 151바이트: 150에서 자르면 글자가 깨진다
-    assert cut and shown == "a" + "가" * 49 + "…"
+    assert cut_reply(COPY, "가" * 60) == ("가" * 60, False)
+    shown, cut = cut_reply(COPY, "가" * 61)
+    assert cut and shown == "가" * 60 + "…"
+    shown, cut = cut_reply(COPY, "a" + "가" * 60)  # 181바이트: 180에서 자르면 글자가 깨진다
+    assert cut and shown == "a" + "가" * 59 + "…"
 
 
 def test_the_logic_cannot_be_longer_than_the_line_limit():
@@ -51,7 +51,8 @@ def test_the_logic_cannot_be_longer_than_the_line_limit():
 
 def test_the_prompt_carries_only_the_commands_and_one_register():
     prompt = system_prompt(COPY)
-    assert "00 to 07" in prompt and "one register, r0" in prompt
+    assert "00 to 01" in prompt and "one register, r0" in prompt
+    assert COPY["task"] not in prompt
     assert "빼기" not in prompt
     assert '- "move address" (the player sees "이동"): Put the cursor on that cell.' in prompt
     assert "더하기" not in prompt and "There is no cursor until move" in prompt

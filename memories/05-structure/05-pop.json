@@ -1,0 +1,22 @@
+{
+  "id": 42,
+  "version": 1,
+  "memo": "넣기를 거꾸로 한다. 먼저 맨 위 주소에서 1을 빼고, 그 주소를 따라가 읽는다.",
+  "size": 16,
+  "limits": {"messages": 4, "steps": 30, "lines": 24, "message_bytes": 200, "reply_bytes": 240},
+  "ranges": {"01": [9, 12], "02": [255, 255]},
+  "tests": [
+    {
+      "start": {"01": 12, "02": 255, "08": 10, "09": 20, "0A": 30, "0B": 40},
+      "expected": {"00": 40, "01": 11}
+    },
+    {
+      "start": {"01": 9, "02": 255, "08": 10, "09": 20, "0A": 30, "0B": 40},
+      "expected": {"00": 10, "01": 8}
+    }
+  ],
+  "solution": [
+    "move 01", "read", "move 02", "add", "move 01", "write",
+    "follow", "read", "move 00", "write"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "id": 17,
+  "version": 1,
+  "memo": "1이 든 칸을 더하면 하나 커진다. 쓴 뒤에는 커서를 1이 든 칸으로 다시 옮긴다.",
+  "size": 4,
+  "limits": {"messages": 3, "steps": 30, "lines": 20, "message_bytes": 150, "reply_bytes": 180},
+  "ranges": {"00": [0, 253], "03": [1, 1]},
+  "tests": [
+    {"start": {"00": 5, "03": 1}, "expected": {"01": 6, "02": 7}},
+    {"start": {"00": 99, "03": 1}, "expected": {"01": 100, "02": 101}}
+  ],
+  "solution": [
+    "move 00", "read", "move 03", "add", "move 01", "write",
+    "move 03", "add", "move 02", "write"
+  ]
+}

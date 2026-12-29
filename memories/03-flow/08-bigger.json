@@ -1,0 +1,23 @@
+{
+  "id": 29,
+  "version": 1,
+  "memo": "둘에서 함께 1씩 빼며 02를 1씩 늘리다가, 한쪽이 0이 되면 남은 두 값을 02에 더한다.",
+  "size": 8,
+  "readonly": {"from": "05", "to": "07"},
+  "limits": {"messages": 6, "steps": 900, "lines": 60, "message_bytes": 300, "reply_bytes": 360},
+  "ranges": {"00": [0, 20], "01": [0, 20], "03": [1, 1], "04": [255, 255]},
+  "tests": [
+    {"start": {"00": 4, "01": 7, "03": 1, "04": 255}, "expected": {"02": 7}},
+    {"start": {"00": 9, "01": 2, "03": 1, "04": 255}, "expected": {"02": 9}},
+    {"start": {"00": 5, "01": 5, "03": 1, "04": 255}, "expected": {"02": 5}}
+  ],
+  "solution": [
+    "move 00", "read", "skip 21",
+    "move 01", "read", "skip 18",
+    "move 04", "add", "move 01", "write",
+    "move 00", "read", "move 04", "add", "move 00", "write",
+    "move 02", "read", "move 03", "add", "move 02", "write",
+    "move 00", "back 22",
+    "move 02", "read", "move 00", "add", "move 01", "add", "move 02", "write"
+  ]
+}

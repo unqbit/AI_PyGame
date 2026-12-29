@@ -1,0 +1,19 @@
+{
+  "id": 24,
+  "version": 1,
+  "memo": "칸마다 같은 일을 한다. 0이 아니면 05에 1을 더하고, 0이면 그 줄들을 건너뛴다.",
+  "size": 8,
+  "readonly": {"from": "06", "to": "07"},
+  "limits": {"messages": 4, "steps": 90, "lines": 60, "message_bytes": 250, "reply_bytes": 300},
+  "ranges": {"00": [0, 2], "01": [0, 2], "02": [0, 2], "03": [0, 2], "04": [1, 1]},
+  "tests": [
+    {"start": {"00": 9, "01": 0, "02": 8, "03": 3, "04": 1}, "expected": {"05": 3}},
+    {"start": {"00": 0, "01": 0, "02": 0, "03": 5, "04": 1}, "expected": {"05": 1}}
+  ],
+  "solution": [
+    "move 00", "read", "skip 6", "move 05", "read", "move 04", "add", "move 05", "write",
+    "move 01", "read", "skip 6", "move 05", "read", "move 04", "add", "move 05", "write",
+    "move 02", "read", "skip 6", "move 05", "read", "move 04", "add", "move 05", "write",
+    "move 03", "read", "skip 6", "move 05", "read", "move 04", "add", "move 05", "write"
+  ]
+}

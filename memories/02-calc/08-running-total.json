@@ -1,0 +1,17 @@
+{
+  "id": 19,
+  "version": 1,
+  "memo": "중간 합계를 쓴 뒤에도 레지스터에 남아 있으므로 이어서 더한다.",
+  "size": 8,
+  "readonly": {"from": "06", "to": "07"},
+  "limits": {"messages": 4, "steps": 36, "lines": 24, "message_bytes": 200, "reply_bytes": 240},
+  "ranges": {"00": [0, 63], "01": [0, 63], "03": [0, 63], "04": [0, 63]},
+  "tests": [
+    {"start": {"00": 2, "01": 3, "03": 4, "04": 1}, "expected": {"02": 5, "05": 10}},
+    {"start": {"00": 30, "01": 12, "03": 0, "04": 60}, "expected": {"02": 42, "05": 102}}
+  ],
+  "solution": [
+    "move 00", "read", "move 01", "add", "move 02", "write",
+    "move 03", "add", "move 04", "add", "move 05", "write"
+  ]
+}

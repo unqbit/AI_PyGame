@@ -11,7 +11,7 @@ from aipygame.web import Game, self_check
 
 PACKAGE = Path(__file__).resolve().parents[2] / "python" / "aipygame"
 SOLUTION = ["move 00", "read", "move 01", "write"]
-WRONG = ["move 00", "read", "move 02", "write"]
+WRONG = ["move 00", "read", "move 00", "write"]
 COPY = load_memories()[0]
 
 
@@ -99,7 +99,7 @@ def test_the_screen_starts_with_the_first_test_and_no_logic():
     state = shown(game)
     assert "memories" not in state
     assert "title" not in state and "requirement" not in state and not state["carry"]
-    assert state["cells"] == [3, 0, 0, 0, 0, 0, 0, 0]
+    assert state["cells"] == [7, 0]
     assert state["readonly"] == []
     assert state["expected_addresses"] == [1]
     assert state["logic"] == [] and state["total"] == 0 and state["verdict"] is None
@@ -151,13 +151,13 @@ def test_a_command_shows_its_cycles_one_by_one():
         (2, 1, 0, 0, None, None, None),  # 커서가 00에 간다
         (3, 2, 1, 0, None, None, None),  # 읽기 가져오기
         (4, 2, 1, 0, None, 0, None),  # 주소: 건드릴 칸 00이 드러난다
-        (5, 2, 1, 0, 3, 0, "read"),  # 메모리: 값이 칸에서 레지스터로
+        (5, 2, 1, 0, 7, 0, "read"),  # 메모리: 값이 칸에서 레지스터로
     ]
     assert shown(game)["position"] == 10 and shown(game)["step"] == 4
 
 
 def test_add_takes_one_step_and_its_value_comes_from_the_cursor_cell():
-    game = game_after(["move 00", "read", "move 01", "add"], number=4)
+    game = game_after(["move 00", "read", "move 01", "add"], number=8)
     assert shown(game)["steps"] == 4 and shown(game)["marks"] == [0, 2, 5, 7, 10]
     game.handle({"do": "run"})
     play_to_the_end(game)
@@ -182,7 +182,7 @@ def test_run_plays_to_the_end_then_judges():
     play_to_the_end(game)
     state = shown(game)
     assert state["position"] == 10 and not state["playing"]
-    assert state["verdict"] == "match" and state["cells"][:2] == [3, 3]
+    assert state["verdict"] == "match" and state["cells"] == [7, 7]
     assert state["cleared"] and state["limit"] == 10 and state["steps"] == 4
     assert game.play.take_mismatch() is False
 
@@ -230,7 +230,7 @@ def test_speed_changes_how_long_a_cycle_stays():
 
 def test_a_failed_run_is_judged_and_reported_once():
     game = played_to(WRONG, 10)
-    assert shown(game)["verdict"] == "mismatch" and shown(game)["cells"][:3] == [3, 0, 3]
+    assert shown(game)["verdict"] == "mismatch" and shown(game)["cells"] == [7, 0]
     assert not shown(game)["other"]
     assert not shown(game)["cleared"] and shown(game)["limit"] == 10
     assert game.play.take_mismatch() is True
@@ -246,7 +246,7 @@ def test_retry_brings_a_new_start_and_empty_logic():
     assert shown(game)["cells"][:2] == [120, 0] and shown(game)["verdict"] is None
     assert shown(game)["limit"] == 0 and not shown(game)["cleared"]
     game.handle({"do": "retry"})
-    assert shown(game)["cells"][:2] == [3, 0]
+    assert shown(game)["cells"] == [7, 0]
 
 
 def test_replay_plays_the_run_from_the_first_step():
@@ -267,7 +267,7 @@ def test_stop_ends_the_playback_and_forgets_an_unreported_failure():
 
 def test_an_unknown_action_is_ignored():
     game = game_after(SOLUTION, {"do": "jump", "index": 1})
-    assert shown(game)["cells"][0] == 3 and shown(game)["notice"] == ""
+    assert shown(game)["cells"][0] == 7 and shown(game)["notice"] == ""
 
 
 def test_a_memory_starts_with_an_empty_logic():
@@ -290,11 +290,15 @@ def test_the_logic_is_shown_by_its_korean_names():
 
 
 def test_footprints_stay_up_to_the_furthest_cycle_reached():
-    # 00, 01, 02로 가는 로직: 커서 00 → 읽기 → 이동 02 → 이동 01 → 쓰기. 이동 02는 사이클 7에 끝난다
+    # 00, 01, 02로 가는 로직: 커서 00 → 읽기 → 이동 02 → 이동 01 → 쓰기.
+    # 이동 02는 사이클 7에 끝난다. 칸이 넷인 메모리(1-3)에서 돌린다.
     footsteps = ["move 00", "read", "move 02", "move 01", "write"]
-    fresh = game_after(footsteps)
+    fresh = game_after(footsteps, number=2)
     assert shown(fresh)["footprints"] == []
-    game = played_to(footsteps, 7)
+    game = game_after(footsteps, {"do": "run"}, number=2)
+    while shown(game)["position"] < 7 and shown(game)["playing"]:
+        game.update()
+    game.handle({"do": "stop"})
     assert shown(game)["footprints"] == [0, 2]
     # 뒤로 가도 진행한 곳까지의 발자국은 남는다.
     game.handle({"do": "seek", "to": 1})
@@ -312,7 +316,7 @@ def test_retry_and_new_logic_clear_the_footprints():
     game.play.set_logic(parse_logic(COPY, WRONG))
     game.handle({"do": "run"})
     play_to_the_end(game)
-    assert shown(game)["footprints"] == [0, 2]
+    assert shown(game)["footprints"] == [0]
     game.play.set_logic(parse_logic(COPY, SOLUTION))
     game.handle({"do": "stop"})
     assert shown(game)["footprints"] == []

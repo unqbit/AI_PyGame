@@ -41,8 +41,9 @@ memory_from_raw로 읽는다.
 쓴다. 명령 목록은 memlang/commands.json에 있다. needs에 commands.json에 없는 id가 있으면
 그 명령이 생길 때까지 메모리가 잠긴다.
 
-화면에 보이는 메모리 이름(title)과 플레이어에게 하는 메모(intro)는 메모리 파일에 없고,
-언어 파일의 memories 갈래에 id마다 있다. 읽을 때 그 글을 붙인다.
+화면에 보이는 메모리 이름(title), 플레이어에게 하는 메모(intro), 할 일 문장(task)은 메모리
+파일에 없고, 언어 파일의 memories 갈래에 id마다 있다. 읽을 때 그 글을 붙인다.
+할 일 문장은 설명서에만 보이고 AI에게는 보내지 않는다.
 
 어느 메모리가 어느 보드의 몇째 자리인지와 보드 이름은 memories/boards.json 한 곳에만 적는다.
 
@@ -127,6 +128,7 @@ def memory_from_raw(raw: dict, where: str) -> dict:
         "version": raw["version"],
         "title": lang.text(f"memories.{raw['id']}.title"),
         "intro": lang.text(f"memories.{raw['id']}.intro"),
+        "task": lang.text(f"memories.{raw['id']}.task"),
         "new": raw.get("new", []),
         "needs": raw.get("needs", []),
         "size": size,

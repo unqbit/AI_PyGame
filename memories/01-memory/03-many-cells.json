@@ -1,0 +1,15 @@
+{
+  "id": 10,
+  "version": 1,
+  "memo": "레지스터의 값은 쓴 뒤에도 남아 있으므로 한 번 읽고 여러 번 쓴다.",
+  "size": 4,
+  "limits": {"messages": 3, "steps": 24, "lines": 16, "message_bytes": 150, "reply_bytes": 180},
+  "tests": [
+    {"start": {"00": 5}, "expected": {"01": 5, "02": 5, "03": 5}},
+    {"start": {"00": 88}, "expected": {"01": 88, "02": 88, "03": 88}}
+  ],
+  "solution": [
+    "move 00", "read",
+    "move 01", "write", "move 02", "write", "move 03", "write"
+  ]
+}

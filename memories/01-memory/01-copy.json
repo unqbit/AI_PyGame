@@ -1,12 +1,12 @@
 {
   "id": 1,
-  "version": 4,
+  "version": 5,
   "memo": "기본 명령 셋을 처음 쓰는 메모리. 커서를 옮기고, 읽고, 쓰는 순서를 익힌다.",
   "new": ["move", "read", "write"],
-  "size": 8,
-  "limits": {"messages": 3, "steps": 16, "lines": 8, "message_bytes": 90, "reply_bytes": 150},
+  "size": 2,
+  "limits": {"messages": 3, "steps": 16, "lines": 8, "message_bytes": 120, "reply_bytes": 180},
   "tests": [
-    {"start": {"00": 3}, "expected": {"01": 3}},
+    {"start": {"00": 7}, "expected": {"01": 7}},
     {"start": {"00": 120}, "expected": {"01": 120}}
   ],
   "solution": [

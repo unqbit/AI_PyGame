@@ -1,0 +1,17 @@
+{
+  "id": 30,
+  "version": 1,
+  "memo": "따라가기를 처음 쓰는 메모리. 칸의 값을 주소로 읽고 그 칸으로 커서를 옮긴다.",
+  "new": ["follow"],
+  "needs": ["follow"],
+  "size": 8,
+  "limits": {"messages": 3, "steps": 20, "lines": 12, "message_bytes": 150, "reply_bytes": 200},
+  "ranges": {"00": [2, 7]},
+  "tests": [
+    {"start": {"00": 5, "02": 3, "03": 8, "04": 2, "05": 9, "06": 6, "07": 4}, "expected": {"01": 9}},
+    {"start": {"00": 2, "02": 3, "03": 8, "04": 2, "05": 9, "06": 6, "07": 4}, "expected": {"01": 3}}
+  ],
+  "solution": [
+    "move 00", "follow", "read", "move 01", "write"
+  ]
+}

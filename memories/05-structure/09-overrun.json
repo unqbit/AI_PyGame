@@ -1,0 +1,26 @@
+{
+  "id": 46,
+  "version": 1,
+  "memo": "통째로 복사하기와 같은 로직이다. 상자는 네 칸인데 다섯 값을 넣으면 옆 칸 14가 덮어써진다.",
+  "size": 32,
+  "readonly": {"from": "18", "to": "1F"},
+  "limits": {"messages": 6, "steps": 300, "lines": 50, "message_bytes": 300, "reply_bytes": 360},
+  "ranges": {"00": [8, 8], "01": [16, 16], "02": [5, 5], "03": [1, 1], "04": [255, 255]},
+  "tests": [
+    {
+      "start": {
+        "00": 8, "01": 16, "02": 5, "03": 1, "04": 255,
+        "08": 1, "09": 2, "0A": 3, "0B": 4, "0C": 5, "14": 99
+      },
+      "expected": {"10": 1, "11": 2, "12": 3, "13": 4, "14": 5}
+    }
+  ],
+  "solution": [
+    "move 02", "read", "skip 24",
+    "move 04", "add", "move 02", "write",
+    "move 00", "follow", "read", "move 01", "follow", "write",
+    "move 00", "read", "move 03", "add", "move 00", "write",
+    "move 01", "read", "move 03", "add", "move 01", "write",
+    "move 02", "back 25"
+  ]
+}

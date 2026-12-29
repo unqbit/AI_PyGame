@@ -1,10 +1,9 @@
 {
   "id": 6,
-  "version": 4,
+  "version": 5,
   "memo": "같은 값을 두 번 더하면 두 배가 된다.",
-  "needs": ["add"],
-  "size": 8,
-  "limits": {"messages": 3, "steps": 24, "lines": 12, "message_bytes": 150, "reply_bytes": 180},
+  "size": 2,
+  "limits": {"messages": 3, "steps": 20, "lines": 12, "message_bytes": 150, "reply_bytes": 180},
   "ranges": {"00": [0, 127]},
   "tests": [
     {"start": {"00": 6}, "expected": {"01": 12}},

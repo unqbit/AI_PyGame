@@ -1,0 +1,15 @@
+{
+  "id": 16,
+  "version": 1,
+  "memo": "곱하기 명령은 없다. 같은 칸을 여러 번 더한다.",
+  "size": 2,
+  "limits": {"messages": 3, "steps": 24, "lines": 16, "message_bytes": 150, "reply_bytes": 180},
+  "ranges": {"00": [0, 51]},
+  "tests": [
+    {"start": {"00": 7}, "expected": {"01": 35}},
+    {"start": {"00": 50}, "expected": {"01": 250}}
+  ],
+  "solution": [
+    "move 00", "read", "add", "add", "add", "add", "move 01", "write"
+  ]
+}

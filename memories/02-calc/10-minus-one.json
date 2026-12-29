@@ -1,0 +1,16 @@
+{
+  "id": 21,
+  "version": 1,
+  "memo": "255를 더하면 넘쳐서 하나 작아진다. 빼기 명령 없이 빼는 방법이다.",
+  "size": 4,
+  "readonly": {"from": "03", "to": "03"},
+  "limits": {"messages": 3, "steps": 24, "lines": 16, "message_bytes": 150, "reply_bytes": 180},
+  "ranges": {"00": [1, 255], "01": [255, 255]},
+  "tests": [
+    {"start": {"00": 9, "01": 255}, "expected": {"02": 8}},
+    {"start": {"00": 130, "01": 255}, "expected": {"02": 129}}
+  ],
+  "solution": [
+    "move 00", "read", "move 01", "add", "move 02", "write"
+  ]
+}

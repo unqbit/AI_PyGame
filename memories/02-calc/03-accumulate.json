@@ -1,0 +1,15 @@
+{
+  "id": 15,
+  "version": 1,
+  "memo": "더한 값을 더해진 칸에 다시 쓴다. 쓸 칸과 더할 칸이 같아도 된다.",
+  "size": 2,
+  "limits": {"messages": 3, "steps": 20, "lines": 12, "message_bytes": 150, "reply_bytes": 180},
+  "ranges": {"00": [0, 127], "01": [0, 127]},
+  "tests": [
+    {"start": {"00": 5, "01": 8}, "expected": {"01": 13}},
+    {"start": {"00": 100, "01": 27}, "expected": {"01": 127}}
+  ],
+  "solution": [
+    "move 00", "read", "move 01", "add", "write"
+  ]
+}

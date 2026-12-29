@@ -8,7 +8,7 @@ from aipygame.play import OTHERS, Play
 from aipygame.rules import parse_logic
 
 SOLUTION = ["move 00", "read", "move 01", "write"]
-WRONG = ["move 00", "read", "move 02", "write"]
+WRONG = ["move 00", "read", "move 00", "write"]
 COPY = load_memories()[0]
 
 
@@ -50,11 +50,11 @@ def test_a_mismatch_is_reported_once_per_logic():
 
 def test_every_start_must_match_not_only_the_one_on_screen():
     # 화면에 보이는 첫 테스트는 맞고 다른 테스트만 틀리는 메모리다.
-    other = {"start": {0: 120}, "expected": {1: 7}}
+    other = {"start": {0: 120}, "expected": {1: 3}}
     memory = {**COPY, "tests": [COPY["tests"][0], other]}
     play = play_with(SOLUTION, memory)
     run_to_the_end(play)
-    assert play.debugger.frame()["cells"][1] == 3
+    assert play.debugger.frame()["cells"][1] == 7
     assert not play.cleared() and play.other_starts()
     assert play.take_mismatch() is True
 

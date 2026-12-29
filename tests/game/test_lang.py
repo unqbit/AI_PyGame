@@ -102,8 +102,8 @@ def test_every_command_has_its_words():
         assert set(words) == {"name", "line", "tip"}
 
 
-def test_every_memory_has_its_title_and_intro():
+def test_every_memory_has_its_title_intro_and_task():
     ids = {str(json.loads(path.read_text(encoding="utf-8"))["id"]) for path in memory_files()}
     assert set(lang.TEXTS["memories"]) == ids
     for words in lang.TEXTS["memories"].values():
-        assert set(words) == {"title", "intro"}
+        assert set(words) == {"title", "intro", "task"}

@@ -151,7 +151,7 @@ def test_every_address_and_value_is_in_the_memory(name):
     [(None, []), ({"from": "06", "to": "07"}, [6, 7]), ({"from": "07", "to": "07"}, [7])],
 )
 def test_read_only_cells_are_one_block_at_the_end(area, cells):
-    raw = {**RAWS[0], "readonly": area} if area else dict(RAWS[0])
+    raw = {**RAWS[0], "size": 8, "readonly": area} if area else dict(RAWS[0])
     assert memory_from_raw(raw, "test")["readonly"] == cells
 
 
@@ -161,12 +161,12 @@ def test_read_only_cells_are_one_block_at_the_end(area, cells):
 )
 def test_read_only_cells_away_from_the_end_are_refused(area):
     with pytest.raises(ValueError):
-        memory_from_raw({**RAWS[0], "readonly": area}, "test")
+        memory_from_raw({**RAWS[0], "size": 8, "readonly": area}, "test")
 
 
 def test_an_expected_cell_cannot_be_read_only():
     with pytest.raises(ValueError, match="read-only"):
-        memory_from_raw({**RAWS[0], "readonly": {"from": "01", "to": "07"}}, "test")
+        memory_from_raw({**RAWS[0], "size": 8, "readonly": {"from": "01", "to": "07"}}, "test")
 
 
 @every_memory
@@ -205,8 +205,9 @@ def test_the_solution_makes_the_expected_in_every_test(name):
 
 @every_ready_memory
 def test_doing_nothing_does_not_pass(name):
+    # 두 갈래 메모리는 한 갈래가 칸을 그대로 두므로, 모든 테스트를 맞히지 못하면 된다.
     memory = memory_of(name)
-    assert not any(judge(memory, [], test)["matched"] for test in memory["tests"])
+    assert not all(judge(memory, [], test)["matched"] for test in memory["tests"])
 
 
 @pytest.mark.parametrize("name", [name for name in NAMES if name not in READY])
@@ -298,7 +299,10 @@ def test_a_board_has_a_name_and_memories():
 
 
 def test_the_shown_number_is_board_dash_place_in_decimal():
-    assert [memory["place"] for memory in MEMORIES] == [f"1-{n}" for n in range(1, 9)]
+    shown = []
+    for board, count in enumerate([8, 10, 8, 8, 9], start=1):
+        shown += [f"{board}-{n}" for n in range(1, count + 1)]
+    assert [memory["place"] for memory in MEMORIES] == shown
 
 
 def test_a_board_past_one_plate_keeps_counting(monkeypatch):
