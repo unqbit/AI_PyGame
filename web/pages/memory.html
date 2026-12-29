@@ -50,6 +50,10 @@
         <section id="logic-card" role="tabpanel" aria-labelledby="tab-logic" hidden>
             <h2 class="panel-title">{{page.memory.logic}}</h2>
             <ol id="logic"></ol>
+            <div id="error-part" hidden>
+                <p id="error-text" aria-live="polite"></p>
+                <button type="button" id="error-retry" class="plain">{{page.memory.retry}}</button>
+            </div>
             <p id="notice" aria-live="polite"></p>
             <!--LOGIN-->
             <p id="record-note" aria-live="polite" hidden></p>

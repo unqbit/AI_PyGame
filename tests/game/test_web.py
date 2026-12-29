@@ -239,16 +239,30 @@ def test_a_failed_run_is_judged_and_reported_once():
     assert game.play.take_mismatch() is False
 
 
-def test_retry_brings_a_new_start_and_empty_logic():
+def test_retry_keeps_the_first_start_and_empties_the_logic():
     game = played_to(SOLUTION, 10)
     game.play.messages_used = 3
     game.handle({"do": "retry"})
     assert shown(game)["logic"] == [] and shown(game)["left"] == 3
-    # 이 메모리의 테스트는 둘이라, 다시 하면 다른 하나(00=120)가 화면에 온다.
-    assert shown(game)["cells"][:2] == [120, 0] and shown(game)["verdict"] is None
+    # 화면의 시작값은 다시 해도 메모리의 첫 테스트(00=7)다.
+    assert shown(game)["cells"][:2] == [7, 0] and shown(game)["verdict"] is None
     assert shown(game)["limit"] == 0 and not shown(game)["cleared"]
     game.handle({"do": "retry"})
-    assert shown(game)["cells"] == [7, 0]
+    assert shown(game)["cells"][:2] == [7, 0]
+
+
+def test_a_run_that_stops_partway_is_an_error_not_a_mismatch():
+    # 08은 없는 주소다. 로직은 적히고, 실행이 3번째 줄에서 멈춘다.
+    game = played_to(["move 00", "read", "move 08", "write"], 10)
+    state = shown(game)
+    assert state["verdict"] == "error" and not state["other"]
+    assert state["error"] == {"line": 2, "text": "3번째 줄에서 망가졌어요. 08은 없는 주소예요."}
+    assert state["line"] == 2 and state["cursor"] == 0
+
+
+def test_a_full_run_with_a_wrong_answer_is_a_mismatch():
+    game = played_to(["move 00", "read"], 10)
+    assert shown(game)["verdict"] == "mismatch" and shown(game)["error"] is None
 
 
 def test_replay_plays_the_run_from_the_first_step():

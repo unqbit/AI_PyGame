@@ -66,11 +66,25 @@ def test_the_screen_test_and_seven_others_are_checked():
     assert len(play.others) == OTHERS == 7 and play.test not in play.others
 
 
-def test_a_new_play_brings_another_test_and_counts_from_zero():
+def test_an_endless_run_is_an_error_without_a_line():
+    memory = load_memories()[-1]
+    play = play_with(["move 00", "back 1"], memory)
+    assert play.broke() and not play.matched
+    assert play.error()["text"] == "끝나지 않고 계속 돌아요."
+
+
+def test_a_stopped_run_names_its_line_and_reason():
+    play = play_with(["read"])
+    assert play.broke()
+    assert play.error() == {"line": 0, "text": "1번째 줄에서 망가졌어요. 커서가 없어요."}
+    assert not play_with(SOLUTION).broke() and play_with(SOLUTION).error() is None
+
+
+def test_a_new_play_keeps_the_first_test_and_counts_from_zero():
     play = play_with(SOLUTION)
     play.count_message()
     play.new_play()
-    assert play.test is COPY["tests"][1] and play.messages_used == 0 and play.logic == []
+    assert play.test is COPY["tests"][0] and play.messages_used == 0 and play.logic == []
 
 
 def test_messages_are_counted_only_here():

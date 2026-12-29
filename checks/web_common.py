@@ -228,13 +228,29 @@ async def add_key(page, name: str, key: str = FAKE_KEY, provider: str = "anthrop
         )
 
 
+async def wait_listed(page, field: str, model: str) -> None:
+    """AI 바꾸기 창의 모델 칸이 model을 고를 수 있게 되기를 기다린다. 드롭다운이면 불러온
+    목록에 model이 들어오기를, 목록을 못 불러왔으면 이름을 넣는 칸이 되기를 본다."""
+    await page.wait_for_function(
+        "([sel, model]) => { const f = document.querySelector(sel);"
+        " return f && (f.tagName === 'INPUT' || [...f.options].some(o => o.value === model)); }",
+        arg=[field, model],
+    )
+
+
 async def choose_model(page, where: str, number: int, model: str) -> None:
-    """`where`(#saved-list, #pick-list)의 number째 카드에 모델 이름을 넣는다. 플레이어가 칸을
-    떠날 때처럼 change를 알리고, 카드를 다시 그리기를 기다린다(옛 칸에 표시를 해 두고 본다)."""
+    """`where`(#saved-list, #pick-list)의 number째 카드에서 모델을 고른다. 드롭다운이면 고르고,
+    이름을 넣는 칸이면 넣은 뒤 플레이어가 칸을 떠날 때처럼 change를 알린다. AI 바꾸기 창은
+    카드를 다시 그리기를 기다린다(옛 칸에 표시를 해 두고 본다)."""
     field = f"{where} li:nth-child({number}) .card-model"
+    if where == "#pick-list":
+        await wait_listed(page, field, model)
     await page.eval_on_selector(field, "f => { f.dataset.old = '1'; }")
-    await page.fill(field, model)
-    await page.dispatch_event(field, "change")
+    if await page.eval_on_selector(field, "f => f.tagName") == "SELECT":
+        await page.select_option(field, model)
+    else:
+        await page.fill(field, model)
+        await page.dispatch_event(field, "change")
     if where == "#pick-list":
         await page.wait_for_selector(f"{where} .card-model[data-old]", state="detached")
 

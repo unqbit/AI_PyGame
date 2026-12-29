@@ -29,11 +29,13 @@ def self_check() -> bool:
 
 def addresses(memory: dict) -> dict:
     """메모리 파일에서 화면이 늘 쓰는 값: 읽기 전용 칸, 판정하는 칸과 그 기대값, 제한."""
+    # 읽기 전용 칸은 ["03", "06~07"]처럼 적혀 있다. "06~07"은 06부터 07까지다.
     readonly = []
-    if "readonly" in memory:
-        start = int(memory["readonly"]["from"], 16)
-        end = int(memory["readonly"]["to"], 16)
-        readonly = list(range(start, end + 1))
+    for text in memory.get("readonly", []):
+        first, _, last = text.partition("~")
+        start = int(first, 16)
+        end = int(last or first, 16)
+        readonly += list(range(start, end + 1))
     goals = memory["tests"][0]["expected"]
     expected = sorted(int(address, 16) for address in goals)
     values = [goals[f"{address:02X}"] for address in expected]
@@ -96,6 +98,7 @@ def filled(values: dict, memory: dict, used: int = 0) -> dict:
         "speeds": [0.5, 1, 2, 4],
         "verdict": None,
         "other": False,
+        "error": None,
         "notice": "",
         "real_code": None,
         "real_ns": None,

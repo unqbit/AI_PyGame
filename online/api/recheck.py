@@ -34,7 +34,7 @@ def pick_tests(memory, raw):
     if "solution" not in raw:
         return list(memory["tests"])
     seed = secrets.randbits(64)
-    pool = starts.make_tests(memory, raw["solution"], raw.get("ranges", {}), seed)
+    pool = starts.make_tests(memory, raw["solution"], raw.get("values", {}), seed)
     fresh = pool[len(memory["tests"]) :]
     return [base] + fresh[: settings.RANDOM_STARTS]
 

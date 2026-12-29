@@ -91,7 +91,11 @@ class Chat:
             self.open_session()
 
     def ask_why(self) -> None:
-        """불일치한 결과를 AI에게 알려 이유를 묻는다. 플레이어의 메시지로 세지 않는다."""
+        """불일치나 오류인 결과를 AI에게 알려 이유를 묻는다. 플레이어의 메시지로 세지 않는다."""
+        if self.play.broke():
+            self.page.say("system", lang.text("game.chat.asking_why_error"))
+            self.start_turn(result_notice(broke=True), counted=False)
+            return
         self.page.say("system", lang.text("game.chat.asking_why"))
         self.start_turn(result_notice(self.play.other_starts()), counted=False)
 

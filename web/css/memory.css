@@ -23,8 +23,16 @@
 #stamp svg { width: 52%; fill: none; stroke: var(--white); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 #stamp b { font-size: min(11vmin, 52px); font-weight: 800; line-height: 1; }
 #stamp .ring { border: 6px solid var(--accent); opacity: 0; }
-/* 도장이 작아져 오는 동안 판정의 작은 체크는 비워 둔다. */
-#verdict.stamping .check { visibility: hidden; }
+/* 오류 도장. 모양과 움직임은 같고 빨갛다. */
+#stamp.error .stamp-body { background: var(--wrong); }
+#stamp.error .ring { border-color: var(--wrong); }
+/* 도장이 작아져 오는 동안 판정의 작은 체크와 X는 비워 둔다. */
+#verdict.stamping .check, #verdict.stamping .cross { visibility: hidden; }
+/* 실행이 중간에 멈추면 로직 아래에 까닭과 다시 하기가 나온다. */
+#error-part { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 4px 18px 0; }
+#error-part[hidden] { display: none; }
+#error-text { margin: 0; color: var(--wrong); font-weight: 600; font-size: 14px; word-break: keep-all; }
+#error-retry { min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; }
 
 /* 처음 안내(guide.js). 그림, 제목, 한 줄 설명, 버튼 셋. 좁은 화면에서는 그림이 창 너비로 줄어든다. */
 #guide { width: min(340px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 12px; padding: 20px; color: var(--text); }

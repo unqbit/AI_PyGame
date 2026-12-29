@@ -1,11 +1,11 @@
 {
   "id": 12,
-  "version": 1,
+  "version": 2,
   "memo": "옮기기는 복사하고 원래 칸을 비우는 것이다. 잠긴 칸은 읽을 수 있지만 쓸 수 없다.",
   "size": 4,
-  "readonly": {"from": "03", "to": "03"},
+  "readonly": ["03"],
   "limits": {"messages": 3, "steps": 24, "lines": 16, "message_bytes": 150, "reply_bytes": 180},
-  "ranges": {"00": [1, 255]},
+  "values": {"00": ["1~255"]},
   "tests": [
     {"start": {"00": 8}, "expected": {"00": 0, "01": 8}},
     {"start": {"00": 141}, "expected": {"00": 0, "01": 141}}

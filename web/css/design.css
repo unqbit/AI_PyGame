@@ -13,7 +13,8 @@
     --accent-dark: #15643e;
     --goal: #4a7fd6;        /* 파랑: 목적지 칸 */
     --goal-soft: #e4edfb;
-    --wrong: #c0392b;       /* 빨강: 문제 글, 나가기 확인 */
+    --wrong: #c0392b;       /* 빨강: 문제 글, 나가기 확인, 오류 */
+    --wrong-soft: #fbe7e4;
     --shade: #00000059;     /* 창 뒤의 어둠 */
 
     --google-line: #747775; /* 로그인 버튼. 회사마다 정해진 색이다 */

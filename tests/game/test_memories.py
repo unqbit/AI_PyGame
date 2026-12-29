@@ -21,6 +21,7 @@ from aipygame.memories import (
     load_memories,
     memory_files,
     memory_from_raw,
+    value_choices,
 )
 from aipygame.rules import is_ready, judge, parse_logic
 from aipygame.starts import POOL, page_tests, start_addresses
@@ -33,7 +34,7 @@ RAWS = [json.loads(path.read_text(encoding="utf-8")) for path in FILES]
 READY = [name for name, memory in zip(NAMES, MEMORIES, strict=True) if is_ready(memory)]
 
 ALWAYS = {"id", "version", "memo", "size", "limits", "tests"}
-SOMETIMES = {"new", "needs", "solution", "ranges", "readonly"}
+SOMETIMES = {"new", "needs", "solution", "values", "readonly"}
 
 # 답 로직의 스텝 수는 앞 메모리들 가운데 가장 긴 답의 이 배수를 넘지 않는다.
 BIGGEST_JUMP = 2
@@ -147,39 +148,56 @@ def test_every_address_and_value_is_in_the_memory(name):
 
 
 @pytest.mark.parametrize(
-    ("area", "cells"),
-    [(None, []), ({"from": "06", "to": "07"}, [6, 7]), ({"from": "07", "to": "07"}, [7])],
+    ("entries", "cells"),
+    [
+        (None, []),
+        (["06~07"], [6, 7]),
+        (["07"], [7]),
+        (["03", "06~07"], [3, 6, 7]),
+        (["05~06"], [5, 6]),
+    ],
 )
-def test_read_only_cells_are_one_block_at_the_end(area, cells):
-    raw = {**RAWS[0], "size": 8, "readonly": area} if area else dict(RAWS[0])
+def test_read_only_cells_are_listed_one_by_one_or_as_ranges(entries, cells):
+    raw = {**RAWS[0], "size": 8, "readonly": entries} if entries else dict(RAWS[0])
     assert memory_from_raw(raw, "test")["readonly"] == cells
 
 
-@pytest.mark.parametrize(
-    "area",
-    [{"from": "05", "to": "06"}, {"from": "07", "to": "06"}, {"from": "00", "to": "08"}],
-)
-def test_read_only_cells_away_from_the_end_are_refused(area):
+@pytest.mark.parametrize("entries", [["07~06"], ["00~08"], ["7"], ["03~04~05"]])
+def test_wrong_read_only_cells_are_refused(entries):
     with pytest.raises(ValueError):
-        memory_from_raw({**RAWS[0], "size": 8, "readonly": area}, "test")
+        memory_from_raw({**RAWS[0], "size": 8, "readonly": entries}, "test")
 
 
 def test_an_expected_cell_cannot_be_read_only():
     with pytest.raises(ValueError, match="read-only"):
-        memory_from_raw({**RAWS[0], "size": 8, "readonly": {"from": "01", "to": "07"}}, "test")
+        memory_from_raw({**RAWS[0], "size": 8, "readonly": ["01~07"]}, "test")
+
+
+def test_start_values_mix_single_values_and_ranges():
+    assert value_choices([0, "5~7", 9, 6], "test") == [0, 5, 6, 7, 9]
+    assert value_choices([255], "test") == [255]
+
+
+@pytest.mark.parametrize("entries", [[], [256], ["7~3"], ["0~300"], ["1~2~3"]])
+def test_wrong_start_values_are_refused(entries):
+    with pytest.raises(ValueError):
+        value_choices(entries, "test")
 
 
 @every_memory
-def test_ranges_are_inside_a_byte_and_only_for_start_cells(name):
+def test_start_values_are_inside_a_byte_and_only_for_start_cells(name):
     raw = raw_of(name)
     starts = {format(address, "02X") for address in start_addresses(memory_of(name))}
-    for address, (low, high) in raw.get("ranges", {}).items():
+    for address, entries in raw.get("values", {}).items():
         assert address in starts, f"{address} has no start value"
-        assert is_count(low, 0, BIGGEST_VALUE) and is_count(high, low, BIGGEST_VALUE)
+        assert isinstance(entries, list)
+        for entry in entries:
+            assert is_count(entry, 0, BIGGEST_VALUE) or isinstance(entry, str), entry
+        value_choices(entries, name)
 
 
 @every_ready_memory
-def test_the_page_tests_start_with_the_file_tests_and_stay_inside_the_ranges(name):
+def test_the_page_tests_start_with_the_file_tests_and_stay_inside_the_values(name):
     raw = raw_of(name)
     tests = page_tests(memory_of(name), raw)
     assert tests[: len(raw["tests"])] == raw["tests"]
@@ -188,8 +206,8 @@ def test_the_page_tests_start_with_the_file_tests_and_stay_inside_the_ranges(nam
     assert tests == page_tests(memory_of(name), raw), "not the same every build"
     for test in tests[len(raw["tests"]) :]:
         for address, value in test["start"].items():
-            low, high = raw.get("ranges", {}).get(address, [0, BIGGEST_VALUE])
-            assert low <= value <= high
+            entries = raw.get("values", {}).get(address, [f"0~{BIGGEST_VALUE}"])
+            assert value in value_choices(entries, name)
 
 
 # ---- 답 로직 ----

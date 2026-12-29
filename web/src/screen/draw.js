@@ -95,8 +95,8 @@ function drawLocked(state) {
 }
 
 // 커서를 그린다. 칸의 네 모서리에 꺾쇠만 그려서, 클리어한 칸의 테두리와
-// 헷갈리지 않게 한다.
-function drawCursor(x, y) {
+// 헷갈리지 않게 한다. 실행이 중간에 멈췄으면(broken) 빨갛다.
+function drawCursor(x, y, broken) {
   const right = x + CELL;
   const bottom = y + CELL;
   const corners = [
@@ -105,7 +105,9 @@ function drawCursor(x, y) {
     `M${right} ${bottom - CORNER}V${bottom}H${right - CORNER}`,
     `M${x + CORNER} ${bottom}H${x}V${bottom - CORNER}`,
   ];
-  return svg("path", { id: "cursor", d: corners.join("") });
+  const cursor = svg("path", { id: "cursor", d: corners.join("") });
+  if (broken) cursor.classList.add("broken");
+  return cursor;
 }
 
 // 메모리를 그린다. 그린 뒤에는 view.js의 sizeBoard로 크기와 자리를 맞춰야 한다.
@@ -152,7 +154,7 @@ function drawMemory(state) {
   parts.push(...outlines);
   if (state.cursor !== null) {
     const { x, y } = corner(state.cursor);
-    parts.push(drawCursor(x, y));
+    parts.push(drawCursor(x, y, state.verdict === "error"));
   }
   $("memory").setAttribute("viewBox", `0 0 ${place.width} ${place.height}`);
   $("memory").replaceChildren(...parts);
@@ -171,7 +173,9 @@ function drawLine(line, index, state) {
   button.append(number, line.text);
   button.onclick = () => now.actions.line(index);
   // 지금 줄만 굵게 보인다. 지나간 줄과 남은 줄, 실행되지 않은 줄은 따로 표시하지 않는다.
+  // 실행이 중간에 멈췄으면 멈춘 줄이 빨갛다.
   if (index === state.line) item.classList.add("current");
+  if (state.error && index === state.error.line) item.classList.add("broken");
   item.append(button);
   return item;
 }
@@ -342,6 +346,7 @@ export function setupScreen(given) {
 // 화면 상태 하나를 그린다. 상태에 있는 것:
 //   cells, readonly, expected_addresses, expected_values(정답 보기), cursor, register, carry, footprints, logic, line, position, total,
 //   playing, verdict, notice  — 메모리와 레지스터와 목록과 재생
+//   error  — 실행이 중간에 멈췄으면 {line, text}: 멈춘 줄(빨갛다)과 까닭. 없거나 null이면 멈추지 않았다
 //   aim, move  — 지금 사이클에 명령이 건드리는 칸, 값이 옮겨 가는 쪽("read", "write")
 //   marks  — 명령의 경계(스텝마다 끝나는 자리). 없으면 한 칸씩이다
 //   count  — 재생 막대에 보일 진행 글("스텝 1 / 8")

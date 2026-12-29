@@ -259,9 +259,15 @@ class Game:
         debugger = play.debugger
         frame = debugger.frame()
         # 판정은 실행이 마지막 사이클에 닿은 뒤, 마지막 사이클에서만 보인다.
+        # 중간에 멈춘 실행은 오류이고, 끝까지 돌고 답이 다를 때만 불일치다.
         verdict = None
         if debugger.ended and debugger.at_end():
-            verdict = "match" if play.matched else "mismatch"
+            if play.broke():
+                verdict = "error"
+            elif play.matched:
+                verdict = "match"
+            else:
+                verdict = "mismatch"
         texts = [rules.shown_line(line) for line in play.logic]
         joined = [index for index, line in enumerate(play.logic) if "body" in line]
         goals = sorted(play.test["expected"])
@@ -296,6 +302,8 @@ class Game:
             "speeds": list(SPEEDS),
             "verdict": verdict,
             "other": verdict == "mismatch" and play.other_starts(),
+            # 오류면 멈춘 줄과 그 까닭({line, text}). 아니면 None
+            "error": play.error() if verdict == "error" else None,
             "notice": self.notice,
             "real_code": play.real_code,
             "real_ns": play.real_ns,

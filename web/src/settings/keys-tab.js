@@ -37,7 +37,7 @@ function savedCard(saved, choice) {
   const remove = cardButton(lang.text("page.common.delete"), label, () => {
     askToForget(lang.text("page.settings.forget_one", { name: saved.name }), () => deleteKey(saved.id));
   });
-  const card = aiCard(saved, "settings", top, remove, tellChanged);
+  const card = aiCard(saved, top, remove, tellChanged);
   if (saved.id === choice?.id) card.classList.add("chosen");
   return card;
 }

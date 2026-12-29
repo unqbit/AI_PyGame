@@ -21,8 +21,8 @@ memory_from_raw로 읽는다.
     needs        이것 없이는 풀 수 없는 명령. 기본 명령으로 되면 뺀다.
                  commands.json에 모두 있어야 메모리가 열린다
     size         메모리 칸 수 (한 줄에 16칸)
-    readonly     읽기 전용 칸의 주소 범위 {"from": "06", "to": "07"}. 주소 끝쪽의 한 덩어리라
-                 to는 마지막 칸이어야 한다. 정말 필요한 메모리만 쓰고, 없으면 뺀다
+    readonly     읽기 전용 칸의 목록 ["03", "06~07"]. 주소 하나나 "처음~끝" 범위를 적는다.
+                 정말 필요한 메모리만 쓰고, 없으면 뺀다
     limits       제한. 모든 메모리에 꼭 있다
                    messages       권장 메시지 수
                    steps          한 번 돌릴 때 실행하는 스텝의 상한. 넘으면 멈춘다.
@@ -34,7 +34,9 @@ memory_from_raw로 읽는다.
                  "start"에 없는 칸은 0이다. "expected"의 칸만 맞춰 본다
     solution     메모리를 푸는 로직. 메모리 테스트와, 빌드가 검증용 시작값의 기대값을 셈하는 데
                  쓴다(starts.py). 메모리가 잠겨 있는 동안은 뺀다
-    ranges       {주소: [가장 작은 값, 가장 큰 값]}. 검증용 시작값을 고르는 범위. 없으면 뺀다
+    values       {주소: [값이나 "작은 값~큰 값", ...]}. 검증용 시작값을 고르는 값들이다.
+                 {"00": ["0~31"], "02": [255], "04": [0, 5, 9]}처럼 값과 범위를 섞어 쓴다.
+                 적지 않은 시작값 칸은 0~255에서 고른다. 없으면 뺀다
 
 주소는 파일에서는 16진수 두 자리 글("0F"), 코드에서는 정수다.
 값은 0~255의 정수(1바이트)다. 명령은 파일에서도 코드에서도 바뀌지 않는 영어 id("move")로
@@ -63,6 +65,7 @@ HERE = Path(__file__).parent  # 이 파일이 있는 폴더
 MEMORIES_DIR = HERE.parent.parent / "memories"  # 저장소의 memories/. 검사, 빌드, 서버가 읽는다
 BIGGEST_VALUE = 255  # 한 칸에 들어가는 가장 큰 값
 BOARD_PLACES = 16  # 판 한 장의 자리 수(가로 4, 세로 4)
+RANGE_MARK = "~"  # 파일에서 범위의 두 끝을 잇는 표("06~07", "0~31")
 
 
 def read_json(path: Path):
@@ -88,22 +91,50 @@ def cells_in(values: dict, size: int, where: str) -> dict:
     return cells
 
 
-def readonly_cells(area, size: int, where: str) -> list[int]:
-    """읽기 전용 범위({"from": "06", "to": "07"})를 칸 주소 목록으로 펼친다. 없으면 빈 목록이다.
-    실제 ROM처럼 주소 끝쪽의 한 덩어리여야 한다."""
-    if area is None:
-        return []
-    first = address_in(area["from"], size, where)
-    last = address_in(area["to"], size, where)
-    if first > last or last != size - 1:
-        raise ValueError(f"{where}: read-only cells must run from {area['from']} to the last cell")
-    return list(range(first, last + 1))
+def two_ends(text: str, where: str) -> tuple[str, str]:
+    """범위 글 하나를 두 끝으로 나눈다. "06~07"은 ("06", "07"), "03"은 ("03", "03")이다."""
+    parts = text.split(RANGE_MARK)
+    if len(parts) > 2:
+        raise ValueError(f"{where}: {text} has more than one {RANGE_MARK}")
+    return parts[0], parts[-1]
+
+
+def readonly_cells(entries, size: int, where: str) -> list[int]:
+    """읽기 전용 칸 목록(["03", "06~07"])을 칸 주소 목록으로 펼친다. 없으면 빈 목록이다.
+    "06~07"은 06부터 07까지다."""
+    cells = set()
+    for text in entries or []:
+        first, last = two_ends(text, where)
+        low = address_in(first, size, where)
+        high = address_in(last, size, where)
+        if low > high:
+            raise ValueError(f"{where}: read-only cells {text} run backwards")
+        cells.update(range(low, high + 1))
+    return sorted(cells)
+
+
+def value_choices(entries: list, where: str) -> list[int]:
+    """한 칸의 시작값 목록([0, 5, "10~20"])을 고를 수 있는 값 목록으로 펼친다.
+    수는 그 값 하나, "10~20"은 10부터 20까지다."""
+    values = set()
+    for entry in entries:
+        if isinstance(entry, int):
+            low, high = entry, entry
+        else:
+            first, last = two_ends(entry, where)
+            low, high = int(first), int(last)
+        if not 0 <= low <= high <= BIGGEST_VALUE:
+            raise ValueError(f"{where}: start value {entry} is not inside 0-{BIGGEST_VALUE}")
+        values.update(range(low, high + 1))
+    if not values:
+        raise ValueError(f"{where}: a start cell needs at least one value")
+    return sorted(values)
 
 
 def read_memory(path: Path) -> dict:
     """메모리 파일 하나를 읽는다.
 
-    메모(memo), 답(solution), 시작값 범위(ranges)는 빼서 AI가 보지 못하게 한다.
+    메모(memo), 답(solution), 시작값(values)은 빼서 AI가 보지 못하게 한다.
     """
     return memory_from_raw(read_json(path), path.name)
 

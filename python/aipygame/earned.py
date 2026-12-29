@@ -13,7 +13,6 @@ from aipygame import lang
 from aipygame.memlang import parse
 from aipygame.memlang.language import COMMANDS, EARNED_IDS
 
-BODY_SIZE = 256  # 몸통을 처음 읽을 때의 칸 수. 쓰는 메모리의 칸 수는 펼칠 때 본다
 BASE_IDS = [command["id"] for command in COMMANDS]
 
 
@@ -29,15 +28,15 @@ def read_bodies(raw) -> dict:
         if not all(isinstance(line, str) for line in lines):
             continue
         try:
-            bodies[command_id] = parse.parse_logic(lines, BODY_SIZE, BASE_IDS, expanded=True)
+            bodies[command_id] = parse.parse_logic(lines, BASE_IDS, expanded=True)
         except ValueError:
             continue
     return bodies
 
 
 def body_for(memory: dict, line: dict) -> list[dict]:
-    """얻는 명령 한 줄을 이 메모리의 기본 명령으로 펼친다. 몸통이 이 메모리에 없는 칸이나
-    아직 나오지 않은 명령을 쓰면 ValueError다."""
+    """얻는 명령 한 줄을 이 메모리의 기본 명령으로 펼친다. 몸통이 아직 나오지 않은 명령을
+    쓰면 ValueError다. 이 메모리에 없는 칸은 실행하다 그 줄에서 멈춘다."""
     body = memory["earned"][line["id"]]
     args = line["addresses"]
     texts = []
@@ -50,7 +49,7 @@ def body_for(memory: dict, line: dict) -> list[dict]:
             count = min(count, len(body) - 1 - index)
         texts.append(parse.line_text({**one, "address": address, "count": count}))
     try:
-        return parse.parse_logic(texts, memory["size"], memory["commands"], expanded=True)
+        return parse.parse_logic(texts, memory["commands"], expanded=True)
     except ValueError as err:
         name = lang.text(f"commands.{line['id']}.name")
         raise ValueError(lang.text("game.earned.bad_body", name=name, error=err)) from None

@@ -302,9 +302,10 @@ async function loadCleared() {
     return;
   }
   cleared = clearedIds(owner);
+  // 숨긴 기록의 알림은 메모리 이름을 보드 목록에서 찾으므로 목록이 온 뒤에 만든다.
+  await listed;
   for (const record of server?.rows ?? []) if (record.hidden) myNotices.push(hiddenNotice(record));
   if (status === 200 && data.ban) myNotices.unshift(banNotice(data.ban));
-  await listed;
   if (list) {
     markChips();
     // 서버의 기록을 더해 다음에 풀 메모리가 바뀌었으면, 아직 넘기지 않은 판을 그쪽으로 옮긴다.

@@ -72,13 +72,16 @@
       "logic_set": "로직을 {count}줄로 바꿨어요.",
       "result_other": "[결과] 다른 시작값에서 불일치예요. 화면의 값에서는 맞았지만 다른 값으로 돌리면 맞지 않았어요.",
       "result_wrong": "[결과] 불일치예요. 로직을 끝까지 돌린 결과가 맞지 않았어요.",
+      "result_error": "[결과] 오류예요. 로직이 끝까지 돌지 못하고 중간에 멈췄어요.",
       "result_ask": "플레이어의 설명과 로직을 견주어 어디가 다를지 짧게 말해 주세요. 로직은 고치지 마세요."
     },
     "chat": {
       "ready": "준비됐어요. AI에게 어떤 로직을 적을지 말해 보세요.",
-      "asking_why": "불일치를 AI에게 알려 이유를 물어요."
+      "asking_why": "불일치를 AI에게 알려 이유를 물어요.",
+      "asking_why_error": "오류를 AI에게 알려 이유를 물어요."
     },
     "play": {
+      "broke_at": "{number}번째 줄에서 망가졌어요. {reason}",
       "clear_first": "클리어한 뒤에 실제 코드로 실행해 볼 수 있어요.",
       "code_differs": "코드로 실행한 결과가 규칙과 달라요."
     },
@@ -88,10 +91,10 @@
     },
     "mcu": {
       "no_cursor": "커서가 없어요.",
-      "no_value": "레지스터에 값이 없어요.",
-      "read_only": "읽기 전용 칸이에요.",
-      "no_cell": "따라갈 주소의 칸이 없어요.",
-      "step_limit": "스텝 상한 {most}에 닿아 멈췄어요"
+      "no_value": "레지스터가 비어 있어요.",
+      "read_only": "빗금 칸에는 쓸 수 없어요.",
+      "no_address": "{address}{topic} 없는 주소예요.",
+      "step_limit": "끝나지 않고 계속 돌아요."
     },
     "debugger": {
       "not_run": "이 명령은 실행되지 않았어요."
@@ -103,7 +106,7 @@
       "bad_body": "{name}에 든 내 로직을 이 메모리에서는 쓸 수 없어요. {error}"
     },
     "parse": {
-      "bad_address": "주소는 00~{last} 같은 16진수 두 자리로 써요.",
+      "bad_address": "주소는 00~FF 같은 16진수 두 자리로 써요.",
       "bad_count": "수는 1~{most} 사이의 10진수로 써요.",
       "empty": "빈 줄이에요.",
       "not_allowed": "이 메모리에서 쓸 수 없는 명령이에요: {line}. 쓸 수 있는 명령: {allowed}",
@@ -216,6 +219,7 @@
       "load_error": "이 메모리를 불러오지 못했어요.",
       "wrong_other": "다른 시작값에서 불일치",
       "wrong": "불일치",
+      "error": "오류",
       "right": "통과",
       "change_question": "AI를 바꾸면 처음부터 다시 해요. 바꿀까요?",
       "counts": "스텝 {steps} · 메시지 {used}",
@@ -274,6 +278,7 @@
       "save": "등록하기",
       "model_name": "모델 이름",
       "model_of": "{name}의 모델",
+      "choose_model": "모델 고르기",
       "key_goes": "키는 게임 서버로 보내지 않아요",
       "models_failed": "모델 목록을 불러오지 못했어요. {error}",
       "bad_port": "포트를 1~65535의 수로 넣어 주세요.",

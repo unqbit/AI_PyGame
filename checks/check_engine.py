@@ -54,18 +54,17 @@ def check(browser, base: str, size: str) -> list[str]:
     page.click("#guide-skip", timeout=30_000)
     page.wait_for_selector("#guide", state="hidden")
     # 키가 없으니 입력칸 자리의 `AI 등록하기`로 넣는다. 모델은 저절로 정하지 않으므로
-    # `AI 고르기`의 창에서 모델을 넣고 선택한다.
+    # `AI 고르기`의 창에서 불러온 모델을 고르고 선택한다.
     page.click("#get-key", timeout=120_000)
     page.fill("#key", "sk-ant-fake-key-for-checking-0000")
     page.fill("#key-name", "검사")
     page.click("#save-key")
     page.wait_for_selector("#settings", state="hidden", timeout=10_000)
     page.click("#get-key:has-text('AI 고르기')")
-    field = "#pick-list li:first-child .card-model"
-    page.wait_for_selector(field)
+    field = "#pick-list li:first-child select.card-model"
+    page.wait_for_selector(f"{field} option[value='{fake_ai.MODEL}']", state="attached")
     page.eval_on_selector(field, "f => { f.dataset.old = '1'; }")
-    page.fill(field, fake_ai.MODEL)
-    page.dispatch_event(field, "change")
+    page.select_option(field, fake_ai.MODEL)
     page.wait_for_selector("#pick-list .card-model[data-old]", state="detached")
     page.click("#pick-list li:first-child .card-top button")
     page.wait_for_selector(".msg.hint", state="attached", timeout=120_000)

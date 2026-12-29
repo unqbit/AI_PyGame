@@ -1,13 +1,13 @@
 {
   "id": 5,
-  "version": 5,
+  "version": 6,
   "memo": "더하기를 처음 쓰는 메모리. 더하기는 커서 칸의 값을 레지스터에 더한다.",
   "new": ["add"],
   "needs": ["add"],
   "size": 4,
-  "readonly": {"from": "03", "to": "03"},
+  "readonly": ["03"],
   "limits": {"messages": 3, "steps": 24, "lines": 16, "message_bytes": 150, "reply_bytes": 180},
-  "ranges": {"00": [0, 127], "01": [0, 127]},
+  "values": {"00": ["0~127"], "01": ["0~127"]},
   "tests": [
     {"start": {"00": 3, "01": 4}, "expected": {"02": 7}},
     {"start": {"00": 20, "01": 50}, "expected": {"02": 70}}

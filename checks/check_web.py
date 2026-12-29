@@ -5,7 +5,7 @@ AI 제공사(Anthropic, OpenAI, 내 컴퓨터)로 가는 요청은 검사가 대
 
 - web_pages.py: 시작과 보드 페이지, 설정 창, 옆으로 밀리는 움직임, 파이썬을 켜지 못할 때
 - web_memory.py: 보드에서 메모리 00에 들어가 푸는 흐름, 윗줄, 처음 안내, 차례대로 열기,
-  키가 없을 때, 설정 창을 여닫아도 남는 것, 나가기
+  키가 없을 때, 설정 창을 여닫아도 남는 것, 나가기, 실행이 멈추는 오류
 - web_keys.py: 키 넣기, 기억한 키, 예전 키 저장소, 기본 키와 AI 바꾸기
 - web_play.py: 로직 재생, 돌아가기를 쓰는 시험용 메모리, 칸이 많은 메모리
 - web_ai.py: OpenAI 호환 방식과 내 컴퓨터의 AI
@@ -19,11 +19,18 @@ AI 제공사(Anthropic, OpenAI, 내 컴퓨터)로 가는 요청은 검사가 대
 Playwright와 Chromium이 있어야 한다(requirements-check.txt).
 """
 
-from web_ai import check_local, check_openai
+from web_ai import check_local, check_no_list, check_openai
 from web_common import main
 from web_flash import check_earned, check_flash
 from web_keys import check_default_and_change, check_key, check_old_key_store, check_saved_keys
-from web_memory import check_guide, check_leave, check_memory, check_order, check_without_key
+from web_memory import (
+    check_error,
+    check_guide,
+    check_leave,
+    check_memory,
+    check_order,
+    check_without_key,
+)
 from web_pages import check_pages, check_python_start
 from web_phone import check_phone
 from web_play import check_loops, check_played, check_rows
@@ -44,8 +51,10 @@ if __name__ == "__main__":
             check_played,
             check_loops,
             check_openai,
+            check_no_list,
             check_local,
             check_leave,
+            check_error,
             check_phone,
             check_rows,
             check_python_start,

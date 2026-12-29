@@ -93,7 +93,7 @@ def open_memory(page, base: str, number: str, key: bool) -> None:
     page.goto(f"{base}memory.html?memory={number}")
     page.wait_for_selector("#need-key", state="visible", timeout=20_000)
     if key:
-        # 입력칸 자리의 `AI 등록하기`로 넣고, `AI 고르기`의 창에서 모델을 넣고 선택한다.
+        # 입력칸 자리의 `AI 등록하기`로 넣고, `AI 고르기`의 창에서 불러온 모델을 고르고 선택한다.
         page.click("#get-key")
         page.click("#provider [data-provider=anthropic]")
         page.fill("#key", FAKE_KEY)
@@ -101,11 +101,10 @@ def open_memory(page, base: str, number: str, key: bool) -> None:
         page.click("#save-key")
         page.wait_for_selector("#settings", state="hidden", timeout=10_000)
         page.click("#get-key:has-text('AI 고르기')")
-        field = "#pick-list li:first-child .card-model"
-        page.wait_for_selector(field)
+        field = "#pick-list li:first-child select.card-model"
+        page.wait_for_selector(f"{field} option[value='{fake_ai.MODEL}']", state="attached")
         page.eval_on_selector(field, "f => { f.dataset.old = '1'; }")
-        page.fill(field, fake_ai.MODEL)
-        page.dispatch_event(field, "change")
+        page.select_option(field, fake_ai.MODEL)
         page.wait_for_selector("#pick-list .card-model[data-old]", state="detached")
         page.click("#pick-list li:first-child .card-top button")
     wait_text(page, "#count", "스텝")

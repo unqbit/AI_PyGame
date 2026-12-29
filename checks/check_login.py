@@ -465,11 +465,11 @@ async def clear_memory_08(page, base: str, number: str = "08", fresh: bool = Tru
         await page.click("#save-key")
         await expect(page.locator("#settings")).to_be_hidden(timeout=10_000)
         await page.click("#get-key:has-text('AI 고르기')")
-        field = "#pick-list li:first-child .card-model"
-        await page.wait_for_selector(field)
+        field = "#pick-list li:first-child select.card-model"
+        listed = f"{field} option[value='{fake_ai.MODEL}']"
+        await page.wait_for_selector(listed, state="attached")
         await page.eval_on_selector(field, "f => { f.dataset.old = '1'; }")
-        await page.fill(field, fake_ai.MODEL)
-        await page.dispatch_event(field, "change")
+        await page.select_option(field, fake_ai.MODEL)
         await page.wait_for_selector("#pick-list .card-model[data-old]", state="detached")
         await page.click("#pick-list li:first-child .card-top button")
     await page.wait_for_selector(".msg.hint", state="attached", timeout=60_000)

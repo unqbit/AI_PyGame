@@ -64,7 +64,8 @@ PATTERNS = {key: pattern_of(key) for key in USED}
 
 
 def test_lang_text_fills_the_places():
-    assert lang.text("game.mcu.step_limit", most=16) == "스텝 상한 16에 닿아 멈췄어요"
+    text = lang.text("game.play.broke_at", number=3, reason="커서가 없어요.")
+    assert text == "3번째 줄에서 망가졌어요. 커서가 없어요."
 
 
 def test_every_called_key_is_in_the_language_file():

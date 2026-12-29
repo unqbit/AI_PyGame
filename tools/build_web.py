@@ -160,7 +160,7 @@ def bundle() -> None:
 
 
 def page_memories() -> list[dict]:
-    """페이지가 받을 메모리 파일들. 메모, 답, 범위는 빼고,
+    """페이지가 받을 메모리 파일들. 메모, 답, 시작값(values)은 빼고,
     메모리 번호, 화면에 보이는 번호, 이름, 할 일 한 줄, 그때까지 나온 명령을 더한다. 이름은 윗줄에,
     할 일은 그 바로 아래에 보인다."""
     pages = []
@@ -168,7 +168,7 @@ def page_memories() -> list[dict]:
         raw = read_json(path)
         raw.pop("memo", None)
         raw.pop("solution", None)
-        raw.pop("ranges", None)
+        raw.pop("values", None)
         raw["number"] = memory["number"]
         raw["place"] = memory["place"]
         raw["title"] = memory["title"]

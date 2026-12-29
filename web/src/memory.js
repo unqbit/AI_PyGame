@@ -244,9 +244,10 @@ function showTab(name) {
   $("tab-chat").setAttribute("aria-selected", String(!logic));
 }
 
-// 판정. 재생이 끝에 닿으면 레지스터 줄 오른쪽에 생긴다. 불일치는 `불일치` 한 줄뿐이고(화면의 값은
-// 맞았는데 다른 시작값에서 틀렸으면 `다른 시작값에서 불일치`), 어디서 엇나갔는지, 걸린 규칙은 보이지 않는다.
-// 클리어하면 작은 체크, `통과`, 쓴 스텝 수와 메시지 수다. 도장이 오는 동안 체크는 비워 둔다.
+// 판정. 재생이 끝에 닿으면 레지스터 줄 오른쪽에 생긴다. 끝까지 돌고 답이 다르면 `불일치` 한 줄뿐이고
+// (화면의 값은 맞았는데 다른 시작값에서 틀렸으면 `다른 시작값에서 불일치`), 어디서 엇나갔는지는 보이지 않는다.
+// 실행이 중간에 멈췄으면 작은 X와 `오류`다. 멈춘 줄과 까닭은 로직 쪽에 보인다(drawError).
+// 클리어하면 작은 체크, `통과`, 쓴 스텝 수와 메시지 수다. 도장이 오는 동안 체크와 X는 비워 둔다.
 function drawVerdict(state) {
   const verdict = $("verdict");
   verdict.className = state.verdict ?? "";
@@ -254,6 +255,11 @@ function drawVerdict(state) {
   verdict.replaceChildren();
   if (!state.verdict) return;
   const word = document.createElement("b");
+  if (state.verdict === "error") {
+    word.textContent = lang.text("page.memory.error");
+    verdict.append(drawMark("cross", "M8 8l8 8M16 8l-8 8"), word);
+    return;
+  }
   if (state.verdict === "mismatch") {
     word.textContent = state.other ? lang.text("page.memory.wrong_other") : lang.text("page.memory.wrong");
     verdict.append(word);
@@ -263,24 +269,31 @@ function drawVerdict(state) {
   const counts = document.createElement("span");
   counts.className = "counts";
   counts.textContent = lang.text("page.memory.counts", { steps: state.steps, used: state.used });
-  verdict.append(drawCheck(), word, counts);
+  verdict.append(drawMark("check", "M6.5 12.5l3.5 3.5 7.5-8"), word, counts);
 }
 
-// 클리어의 작은 체크. 초록 동그라미 안의 흰 체크다.
-function drawCheck() {
+// 판정의 작은 표시. 동그라미 안의 흰 선이다: 클리어는 초록 체크(check), 오류는 빨간 X(cross).
+function drawMark(kind, line) {
   const SVG = "http://www.w3.org/2000/svg";
-  const check = document.createElementNS(SVG, "svg");
-  check.setAttribute("class", "check");
-  check.setAttribute("viewBox", "0 0 24 24");
-  check.setAttribute("aria-hidden", "true");
+  const picture = document.createElementNS(SVG, "svg");
+  picture.setAttribute("class", kind);
+  picture.setAttribute("viewBox", "0 0 24 24");
+  picture.setAttribute("aria-hidden", "true");
   const circle = document.createElementNS(SVG, "circle");
   circle.setAttribute("cx", "12");
   circle.setAttribute("cy", "12");
   circle.setAttribute("r", "12");
   const mark = document.createElementNS(SVG, "path");
-  mark.setAttribute("d", "M6.5 12.5l3.5 3.5 7.5-8");
-  check.append(circle, mark);
-  return check;
+  mark.setAttribute("d", line);
+  picture.append(circle, mark);
+  return picture;
+}
+
+// 실행이 중간에 멈췄으면 로직 아래에 까닭과 다시 하기를 보인다. 다시 하기를 누르지 않고
+// AI와 이어서 고쳐도 된다.
+function drawError(state) {
+  $("error-part").hidden = !state.error;
+  $("error-text").textContent = state.error?.text ?? "";
 }
 
 // 입력 칸 옆에 지금 쓴 메시지의 UTF-8 바이트 수와 상한을 보인다. 넘으면 붉게 보인다.
@@ -311,7 +324,11 @@ function drawMemory(state) {
   $("retry").disabled = false;
   const firstPass = state.verdict === "match" && before?.verdict !== "match" && !stamped;
   if (firstPass) startStamp();
+  // 재생이나 ▶로 앞으로 가다 실행이 멈춘 자리에 닿으면 오류 도장이 찍힌다.
+  const reachedError = state.verdict === "error" && before && before.verdict !== "error";
+  if (reachedError && state.position > before.position) startErrorStamp();
   drawVerdict(state);
+  drawError(state);
   const count = lang.text("page.memory.step", { step: state.step, steps: state.steps });
   drawScreen({ ...state, count, canRun: true });
   const wasPlaying = before?.playing ?? false;
@@ -359,6 +376,15 @@ function startStamp() {
   });
 }
 
+// 실행이 중간에 멈췄다. 빨간 X 도장을 찍고, 끝나면 판정의 작은 X를 보인다.
+function startErrorStamp() {
+  stamping = true;
+  stamp(lang.text("page.memory.error"), () => document.querySelector("#verdict .cross"), "error").finally(() => {
+    stamping = false;
+    $("verdict").classList.remove("stamping");
+  });
+}
+
 // 실제 코드로 한 번 돌린 시간. 0.00005ms (50ns) 꼴이다.
 function realTime(ns) {
   return `${(ns / 1e6).toFixed(5)}ms (${Math.round(ns)}ns)`;
@@ -393,6 +419,7 @@ setupScreen({
 $("tab-logic").onclick = () => showTab("logic");
 $("tab-chat").onclick = () => showTab("chat");
 $("retry").onclick = () => actions.push({ do: "retry" });
+$("error-retry").onclick = () => actions.push({ do: "retry" });
 $("real-run").onclick = () => actions.push({ do: "real_run" });
 $("resend").onclick = () => {
   showTrouble([]);

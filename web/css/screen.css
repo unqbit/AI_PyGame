@@ -66,6 +66,8 @@
 @keyframes aim { from { stroke-width: 7; } }
 @media (prefers-reduced-motion: reduce) { .board .aimed .box { animation: none; } }
 .board #cursor { fill: none; stroke: var(--accent); stroke-width: 5; stroke-linecap: square; }
+/* 실행이 중간에 멈추면(오류) 커서가 빨개진다. */
+.board #cursor.broken { stroke: var(--wrong); }
 #lyrics, #screen-handle { display: none; }
 
 /* 레지스터 줄. 재생 막대 바로 위에 있다. 왼쪽부터 이름표, 레지스터 칸(칸 위에 한 자리 순번,
@@ -96,6 +98,11 @@
 #verdict .check { width: 34px; height: 34px; flex: none; }
 #verdict .check circle { fill: var(--accent); }
 #verdict .check path { fill: none; stroke: var(--white); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+/* 오류: 빨간 동그라미 안의 흰 X와 `오류`. */
+#verdict.error b { color: var(--wrong); }
+#verdict .cross { width: 26px; height: 26px; flex: none; }
+#verdict .cross circle { fill: var(--wrong); }
+#verdict .cross path { fill: none; stroke: var(--white); stroke-width: 2.6; stroke-linecap: round; }
 /* [정답]. 목적지 칸과 같은 파랑이다. 평소에는 파란 테두리와 글자, 보는 중에는 옅은 파란 바탕이다.
    판정이 없을 때도 오른쪽 끝에 있다. */
 #answer {
@@ -199,6 +206,9 @@ body.in-full { overflow: hidden; }
 }
 #logic .num { color: var(--muted); font-size: 12px; font-weight: 400; }
 #logic li.current .line { font-weight: 700; }
+/* 실행이 멈춘 줄. */
+#logic li.broken .line { color: var(--wrong); background: var(--wrong-soft); }
+#logic li.broken .num { color: var(--wrong); }
 #notice { margin: 0 18px; font-weight: 600; color: var(--wrong); font-size: 13px; }
 #notice:empty { display: none; }
 

@@ -60,10 +60,17 @@ def test_a_skip_past_the_body_end_stops_at_the_body_end():
     assert frames[-1]["cursor"] == 2  # 몸통이 끝나면 다음 줄로 간다
 
 
-def test_a_body_that_does_not_fit_the_memory_is_refused():
+def test_a_body_with_a_missing_cell_stops_the_run_on_that_line():
+    # 몸통의 05는 이 메모리(4칸)에 없다. 로직은 적히고, 실행하다 그 얻은 명령의 줄에서 멈춘다.
     far = earned.read_bodies({"copy": ["move 00", "read", "move 05", "write"]})
-    with pytest.raises(ValueError, match="1줄: 복사에 든 내 로직"):
-        parse_logic({**MEMORIES[1], "earned": far}, ["copy 01 00"])
+    memory = {**MEMORIES[1], "earned": far}
+    logic = parse_logic(memory, ["copy 01 00"])
+    frames = run_logic(memory, logic, [3] + [0] * (memory["size"] - 1))
+    assert frames[-1]["error"] and frames[-1]["line"] == 0
+    assert frames[-1]["stop"] == "05는 없는 주소예요."
+
+
+def test_a_body_that_does_not_fit_the_memory_is_refused():
     late = earned.read_bodies({"copy": ["move 00", "follow", "read", "move 01", "write"]})
     with pytest.raises(ValueError, match="복사에 든 내 로직"):
         parse_logic({**MEMORIES[1], "earned": late}, ["copy 01 00"])

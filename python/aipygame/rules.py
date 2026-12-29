@@ -51,10 +51,11 @@ def is_ready(memory: dict) -> bool:
 
 
 def parse_logic(memory: dict, lines: list[str]) -> list[dict]:
-    """이 메모리의 칸 수와 명령(얻은 명령도)으로 로직을 읽는다. 틀린 줄이 있으면 ValueError다.
+    """이 메모리의 명령(얻은 명령도)으로 로직을 읽는다. 틀린 줄이 있으면 ValueError다.
+    메모리에 없는 칸의 주소는 꼴만 맞으면 받고, 실행하다 그 줄에서 멈춘다.
     얻은 명령의 줄에는 이 줄의 주소로 바꾼 몸통("body")을 붙인다."""
     allowed = memory["commands"] + list(memory.get("earned", {}))
-    logic = parse.parse_logic(lines, memory["size"], allowed)
+    logic = parse.parse_logic(lines, allowed)
     for number, line in enumerate(logic, start=1):
         if "addresses" in line:
             try:
@@ -67,7 +68,7 @@ def parse_logic(memory: dict, lines: list[str]) -> list[dict]:
 
 def parse_expanded(memory: dict, lines: list[str]) -> list[dict]:
     """기본 명령으로 펼친 로직을 읽는다. 서버가 받은 기록을 다시 돌릴 때 쓴다."""
-    return parse.parse_logic(lines, memory["size"], memory["commands"], expanded=True)
+    return parse.parse_logic(lines, memory["commands"], expanded=True)
 
 
 def expanded_lines(logic: list[dict]) -> list[str]:

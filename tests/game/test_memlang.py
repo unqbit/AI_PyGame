@@ -44,7 +44,7 @@ def test_the_first_memory_is_read_from_its_file():
 
 
 def parse_command(memory: dict, text: str) -> dict:
-    return parse.parse_command(text, memory["size"], memory["commands"])
+    return parse.parse_command(text, memory["commands"])
 
 
 def run(memory: dict, logic: list[dict], cells: list[int]) -> list[dict]:
@@ -115,15 +115,28 @@ def test_a_line_is_read_by_its_command():
         ("Move 00", f"이 메모리에서 쓸 수 없는 명령이에요: Move 00. {ALLOWED}"),
         ("move", "'move address' 꼴로 써요."),
         ("read 00", "'read' 꼴로 써요."),
-        ("move 08", "주소는 00~07 같은 16진수 두 자리로 써요."),
-        ("move 7", "주소는 00~07 같은 16진수 두 자리로 써요."),
-        ("move zz", "주소는 00~07 같은 16진수 두 자리로 써요."),
+        ("move 7", "주소는 00~FF 같은 16진수 두 자리로 써요."),
+        ("move zz", "주소는 00~FF 같은 16진수 두 자리로 써요."),
+        ("move 100", "주소는 00~FF 같은 16진수 두 자리로 써요."),
+        ("move +1", "주소는 00~FF 같은 16진수 두 자리로 써요."),
     ],
 )
 def test_bad_lines_are_refused(text, error):
     with pytest.raises(ValueError) as caught:
         parse_command(EIGHT, text)
     assert str(caught.value) == error
+
+
+def test_a_missing_address_is_written_and_stops_the_run_on_that_line():
+    # 꼴이 맞으면 메모리 밖의 주소도 적힌다. 실행하다 그 줄에서 멈춘다.
+    assert parse_command(EIGHT, "move FF")["address"] == 255
+    logic = parse_logic(EIGHT, ["move 00", "read", "move 08", "write"])
+    frames = run(EIGHT, logic, [3] + [0] * 7)
+    assert frames[-1]["error"] and frames[-1]["line"] == 2
+    assert frames[-1]["stop"] == "08은 없는 주소예요."
+    assert frames[-1]["cursor"] == 0
+    frames = run(EIGHT, parse_logic(EIGHT, ["move 0A"]), [0] * 8)
+    assert frames[-1]["stop"] == "0A는 없는 주소예요."
 
 
 @pytest.mark.parametrize("count", ["0", "100", "-1", "a"])
@@ -156,7 +169,7 @@ def test_adding_needs_the_cursor_and_a_value():
     frames = run(COUNT, parse_logic(COUNT, ["add"]), [0] * 8)
     assert frames[-1]["stop"] == "커서가 없어요."
     frames = run(COUNT, parse_logic(COUNT, ["move 00", "add"]), [0] * 8)
-    assert frames[-1]["stop"] == "레지스터에 값이 없어요."
+    assert frames[-1]["stop"] == "레지스터가 비어 있어요."
 
 
 def test_subtracting_is_not_a_base_command():
@@ -190,7 +203,7 @@ def test_a_skip_inside_another_or_both_past_the_end_is_kept():
 
 def test_skip_without_a_value_stops_the_run():
     frames = run(COUNT, parse_logic(COUNT, ["move 03", "skip 1"]), [0] * 8)
-    assert frames[-1]["stop"] == "레지스터에 값이 없어요."
+    assert frames[-1]["stop"] == "레지스터가 비어 있어요."
 
 
 def test_skip_may_go_past_the_last_line():
@@ -234,7 +247,7 @@ def test_a_stopped_command_takes_one_cycle_and_touches_nothing():
     [
         (["read"], "커서가 없어요."),
         (["write"], "커서가 없어요."),
-        (["move 01", "write"], "레지스터에 값이 없어요."),
+        (["move 01", "write"], "레지스터가 비어 있어요."),
     ],
 )
 def test_a_refused_line_stops_the_run(lines, error):
@@ -246,7 +259,7 @@ def test_a_refused_line_stops_the_run(lines, error):
 def test_writing_into_the_read_only_block_stops_the_run():
     rom = {**EIGHT, "readonly": [6, 7]}
     frames = run(rom, parse_logic(rom, ["move 00", "read", "move 07", "write"]), [3] + [0] * 7)
-    assert frames[-1]["error"] and frames[-1]["stop"] == "읽기 전용 칸이에요."
+    assert frames[-1]["error"] and frames[-1]["stop"] == "빗금 칸에는 쓸 수 없어요."
     assert frames[-1]["cells"][7] == 0
 
 
@@ -290,7 +303,7 @@ def test_a_run_stops_at_the_step_limit():
     memory = {**COPY, "limits": {**COPY["limits"], "steps": 2}}
     frames = run(memory, parse_logic(memory, SOLUTION), [3, 0, 0, 0, 0, 0, 0, 0])
     assert len(frames) == 4  # 처음, 두 스텝, 멈춘 프레임
-    assert frames[-1]["error"] and "스텝 상한 2" in frames[-1]["stop"]
+    assert frames[-1]["error"] and frames[-1]["stop"] == "끝나지 않고 계속 돌아요."
 
 
 # 시험용 메모리: 일곱 명령을 모두 쓰고 스텝 상한이 100이다.
@@ -360,7 +373,7 @@ def test_back_and_skip_must_not_cross():
 def test_a_loop_without_an_end_stops_at_the_step_limit():
     frames = run(WIDE, parse_logic(WIDE, ["move 00", "back 1"]), [0] * 8)
     assert len(frames) == 100 + 2  # 처음, 상한까지의 스텝, 멈춘 프레임
-    assert frames[-1]["stop"] == "스텝 상한 100에 닿아 멈췄어요"
+    assert frames[-1]["stop"] == "끝나지 않고 계속 돌아요."
 
 
 def test_only_the_memory_file_sets_the_step_limit():
@@ -378,13 +391,13 @@ def test_follow_moves_the_cursor_to_the_address_in_the_cell():
 
 def test_follow_stops_without_the_cell_or_the_cursor():
     frames = run(WIDE, parse_logic(WIDE, ["move 00", "follow"]), [8] + [0] * 7)
-    assert frames[-1]["stop"] == "따라갈 주소의 칸이 없어요." and frames[-1]["cursor"] == 0
+    assert frames[-1]["stop"] == "08은 없는 주소예요." and frames[-1]["cursor"] == 0
     frames = run(WIDE, parse_logic(WIDE, ["follow"]), [0] * 8)
     assert frames[-1]["stop"] == "커서가 없어요."
 
 
 def test_the_language_runs_without_a_memory():
-    # memlang과 mcu는 메모리를 모른다. 칸 수, 쓸 수 있는 명령, 칸 값만 받는다.
-    logic = parse.parse_logic(["move 00", "read", "move 01", "write"], 2, ["move", "read", "write"])
+    # memlang과 mcu는 메모리를 모른다. 쓸 수 있는 명령과 칸 값만 받는다.
+    logic = parse.parse_logic(["move 00", "read", "move 01", "write"], ["move", "read", "write"])
     frames = mcu.run(logic, [3, 0], readonly=[], most_steps=16)
     assert frames[-1]["cells"] == [3, 3] and len(frames) == 5

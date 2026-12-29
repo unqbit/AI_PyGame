@@ -1,9 +1,9 @@
 {
   "id": 13,
-  "version": 1,
+  "version": 2,
   "memo": "자리 바꾸기를 두 번 한다. 바깥 둘을 바꾸고, 안쪽 둘을 바꾼다.",
   "size": 8,
-  "readonly": {"from": "05", "to": "07"},
+  "readonly": ["05~07"],
   "limits": {"messages": 4, "steps": 60, "lines": 40, "message_bytes": 200, "reply_bytes": 240},
   "tests": [
     {"start": {"00": 1, "01": 2, "02": 3, "03": 4}, "expected": {"00": 4, "01": 3, "02": 2, "03": 1}},

@@ -50,7 +50,11 @@ def test_the_logic_cannot_be_longer_than_the_line_limit():
 
 def test_the_prompt_carries_only_the_commands_and_one_register():
     prompt = system_prompt(COPY)
-    assert "00 to 01" in prompt and "one register, r0" in prompt
+    # 주소는 칸 수와 상관없이 00~FF로 쓴다. 모르는 것은 따로 적지 않는다.
+    assert "00 to FF" in prompt and "one register, r0" in prompt
+    assert "00 to 01" not in prompt and "You do not know" not in prompt
+    # 결과만 말하면 로직을 적지 않고 어떻게 할지 되묻는다.
+    assert "Ask the player how to do it." in prompt
     assert COPY["task"] not in prompt
     assert "빼기" not in prompt
     assert '- "move address" (the player sees "이동"): Put the cursor on that cell.' in prompt
@@ -93,6 +97,10 @@ def test_the_result_notice_names_no_cell_value_or_reason():
     other = result_notice(other_starts=True)
     assert other.startswith("[결과] 다른 시작값에서 불일치예요.")
     assert "칸이" not in other and "중단" not in other and "기대값" not in other
+    # 오류도 멈춘 까닭(없는 주소, 빗금 칸 등)은 넣지 않는다.
+    broke = result_notice(broke=True)
+    assert broke.startswith("[결과] 오류예요.")
+    assert "주소" not in broke and "빗금" not in broke and "커서" not in broke
 
 
 def test_the_provider_list_names_only_https_or_this_computer():

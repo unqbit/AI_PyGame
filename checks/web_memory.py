@@ -150,19 +150,26 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
         failures.append(f"the new key is not listed: {await saved_names(page)}")
     if await page.inner_text("#get-key") != "AI 고르기" or await page.is_visible("#message"):
         failures.append("a model was chosen by itself after the first key")
-    # AI 바꾸기 창은 그 키로 모델 목록을 여러 쪽 끝까지 불러와 후보로 두고, 칸은 비워 둔다.
+    # AI 바꾸기 창은 그 키로 모델 목록을 여러 쪽 끝까지 불러와 드롭다운으로 보인다. 첫 줄은
+    # `모델 고르기`이고 저절로 고르지 않으며, 고르기 전에는 `선택`이 꺼져 있다.
     await page.click("#get-key")
     await page.wait_for_selector("#login[open]")
+    menu = "#pick-list li:first-child select.card-model"
     await page.wait_for_function(
-        "() => document.querySelectorAll('#pick-list datalist option').length === 3"
+        "sel => document.querySelector(sel)?.options.length === 4", arg=menu
     )
-    models = await page.eval_on_selector_all(
-        "#pick-list li:first-child datalist option", "els => els.map(e => e.value)"
+    shown = await page.eval_on_selector(
+        menu, "m => [...m.options].map(o => [o.value, o.textContent])"
     )
-    if models != ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]:
-        failures.append(f"model list not filled: {models}")
-    if await page.input_value("#pick-list li:first-child .card-model"):
-        failures.append("the model field was filled by itself")
+    listed = [value for value, _ in shown[1:]]
+    if shown[0] != ["", "모델 고르기"]:
+        failures.append(f"the model menu does not start with 모델 고르기: {shown[:1]}")
+    if listed != ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]:
+        failures.append(f"model list not filled: {listed}")
+    if await page.input_value(menu):
+        failures.append("the model was chosen by itself")
+    if not await page.is_disabled("#pick-list li:first-child .card-top button"):
+        failures.append("선택 is on before a model is chosen")
     await go_in(page)
     if await page.input_value("#key"):
         failures.append("key field was not cleared")
@@ -378,7 +385,7 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
     await say(page, "하나 더")
     await page.wait_for_selector(".msg.system:has-text('메시지를 다 썼어요')", timeout=10_000)
 
-    # 다시 하기: 새 시작값, 빈 로직, 다시 나온 설명서, 되돌려 받은 메시지 수.
+    # 다시 하기: 같은 시작값, 빈 로직, 다시 나온 설명서, 되돌려 받은 메시지 수.
     log = await page.inner_text("#log")
     await pick_tab(page, "chat")
     await page.click("#chat-head #retry")
@@ -388,10 +395,10 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
         failures.append(f"retry did not show the notice and the manual: {said}")
     if await page.locator("#logic li").count():
         failures.append("retry did not clear the logic")
-    # 시작값은 00 한 칸뿐이고, 다시 할 때마다 다른 값이 된다.
+    # 화면의 시작값은 다시 하기를 눌러도 메모리의 첫 테스트(00이 7) 그대로다.
     values = await cell_values(page)
-    if values[1:] != ["0"] or values[0] == "7":
-        failures.append(f"retry did not bring a new start value: {values}")
+    if values != ["7", "0"]:
+        failures.append(f"retry changed the start value: {values}")
     if await page.inner_text("#limits") != "남은 메시지 3 / 3":
         failures.append("retry did not give the messages back")
     head = "AI 대화\n연습용 · claude-opus-5-5\n남은 메시지 3 / 3"
@@ -1358,5 +1365,71 @@ async def check_leave(browser, base: str, failures: list[str]) -> None:
     await context.close()
 
 
+BROKEN = ["move 00", "read", "move 07", "write"]  # 메모리 00에는 07이 없다
+BROKEN_TEXT = "3번째 줄에서 망가졌어요. 07은 없는 주소예요."
+
+
+async def check_error(browser, base: str, failures: list[str]) -> None:
+    """없는 주소로 가는 로직은 적히고, 실행하다 그 줄에서 멈춰 `오류`가 된다. 빨간 X 도장이
+    찍히고, 멈춘 줄과 커서가 빨갛고, 로직 아래에 까닭과 다시 하기가 나온다. AI에게는 까닭
+    없이 오류만 알린다. 다시 하기를 누르면 오류가 걷힌다."""
+    context = await browser.new_context(viewport=PC)
+    page = await context.new_page()
+    page.on("pageerror", page_errors(failures, "error"))
+    sent = []
+
+    async def answer(route):
+        if route.request.method == "OPTIONS":
+            await route.fulfill(status=204, headers=CORS)
+            return
+        body = json.loads(route.request.post_data or "{}")
+        sent.append(body["messages"][-1]["content"])
+        if len(sent) == 1:
+            reply = {"stop_reason": "tool_use", "content": [call(9, "set_logic", lines=BROKEN)]}
+        else:
+            reply = done("적었어요.")
+        await route.fulfill(json=fake_reply(body, reply), headers=CORS)
+
+    await route_api(page, answer)
+    await page.goto(base + "memory.html?memory=00")
+    await add_key(page, "오류")
+    await go_in(page)
+    await say(page, PLAYER_TEXT)
+    await page.wait_for_selector(".msg.ai:has-text('적었어요.')", timeout=10_000)
+    if len(await logic_shown(page)) != len(BROKEN):
+        failures.append(f"the logic with a missing address was refused: {await logic_shown(page)}")
+    await page.click("#run")
+    try:
+        await page.wait_for_selector("#stamp.error", state="attached", timeout=15_000)
+    except Exception:
+        failures.append("no red stamp on an error")
+    await page.wait_for_selector("#stamp", state="detached", timeout=5_000)
+    look = await page.evaluate(
+        """() => {
+            const broken = document.querySelector('#logic li.broken');
+            return [document.getElementById('verdict').className,
+                document.getElementById('verdict').textContent.trim(),
+                !!document.querySelector('#verdict .cross'),
+                broken ? [...broken.parentElement.children].indexOf(broken) : -1,
+                document.getElementById('error-part').hidden,
+                document.getElementById('error-text').textContent,
+                !!document.querySelector('#memory #cursor.broken')];
+        }"""
+    )
+    if look != ["error", "오류", True, 2, False, BROKEN_TEXT, True]:
+        failures.append(f"the error is not shown as asked: {look}")
+    # 오류에서는 대화 탭으로 가지 않는다.
+    await check_tab(page, failures, "logic", "after an error")
+    await page.wait_for_selector(".msg.ai:has-text('적었어요.') >> nth=1", timeout=10_000)
+    report = sent[2] if len(sent) > 2 else ""
+    if not report.startswith("[결과] 오류") or "07" in report or "없는 주소" in report:
+        failures.append(f"the error notice to the AI is wrong or names the reason: {report!r}")
+    await page.click("#error-retry")
+    await page.wait_for_function("() => !document.querySelector('#verdict.error')")
+    if await page.is_visible("#error-part") or await page.locator("#logic li.broken").count():
+        failures.append("retry left the error shown")
+    await context.close()
+
+
 if __name__ == "__main__":
-    main([check_memory, check_guide, check_order, check_without_key, check_leave])
+    main([check_memory, check_guide, check_order, check_without_key, check_leave, check_error])

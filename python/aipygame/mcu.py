@@ -70,19 +70,30 @@ def new_machine(cells: list[int]) -> dict:
     return machine
 
 
+def no_address(address: int) -> str:
+    """없는 주소로 가려 했을 때의 이유: "07은 없는 주소예요." 주소를 읽는 소리의 끝에
+    받침이 있으면(영, 일, 삼, 육, 칠, 팔) "은", 없으면 "는"을 붙인다."""
+    name = f"{address:02X}"
+    topic = "은" if name[-1] in "013678" else "는"
+    return lang.text("game.mcu.no_address", address=name, topic=topic)
+
+
 def check(machine: dict, line: dict, readonly: list[int]) -> None:
     """명령을 실행할 수 있는지 본다. 규칙이 거절하면 ValueError를 낸다.
     거절 이유는 멈춘 규칙만 말하고, 로직이 무엇을 하려 했는지는 말하지 않는다.
     로직을 읽는 것은 플레이어와 AI의 몫이다."""
     command = command_of(line["id"])
+    size = len(machine["memory"])
+    if line["id"] == "move" and line["address"] >= size:
+        raise ValueError(no_address(line["address"]))
     if "cursor" in command["needs"] and machine["cursor"] is None:
         raise ValueError(lang.text("game.mcu.no_cursor"))
     if "register" in command["needs"] and machine["register"] is None:
         raise ValueError(lang.text("game.mcu.no_value"))
     if command["flow"] == "write" and machine["cursor"] in readonly:
         raise ValueError(lang.text("game.mcu.read_only"))
-    if line["id"] == "follow" and machine["memory"][machine["cursor"]] >= len(machine["memory"]):
-        raise ValueError(lang.text("game.mcu.no_cell"))
+    if line["id"] == "follow" and machine["memory"][machine["cursor"]] >= size:
+        raise ValueError(no_address(machine["memory"][machine["cursor"]]))
 
 
 def do_line(machine: dict, line: dict, readonly: list[int]) -> int:
@@ -145,7 +156,7 @@ def run(logic: list[dict], cells: list[int], readonly: list[int], most_steps: in
     while index < len(logic):
         line = logic[index]
         if len(frames) > most_steps:
-            stop = lang.text("game.mcu.step_limit", most=most_steps)
+            stop = lang.text("game.mcu.step_limit")
             frames.append(frame(machine, index, line, stop))
             break
         try:

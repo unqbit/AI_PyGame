@@ -1,12 +1,12 @@
 {
   "id": 25,
-  "version": 1,
+  "version": 2,
   "memo": "돌아가기를 처음 쓰는 메모리. 00을 01에 더하고 00에서 1을 빼기를 00이 0이 될 때까지 되풀이한다.",
   "new": ["back"],
   "needs": ["back"],
   "size": 4,
   "limits": {"messages": 5, "steps": 800, "lines": 30, "message_bytes": 250, "reply_bytes": 300},
-  "ranges": {"00": [0, 31], "02": [255, 255]},
+  "values": {"00": ["0~31"], "02": [255]},
   "tests": [
     {"start": {"00": 4, "02": 255}, "expected": {"01": 10}},
     {"start": {"00": 0, "02": 255}, "expected": {"01": 0}}

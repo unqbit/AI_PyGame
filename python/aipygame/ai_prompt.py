@@ -11,7 +11,6 @@ AI는 로직을 영어 id로 적고, 플레이어에게 말할 때는 화면에 
 
 from aipygame import lang, rules
 from aipygame.memlang.language import form_of
-from aipygame.memlang.parse import hex_address
 from aipygame.memories import BIGGEST_VALUE
 from aipygame.rules import commands_for, earned_for
 
@@ -70,15 +69,15 @@ def commands_for_ai(memory: dict) -> str:
 def system_prompt(memory: dict) -> str:
     """AI가 이 메모리에서 대화할 때마다 먼저 읽는 지시문.
 
-    AI는 명령과 레지스터 하나만 안다. 메모리 이름, 할 일, 칸 값, 읽기 전용 칸,
-    목적지 칸은 넣지 않는다. 할 일은 플레이어가 대화로 말한다.
+    AI가 아는 것만 적는다: 주소를 00~FF로 쓴다는 것, 이 메모리에서 쓸 수 있는 명령과
+    플래시 메모리의 명령(얻은 명령), 명령이 하는 일. 칸 수는 넣지 않고, 모르는 것을
+    따로 적지도 않는다. 할 일과 푸는 방법은 플레이어가 대화로 말한다.
     """
-    last = hex_address(memory["size"] - 1)
     top = BIGGEST_VALUE
     return f"""\
 You turn the player's words into logic for a tiny memory machine in a learning game,
 only by calling set_logic. The machine has a cursor and one register, r0.
-Addresses are 2-digit hexadecimal, 00 to {last}. Each cell holds one byte, 0 to {top}.
+Addresses are 2-digit hexadecimal, 00 to FF. Each cell holds one byte, 0 to {top}.
 
 The logic is a list of commands, one per line. Write each command exactly like
 its form below, with a real 2-digit hex address in place of address
@@ -88,13 +87,13 @@ There is no cursor until move puts it on a cell. read copies the cell under
 the cursor into r0, and write copies r0 into that cell.
 Values wrap like a real byte: above {top} they start again from 0.
 The player sees the commands by those names, like "이동 00" for move 00.
-
-You do not know the cell values or what the player has to make. The player tells you.
 The player presses 재생 to run the logic.
 
 Rules:
 - Write or change the logic only when the player asks for it. Otherwise just talk.
 - Write only what the player describes. Do not guess values or goals.
+- If the player only says what the result should be and not how to get it,
+  do not write logic. Ask the player how to do it.
 - set_logic replaces the whole logic. Only say it worked if its result says so.
 - Do not write any text before or between tool calls. Call the tools first.
 - When you talk to the player about a command, use the name the player sees, not its id.
@@ -141,13 +140,16 @@ def use_tool(memory: dict, name: str, arguments: dict) -> tuple[list[dict], str]
     return logic, lang.text("game.ai.logic_set", count=len(logic))
 
 
-def result_notice(other_starts: bool = False) -> str:
-    """판정이 불일치일 때 AI에게 보내는 알림. 틀린 칸, 기대값, 시작값,
+def result_notice(other_starts: bool = False, broke: bool = False) -> str:
+    """판정이 불일치나 오류일 때 AI에게 보내는 알림. 틀린 칸, 기대값, 시작값,
     멈춘 까닭은 넣지 않는다. AI가 플레이어의 설명과 로직만 보고 이유를 짐작하게 한다.
 
-    other_starts는 화면의 시작값에서는 맞았고 다른 시작값에서만 틀렸는가다.
+    other_starts는 화면의 시작값에서는 맞았고 다른 시작값에서만 틀렸는가,
+    broke는 실행이 끝까지 돌지 못하고 중간에 멈췄는가(오류)다.
     """
-    if other_starts:
+    if broke:
+        first = lang.text("game.ai.result_error")
+    elif other_starts:
         first = lang.text("game.ai.result_other")
     else:
         first = lang.text("game.ai.result_wrong")

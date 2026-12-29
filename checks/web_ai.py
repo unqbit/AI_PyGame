@@ -1,7 +1,7 @@
 """Anthropic 말고 다른 방식의 AI를 검사한다. 요청은 이 검사가 대신 답한다.
 
 - OpenAI 호환 방식: OpenAI 키로 모델 목록을 불러오고, Chat Completions로 보내 도구 호출로
-  로직을 적는다.
+  로직을 적는다. 모델 목록을 못 불러오면 모델 이름을 직접 넣는다.
 - 내 컴퓨터의 AI: 키 없이 포트로 저장하고, 모델을 불러오고, 기본으로 정할 수 있다.
   게임을 싣고 난 뒤에는 우리 서버에 아무것도 묻지 않고 메모리를 깬다.
 
@@ -84,8 +84,9 @@ def fake_chat(sent: list, models: list[str]):
 
 
 async def listed_models(page) -> list[str]:
-    """AI 바꾸기 창의 첫 카드가 불러온 모델 후보. 불러올 때까지 기다린다."""
-    options = "#pick-list li:first-child datalist option"
+    """AI 바꾸기 창의 첫 카드가 불러온 모델 드롭다운의 모델들(첫 줄 `모델 고르기`는 뺀다).
+    불러올 때까지 기다린다."""
+    options = "#pick-list li:first-child select.card-model option:not([value=''])"
     await page.wait_for_selector(options, state="attached")
     return await page.eval_on_selector_all(options, "els => els.map(e => e.value)")
 
@@ -110,7 +111,8 @@ async def check_openai(browser, base: str, failures: list[str]) -> None:
     await page.wait_for_selector("#get-key:has-text('AI 고르기')")
     await page.click("#get-key")
     await page.wait_for_selector("#login[open]")
-    # AI 바꾸기 창은 그 AI의 모델 목록을 이름순으로 불러와 후보로 두고, 칸은 비워 둔다.
+    # AI 바꾸기 창은 그 AI의 모델 목록을 이름순으로 불러와 드롭다운으로 보인다.
+    # 저절로 고르지 않는다.
     models = await listed_models(page)
     if models != ["gpt-a", "gpt-b"]:
         failures.append(f"the model list was not loaded: {models}")
@@ -138,6 +140,40 @@ async def check_openai(browser, base: str, failures: list[str]) -> None:
         result = second["messages"][-1]
         if result["tool_call_id"] != "call_1" or not result["content"].startswith("로직을 4줄로"):
             failures.append(f"the tool result was not sent back: {result}")
+    await context.close()
+
+
+async def check_no_list(browser, base: str, failures: list[str]) -> None:
+    """모델 목록을 못 불러오면 AI 바꾸기 창의 모델 칸은 이름을 넣는 칸이 되고 까닭이 보인다.
+    적은 이름으로 선택해 대화를 연다."""
+    context = await browser.new_context(viewport=PC)
+    page = await context.new_page()
+    page.on("pageerror", page_errors(failures, "no list"))
+    chat = fake_chat([], [])
+
+    async def answer(route):
+        if route.request.method != "OPTIONS" and route.request.url.endswith("/models"):
+            headers = {"access-control-allow-origin": route.request.headers.get("origin", "*")}
+            await route.fulfill(status=500, json={"error": "fake"}, headers=headers)
+            return
+        await chat(route)
+
+    await page.route(OPENAI + "/**", answer)
+    await page.goto(base + "memory.html?memory=00")
+    await add_key(page, "목록없음", FAKE_KEY, "openai")
+    await close_settings(page)
+    await page.wait_for_selector("#get-key:has-text('AI 고르기')")
+    await page.click("#get-key")
+    await page.wait_for_selector("#login[open]")
+    await page.wait_for_selector("#pick-list li:first-child input.card-model")
+    problem = await page.inner_text("#key-problem")
+    if "모델 목록을 불러오지 못했어요" not in problem:
+        failures.append(f"the failed model list is not told: {problem!r}")
+    if await page.is_disabled("#pick-list li:first-child .card-top button"):
+        failures.append("선택 is off when the model name is typed")
+    await go_in(page, "gpt-a")
+    if await page.inner_text("#ai-name") != "목록없음 · gpt-a":
+        failures.append(f"the typed model is not used: {await page.inner_text('#ai-name')!r}")
     await context.close()
 
 
@@ -219,4 +255,4 @@ async def check_local(browser, base: str, failures: list[str]) -> None:
 
 
 if __name__ == "__main__":
-    main([check_openai, check_local])
+    main([check_openai, check_no_list, check_local])

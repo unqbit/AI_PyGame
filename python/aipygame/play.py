@@ -27,7 +27,7 @@ class Play:
     def __init__(self, memory: dict, rng=None):
         self.memory = memory
         self.rng = rng or random.Random()  # noqa: S311 - 보안이 아니라 시작값을 고르는 데 쓴다
-        self.test = None  # 화면의 테스트(시작값과 기대값). 처음에는 메모리의 첫 테스트다
+        self.test = None  # 화면의 테스트(시작값과 기대값). 늘 메모리의 첫 테스트다
         self.debugger = Debugger()
         self.new_play()
 
@@ -40,16 +40,11 @@ class Play:
         self.judge()
 
     def choose_tests(self) -> None:
-        """화면의 테스트 하나와 검증에 더 쓸 다른 테스트를 고른다.
-        처음에는 메모리의 첫 테스트가 화면이고, 다시 할 때마다 다른 테스트로 바뀐다."""
+        """화면의 테스트와 검증에 더 쓸 다른 테스트를 고른다.
+        화면은 다시 하기를 눌러도 늘 메모리의 첫 테스트다. 다른 테스트는 통과 확인에만 쓴다."""
         tests = self.memory["tests"]
-        if self.test is None:
-            self.test = tests[0]
-        else:
-            others = [test for test in tests if test is not self.test]
-            if others:
-                self.test = self.rng.choice(others)
-        rest = [test for test in tests if test is not self.test]
+        self.test = tests[0]
+        rest = tests[1:]
         self.others = self.rng.sample(rest, min(OTHERS, len(rest)))
 
     # ---- 로직과 판정 ----
@@ -110,6 +105,21 @@ class Play:
     def other_starts(self) -> bool:
         """화면의 시작값에서는 맞았고 다른 시작값에서만 틀렸는가."""
         return self.result["matched"] and not self.other_matched
+
+    def broke(self) -> bool:
+        """화면의 실행이 끝까지 돌지 못하고 중간에 멈췄는가. 그러면 불일치가 아니라 오류다."""
+        return self.result["frames"][-1]["error"]
+
+    def error(self) -> dict | None:
+        """화면의 실행이 멈춘 줄(0부터)과 화면에 보일 까닭. 멈추지 않았으면 None이다.
+        끝없이 돈 실행은 줄을 말하지 않는다. 어느 한 줄이 망가진 것이 아니기 때문이다."""
+        last = self.result["frames"][-1]
+        if not last["error"]:
+            return None
+        text = last["stop"]
+        if text != lang.text("game.mcu.step_limit"):
+            text = lang.text("game.play.broke_at", number=last["line"] + 1, reason=text)
+        return {"line": last["line"], "text": text}
 
     def stop(self) -> None:
         """재생을 멈추고, 아직 알리지 않은 불일치도 버린다. 메모리를 나갈 때 쓴다."""
