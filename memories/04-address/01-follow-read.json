@@ -1,9 +1,6 @@
 {
   "id": 30,
-  "version": 2,
-  "memo": "따라가기를 처음 쓰는 메모리. 칸의 값을 주소로 읽고 그 칸으로 커서를 옮긴다.",
-  "new": ["follow"],
-  "needs": ["follow"],
+  "version": 3,
   "size": 8,
   "limits": {"messages": 3, "steps": 20, "lines": 12, "message_bytes": 150, "reply_bytes": 200},
   "values": {"00": ["2~7"]},

@@ -1,9 +1,6 @@
 {
   "id": 22,
-  "version": 2,
-  "memo": "0이면 건너뛰기를 처음 쓰는 메모리. 레지스터가 0이면 쓰는 줄을 건너뛴다.",
-  "new": ["skip"],
-  "needs": ["skip"],
+  "version": 3,
   "size": 2,
   "limits": {"messages": 3, "steps": 20, "lines": 12, "message_bytes": 150, "reply_bytes": 200},
   "values": {"00": ["0~3"]},

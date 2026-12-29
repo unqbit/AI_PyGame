@@ -1,7 +1,6 @@
 {
   "id": 42,
-  "version": 2,
-  "memo": "넣기를 거꾸로 한다. 먼저 맨 위 주소에서 1을 빼고, 그 주소를 따라가 읽는다.",
+  "version": 3,
   "size": 16,
   "limits": {"messages": 4, "steps": 30, "lines": 24, "message_bytes": 200, "reply_bytes": 240},
   "values": {"01": ["9~12"], "02": [255]},

@@ -41,7 +41,6 @@ from aipygame.memories import (  # noqa: E402
     read_json,
 )
 from aipygame.memory_hash import file_hash  # noqa: E402
-from aipygame.rules import is_ready  # noqa: E402
 from aipygame.starts import page_tests  # noqa: E402
 
 WEB = ROOT / "web"
@@ -160,49 +159,44 @@ def bundle() -> None:
 
 
 def page_memories() -> list[dict]:
-    """페이지가 받을 메모리 파일들. 메모, 답, 시작값(values)은 빼고,
-    메모리 번호, 화면에 보이는 번호, 이름, 할 일 한 줄, 그때까지 나온 명령을 더한다. 이름은 윗줄에,
+    """페이지가 받을 메모리 파일들. 답과 시작값(values)은 빼고,
+    메모리 번호, 화면에 보이는 번호, 이름, 할 일 한 줄을 더한다. 이름은 윗줄에,
     할 일은 그 바로 아래에 보인다."""
     pages = []
     for memory, path in zip(load_memories(), memory_files(), strict=True):
         raw = read_json(path)
-        raw.pop("memo", None)
         raw.pop("solution", None)
         raw.pop("values", None)
         raw["number"] = memory["number"]
         raw["place"] = memory["place"]
         raw["title"] = memory["title"]
         raw["task"] = memory["task"]
-        raw["commands"] = memory["commands"]
         pages.append(raw)
     return pages
 
 
 def write_memories() -> None:
-    """보드 목록(board.json)과, 플레이할 수 있는 메모리의 파일(memories/NN.json)을 쓴다.
+    """보드 목록(board.json)과 메모리마다 파일(memories/NN.json)을 쓴다.
     board.json에는 판 한 장의 자리 수, 보드(이름, 자리에 놓인 메모리 번호)와 메모리(번호, id,
-    이름, 열림, 화면에 보이는 번호), 깨면 얻는 명령(id, 주는 메모리의 id, 화면 이름)이 있다.
+    이름, 화면에 보이는 번호), 깨면 얻는 명령(id, 주는 메모리의 id, 화면 이름)이 있다.
     메모리 파일의 테스트는 검증에 쓸 시작값 여러 벌로 늘린다. 저장소 파일의 해시를 함께 적어
     기록을 낼 때 서버가 같은 파일인지 본다."""
     (DIST / "memories").mkdir()
     memories = []
     for memory, raw, path in zip(load_memories(), page_memories(), memory_files(), strict=True):
         number = hex_address(memory["number"])
-        ready = is_ready(memory)
         memories.append(
             {
                 "number": number,
                 "id": memory["id"],
                 "title": memory["title"],
-                "open": ready,
                 "place": memory["place"],
             }
         )
-        if ready:
-            raw["tests"] = page_tests(memory, read_json(path))
-            raw["hash"] = file_hash(path)
-            text = json.dumps(raw, ensure_ascii=False, indent=1)
-            (DIST / "memories" / f"{number}.json").write_text(text + "\n", encoding="utf-8")
+        raw["tests"] = page_tests(memory, read_json(path))
+        raw["hash"] = file_hash(path)
+        text = json.dumps(raw, ensure_ascii=False, indent=1)
+        (DIST / "memories" / f"{number}.json").write_text(text + "\n", encoding="utf-8")
     boards = [
         {"title": board_title(board), "memories": board["memories"]} for board in load_boards()
     ]

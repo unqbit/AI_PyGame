@@ -54,15 +54,21 @@ class Play:
         self.logic = logic
         self.judge()
 
-    def fill_logic(self, lines: list[str]) -> None:
+    def fill_logic(self, lines: list[str], expanded: list[str] | None = None) -> None:
         """로직이 비어 있을 때만 이 줄들을 넣는다. 내 기록의 로직에 쓴다.
-        지금 읽을 수 없는 로직(쓸 수 없게 된 얻은 명령 등)이면 비워 둔다."""
-        if not lines or self.logic:
+        지금 읽을 수 없는 로직(쓸 수 없게 된 얻은 명령 등)이면 기본 명령으로 펼친 줄(expanded)을
+        넣고, 그것도 읽을 수 없으면 비워 둔다."""
+        if self.logic or not lines:
             return
         try:
             logic = rules.parse_logic(self.memory, lines)
         except ValueError:
-            return
+            if not expanded:
+                return
+            try:
+                logic = rules.parse_expanded(self.memory, expanded)
+            except ValueError:
+                return
         self.set_logic(logic)
 
     def judge(self) -> None:

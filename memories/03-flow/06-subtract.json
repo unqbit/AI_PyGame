@@ -1,7 +1,6 @@
 {
   "id": 27,
-  "version": 2,
-  "memo": "빼기 명령은 없다. 01이 0이 될 때까지 01과 00에서 함께 1씩 뺀다.",
+  "version": 3,
   "size": 4,
   "readonly": ["03"],
   "limits": {"messages": 5, "steps": 900, "lines": 30, "message_bytes": 250, "reply_bytes": 300},

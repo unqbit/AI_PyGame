@@ -1,7 +1,6 @@
 {
   "id": 43,
-  "version": 2,
-  "memo": "넣기를 여덟 번 되풀이하고, 꺼내기를 여덟 번 되풀이한다. 00은 읽을 칸, 01은 스택 맨 위, 04는 다시 쓸 칸의 주소다.",
+  "version": 3,
   "size": 32,
   "readonly": ["18~1F"],
   "limits": {"messages": 8, "steps": 900, "lines": 100, "message_bytes": 400, "reply_bytes": 400},

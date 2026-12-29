@@ -1,7 +1,6 @@
 {
   "id": 45,
-  "version": 2,
-  "memo": "00은 지금 묶음의 주소다. 값을 01에 더하고, 00에 1을 더한 칸을 따라가 다음 주소를 00에 쓴다. 00이 0이면 멈춘다.",
+  "version": 3,
   "size": 32,
   "limits": {"messages": 8, "steps": 200, "lines": 50, "message_bytes": 400, "reply_bytes": 400},
   "values": {

@@ -1,7 +1,6 @@
 {
   "id": 34,
-  "version": 2,
-  "memo": "00은 지금 칸의 주소, 01은 남은 개수다. 더할 때마다 00에 1을 더하고 01에서 1을 뺀다.",
+  "version": 3,
   "size": 16,
   "limits": {"messages": 6, "steps": 300, "lines": 40, "message_bytes": 300, "reply_bytes": 360},
   "values": {

@@ -1,7 +1,6 @@
 {
   "id": 35,
-  "version": 2,
-  "memo": "차례로 더하기와 같은 틀이다. 따라간 칸에서 읽는 대신 02의 값을 쓴다.",
+  "version": 3,
   "size": 16,
   "limits": {"messages": 6, "steps": 300, "lines": 40, "message_bytes": 300, "reply_bytes": 360},
   "values": {"00": [8], "01": ["0~8"], "03": [1], "04": [255]},

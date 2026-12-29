@@ -1,7 +1,6 @@
 {
   "id": 9,
-  "version": 1,
-  "memo": "쓰기는 칸에 있던 값을 지우고 새 값을 놓는다. 복사의 방향을 거꾸로 해 본다.",
+  "version": 2,
   "size": 2,
   "limits": {"messages": 3, "steps": 16, "lines": 8, "message_bytes": 120, "reply_bytes": 180},
   "tests": [

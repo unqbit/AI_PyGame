@@ -1,7 +1,6 @@
 {
   "id": 29,
-  "version": 2,
-  "memo": "둘에서 함께 1씩 빼며 02를 1씩 늘리다가, 한쪽이 0이 되면 남은 두 값을 02에 더한다.",
+  "version": 3,
   "size": 8,
   "readonly": ["05~07"],
   "limits": {"messages": 6, "steps": 900, "lines": 60, "message_bytes": 300, "reply_bytes": 360},

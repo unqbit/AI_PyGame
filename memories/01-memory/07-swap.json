@@ -1,7 +1,6 @@
 {
   "id": 4,
-  "version": 6,
-  "memo": "레지스터는 값을 하나만 기억하므로 빈 칸을 잠깐 빌린다.",
+  "version": 7,
   "size": 4,
   "readonly": ["03"],
   "limits": {"messages": 3, "steps": 36, "lines": 24, "message_bytes": 150, "reply_bytes": 180},

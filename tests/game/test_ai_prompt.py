@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+from aipygame import lang
 from aipygame.ai_prompt import (
     TOOLS,
     cut_reply,
@@ -10,6 +11,7 @@ from aipygame.ai_prompt import (
     system_prompt,
     use_tool,
 )
+from aipygame.memlang.language import COMMANDS
 from aipygame.memories import load_memories
 
 MEMORIES = load_memories()
@@ -58,7 +60,11 @@ def test_the_prompt_carries_only_the_commands_and_one_register():
     assert COPY["task"] not in prompt
     assert "빼기" not in prompt
     assert '- "move address" (the player sees "이동"): Put the cursor on that cell.' in prompt
-    assert "더하기" not in prompt and "There is no cursor until move" in prompt
+    assert "There is no cursor until move" in prompt
+    # 기본 명령 일곱은 1-1부터 늘 모두 나온다.
+    for command in COMMANDS:
+        shown = lang.text("commands." + command["id"] + ".name")
+        assert '(the player sees "' + shown + '")' in prompt
     # 로직은 영어 id로 적고, 플레이어에게는 화면 이름으로 말한다.
     assert "use the name the player sees, not its id" in prompt
     # 메모리 이름, 할 일, 읽기 전용 칸, 목적지, 값은 AI에게 가지 않는다.
@@ -79,7 +85,8 @@ def test_set_logic_gives_the_new_logic():
         (
             "set_logic",
             {"lines": ["move 00", "날기"]},
-            "2줄: 이 메모리에서 쓸 수 없는 명령이에요: 날기. 쓸 수 있는 명령: move, read, write",
+            "2줄: 이 메모리에서 쓸 수 없는 명령이에요: 날기. "
+            "쓸 수 있는 명령: move, read, write, add, skip, back, follow",
         ),
         ("set_logic", {"lines": "move 00"}, "lines는 글줄의 목록이어야 해요."),
         ("set_logic", {"lines": [1]}, "lines는 글줄의 목록이어야 해요."),

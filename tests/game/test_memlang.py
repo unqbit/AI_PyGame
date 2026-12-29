@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from aipygame import lang, mcu
+from aipygame import earned, lang, mcu
 from aipygame.memlang import parse
 from aipygame.memlang.language import COMMANDS, EARNED_IDS, form_of
 from aipygame.memories import load_memories, memory_files, read_memory
@@ -16,12 +16,12 @@ from aipygame.rules import (
     utf8_bytes,
 )
 
-KO = lang.TEXTS["commands"]  # 명령마다 화면 이름, 설명서의 꼴, 팁
+KO = lang.TEXTS["commands"]  # 명령마다 화면 이름과 설명서의 꼴
 MEMORIES = load_memories()
 COPY = MEMORIES[0]
 EIGHT = {**COPY, "size": 8}  # 칸이 여덟인 복사하기. 주소 검사에 쓴다
-COUNT = MEMORIES[-1]  # 일곱 명령을 모두 쓸 수 있는 메모리
-ALLOWED = "쓸 수 있는 명령: move, read, write"  # COPY의 명령
+COUNT = MEMORIES[-1]  # 칸이 넉넉한 메모리
+ALLOWED = "쓸 수 있는 명령: move, read, write, add, skip, back, follow"  # 모든 메모리의 명령
 SOLUTION = ["move 00", "read", "move 01", "write"]
 
 
@@ -29,7 +29,7 @@ def test_the_first_memory_is_read_from_its_file():
     assert COPY["number"] == 0 and COPY["title"] == "복사하기"
     assert COPY["task"] == "00의 값을 01에 복사해요."
     assert COPY["size"] == 2 and COPY["readonly"] == []
-    assert COPY["id"] == 1 and COPY["version"] == 5
+    assert COPY["id"] == 1 and COPY["version"] == 6
     assert COPY["limits"] == {
         "messages": 3,
         "steps": 16,
@@ -44,7 +44,7 @@ def test_the_first_memory_is_read_from_its_file():
 
 
 def parse_command(memory: dict, text: str) -> dict:
-    return parse.parse_command(text, memory["commands"])
+    return parse.parse_command(text, earned.BASE_IDS)
 
 
 def run(memory: dict, logic: list[dict], cells: list[int]) -> list[dict]:
@@ -57,12 +57,12 @@ def judge_all(memory: dict, logic: list[dict]) -> list[dict]:
 
 
 def test_every_command_has_its_keys_and_can_be_run():
-    wide = {**COUNT, "commands": [command["id"] for command in COMMANDS]}
+    wide = COUNT
     ids = [command["id"] for command in COMMANDS]
     assert ids == ["move", "read", "write", "add", "skip", "back", "follow"]
     for command in COMMANDS:
         assert set(command) == {"id", "args", "cycles", "needs", "flow", "tip"}
-        assert set(KO[command["id"]]) == {"name", "line", "tip"}
+        assert set(KO[command["id"]]) == {"name", "line"}
         assert command["cycles"] in (2, 3)
         assert KO[command["id"]]["line"].startswith(KO[command["id"]]["name"])
         # 주소와 수 자리에 1을 넣어 그 명령의 파이썬 줄을 실제로 실행한다.
@@ -108,8 +108,9 @@ def test_a_line_is_read_by_its_command():
     ("text", "error"),
     [
         ("", "빈 줄이에요."),
-        ("add", f"이 메모리에서 쓸 수 없는 명령이에요: add. {ALLOWED}"),
-        ("skip 2", f"이 메모리에서 쓸 수 없는 명령이에요: skip 2. {ALLOWED}"),
+        ("fly 00", f"이 메모리에서 쓸 수 없는 명령이에요: fly 00. {ALLOWED}"),
+        # 얻은 명령은 몸통을 받은 메모리에서만 쓴다
+        ("copy 00 01", f"이 메모리에서 쓸 수 없는 명령이에요: copy 00 01. {ALLOWED}"),
         # 화면 이름이나 대문자로는 로직을 쓰지 않는다
         ("이동 00", f"이 메모리에서 쓸 수 없는 명령이에요: 이동 00. {ALLOWED}"),
         ("Move 00", f"이 메모리에서 쓸 수 없는 명령이에요: Move 00. {ALLOWED}"),
@@ -173,7 +174,7 @@ def test_adding_needs_the_cursor_and_a_value():
 
 
 def test_subtracting_is_not_a_base_command():
-    """빼기는 3-6을 깨야 얻는다. 기본 명령에는 없다."""
+    """빼기 명령은 없다. 255를 더해 하나씩 뺀다."""
     assert "빼기" not in [KO[command["id"]]["name"] for command in COMMANDS]
 
 
@@ -306,12 +307,8 @@ def test_a_run_stops_at_the_step_limit():
     assert frames[-1]["error"] and frames[-1]["stop"] == "끝나지 않고 계속 돌아요."
 
 
-# 시험용 메모리: 일곱 명령을 모두 쓰고 스텝 상한이 100이다.
-WIDE = {
-    **COUNT,
-    "commands": [command["id"] for command in COMMANDS],
-    "limits": {**COUNT["limits"], "steps": 100},
-}
+# 시험용 메모리: 스텝 상한이 100이다.
+WIDE = {**COUNT, "limits": {**COUNT["limits"], "steps": 100}}
 # 00의 수만큼 02에 1을 더한다. 01은 255(1 빼기), 03은 1이다.
 COUNT_DOWN = [
     "move 00",
@@ -331,8 +328,10 @@ COUNT_DOWN = [
 ]
 
 
-def test_the_last_memory_can_use_every_command():
-    assert MEMORIES[-1]["commands"] == [command["id"] for command in COMMANDS]
+def test_the_first_memory_can_use_every_command():
+    for command in COMMANDS:
+        line = form_of(command).replace("address", "00").replace("count", "1")
+        assert parse_logic(COPY, ["move 00", "read", line])
 
 
 def test_back_goes_up_and_runs_again():

@@ -10,9 +10,9 @@ AI는 로직을 영어 id로 적고, 플레이어에게 말할 때는 화면에 
 """
 
 from aipygame import lang, rules
-from aipygame.memlang.language import form_of
+from aipygame.memlang.language import COMMANDS, form_of
 from aipygame.memories import BIGGEST_VALUE
-from aipygame.rules import commands_for, earned_for
+from aipygame.rules import earned_for
 
 # AI가 한 차례에 도구를 끝없이 부르면 이만큼에서 멈춘다.
 MAX_TOOL_CALLS = 16
@@ -58,9 +58,10 @@ def reply_rule(memory: dict) -> str:
 
 
 def commands_for_ai(memory: dict) -> str:
-    """시스템 프롬프트에 넣을 명령 목록: 로직에 쓰는 꼴, 플레이어가 보는 이름, 설명."""
+    """시스템 프롬프트에 넣을 명령 목록: 기본 명령 일곱과 얻은 명령의 꼴, 플레이어가 보는 이름,
+    설명."""
     lines = []
-    for command in commands_for(memory) + earned_for(memory):
+    for command in COMMANDS + earned_for(memory):
         shown = lang.text(f"commands.{command['id']}.name")
         lines.append(f'- "{form_of(command)}" (the player sees "{shown}"): {command["tip"]}')
     return "\n".join(lines)

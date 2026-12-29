@@ -1,7 +1,6 @@
 {
   "id": 40,
-  "version": 2,
-  "memo": "먼저 02에 00을 뺀 값(0에서 00만큼 1씩 뺀 값)을 만든다. 그다음 칸마다 02를 더해 0이 되는 칸에서 멈춘다. 01은 지금 보는 칸의 주소다.",
+  "version": 3,
   "size": 32,
   "limits": {"messages": 8, "steps": 900, "lines": 60, "message_bytes": 400, "reply_bytes": 400},
   "values": {

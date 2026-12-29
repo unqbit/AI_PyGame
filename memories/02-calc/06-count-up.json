@@ -1,7 +1,6 @@
 {
   "id": 17,
-  "version": 2,
-  "memo": "1이 든 칸을 더하면 하나 커진다. 쓴 뒤에는 커서를 1이 든 칸으로 다시 옮긴다.",
+  "version": 3,
   "size": 4,
   "limits": {"messages": 3, "steps": 30, "lines": 20, "message_bytes": 150, "reply_bytes": 180},
   "values": {"00": ["0~253"], "03": [1]},

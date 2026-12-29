@@ -1,7 +1,6 @@
 {
   "id": 28,
-  "version": 2,
-  "memo": "01을 0이 될 때까지 둘에서 함께 빼면, 같을 때만 00이 0으로 남는다. 그다음은 0인지 알려주기와 같다.",
+  "version": 3,
   "size": 8,
   "readonly": ["06~07"],
   "limits": {"messages": 6, "steps": 900, "lines": 50, "message_bytes": 300, "reply_bytes": 360},

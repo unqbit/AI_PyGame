@@ -1,7 +1,6 @@
 {
   "id": 11,
-  "version": 2,
-  "memo": "0을 만드는 명령은 없다. 0이 든 빈 칸을 읽어 쓴다.",
+  "version": 3,
   "size": 4,
   "limits": {"messages": 3, "steps": 24, "lines": 16, "message_bytes": 150, "reply_bytes": 180},
   "values": {"00": ["1~255"], "01": ["1~255"], "02": ["1~255"]},

@@ -1,7 +1,6 @@
 {
   "id": 15,
-  "version": 2,
-  "memo": "더한 값을 더해진 칸에 다시 쓴다. 쓸 칸과 더할 칸이 같아도 된다.",
+  "version": 3,
   "size": 2,
   "limits": {"messages": 3, "steps": 20, "lines": 12, "message_bytes": 150, "reply_bytes": 180},
   "values": {"00": ["0~127"], "01": ["0~127"]},

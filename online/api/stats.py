@@ -9,7 +9,6 @@ from datetime import datetime, timedelta
 from fastapi import APIRouter, Request
 
 from aipygame.memlang.parse import hex_address
-from aipygame.rules import is_ready
 from api import counts, dates, db, members, settings
 
 router = APIRouter()
@@ -44,10 +43,9 @@ def all_time(conn, what):
 
 
 def open_memories(request):
-    """플레이할 수 있는 공식 메모리를 보드 차례로: [(id, 정보)]."""
+    """공식 메모리를 보드 차례로: [(id, 정보)]."""
     found = request.app.state.memories.items()
-    ready = [(memory_id, here) for memory_id, here in found if is_ready(here["memory"])]
-    return sorted(ready, key=lambda item: item[1]["number"])
+    return sorted(found, key=lambda item: item[1]["number"])
 
 
 def memory_numbers(conn, memory_id, version, today):

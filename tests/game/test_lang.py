@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = ROOT / "python" / "aipygame"
 WEB = ROOT / "web"
 
-PYTHON_CALL = re.compile(r"lang\.text\(\s*f?\"([^\"]*)\"")
+PYTHON_CALL = re.compile(r"lang\.texts?\(\s*f?\"([^\"]*)\"")
 JS_CALL = re.compile(r"lang\.text\(\s*[\"'`]([^\"'`]+)[\"'`]")
 HTML_PLACE = re.compile(r"\{\{([\w.]+)\}\}")
 
@@ -85,10 +85,14 @@ def test_the_page_scripts_and_pages_call_only_page_texts():
 
 
 def test_every_text_has_only_named_places():
+    # 메모리의 intro만 글의 목록일 수 있다. 목록이면 하나가 말풍선 하나다.
     for key, value in LEAVES.items():
-        assert isinstance(value, str) and value.strip(), key
-        rest = re.sub(r"\{\w+\}", "", value)
-        assert "{" not in rest and "}" not in rest, key
+        texts = value if key.endswith(".intro") and isinstance(value, list) else [value]
+        assert texts, key
+        for one in texts:
+            assert isinstance(one, str) and one.strip(), key
+            rest = re.sub(r"\{\w+\}", "", one)
+            assert "{" not in rest and "}" not in rest, key
 
 
 def test_html_texts_have_no_places():
@@ -99,13 +103,17 @@ def test_html_texts_have_no_places():
 
 
 def test_every_command_has_its_words():
-    """기본 명령은 이름, 설명서의 꼴, 팁이 있고, 얻는 명령은 팁 없이 이름과 설명서의 한 줄이다."""
+    """명령마다 이름과 설명서의 한 줄이 있다."""
     texts = lang.TEXTS["commands"]
     assert set(texts) == {command["id"] for command in COMMANDS + EARNED}
-    for command in COMMANDS:
-        assert set(texts[command["id"]]) == {"name", "line", "tip"}
-    for command in EARNED:
+    for command in COMMANDS + EARNED:
         assert set(texts[command["id"]]) == {"name", "line"}
+
+
+def test_a_text_or_a_list_of_texts_comes_out_as_a_list(monkeypatch):
+    monkeypatch.setitem(lang.TEXTS, "trial", {"one": "하나", "two": ["가", "나"]})
+    assert lang.texts("trial.one") == ["하나"]
+    assert lang.texts("trial.two") == ["가", "나"]
 
 
 def test_every_memory_has_its_title_intro_and_task():

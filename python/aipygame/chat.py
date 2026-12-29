@@ -41,7 +41,8 @@ class Chat:
             return
         memory = self.play.memory
         self.page.clear()
-        self.page.say("ai", memory_notice(memory))
+        for bubble in memory_notice(memory):
+            self.page.say("ai", bubble)
         self.page.say("ai", manual(memory))
         self.show_trouble(None)
         if self.chosen:

@@ -35,8 +35,8 @@ def read_bodies(raw) -> dict:
 
 
 def body_for(memory: dict, line: dict) -> list[dict]:
-    """얻는 명령 한 줄을 이 메모리의 기본 명령으로 펼친다. 몸통이 아직 나오지 않은 명령을
-    쓰면 ValueError다. 이 메모리에 없는 칸은 실행하다 그 줄에서 멈춘다."""
+    """얻는 명령 한 줄을 기본 명령으로 펼친다. 펼친 몸통을 읽을 수 없으면 ValueError다.
+    이 메모리에 없는 칸은 실행하다 그 줄에서 멈춘다."""
     body = memory["earned"][line["id"]]
     args = line["addresses"]
     texts = []
@@ -49,7 +49,7 @@ def body_for(memory: dict, line: dict) -> list[dict]:
             count = min(count, len(body) - 1 - index)
         texts.append(parse.line_text({**one, "address": address, "count": count}))
     try:
-        return parse.parse_logic(texts, memory["commands"], expanded=True)
+        return parse.parse_logic(texts, BASE_IDS, expanded=True)
     except ValueError as err:
         name = lang.text(f"commands.{line['id']}.name")
         raise ValueError(lang.text("game.earned.bad_body", name=name, error=err)) from None

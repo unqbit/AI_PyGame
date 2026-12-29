@@ -4,7 +4,7 @@
 // 풀렸을 때도 그 회원의 기록을 쓴다. 그래서 서버 없이도 게임, 차례, 플래시 메모리가 그대로 돈다.
 // 로그아웃, 탈퇴, `게스트로 시작`을 누르면 적어 둔 번호를 지운다. 기록은 지우지 않는다.
 // 적어 둔 번호가 없으면 게스트("guest")다.
-// 회원이면 서버의 내 기록 가운데 이 브라우저의 것보다 나은 것을 이 브라우저에 더한다.
+// 회원이면 서버의 내 기록(옛 버전 것도) 가운데 이 브라우저의 것보다 나은 것을 이 브라우저에 더한다.
 // 이 브라우저의 기록은 버리지 않는다.
 
 import { me, myRecords } from "./account.js";
@@ -20,14 +20,14 @@ function lastMember() {
   return /^[0-9]{1,18}$/.test(text) ? text : null;
 }
 
-// 서버의 지금 버전 기록을 이 브라우저의 것과 합친다. 서버에 있는 메모리 id의 집합(recorded),
-// 지금 버전의 스텝 {메모리 id: 스텝}(best), 받은 기록 그대로(rows)를 돌려준다.
+// 서버의 기록을 이 브라우저의 것과 합친다. 옛 버전의 기록도 합쳐야 새 브라우저에서도 깬 표시가
+// 남는다. 서버에 있는 메모리 id의 집합(recorded), 지금 버전의 스텝 {메모리 id: 스텝}(best),
+// 받은 기록 그대로(rows)를 돌려준다.
 function mergeServer(owner, records) {
   const recorded = new Set(records.map((record) => record.memory));
   const best = {};
   for (const record of records) {
-    if (!record.current) continue;
-    best[record.memory] = record.steps;
+    if (record.current) best[record.memory] = record.steps;
     keepRecord(owner, record.memory, {
       logic: record.logic,
       lines: record.logic,

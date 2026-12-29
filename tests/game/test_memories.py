@@ -1,7 +1,7 @@
 """모든 메모리 파일 검사. 웹 빌드가 이것을 먼저 돌려, 틀린 메모리는 빌드되지 않는다.
 
-파일마다 모양과 범위, 끝까지 돌린 답 로직, 학습 순서에서의 자리(나오기 전에
-쓰는 명령이 없고, 갑자기 어려워지지 않는가)를 본다.
+파일마다 모양과 범위, 끝까지 돌린 답 로직, 학습 순서에서의 자리(처음 쓰는 명령을
+intro가 설명하고, 갑자기 어려워지지 않는가)를 본다.
 """
 
 import json
@@ -10,7 +10,7 @@ import re
 import pytest
 from build_web import page_memories
 
-from aipygame import memories
+from aipygame import lang, memories
 from aipygame.memlang.language import COMMANDS
 from aipygame.memories import (
     BIGGEST_VALUE,
@@ -23,7 +23,7 @@ from aipygame.memories import (
     memory_from_raw,
     value_choices,
 )
-from aipygame.rules import is_ready, judge, parse_logic
+from aipygame.rules import judge, parse_logic
 from aipygame.starts import POOL, page_tests, start_addresses
 from aipygame.web import memory_from_page
 
@@ -31,16 +31,14 @@ FILES = memory_files()
 MEMORIES = load_memories()
 NAMES = [f"{path.parent.name}/{path.stem}" for path in FILES]
 RAWS = [json.loads(path.read_text(encoding="utf-8")) for path in FILES]
-READY = [name for name, memory in zip(NAMES, MEMORIES, strict=True) if is_ready(memory)]
 
-ALWAYS = {"id", "version", "memo", "size", "limits", "tests"}
-SOMETIMES = {"new", "needs", "solution", "values", "readonly"}
+ALWAYS = {"id", "version", "size", "limits", "tests", "solution"}
+SOMETIMES = {"values", "readonly"}
 
 # 답 로직의 스텝 수는 앞 메모리들 가운데 가장 긴 답의 이 배수를 넘지 않는다.
 BIGGEST_JUMP = 2
 
 every_memory = pytest.mark.parametrize("name", NAMES)
-every_ready_memory = pytest.mark.parametrize("name", READY)
 
 
 def raw_of(name):
@@ -103,11 +101,10 @@ def test_the_memory_has_the_right_keys(name):
 
 @every_memory
 def test_texts_are_filled_in(name):
-    raw = raw_of(name)
     memory = memory_of(name)
-    assert isinstance(raw["memo"], str) and raw["memo"].strip()
-    for key in ["title", "intro"]:
-        assert memory[key].strip(), key
+    assert memory["title"].strip()
+    assert memory["intro"], "no intro"
+    assert all(isinstance(text, str) and text.strip() for text in memory["intro"])
 
 
 @every_memory
@@ -196,7 +193,7 @@ def test_start_values_are_inside_a_byte_and_only_for_start_cells(name):
         value_choices(entries, name)
 
 
-@every_ready_memory
+@every_memory
 def test_the_page_tests_start_with_the_file_tests_and_stay_inside_the_values(name):
     raw = raw_of(name)
     tests = page_tests(memory_of(name), raw)
@@ -213,7 +210,7 @@ def test_the_page_tests_start_with_the_file_tests_and_stay_inside_the_values(nam
 # ---- 답 로직 ----
 
 
-@every_ready_memory
+@every_memory
 def test_the_solution_makes_the_expected_in_every_test(name):
     logic = parse_logic(memory_of(name), raw_of(name)["solution"])
     for test in memory_of(name)["tests"]:
@@ -221,59 +218,35 @@ def test_the_solution_makes_the_expected_in_every_test(name):
         assert result["matched"], f"{result['mismatched']} {result['frames'][-1]['stop']}"
 
 
-@every_ready_memory
+@every_memory
 def test_doing_nothing_does_not_pass(name):
     # 두 갈래 메모리는 한 갈래가 칸을 그대로 두므로, 모든 테스트를 맞히지 못하면 된다.
     memory = memory_of(name)
     assert not all(judge(memory, [], test)["matched"] for test in memory["tests"])
 
 
-@pytest.mark.parametrize("name", [name for name in NAMES if name not in READY])
-def test_a_locked_memory_really_cannot_be_solved_yet(name):
-    # 지금 명령은 값을 옮기기만 해서, 없는 값은 만들 수 없다.
-    # 그 명령이 들어오면 메모리가 열리고, 다른 메모리처럼 답 로직이 있어야 한다.
-    assert "solution" not in raw_of(name)
-    for test in raw_of(name)["tests"]:
-        there = {0, *test["start"].values()}
-        assert not set(test["expected"].values()) <= there
-
-
 # ---- 학습 순서 ----
 
 
 def commands_used(name):
-    """답 로직이 쓰는 명령. 잠긴 메모리는 답이 없으므로 메모리에 필요한 명령이다."""
-    raw = raw_of(name)
-    lines = raw.get("solution", [])
-    memory = memory_of(name)
-    used = {line["id"] for line in parse_logic(memory, lines)}
-    return used | set(raw.get("needs", []))
+    """답 로직이 쓰는 명령."""
+    return {line["id"] for line in parse_logic(memory_of(name), raw_of(name)["solution"])}
 
 
-@every_memory
-def test_nothing_is_used_before_it_is_introduced(name):
-    assert commands_used(name) <= set(memory_of(name)["commands"])
-
-
-@every_memory
-def test_a_new_command_is_used_on_the_memory_that_introduces_it(name):
-    assert set(memory_of(name)["new"]) <= commands_used(name)
-
-
-def test_every_command_is_introduced_at_most_once():
-    introduced = MEMORIES[-1]["commands"]
-    assert len(set(introduced)) == len(introduced)
-    assert set(introduced) <= {command["id"] for command in COMMANDS}
-
-
-def test_only_the_first_memory_introduces_more_than_one_command():
-    for name in NAMES[1:]:
-        assert len(memory_of(name)["new"]) <= 1, name
+def test_the_memory_that_first_uses_a_command_explains_it_in_its_intro():
+    # 명령은 1-1부터 모두 쓸 수 있고, 처음 쓰는 명령의 설명은 그 메모리의 intro가 맡는다.
+    explained = set()
+    for name in NAMES:
+        for command_id in sorted(commands_used(name) - explained):
+            shown = lang.text(f"commands.{command_id}.name")
+            assert shown in " ".join(memory_of(name)["intro"]), f"{name}: {shown}"
+            explained.add(command_id)
+    assert explained == {command["id"] for command in COMMANDS}
 
 
 def test_no_solution_is_suddenly_much_longer():
     longest = None
-    for name in READY:
+    for name in NAMES:
         steps = len(parse_logic(memory_of(name), raw_of(name)["solution"]))
         if longest is not None:
             assert steps <= longest * BIGGEST_JUMP, f"{name}: {longest} -> {steps} steps"
@@ -285,7 +258,7 @@ def test_no_solution_is_suddenly_much_longer():
 
 def test_a_page_memory_has_no_notes_or_expecteds_and_reads_back_the_same():
     for raw, memory in zip(page_memories(), MEMORIES, strict=True):
-        assert "memo" not in raw and "solution" not in raw
+        assert "solution" not in raw and "values" not in raw
         assert memory_from_page(json.loads(json.dumps(raw))) == {**memory, "earned": {}}
 
 

@@ -1,7 +1,6 @@
 {
   "id": 36,
-  "version": 2,
-  "memo": "주소를 둘 쓴다. 00은 읽을 칸, 01은 쓸 칸의 주소다. 한 칸 옮길 때마다 둘 다 1씩 늘린다.",
+  "version": 3,
   "size": 32,
   "readonly": ["18~1F"],
   "limits": {"messages": 6, "steps": 400, "lines": 50, "message_bytes": 300, "reply_bytes": 360},

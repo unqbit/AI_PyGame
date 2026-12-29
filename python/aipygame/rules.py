@@ -11,7 +11,7 @@
 
 from aipygame import earned, lang, mcu
 from aipygame.memlang import parse
-from aipygame.memlang.language import COMMANDS, EARNED
+from aipygame.memlang.language import EARNED
 
 # ---- 명령 목록 ----
 
@@ -29,32 +29,16 @@ def shown_line(line: dict) -> str:
     return " ".join(words)
 
 
-def commands_for(memory: dict) -> list[dict]:
-    """이 메모리에서 쓸 수 있는 기본 명령: 이 메모리의 새 명령과 앞 메모리들의 명령."""
-    return [command for command in COMMANDS if command["id"] in memory["commands"]]
-
-
 def earned_for(memory: dict) -> list[dict]:
     """이 메모리에서 쓸 수 있는 얻은 명령: 페이지가 몸통을 준 것."""
     return [command for command in EARNED if command["id"] in memory.get("earned", {})]
 
 
-def new_commands(memory: dict) -> list[dict]:
-    """이 메모리에서 처음 나오는 명령."""
-    return [command for command in COMMANDS if command["id"] in memory["new"]]
-
-
-def is_ready(memory: dict) -> bool:
-    """메모리에 필요한 명령이 모두 commands.json에 있으면 플레이할 수 있다."""
-    ids = [command["id"] for command in COMMANDS]
-    return all(need in ids for need in memory["needs"])
-
-
 def parse_logic(memory: dict, lines: list[str]) -> list[dict]:
-    """이 메모리의 명령(얻은 명령도)으로 로직을 읽는다. 틀린 줄이 있으면 ValueError다.
+    """기본 명령 일곱과 이 메모리의 얻은 명령으로 로직을 읽는다. 틀린 줄이 있으면 ValueError다.
     메모리에 없는 칸의 주소는 꼴만 맞으면 받고, 실행하다 그 줄에서 멈춘다.
     얻은 명령의 줄에는 이 줄의 주소로 바꾼 몸통("body")을 붙인다."""
-    allowed = memory["commands"] + list(memory.get("earned", {}))
+    allowed = earned.BASE_IDS + list(memory.get("earned", {}))
     logic = parse.parse_logic(lines, allowed)
     for number, line in enumerate(logic, start=1):
         if "addresses" in line:
@@ -68,7 +52,7 @@ def parse_logic(memory: dict, lines: list[str]) -> list[dict]:
 
 def parse_expanded(memory: dict, lines: list[str]) -> list[dict]:
     """기본 명령으로 펼친 로직을 읽는다. 서버가 받은 기록을 다시 돌릴 때 쓴다."""
-    return parse.parse_logic(lines, memory["commands"], expanded=True)
+    return parse.parse_logic(lines, earned.BASE_IDS, expanded=True)
 
 
 def expanded_lines(logic: list[dict]) -> list[str]:

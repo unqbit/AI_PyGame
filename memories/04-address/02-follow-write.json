@@ -1,7 +1,6 @@
 {
   "id": 31,
-  "version": 2,
-  "memo": "값을 먼저 레지스터에 담고, 그다음에 따라가서 쓴다.",
+  "version": 3,
   "size": 8,
   "limits": {"messages": 3, "steps": 20, "lines": 12, "message_bytes": 150, "reply_bytes": 200},
   "values": {"00": ["2~7"]},

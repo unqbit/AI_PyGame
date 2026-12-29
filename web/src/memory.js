@@ -558,7 +558,8 @@ async function prepare() {
   memoryForPython = toPython({ ok: true, memory });
   if (cleared.has(memory.id)) markCleared();
   const mine = records[memory.id];
-  if (mine?.version === memory.version) actions.push({ do: "record", lines: mine.logic });
+  // 로직에 쓸 수 없게 된 얻은 명령이 있으면 Python이 기본 명령으로 펼친 줄(expanded)을 넣는다
+  if (mine?.version === memory.version) actions.push({ do: "record", lines: mine.logic, expanded: mine.lines });
   if (LOGIN_EDITION && list) startRecord(memory, memoryNumber, list, found);
 }
 

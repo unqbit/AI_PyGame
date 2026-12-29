@@ -1,7 +1,6 @@
 {
   "id": 32,
-  "version": 2,
-  "memo": "따라간 칸에도 주소가 적혀 있다. 한 번 더 따라간다.",
+  "version": 3,
   "size": 8,
   "limits": {"messages": 3, "steps": 20, "lines": 12, "message_bytes": 150, "reply_bytes": 200},
   "values": {"00": ["2~5"], "02": ["2~7"], "03": ["2~7"], "04": ["2~7"], "05": ["2~7"]},

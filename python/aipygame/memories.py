@@ -15,12 +15,7 @@ memory_from_raw로 읽는다.
     id           메모리 번호. 파일마다 적는 바뀌지 않는 수이고, 한 번 준 수는 다시 쓰지 않는다.
                  기록과 순위가 이 번호에 붙는다. 화면의 메모리 00(학습 순서)과 다를 수 있다
     version      메모리 버전. 1부터 세고, 무엇을 고치든 하나 올린다
-    memo         메모리를 쓰는 사람을 위한 메모. 게임은 보여 주지 않는다
-    new         이 메모리에서 처음 나오는 명령의 id. 이 메모리와 뒤 메모리들이 쓸 수 있다.
-                 없으면 뺀다
-    needs        이것 없이는 풀 수 없는 명령. 기본 명령으로 되면 뺀다.
-                 commands.json에 모두 있어야 메모리가 열린다
-    size         메모리 칸 수 (한 줄에 16칸)
+    size        메모리 칸 수 (한 줄에 16칸)
     readonly     읽기 전용 칸의 목록 ["03", "06~07"]. 주소 하나나 "처음~끝" 범위를 적는다.
                  정말 필요한 메모리만 쓰고, 없으면 뺀다
     limits       제한. 모든 메모리에 꼭 있다
@@ -33,18 +28,18 @@ memory_from_raw로 읽는다.
     tests        [{"start": {주소: 시작값}, "expected": {주소: 기대값}}, ...]
                  "start"에 없는 칸은 0이다. "expected"의 칸만 맞춰 본다
     solution     메모리를 푸는 로직. 메모리 테스트와, 빌드가 검증용 시작값의 기대값을 셈하는 데
-                 쓴다(starts.py). 메모리가 잠겨 있는 동안은 뺀다
+                 쓴다(starts.py)
     values       {주소: [값이나 "작은 값~큰 값", ...]}. 검증용 시작값을 고르는 값들이다.
                  {"00": ["0~31"], "02": [255], "04": [0, 5, 9]}처럼 값과 범위를 섞어 쓴다.
                  적지 않은 시작값 칸은 0~255에서 고른다. 없으면 뺀다
 
 주소는 파일에서는 16진수 두 자리 글("0F"), 코드에서는 정수다.
 값은 0~255의 정수(1바이트)다. 명령은 파일에서도 코드에서도 바뀌지 않는 영어 id("move")로
-쓴다. 명령 목록은 memlang/commands.json에 있다. needs에 commands.json에 없는 id가 있으면
-그 명령이 생길 때까지 메모리가 잠긴다.
+쓴다. 명령 목록은 memlang/commands.json에 있고, 모든 메모리가 일곱 명령을 다 쓸 수 있다.
 
-화면에 보이는 메모리 이름(title), 플레이어에게 하는 메모(intro), 할 일 문장(task)은 메모리
+화면에 보이는 메모리 이름(title), 플레이어에게 하는 말(intro), 할 일 문장(task)은 메모리
 파일에 없고, 언어 파일의 memories 갈래에 id마다 있다. 읽을 때 그 글을 붙인다.
+intro는 글 하나나 글의 목록이고, 목록이면 하나가 말풍선 하나다. 읽으면 늘 목록이 된다.
 할 일 문장은 설명서에만 보이고 AI에게는 보내지 않는다.
 
 어느 메모리가 어느 보드의 몇째 자리인지와 보드 이름은 memories/boards.json 한 곳에만 적는다.
@@ -134,7 +129,7 @@ def value_choices(entries: list, where: str) -> list[int]:
 def read_memory(path: Path) -> dict:
     """메모리 파일 하나를 읽는다.
 
-    메모(memo), 답(solution), 시작값(values)은 빼서 AI가 보지 못하게 한다.
+    답(solution)과 시작값(values)은 빼서 AI가 보지 못하게 한다.
     """
     return memory_from_raw(read_json(path), path.name)
 
@@ -158,10 +153,8 @@ def memory_from_raw(raw: dict, where: str) -> dict:
         "id": raw["id"],
         "version": raw["version"],
         "title": lang.text(f"memories.{raw['id']}.title"),
-        "intro": lang.text(f"memories.{raw['id']}.intro"),
+        "intro": lang.texts(f"memories.{raw['id']}.intro"),
         "task": lang.text(f"memories.{raw['id']}.task"),
-        "new": raw.get("new", []),
-        "needs": raw.get("needs", []),
         "size": size,
         "readonly": readonly,
         "limits": raw["limits"],
@@ -199,18 +192,15 @@ def places() -> dict[int, str]:
 
 
 def load_memories() -> list[dict]:
-    """모든 메모리를 읽고 메모리 번호, 화면에 보이는 번호, 그때까지 나온 명령을 붙인다.
+    """모든 메모리를 읽고 메모리 번호와 화면에 보이는 번호를 붙인다.
     보드에 놓이지 않은 메모리가 있으면 거절한다."""
     memories = []
-    introduced = []
     shown = places()
     for number, path in enumerate(memory_files()):
         memory = read_memory(path)
         if number not in shown:
             raise ValueError(f"boards.json: memory {number:02X} is on no board")
-        introduced = introduced + memory["new"]
         memory["number"] = number
         memory["place"] = shown[number]
-        memory["commands"] = introduced  # 지금까지 나온 모든 명령의 id
         memories.append(memory)
     return memories

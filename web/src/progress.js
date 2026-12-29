@@ -16,15 +16,13 @@ export function nextMemory(list, cleared) {
   return memoriesInOrder(list).find((memory) => !cleared.has(memory.id)) ?? null;
 }
 
-// 지금 들어갈 수 있는 메모리 번호의 집합. 빌드가 연 메모리(open) 가운데 깬 것과 다음 하나다.
+// 지금 들어갈 수 있는 메모리 번호의 집합. 깬 것과 다음 하나다.
 // 보드 목록에 "in_order": false가 있으면(게임 직접 만들어보기) 차례 없이 모두 연다.
 export function openNumbers(list, cleared) {
-  if (list.in_order === false) {
-    return new Set(list.memories.filter((memory) => memory.open).map((memory) => memory.number));
-  }
+  if (list.in_order === false) return new Set(list.memories.map((memory) => memory.number));
   const next = nextMemory(list, cleared);
-  const open = list.memories.filter((memory) => memory.open && cleared.has(memory.id));
-  if (next?.open) open.push(next);
+  const open = list.memories.filter((memory) => cleared.has(memory.id));
+  if (next) open.push(next);
   return new Set(open.map((memory) => memory.number));
 }
 

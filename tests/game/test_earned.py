@@ -19,9 +19,28 @@ WIDE = {**MEMORIES[-1], "earned": earned.read_bodies({"copy": COPY_BODY})}  # �
 
 def test_each_earned_command_comes_from_its_memory():
     places = {command["id"]: BY_ID[command["from"]]["place"] for command in EARNED}
-    assert places == {"copy": "1-1", "accumulate": "2-3", "subtract": "3-6", "copy_block": "4-7"}
-    sizes = {command["id"]: len(command["args"]) for command in EARNED}
-    assert sizes == {"copy": 2, "accumulate": 2, "subtract": 3, "copy_block": 5}
+    assert places == {
+        "copy": "1-1",
+        "accumulate": "2-3",
+        "follow_read": "4-1",
+        "follow_write": "4-2",
+    }
+    assert all(command["args"] == ["address", "address"] for command in EARNED)
+
+
+def test_following_to_read_and_to_write_use_the_address_in_the_first_cell():
+    bodies = {
+        "follow_read": ["move 00", "follow", "read", "move 01", "write"],
+        "follow_write": ["move 01", "read", "move 00", "follow", "write"],
+    }
+    memory = {**MEMORIES[-1], "earned": earned.read_bodies(bodies)}
+    logic = parse_logic(memory, ["follow_read 02 03", "follow_write 04 03"])
+    assert shown_line(logic[0]) == "따라가서 읽기 02 03"
+    cells = [0] * memory["size"]
+    cells[2], cells[4], cells[6] = 6, 7, 42
+    last = run_logic(memory, logic, cells)[-1]
+    # 02에 적힌 06의 값 42를 03에 쓰고, 03의 값을 04에 적힌 07 칸에 쓴다.
+    assert last["cells"][3] == 42 and last["cells"][7] == 42
 
 
 def test_an_earned_line_runs_its_body_with_the_addresses_swapped():
@@ -70,18 +89,34 @@ def test_a_body_with_a_missing_cell_stops_the_run_on_that_line():
     assert frames[-1]["stop"] == "05는 없는 주소예요."
 
 
-def test_a_body_that_does_not_fit_the_memory_is_refused():
-    late = earned.read_bodies({"copy": ["move 00", "follow", "read", "move 01", "write"]})
-    with pytest.raises(ValueError, match="복사에 든 내 로직"):
-        parse_logic({**MEMORIES[1], "earned": late}, ["copy 01 00"])
+def test_a_body_may_use_any_base_command_from_the_first_board():
+    body = earned.read_bodies({"copy": ["move 00", "follow", "read", "move 01", "write"]})
+    logic = parse_logic({**MEMORIES[1], "earned": body}, ["copy 01 00"])
+    assert expanded_lines(logic) == ["move 01", "follow", "read", "move 00", "write"]
 
 
-def test_broken_bodies_from_the_page_are_dropped():
+def test_broken_or_gone_bodies_from_the_page_are_dropped():
+    # 빼기(subtract)와 통째로 복사(copy_block)는 이제 없는 명령이다.
     bodies = earned.read_bodies(
-        {"copy": ["fly 00"], "accumulate": [], "dance": COPY_BODY, "subtract": "move 00"}
+        {
+            "copy": ["fly 00"],
+            "accumulate": [],
+            "dance": COPY_BODY,
+            "subtract": COPY_BODY,
+            "copy_block": COPY_BODY,
+        }
     )
     assert bodies == {}
     assert earned.read_bodies(None) == {}
+
+
+def test_a_record_with_a_gone_command_comes_back_as_its_expanded_lines():
+    play = Play(OVERWRITE)
+    play.fill_logic(["subtract 00 01 02"], ["move 01", "read", "move 00", "write"])
+    assert [line["text"] for line in play.logic] == ["move 01", "read", "move 00", "write"]
+    broken = Play(OVERWRITE)
+    broken.fill_logic(["subtract 00 01 02"], ["fly 00"])
+    assert broken.logic == []
 
 
 def test_the_chapter_bar_has_one_part_for_an_earned_line():

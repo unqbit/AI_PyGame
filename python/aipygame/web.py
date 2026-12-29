@@ -14,10 +14,9 @@
 
 import json
 
-from aipygame import earned, lang, rules
+from aipygame import earned, rules
 from aipygame.chat import Chat
 from aipygame.debugger import SPEEDS
-from aipygame.memlang.language import COMMANDS
 from aipygame.memories import memory_from_raw
 from aipygame.play import Play
 
@@ -26,19 +25,15 @@ UPDATES_PER_SECOND = 30  # 페이지가 1초에 Game.update를 부르는 횟수
 
 def memory_from_page(raw: dict) -> dict:
     """페이지가 보낸 메모리 하나(웹 빌드가 만든 memories/NN.json)를 다시 검사해 읽는다.
-    빌드가 더한 메모리 번호(number), 화면에 보이는 번호(place), 쓸 수 있는 명령(commands)과
-    페이지가 더한 얻은 명령의 몸통(earned)도 붙인다."""
+    빌드가 더한 메모리 번호(number), 화면에 보이는 번호(place)와 페이지가 더한 얻은 명령의
+    몸통(earned)도 붙인다."""
     number = raw["number"]
     place = raw["place"]
-    commands = raw["commands"]
     if not isinstance(number, int) or not isinstance(place, str):
         raise ValueError("memory file: number or place is wrong")
-    if not all(isinstance(name, str) for name in commands):
-        raise ValueError("memory file: commands are wrong")
     memory = memory_from_raw(raw, f"memory {number}")
     memory["number"] = number
     memory["place"] = place
-    memory["commands"] = commands
     memory["earned"] = earned.read_bodies(raw.get("earned"))
     return memory
 
@@ -155,8 +150,6 @@ class Game:
             if not sent["ok"]:
                 raise ValueError(sent["error"])
             memory = memory_from_page(sent["memory"])
-            if not rules.is_ready(memory):
-                raise ValueError(lang.text("game.web.locked"))
         except (ValueError, KeyError, TypeError) as err:
             self.page.show_error(str(err))
             self.screen = "done"
@@ -204,7 +197,10 @@ class Game:
         elif do == "record":
             # 이 브라우저에 남은 내 기록의 로직
             # 플래시 메모리의 카드와 다시 들어온 메모리가 보낸다
-            self.play.fill_logic([str(line) for line in action["lines"]])
+            # 로직을 읽을 수 없으면 기본 명령으로 펼친 줄(expanded)을 대신 넣는다
+            lines = [str(line) for line in action["lines"]]
+            expanded = [str(line) for line in action.get("expanded") or []]
+            self.play.fill_logic(lines, expanded)
         elif do == "real_run":
             self.play.real_run()
         elif do == "run":
@@ -319,7 +315,6 @@ def self_check() -> bool:
     memory = {
         "size": 4,
         "readonly": [],
-        "commands": [command["id"] for command in COMMANDS],
         "limits": {"steps": 16},
     }
     lines = ["move 00", "read", "move 01", "write", "add", "move 02", "write"]

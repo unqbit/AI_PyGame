@@ -183,7 +183,8 @@ def test_without_a_key_only_the_notice_and_the_manual_are_said():
     play = Play(COPY)
     chat = Chat(page, play)
     chat.update()
-    assert page.said == [("ai", memory_notice(COPY)), ("ai", manual(COPY))]
+    notice = [("ai", bubble) for bubble in memory_notice(COPY)]
+    assert page.said == [*notice, ("ai", manual(COPY))]
     assert page.sent == []
 
 
@@ -198,7 +199,7 @@ def test_a_new_play_during_a_turn_waits_for_the_answer():
     chat.update()
     # 지난 차례의 답은 새 플레이에 들어가지 않고, 깨끗한 대화창으로 새로 연다.
     assert not chat.waiting and chat.play.logic == [] and chat.session.messages == []
-    assert page.said[0] == ("ai", memory_notice(COPY))
+    assert page.said[0] == ("ai", memory_notice(COPY)[0])
 
 
 def test_the_ai_logic_goes_into_the_play():

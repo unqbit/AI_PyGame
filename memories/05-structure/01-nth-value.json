@@ -1,7 +1,6 @@
 {
   "id": 38,
-  "version": 2,
-  "memo": "배열의 칸 주소는 시작 주소에 번호를 더한 값이다. 더한 주소를 빈 칸에 적고 따라간다.",
+  "version": 3,
   "size": 16,
   "limits": {"messages": 4, "steps": 30, "lines": 24, "message_bytes": 200, "reply_bytes": 240},
   "values": {"00": ["0~7"], "02": [8]},

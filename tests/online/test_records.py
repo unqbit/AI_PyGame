@@ -28,17 +28,15 @@ def test_record_clear_and_best(client):
 
 
 def test_a_loop_is_rechecked_only_up_to_the_step_limit(client):
-    from aipygame.memlang.language import COMMANDS
     from api import recheck
 
     sign_up(client)
     memory = memory_file(ONE_CELL)
-    # 메모리 1-1에서는 돌아가기를 쓸 수 없다.
+    # 끝없는 로직은 메모리 파일의 스텝 상한에서 멈추고, 깬 것이 아니다.
     loop = ["move 00", "back 1"]
     assert client.post("/api/records", json=record(memory, loop)).json() == {"cleared": False}
-    # 모든 명령을 쓰는 메모리에서도 끝없는 로직은 메모리 파일의 스텝 상한에서 멈춘다.
     here = recheck.load()[memory["id"]]
-    wide = {**here["memory"], "commands": [one["id"] for one in COMMANDS]}
+    wide = here["memory"]
     raw = {key: value for key, value in here["raw"].items() if key != "solution"}
     assert recheck.recheck(wide, raw, loop) is None
     assert recheck.recheck(wide, raw, memory["solution"]) == 4
@@ -60,11 +58,10 @@ def test_records_come_in_board_order(client):
 
 def test_expanded_logic_is_rechecked():
     """게임이 얻은 명령을 펼친 로직에는 0이나 99보다 큰 건너뛰기가 있을 수 있다."""
-    from aipygame.memlang.language import COMMANDS
     from api import recheck
 
     here = recheck.load()[memory_file(ONE_CELL)["id"]]
-    wide = {**here["memory"], "commands": [one["id"] for one in COMMANDS]}
+    wide = here["memory"]
     raw = {key: value for key, value in here["raw"].items() if key != "solution"}
     assert recheck.recheck(wide, raw, ["move 00", "read", "skip 0", "move 01", "write"]) == 5
     assert recheck.recheck(wide, raw, ["move 00", "read", "move 01", "write", "skip 120"]) == 5
