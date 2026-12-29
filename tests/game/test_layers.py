@@ -8,6 +8,7 @@ LAYERS = {
     "lang": 0,  # 언어 파일의 글을 꺼내는 쪽
     "memlang": 0,  # 메모리 언어
     "mcu": 1,  # 언어를 실행하는 쪽
+    "earned": 1,  # 얻은 명령을 기본 명령으로 펼치는 쪽
     "rules": 2,  # 게임 기능
     "memories": 2,
     "memory_hash": 2,

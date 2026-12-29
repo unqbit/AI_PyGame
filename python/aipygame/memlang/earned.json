@@ -1,0 +1,10 @@
+[
+  {"id": "copy", "args": ["address", "address"], "from": 1,
+   "tip": "Runs the player's own logic from memory 1-1 with the first address in place of 00 and the second in place of 01: it writes the value of the first cell into the second cell. Afterwards the cursor and r0 are where that logic left them. Example: copy 00 01"},
+  {"id": "accumulate", "args": ["address", "address"], "from": 15,
+   "tip": "Runs the player's own logic from memory 2-3 with the first address in place of 00 and the second in place of 01: it adds the value of the first cell to the second cell and writes the sum there. Afterwards the cursor and r0 are where that logic left them. Example: accumulate 00 02"},
+  {"id": "subtract", "args": ["address", "address", "address"], "from": 27,
+   "tip": "Runs the player's own logic from memory 3-6 with the three addresses in place of 00, 01 and 02: it takes the value of the second cell away from the first cell. The third cell must hold 255. The second cell may end as 0. Afterwards the cursor and r0 are where that logic left them. Example: subtract 00 01 02"},
+  {"id": "copy_block", "args": ["address", "address", "address", "address", "address"], "from": 36,
+   "tip": "Runs the player's own logic from memory 4-7 with the five addresses in place of 00 to 04: the first two cells hold the addresses to read from and write to, the third the number of cells, the fourth 1 and the fifth 255. It copies that many cells in order. Afterwards the cursor and r0 are where that logic left them. Example: copy_block 00 01 02 03 04"}
+]

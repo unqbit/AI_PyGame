@@ -144,24 +144,33 @@ class Debugger:
         raise ValueError(lang.text("game.debugger.not_run"))
 
     def line_cycles(self, texts: list[str]) -> list[dict]:
-        """명령마다 실행에서 차지한 사이클 범위. 실행되지 않은 줄은 None이다."""
+        """명령마다 실행에서 차지한 사이클 범위. 실행되지 않은 줄은 None이다.
+        한 줄이 이어진 명령 여럿으로 돈 것(얻은 명령)은 그 전체가 범위다."""
         shown = []
         for index, text in enumerate(texts):
             start = None
             end = None
             for step, frame in enumerate(self.frames):
-                if frame["line"] == index:
+                if frame["line"] != index:
+                    continue
+                if self.frames[step - 1]["line"] != index:
                     start = self.marks[step - 1] + 1
-                    end = self.marks[step]
+                end = self.marks[step]
             shown.append({"text": text, "from": start, "to": end})
         return shown
 
-    def chapters(self, texts: list[str]) -> list[dict]:
+    def chapters(self, texts: list[str], joined: list[int] = ()) -> list[dict]:
         """챕터 바의 구간: 실행한 명령마다 하나, 실행한 차례대로. back으로 다시 한 줄은
-        다시 구간이 생긴다. 이름은 "줄 번호 화면 글"이다."""
+        다시 구간이 생긴다. 이름은 "줄 번호 화면 글"이다. joined의 줄(얻은 명령)은 그 줄에서
+        이어서 실행한 명령을 모두 한 구간으로 묶는다."""
         shown = []
         for step, frame in enumerate(self.frames[1:], start=1):
-            name = f"{frame['line'] + 1} {texts[frame['line']]}"
+            line = frame["line"]
+            same = shown and line in joined and self.frames[step - 1]["line"] == line
+            if same:
+                shown[-1]["to"] = self.marks[step]
+                continue
+            name = f"{line + 1} {texts[line]}"
             shown.append({"name": name, "from": self.marks[step - 1] + 1, "to": self.marks[step]})
         return shown
 

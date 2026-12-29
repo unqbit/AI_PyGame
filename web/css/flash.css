@@ -1,0 +1,20 @@
+/* 플래시 메모리 페이지. 얻은 명령마다 흰 카드 한 장이 사이를 띄고 세로로 놓인다.
+   카드에는 이름, 그 명령을 준 메모리의 번호, 스텝이 한 줄에 있고, 카드 전체를 누를 수 있다. */
+#flash-page { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 16px 24px; }
+#notice { margin: 0 2px 12px; font-weight: 600; color: var(--wrong); font-size: 13px; }
+#notice:empty { display: none; }
+#flash-cards { list-style: none; margin: 0 auto; padding: 0; max-width: 480px; display: grid; gap: 12px; }
+.flash-card {
+    display: flex; align-items: baseline; gap: 10px; min-height: 56px; padding: 16px;
+    background: var(--white); border: 1px solid var(--line); border-radius: 12px;
+    color: var(--text); text-decoration: none;
+}
+.flash-card b { font-size: 16px; }
+.flash-card .place { font: 600 14px/1 var(--mono); color: var(--muted); }
+.flash-card .steps { margin-left: auto; font-size: 14px; color: var(--muted); }
+.flash-card:hover { border-color: var(--strong); }
+.flash-card:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+@media (max-width: 900px) {
+    #flash-page { padding: 12px 12px 20px; }
+}

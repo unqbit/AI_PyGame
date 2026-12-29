@@ -30,6 +30,7 @@ sys.path.insert(0, str(ROOT / "python"))
 from fetch_runtime import read_lock, runtime_dir  # noqa: E402 - 같은 tools/ 폴더의 파일
 
 from aipygame import ai_formats, lang  # noqa: E402 - 위의 경로를 더한 뒤에 읽는다
+from aipygame.memlang.language import EARNED  # noqa: E402
 from aipygame.memlang.parse import hex_address  # noqa: E402
 from aipygame.memories import (  # noqa: E402
     BOARD_PLACES,
@@ -50,7 +51,7 @@ PACKAGE = ROOT / "python" / "aipygame"
 
 # 페이지마다 묶을 시작 파일: 묶은 파일의 이름 → web/src/ 안의 시작 파일. 공개 판의 첫 페이지는
 # 스크립트가 없다. 로그인 판에만 있는 것은 web/src/login/에 있다.
-ENTRIES = {"memory": "memory.js", "board": "board.js"}
+ENTRIES = {"memory": "memory.js", "board": "board.js", "flash": "flash.js"}
 LOGIN_PAGES = ["login.html", "welcome.html", "terms.html", "privacy.html"]
 if LOGIN:
     ENTRIES |= {
@@ -178,7 +179,7 @@ def page_memories() -> list[dict]:
 def write_memories() -> None:
     """보드 목록(board.json)과, 플레이할 수 있는 메모리의 파일(memories/NN.json)을 쓴다.
     board.json에는 판 한 장의 자리 수, 보드(이름, 자리에 놓인 메모리 번호)와 메모리(번호, id,
-    이름, 열림, 화면에 보이는 번호)가 있다.
+    이름, 열림, 화면에 보이는 번호), 깨면 얻는 명령(id, 주는 메모리의 id, 화면 이름)이 있다.
     메모리 파일의 테스트는 검증에 쓸 시작값 여러 벌로 늘린다. 저장소 파일의 해시를 함께 적어
     기록을 낼 때 서버가 같은 파일인지 본다."""
     (DIST / "memories").mkdir()
@@ -203,7 +204,11 @@ def write_memories() -> None:
     boards = [
         {"title": board_title(board), "memories": board["memories"]} for board in load_boards()
     ]
-    shown = {"places": BOARD_PLACES, "boards": boards, "memories": memories}
+    earned = [
+        {"id": each["id"], "from": each["from"], "name": lang.TEXTS["commands"][each["id"]]["name"]}
+        for each in EARNED
+    ]
+    shown = {"places": BOARD_PLACES, "boards": boards, "memories": memories, "earned": earned}
     (DIST / "board.json").write_text(
         json.dumps(shown, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
     )
@@ -245,6 +250,7 @@ def write_pages() -> None:
     policies = {
         "index.html": page_policy("'none'", "'none'"),
         "board.html": page_policy("'self'", "'self'"),
+        "flash.html": page_policy("'self'", "'self'"),
     }
     if LOGIN:
         # 로그인 판의 첫 페이지는 로그인했는지와 깬 사람 수를 묻는다.

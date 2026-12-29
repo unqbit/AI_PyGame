@@ -92,6 +92,7 @@ def filled(values: dict, memory: dict, used: int = 0) -> dict:
         "notice": "",
         "real_code": None,
         "real_ns": None,
+        "record": None,
         **addresses(memory),
     }
     shown.update(values)

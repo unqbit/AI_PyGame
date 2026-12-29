@@ -12,12 +12,26 @@
 
 명령을 실제로 실행하는 쪽(aipygame/mcu.py)과 화면에 보이는 한국어(aipygame/ko.json의
 commands)는 이 패키지 밖에 있다.
+
+메모리를 깨면 얻는 명령(earned.json)도 있다. 하나는 id, args(주소 여러 개), from(얻는
+메모리의 id), tip이다. 할 일은 플레이어가 그 메모리를 깬 로직이 정한다(aipygame/earned.py).
 """
 
 import json
 from pathlib import Path
 
-COMMANDS = json.loads((Path(__file__).parent / "commands.json").read_text(encoding="utf-8"))
+HERE = Path(__file__).parent
+COMMANDS = json.loads((HERE / "commands.json").read_text(encoding="utf-8"))
+EARNED = json.loads((HERE / "earned.json").read_text(encoding="utf-8"))
+EARNED_IDS = [command["id"] for command in EARNED]
+
+
+def earned_of(command_id: str) -> dict | None:
+    """id가 command_id인 얻는 명령. 없으면 None이다."""
+    for command in EARNED:
+        if command["id"] == command_id:
+            return command
+    return None
 
 
 def command_of(command_id: str) -> dict:
@@ -29,5 +43,5 @@ def command_of(command_id: str) -> dict:
 
 
 def form_of(command: dict) -> str:
-    """로직에 쓰는 꼴: "move address", "read", "skip count"."""
+    """로직에 쓰는 꼴: "move address", "read", "skip count", "copy address address"."""
     return " ".join([command["id"], *command["args"]])

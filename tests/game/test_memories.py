@@ -268,7 +268,7 @@ def test_no_solution_is_suddenly_much_longer():
 def test_a_page_memory_has_no_notes_or_expecteds_and_reads_back_the_same():
     for raw, memory in zip(page_memories(), MEMORIES, strict=True):
         assert "memo" not in raw and "solution" not in raw
-        assert memory_from_page(json.loads(json.dumps(raw))) == memory
+        assert memory_from_page(json.loads(json.dumps(raw))) == {**memory, "earned": {}}
 
 
 def test_a_page_memory_with_a_broken_number_is_refused():

@@ -1,0 +1,107 @@
+"""깨면 얻는 명령: 몸통을 주소만 바꿔 펼치고, 바깥 로직의 줄로 재생하고, 펼친 글을 기록으로 낸다."""
+
+import pytest
+
+from aipygame import earned, manual
+from aipygame.ai_prompt import system_prompt
+from aipygame.debugger import FRAMES_PER_CYCLE
+from aipygame.memlang.language import EARNED
+from aipygame.memories import load_memories
+from aipygame.play import Play
+from aipygame.rules import expanded_lines, judge, parse_logic, run_logic, shown_line
+
+MEMORIES = load_memories()
+BY_ID = {memory["id"]: memory for memory in MEMORIES}
+COPY_BODY = ["move 00", "read", "move 01", "write"]  # 1-1을 깬 로직
+OVERWRITE = {**MEMORIES[1], "earned": earned.read_bodies({"copy": COPY_BODY})}  # 1-2
+WIDE = {**MEMORIES[-1], "earned": earned.read_bodies({"copy": COPY_BODY})}  # 모든 명령
+
+
+def test_each_earned_command_comes_from_its_memory():
+    places = {command["id"]: BY_ID[command["from"]]["place"] for command in EARNED}
+    assert places == {"copy": "1-1", "accumulate": "2-3", "subtract": "3-6", "copy_block": "4-7"}
+    sizes = {command["id"]: len(command["args"]) for command in EARNED}
+    assert sizes == {"copy": 2, "accumulate": 2, "subtract": 3, "copy_block": 5}
+
+
+def test_an_earned_line_runs_its_body_with_the_addresses_swapped():
+    logic = parse_logic(OVERWRITE, ["copy 01 00"])
+    assert shown_line(logic[0]) == "복사 01 00"
+    assert [line["text"] for line in logic[0]["body"]] == ["move 01", "read", "move 00", "write"]
+    result = judge(OVERWRITE, logic, OVERWRITE["tests"][0])
+    assert result["matched"]
+    # 스텝은 실제로 실행한 명령 수이고, 프레임의 줄은 바깥 로직의 줄이다.
+    assert len(result["frames"]) - 1 == 4
+    assert [frame["line"] for frame in result["frames"][1:]] == [0, 0, 0, 0]
+    assert expanded_lines(logic) == ["move 01", "read", "move 00", "write"]
+
+
+def test_an_earned_command_needs_its_body():
+    with pytest.raises(ValueError, match="쓸 수 없는 명령"):
+        parse_logic(MEMORIES[1], ["copy 01 00"])
+
+
+def test_skip_and_back_count_an_earned_line_as_one_line():
+    logic = parse_logic(WIDE, ["move 00", "read", "skip 1", "copy 00 01", "move 00", "back 5"])
+    lines = expanded_lines(logic)
+    assert lines[2] == "skip 4" and lines[-1] == "back 8"
+    assert lines[3:7] == COPY_BODY
+
+
+def test_a_skip_past_the_body_end_stops_at_the_body_end():
+    body = earned.read_bodies({"copy": ["move 00", "read", "skip 5", "move 01", "write"]})
+    memory = {**WIDE, "earned": body}
+    logic = parse_logic(memory, ["copy 00 01", "move 02"])
+    assert expanded_lines(logic) == ["move 00", "read", "skip 2", "move 01", "write", "move 02"]
+    tail = earned.read_bodies({"copy": ["move 00", "read", "move 01", "write", "skip 3"]})
+    logic = parse_logic({**WIDE, "earned": tail}, ["copy 00 01", "move 02"])
+    assert expanded_lines(logic)[4] == "skip 0"
+    frames = run_logic(WIDE, logic, [0, 5, 0, 0] + [0] * (WIDE["size"] - 4))
+    assert frames[-1]["cursor"] == 2  # 몸통이 끝나면 다음 줄로 간다
+
+
+def test_a_body_that_does_not_fit_the_memory_is_refused():
+    far = earned.read_bodies({"copy": ["move 00", "read", "move 05", "write"]})
+    with pytest.raises(ValueError, match="1줄: 복사에 든 내 로직"):
+        parse_logic({**MEMORIES[1], "earned": far}, ["copy 01 00"])
+    late = earned.read_bodies({"copy": ["move 00", "follow", "read", "move 01", "write"]})
+    with pytest.raises(ValueError, match="복사에 든 내 로직"):
+        parse_logic({**MEMORIES[1], "earned": late}, ["copy 01 00"])
+
+
+def test_broken_bodies_from_the_page_are_dropped():
+    bodies = earned.read_bodies(
+        {"copy": ["fly 00"], "accumulate": [], "dance": COPY_BODY, "subtract": "move 00"}
+    )
+    assert bodies == {}
+    assert earned.read_bodies(None) == {}
+
+
+def test_the_chapter_bar_has_one_part_for_an_earned_line():
+    play = Play(OVERWRITE)
+    play.set_logic(parse_logic(OVERWRITE, ["copy 01 00"]))
+    joined = [0]
+    texts = [shown_line(line) for line in play.logic]
+    chapters = play.debugger.chapters(texts, joined)
+    assert len(chapters) == 1 and chapters[0]["name"] == "1 복사 01 00"
+    assert chapters[0]["from"] == 1 and chapters[0]["to"] == play.debugger.last()
+    assert play.debugger.line_cycles(texts)[0]["from"] == 1
+    assert play.debugger.steps() == 4
+
+
+def test_a_clear_gives_the_expanded_record_and_the_real_code():
+    play = Play(OVERWRITE)
+    play.set_logic(parse_logic(OVERWRITE, ["copy 01 00"]))
+    assert play.record() is None
+    play.debugger.play()
+    for _ in range(FRAMES_PER_CYCLE * 60):
+        play.debugger.tick()
+    assert play.record() == {"lines": ["move 01", "read", "move 00", "write"], "steps": 4}
+    play.real_run()
+    assert "cursor = 0x01  # 1 복사 01 00" in play.real_code
+
+
+def test_the_manual_and_the_ai_see_one_more_command():
+    assert "- 복사 a b: a의 값을 b에 써요. 1-1을 깬 내 로직이에요" in manual.manual(OVERWRITE)
+    assert "복사" not in manual.manual(MEMORIES[1])
+    assert '"copy address address" (the player sees "복사")' in system_prompt(OVERWRITE)

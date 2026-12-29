@@ -24,16 +24,18 @@
 | 게임 기능 | `python/aipygame/memories.py` | 메모리 파일을 모두 읽는다(`load_memories`, 빌드와 테스트가 쓴다). 메모리 번호는 차례대로 00부터 붙인다. 주소와 값이 범위를 벗어나면 메모리를 거절한다. 페이지에 내줄 메모리 파일은 웹 빌드(`tools/build_web.py`의 `page_memories`)가 만든다(`memo`, `solution`, `ranges`를 빼고 `number`와 `commands`를 더하고, `tests`를 `starts.page_tests`의 32벌로 바꾼다). `memo`와 `solution`은 AI와 화면에 가지 않는다 |
 | 게임 기능 | `python/aipygame/memory_hash.py` | 메모리 파일의 해시(`file_hash`). 웹 빌드와 서버의 기록 확인이 같은 값을 쓴다 |
 | 게임 기능 | `python/aipygame/starts.py` | 검증용 시작값(임시, [D127](ARCHITECTURE.md#결정-기록)). `page_tests`가 메모리의 `ranges`에서 시작값을 골라 답으로 기대값을 셈한 테스트 32벌(`POOL`)을 만든다. 같은 메모리면 늘 같은 32벌이다(메모리 번호로 고른다) |
+| 실행 | `python/aipygame/earned.py` | 얻은 명령을 펼치는 쪽. 페이지가 준 몸통을 읽고(`read_bodies`), 얻은 명령 한 줄을 이 메모리의 기본 명령으로 바꾸며(`body_for`), 로직 전체를 펼친다(`expand`). `memlang`과 `lang`만 import한다 |
 | 실행 | `python/aipygame/mcu.py` | 언어를 실행하는 쪽. 명령마다 짝지은 파이썬 한 줄(`PYTHON`)과 조건으로 계산하는 명령(`CONDITIONS`)이 이 한 곳에만 있다. 그 줄을 실제로 실행하고 기록한다(`python_line`, `check`, `do_line`, `run`). 같은 줄들을 모아 한 번에 실행하고(`python_code`, `run_python`) 시간을 잰다(`time_python`) |
 | 언어 파일 | `python/aipygame/lang.py` | 언어 파일(`ko.json`)을 읽고(`TEXTS`) 키 하나의 글을 꺼낸다(`text`). 없는 키면 `KeyError`다 |
 | 언어 파일 | `python/aipygame/ko.json` | 화면에 보이는 글과 AI에게 보내는 한국어 알림. 갈래는 `commands`, `game`, `page`, `memories`다 |
 | 메모리 언어 | `python/aipygame/memlang/commands.json` | 명령 목록. 명령 이름과 뜻(값의 종류, 사이클, 실행 전 규칙, AI 설명)만 있다 |
-| 메모리 언어 | `python/aipygame/memlang/language.py` | 명령 목록을 읽는다(`COMMANDS`, `command_of`, 쓰는 꼴 `form_of`) |
+| 메모리 언어 | `python/aipygame/memlang/earned.json` | 얻은 명령 목록. 명령마다 `id`, 값의 종류(`args`), 얻는 메모리의 id(`from`), AI 설명(`tip`)만 있다 |
+| 메모리 언어 | `python/aipygame/memlang/language.py` | 명령 목록을 읽는다(`COMMANDS`, `command_of`, 쓰는 꼴 `form_of`). 얻은 명령 목록도 읽는다(`EARNED`, `EARNED_IDS`, `earned_of`) |
 | 메모리 언어 | `python/aipygame/memlang/parse.py` | 영어 id로 쓴 명령의 읽기와 검사(`parse_command`, `parse_logic`, 엇갈린 구간 찾기 `crossing_line`), 주소 쓰기와 읽기(`hex_address`, `parse_address`) |
 | 문제 | `memories/` | 저장소 맨 위. 주제 폴더마다 메모리 파일이 있고, 파일 하나가 메모리 하나다. 폴더 이름, 파일 이름 차례대로 메모리 목록에 나온다([D53](ARCHITECTURE.md#결정-기록)) |
 | 화면 | `web/src/screen/`, `web/src/memory.js` | `Game.screen_values`가 보낸 값을 SVG 메모리(목적지 칸의 색, 발자국), 레지스터 줄(레지스터 칸, 올림, 판정), 로직 목록과 탭, 두 줄 재생 막대(챕터 바, 스텝 글), 전체 화면의 로직 세 줄로 그리고, 읽기, 쓰기, 더하기의 주소 사이클에 건드릴 칸을 잠깐 드러내고 메모리 사이클에 값이 칸과 레지스터 사이를 옮겨 가는 모습을 보인다 |
 
-`python/aipygame/` 안의 것은 화면도 브라우저도 모른다. 테스트는 `tests/game/`에 파일마다 하나씩 있고(`test_memlang.py`, `test_mcu.py`, `test_memories.py`, `test_ai_prompt.py`, `test_manual.py`, `test_ai_chat.py`, `test_debugger.py`, `test_play.py`, `test_chat.py`, `test_web.py`, `test_layers.py`, `test_lang.py`), 화면은 `checks/check_web.py`가 확인한다. [게임 직접 만들어보기](MAKE.md)의 단계 파일(`make/steps/`)은 `tests/game/test_make.py`가 본다.
+`python/aipygame/` 안의 것은 화면도 브라우저도 모른다. 테스트는 `tests/game/`에 파일마다 하나씩 있고(`test_memlang.py`, `test_mcu.py`, `test_earned.py`, `test_memories.py`, `test_ai_prompt.py`, `test_manual.py`, `test_ai_chat.py`, `test_debugger.py`, `test_play.py`, `test_chat.py`, `test_web.py`, `test_layers.py`, `test_lang.py`), 화면은 `checks/check_web.py`가 확인한다. [게임 직접 만들어보기](MAKE.md)의 단계 파일(`make/steps/`)은 `tests/game/test_make.py`가 본다.
 
 ## 메모리
 
@@ -102,6 +104,16 @@
 
 `parse.parse_command`가 명령 하나를 `{text, id, address, count, cycles}`로 읽고, `parse.parse_logic`이 명령 목록을 읽는다. 게임 쪽에서는 `rules.parse_logic(메모리, 줄)`이 그 메모리의 칸 수와 쓸 수 있는 명령을 넘긴다. 줄의 첫 낱말이 명령의 `id`와 똑같아야 하고(소문자), 낱말 사이의 빈칸은 하나로 줄여 `text`에 둔다. 화면 이름(`이동 00`)이나 대문자(`Move 00`)는 쓸 수 없는 명령으로 거절한다. 하나라도 틀리면 `2줄: …`처럼 줄 번호와 함께 모두 거절한다. 그 메모리에서 쓸 수 없는 명령(`commands_for(메모리)` 밖)도 거절하고, 쓸 수 있는 명령의 `id`를 함께 알린다. 이 거절 글은 AI가 도구 결과로 읽고 고치는 데 쓴다. `back`이 첫 줄보다 위로 가면 `2줄: 첫 줄보다 위로 갈 수 없어요.`로 거절한다. `skip`의 구간(그 줄부터 건너뛰는 마지막 줄까지)과 `back`의 구간(돌아가는 줄부터 그 줄까지)이 서로 엇갈리면(`parse.blocks`, `crossing_line`) 엇갈린 두 명령 가운데 뒤 줄의 번호와 함께 거절한다. 한 구간이 다른 구간 안에 다 들어가거나 따로 떨어져 있는 것은 된다. 같은 줄에서 시작하면 그 줄의 `skip`은 `back` 구간 안에 있다. `skip`이 끝을 넘으면 마지막 줄까지로 본다([D195](ARCHITECTURE.md#결정-기록), [D226](ARCHITECTURE.md#결정-기록)). 명령마다의 갈래는 코드에 없다. 실행은 명령 목록의 `needs`, `flow`와 `mcu.PYTHON`, `mcu.CONDITIONS`만 보고, 명령 목록의 모든 명령은 테스트가 실제로 한 번씩 실행한다.
 
+### 얻은 명령
+
+얻은 명령은 넷이다: `copy a b`(복사, 1-1), `accumulate a b`(쌓기, 2-3), `subtract a b c`(빼기, 3-6), `copy_block a b c d e`(통째로 복사, 4-7)([D240](ARCHITECTURE.md#결정-기록)). 명령 목록(`commands.json`)과 따로 `memlang/earned.json`에 있고, 화면 이름은 언어 파일의 `commands`에 같은 id로 있다. 값은 모두 주소다. 명령의 속(몸통)은 게임이 쥐지 않는다. 페이지가 이 브라우저의 기록에서 그 메모리를 깬 로직 가운데 스텝이 가장 적은 것을 골라 메모리의 `earned`(`{명령 id: 로직 줄}`)로 넘기고, 이 메모리보다 앞에 있는 메모리의 것만 넘긴다. 몸통이 없으면 그 명령을 쓸 수 없을 뿐이다.
+
+- `rules.earned_for(메모리)`가 쓸 수 있는 얻은 명령이고, 설명서와 AI의 도구 설명에 들어간다. `rules.parse_logic`은 얻은 명령 줄에 `body`(펼친 기본 명령)를 붙인다.
+- `earned.body_for`는 몸통의 주소 `00`, `01`, … 을 줄에 적은 주소로 차례대로 바꾸고, 그 밖의 주소는 그대로 둔다. 몸통 안의 `skip`이 몸통 끝을 넘으면 몸통 끝까지만 건너뛴다(원래 메모리에서는 거기서 로직이 끝났다). 바꾼 주소가 이 메모리에 없거나 몸통이 이 메모리에서 아직 나오지 않은 명령을 쓰면 `game.earned.bad_body`로 거절한다.
+- `earned.expand`는 로직 전체를 기본 명령으로 펼치고, 펼친 줄마다 바깥 줄 번호를 돌려준다. 바깥의 `skip`과 `back`의 수는 펼친 줄 수로 다시 센다. 그래서 펼친 로직의 `skip`과 `back`은 0~9999다(`parse_logic(..., expanded=True)`). `skip 0`은 아무것도 건너뛰지 않는다.
+- `rules.run_logic`은 펼친 로직을 실행하고 프레임의 `line`을 바깥 줄 번호로 바꾼다. 그래서 로직 탭과 챕터 바에는 얻은 명령이 한 줄, 한 구간이다. 판정, 실제 코드(`real_run`, 얻은 명령 줄 위에 `# 1 복사 01 00` 주석), 기록으로 내는 로직(`rules.expanded_lines`)은 펼친 것을 쓴다. 서버는 `rules.parse_expanded`로 펼친 로직만 읽는다([D241](ARCHITECTURE.md#결정-기록)).
+- 줄 수 상한(`limits.lines`)은 바깥 로직의 줄로 센다. 스텝은 펼친 명령마다 1이다.
+
 ## 실행
 
 `mcu.run(로직, 칸 값, 읽기 전용 칸, 스텝 상한)`은 칸 값의 사본으로 로직을 실행해 프레임 목록(실행 기록)을 돌려준다. 기계는 파이썬 줄이 읽고 쓰는 이름(`memory`, `cursor`, `register`, `carry`, 함수 `add`)의 딕셔너리이고(`new_machine`), 명령마다 규칙을 먼저 본 뒤(`check`) 그 명령의 파이썬 줄을 `exec`로 실행한다. `skip`은 조건을 `eval`로 계산하고, `do_line`은 다음 줄까지 몇 줄 가는지 돌려준다(보통 1, 건너뛰면 1+수, `back`은 -수). 실행은 늘 받은 스텝 상한에서 멈춘다. 상한은 메모리의 `limits.steps` 하나이고 코드에는 따로 없다([D226](ARCHITECTURE.md#결정-기록)). 화면, 서버의 기록 확인(`recheck`), 운영자의 다시 검사, 빌드의 기대값 셈이 모두 이 `run`을 쓴다. 파이썬 줄은 `mcu.PYTHON`의 꼴에 `parse_command`를 지난 주소와 수만 넣어 만들므로, 플레이어나 AI가 적은 글이 그대로 실행되지는 않는다. 게임 쪽에서는 `rules.run_logic(메모리, 로직, 칸 값)`이 그 메모리의 읽기 전용 칸과 스텝 상한을 넘긴다. 프레임 0은 첫 스텝 전이고, 프레임 n은 n번째 스텝(명령) 뒤다. 프레임마다 `cells`, `cursor`, `register`, `carry`, `line`(그 스텝의 줄 번호, 0부터), `cycles`(그 명령의 사이클 수, 중단한 명령은 1), `aim`(읽기, 쓰기, 더하기는 커서 칸, 나머지는 `None`), `move`(값이 칸에서 레지스터로 가면 `read`, 레지스터에서 칸으로 가면 `write`), `stop`(중단한 까닭, 중단하지 않았으면 빈 글), `error`가 있다. 줄이 무엇을 하는지 풀어 적은 글은 만들지 않는다([D72](ARCHITECTURE.md#결정-기록)). 0이면 건너뛰기가 건너뛴 줄은 프레임을 남기지 않고, 끝을 넘겨 건너뛰면 실행이 끝난다. 거절되는 명령은 걸린 규칙(`커서가 없어요.`, `레지스터에 값이 없어요.`, `읽기 전용 칸이에요.`, `따라갈 주소의 칸이 없어요.`, `스텝 상한 N에 닿아 멈췄어요`)을 적은 프레임 하나를 남기고 실행을 중단한다. 까닭은 화면에도 AI에게도 가지 않는다([D67](ARCHITECTURE.md#결정-기록), [D122](ARCHITECTURE.md#결정-기록)).
@@ -118,7 +130,7 @@
 | `line` | 그 줄이 시작하기 바로 전으로 간다. 실행되지 않은 줄이면 `이 명령은 실행되지 않았어요.`를 `notice`로 보인다 |
 | `speed` | 속도 배율(0.5, 1, 2, 4) |
 | `retry` | 같은 메모리를 처음부터 다시 한다(`Play.new_play`와 `Chat.start_play`). 화면의 시작값과 검증용 7벌을 새로 고른다 |
-| `record` | 로그인 판: 받은 줄(`lines`, 내 최고 기록의 로직)을 로직이 비어 있을 때만 넣는다(`Play.fill_logic`) |
+| `record` | 받은 줄(`lines`, 이 브라우저에 남은 내 기록의 로직)을 로직이 비어 있을 때만 넣는다(`Play.fill_logic`). 플래시 메모리의 카드와 다시 들어온 메모리가 쓴다 |
 | `real_run` | 클리어한 로직의 파이썬 줄을 `mcu.python_code`로 모아 `real_code`로, 그 코드를 화면의 시작값으로 0.2초나 1000번까지 돌려 한 번에 걸린 ns를 `real_ns`로 보인다([D173](ARCHITECTURE.md#결정-기록)). `skip`은 `if register != 0:` 블록이 되고, `back`은 돌아가는 줄부터 그 줄까지를 감싼 `while True:` 블록이 된다. `back` 줄은 `continue`이고 블록 끝은 `break`라, `back`을 건너뛰면 블록을 나온다. 모은 코드에는 스텝 상한이 없어, 상한 안에서 끝난 로직(클리어한 로직)만 돌린다. 줄 끝 주석에 줄 번호와 화면 이름을 적는다. 모아 돌린 결과가 한 줄씩 실행한 결과와 다르면 거절한다. 클리어 전이면 거절하고, 로직이 바뀌면 둘 다 `null`로 돌아간다 |
 | `change_ai` | `Chat.change_ai`가 페이지에서 새 키와 모델을 받고(`switchAI`) 대화를 버린 뒤, `retry`처럼 메모리를 처음부터 한다 |
 | `resend` | `Chat.resend`가 잠깐의 문제로 실패한 요청을 그대로 다시 보낸다. 플레이어의 메시지였으면 메시지 수를 다시 쓴다 |

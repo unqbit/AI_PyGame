@@ -95,6 +95,7 @@ const ERRORS = {
   stopped: lang.text("page.account.stopped"),
   rename: lang.text("page.account.rename"),
   blocked: lang.text("page.account.blocked"),
+  not_next: lang.text("page.account.not_next"),
 };
 
 export function errorText(data) {

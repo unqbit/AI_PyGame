@@ -42,10 +42,11 @@ def pick_tests(memory, raw):
 def recheck(memory, raw, lines):
     """로직을 다시 돌려 클리어면 스텝 수를, 아니면 None을 돌려준다.
 
-    스텝은 기준 시작값으로 돌릴 때 실행한 명령 수다.
+    로직은 게임이 얻은 명령을 기본 명령으로 펼친 것이다. 스텝은 기준 시작값으로 돌릴 때
+    실행한 명령 수다.
     """
     try:
-        logic = rules.parse_logic(memory, lines)
+        logic = rules.parse_expanded(memory, lines)
     except ValueError:
         return None
     tests = pick_tests(memory, raw)

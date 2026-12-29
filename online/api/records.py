@@ -37,8 +37,9 @@ def submit(request: Request, body: dict = Body(...)):  # noqa: B008
         latest, sent = memory_rows(conn, memory_id, version)
         here = official_memory(request, memory_id, logic)
 
-        # 3. 게임 판, 지금 버전, 메모리 해시
+        # 3. 게임 판, 지금 버전, 메모리 해시, 차례
         check_versions(request, body, latest, sent, here)
+        check_turn(conn, request, member["id"], memory_id)
 
         # 4~7. 서버가 고른 시작값으로 다시 돌린다
         steps = recheck.recheck(here["memory"], here["raw"], logic)
@@ -69,15 +70,34 @@ def memory_rows(conn, memory_id, version):
 
 
 def official_memory(request, memory_id, logic):
-    """서버가 켜질 때 읽은 공식 메모리. 로직이 그 메모리의 줄 수 상한보다 길면 거절한다."""
+    """서버가 켜질 때 읽은 공식 메모리. 로직이 너무 길면 거절한다.
+
+    로직은 얻은 명령을 펼친 것이라 게임의 줄 수 상한보다 길 수 있다. 줄 수 상한과 스텝
+    상한을 더한 만큼까지 받는다.
+    """
     official_memories = request.app.state.memories
     if memory_id not in official_memories:
         raise HTTPException(503, "server_memory")  # 서버의 파일과 DB가 어긋났다
     here = official_memories[memory_id]
     limits = here["memory"]["limits"]
-    if len(logic) > limits["lines"]:
+    if len(logic) > limits["lines"] + limits["steps"]:
         raise HTTPException(400, "logic")
     return here
+
+
+def check_turn(conn, request, member_id, memory_id):
+    """기록은 1-1부터 빈칸 없이 차례대로 쌓인다. 이미 기록한 메모리는 언제든 받고, 새 메모리는
+    보드에서 그 앞에 있는 공식 메모리를 모두 기록했을 때만 받는다."""
+    query = "SELECT DISTINCT memory_id FROM records WHERE member_id = %s"
+    rows = db.rows(conn, query, (member_id,))
+    recorded = {row["memory_id"] for row in rows}
+    if memory_id in recorded:
+        return
+    official_memories = request.app.state.memories
+    number = official_memories[memory_id]["number"]
+    for other_id, other in official_memories.items():
+        if other["number"] < number and other_id not in recorded:
+            raise HTTPException(409, "not_next")
 
 
 def check_versions(request, body, latest, sent, here):

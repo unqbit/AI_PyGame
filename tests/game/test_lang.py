@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 
 from aipygame import lang
-from aipygame.memlang.language import COMMANDS
+from aipygame.memlang.language import COMMANDS, EARNED
 from aipygame.memories import memory_files
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -98,9 +98,13 @@ def test_html_texts_have_no_places():
 
 
 def test_every_command_has_its_words():
-    assert set(lang.TEXTS["commands"]) == {command["id"] for command in COMMANDS}
-    for words in lang.TEXTS["commands"].values():
-        assert set(words) == {"name", "line", "tip"}
+    """기본 명령은 이름, 설명서의 꼴, 팁이 있고, 얻는 명령은 팁 없이 이름과 설명서의 한 줄이다."""
+    texts = lang.TEXTS["commands"]
+    assert set(texts) == {command["id"] for command in COMMANDS + EARNED}
+    for command in COMMANDS:
+        assert set(texts[command["id"]]) == {"name", "line", "tip"}
+    for command in EARNED:
+        assert set(texts[command["id"]]) == {"name", "line"}
 
 
 def test_every_memory_has_its_title_intro_and_task():

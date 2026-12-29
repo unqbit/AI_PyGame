@@ -10,7 +10,8 @@
   로그인한 사람의 닉네임. 윗줄의 작은 글만 바뀌고 버튼 줄은 세 모습에서 같은 자리에서 끝난다.
   게스트와 로그인한 사람에게는 그 아래에 진행 카드가 있고, 그 아래에 통계 카드 둘(지금의 수,
   최근 7일 방문 막대)이 있다. 닉네임은 누를 수 없다.
-- 차례대로 열기: 게스트는 이 브라우저의 깬 표시로, 로그인한 사람은 서버의 내 기록으로 정한다.
+- 차례대로 열기: 이 브라우저에 사람마다 남긴 기록으로 정한다. 로그인한 사람은 서버의 내 기록도
+  합친다.
   다른 검사는 메모리 08을 바로 열려고 차례 없이 연다.
 - 시작 → 로그인 → 첫 로그인 → 시작. 로그인한 사람은 로그인 화면을 건너뛴다. 회사에서
   실패하고 돌아오면 알린다. 보드에 공지가 글로 보인다.
@@ -22,8 +23,11 @@
   AI 키 탭만 본다. 바뀐 약관 동의.
 - 로그인한 사람의 페이지만 서버에 신호를 보내고, 신호에는 아무것도 담지 않는다.
 - 메모리 페이지: 키가 없으면 입력칸 자리의 `AI 등록하기`로 넣는다. 클리어하면 통과 도장
-  뒤에 윗줄의 네모가 초록으로 차고, 기록을 내고 결과를 보이며, 실제 코드로 돌려 볼 수
-  있다. 다시 열면 내 최고 기록의 로직이 들어 있다.
+  뒤에 윗줄의 네모가 초록으로 차고, 실제 코드로 돌려 볼 수 있다. 기록은 이 브라우저에 사람마다
+  먼저 남는다. 서버는 1-1부터 차례로 받으므로 앞이 비었으면 비어 있는 첫 메모리를 알리고,
+  앞을 채우면 [서버에 기록하기]로 낸다. 다시 열면 내 최고 기록의 로직이 들어 있다. 서버에 닿지
+  않아도 깬 표시가 그대로다. 게스트가 1-1에서 버튼을 누르면 로그인하고 돌아와 그것을 낸다.
+- 대시보드의 플래시 메모리 한 줄과 플래시 메모리 페이지.
 - 우리 주소 밖으로 연결하지 않고, 옆으로 넘치는 화면이 없고, 버튼의 둥글기는 높이의 6/64다.
 
     python checks/check_login.py http://127.0.0.1:8091/ [화면을 저장할 폴더]
@@ -127,6 +131,7 @@ class FakeServer:
     def me(self) -> dict:
         member = self.member
         return {
+            "id": 1,
             "nickname": member["nickname"],
             "company": member["company"],
             "joined": "2026-12-25",
@@ -295,31 +300,29 @@ class FakeServer:
         return 404, {"error": "Not Found"}, None
 
     def take_record(self, body: dict):
-        hash_08 = "sha256:" + hashlib.sha256(MEMORY_08.read_bytes()).hexdigest()
-        sent = (
-            body.get("memory"),
-            body.get("memory_version"),
-            body.get("memory_hash"),
-            body.get("game_version"),
-        )
-        if sent != (5, VERSION_08, hash_08, VERSION) or body.get("questions") != 1:
-            self.problems.append(f"record sent with wrong memory or version: {sent}")
+        """기록 하나를 받는다. 진짜 서버처럼 보드의 차례로 앞이 모두 기록되어 있어야 받는다.
+        검사의 로직은 건너뛰기가 없어서 스텝은 줄 수와 같다."""
+        files = {json.loads(path.read_text(encoding="utf-8"))["id"]: path for path in MEMORY_FILES}
+        memory = body.get("memory")
+        path = files.get(memory)
+        if path is None:
+            return 404, {"error": "memory"}, None
+        version = json.loads(path.read_text(encoding="utf-8"))["version"]
+        sent = (body.get("memory_version"), body.get("memory_hash"), body.get("game_version"))
+        file_hash = "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
+        if sent != (version, file_hash, VERSION) or body.get("questions") != 1:
+            questions = body.get("questions")
+            self.problems.append(f"record of {memory} sent with {sent}, questions {questions}")
+        recorded = {record["memory"] for record in self.records}
+        before = list(files)[: list(files).index(memory)]
+        if memory not in recorded and not set(before) <= recorded:
+            return 409, {"error": "not_next"}, None
         logic = body.get("logic")
-        record = {
-            "memory": 5,
-            "memory_version": VERSION_08,
-            "current": True,
-            "steps": 6,
-            "logic": logic,
-        }
-        self.records = [record]
-        answer = {
-            "cleared": True,
-            "steps": 6,
-            "best": 6,
-            "new_best": True,
-            "fewest_questions": 0,
-        }
+        record = {"memory": memory, "memory_version": version, "current": True,
+                  "steps": len(logic), "logic": logic}  # fmt: skip
+        self.records = [old for old in self.records if old["memory"] != memory] + [record]
+        answer = {"cleared": True, "steps": len(logic), "best": len(logic), "new_best": True,
+                  "fewest_questions": 0}  # fmt: skip
         return 200, answer, None
 
 
@@ -426,20 +429,24 @@ async def check_offline(context, base: str, size: str, shots: Path | None) -> No
     await context.unroute("**/api/**")
 
 
+COPY_RIGHT = ["move 00", "read", "move 01", "write"]  # 메모리 00(1-1)을 푸는 로직
+AI_LOGIC = {"lines": ADD_RIGHT}  # 가짜 AI가 지금 적는 로직. 메모리 00을 풀 때만 바꾼다
+
+
 async def answer_logic(route) -> None:
-    """가짜 AI. 검사의 부탁에 메모리 08을 푸는 로직을 적는다."""
+    """가짜 AI. 검사의 부탁에 AI_LOGIC의 로직(보통은 메모리 08을 푸는 로직)을 적는다."""
     if route.request.method == "OPTIONS":
         await route.fulfill(status=204, headers=fake_ai.CORS)
         return
-    body = fake_ai.answer(route.request.post_data, ADD_RIGHT)
+    body = fake_ai.answer(route.request.post_data, AI_LOGIC["lines"])
     await route.fulfill(status=200, headers=fake_ai.HEADERS, body=body)
 
 
-async def clear_memory_08(page, base: str) -> None:
-    """메모리 08에서 가짜 AI에게 로직을 받아 4배속에 클리어한다. 메시지는 하나 쓴다.
+async def clear_memory_08(page, base: str, number: str = "08", fresh: bool = True) -> None:
+    """메모리 08(number)에서 가짜 AI에게 로직을 받아 4배속에 클리어한다. 메시지는 하나 쓴다.
     키는 처음 한 번 입력칸 자리의 `AI 등록하기`로 저장하고, 그 뒤로는 기본 AI로 들어간다.
-    윗줄의 네모는 깨기 전에 비어 있다가 통과 도장이 끝나면 초록으로 찬다."""
-    await page.goto(base + "memory.html?memory=08")
+    처음 깨면(fresh) 윗줄의 네모는 깨기 전에 비어 있다가 통과 도장이 끝나면 초록으로 찬다."""
+    await page.goto(base + f"memory.html?memory={number}")
     await page.wait_for_function(
         "() => document.querySelector('.msg.hint') || !document.getElementById('need-key').hidden",
         timeout=60_000,
@@ -454,11 +461,14 @@ async def clear_memory_08(page, base: str) -> None:
         await expect(page.locator("#settings")).to_be_hidden(timeout=10_000)
     await page.wait_for_selector(".msg.hint", state="attached", timeout=60_000)
     mark = page.locator("#memory-mark")
-    await expect(mark).to_have_attribute("aria-label", "아직 깨지 않았어요")
-    need(not await mark.evaluate("e => e.classList.contains('cleared')"), "the mark starts green")
+    if fresh:
+        await expect(mark).to_have_attribute("aria-label", "아직 깨지 않았어요")
+        green = await mark.evaluate("e => e.classList.contains('cleared')")
+        need(not green, "the mark starts green")
     await page.fill("#message", fake_ai.ASK)
     await page.click("#send")
-    await page.wait_for_selector("#logic li >> nth=5", state="attached", timeout=20_000)
+    last = len(AI_LOGIC["lines"]) - 1
+    await page.wait_for_selector(f"#logic li >> nth={last}", state="attached", timeout=20_000)
     await page.wait_for_selector(f".msg.ai:has-text('{fake_ai.WROTE}')", timeout=30_000)
     need(not await page.is_visible("#real-run"), "the real run shows before a clear")
     while await page.eval_on_selector("#speed", "e => e.textContent") != "4×":
@@ -538,7 +548,8 @@ async def check_progress_card(page, title: str, count: str, squares: list, next_
 
 
 async def check_guest_progress(page, base: str) -> None:
-    """게스트의 진행 카드와 차례. 깬 메모리는 이 브라우저(guest-cleared)에 있다.
+    """게스트의 진행 카드와 차례. 깬 메모리는 이 브라우저에 있다. 여기서는 예전에 깬 id만 남기던
+    guest-cleared로 넣어, 그것도 읽는지 본다.
     1-1(id 1), 1-2(id 9), 1-3(id 10)을 깼으면 1-4가 다음이다.
     모두 깼으면 마지막 보드를 보이고 다음 줄이 없다."""
     await page.evaluate("localStorage.setItem('guest-cleared', '[1, 9, 10]')")
@@ -554,8 +565,9 @@ async def check_guest_progress(page, base: str) -> None:
 
 
 async def check_member_order(page, base: str) -> None:
-    """로그인한 사람의 차례와 진행 카드는 서버의 내 기록으로 정한다. 2-1(id 5)만 깼으면 2-1과
-    1-1만 열리고, 1-2의 주소로 들어오면 보드로 돌아간다. 이 검사에서만 차례를 지킨다."""
+    """로그인한 사람의 차례와 진행 카드는 이 브라우저에 남긴 그 사람의 기록으로 정한다.
+    2-1(id 5)만 깼으면 2-1과 1-1만 열리고, 1-2의 주소로 들어오면 보드로 돌아간다.
+    이 검사에서만 차례를 지킨다."""
     context = page.context
     await context.unroute("**/board.json")
     await page.goto(base)
@@ -637,15 +649,22 @@ async def check_guest(page, server: FakeServer, base: str, size: str, shots: Pat
     await expect(page.locator("#add-key")).to_be_visible()
     await close_settings(page)
     if size == "pc":
-        # 깨면 기록이 서버에 남는다고 알린다. 서버에는 보내지 않고 보드에 클리어가 붙는다.
+        # 깨면 이 브라우저에 기록했다고 알린다. 맨 앞 메모리가 아니라서 버튼은 없다.
+        # 서버에는 보내지 않고 보드에 클리어가 붙는다.
         await clear_memory_08(page, base)
-        await expect(page.locator("#record-note")).to_have_text(
-            "로그인하면 이런 기록이 서버에 남아요"
-        )
+        await expect(page.locator("#record-note")).to_have_text("이 브라우저에 기록했어요")
+        await expect(page.locator("#record-send")).to_be_hidden()
         need(not server.records, "a guest record went to the server")
         need(await cleared_lines(page, base) == [8], "the board does not mark the guest clear")
-        stored = await page.evaluate("localStorage.getItem('guest-cleared')")
-        need(stored == "[5]", f"the guest keeps more than the cleared ids: {stored}")
+        stored = json.loads(await page.evaluate("localStorage.getItem('records-guest')"))
+        need(list(stored) == ["5"], f"the guest records are {stored}")
+        mine = stored["5"]
+        need(
+            mine["logic"] == ADD_RIGHT and mine["lines"] == ADD_RIGHT and mine["steps"] == 6,
+            f"the guest record is {mine}",
+        )
+        old = await page.evaluate("localStorage.getItem('guest-cleared')")
+        need(old is None, "the old guest marks are written again")
     need(not server.pings, "a guest page sent a ping")
 
 
@@ -937,17 +956,27 @@ async def check_quit(page, server: FakeServer, base: str, size: str, shots: Path
     need(not server.member["leaving"], "cancelling the leave did not reach the server")
 
 
+def earlier_records() -> list[dict]:
+    """보드에서 메모리 08 앞의 여덟 메모리(1-1~1-8)를 서버에 기록해 둔 모습."""
+    rows = []
+    for path in MEMORY_FILES[:8]:
+        memory = json.loads(path.read_text(encoding="utf-8"))
+        rows.append({"memory": memory["id"], "memory_version": memory["version"], "current": True,
+                     "steps": len(memory["solution"]), "logic": memory["solution"]})  # fmt: skip
+    return rows
+
+
 async def check_record(page, server: FakeServer, base: str, shots: Path | None) -> None:
-    """메모리 08을 가짜 AI가 적은 로직으로 클리어하면 기록을 낸다. 로그인한 동안 보드에는 서버의
-    기록만 붙고, 로그인하기 전에 이 브라우저에 남긴 깬 표시는 쓰지 않는다."""
+    """기록은 이 브라우저에 사람마다 따로 남는다. 로그인한 사람의 보드에는 게스트일 때 깬 것이
+    붙지 않는다. 서버는 1-1부터 차례로 받으므로, 앞이 비었으면 메모리 08을 깨도 내지 않고 비어
+    있는 첫 메모리를 알린다. 앞을 채운 뒤 다시 들어오면 [서버에 기록하기]로 그 기록을 낸다."""
     need(await cleared_lines(page, base) == [], "the board shows guest clears while logged in")
     await clear_memory_08(page, base)
-    await expect(page.locator("#record-note")).to_have_text("기록을 남겼어요. 스텝 6")
-    need(len(server.records) == 1, f"records sent: {len(server.records)}")
-    need(
-        server.records[0]["logic"] == ["move 00", "read", "move 01", "add", "move 02", "write"],
-        "record logic",
-    )
+    await expect(page.locator("#record-note")).to_have_text("1-1부터 서버에 기록할 수 있어요")
+    await expect(page.locator("#record-send")).to_be_hidden()
+    need(not server.records, f"a record went to the server out of order: {server.records}")
+    stored = json.loads(await page.evaluate("localStorage.getItem('records-1')"))
+    need(list(stored) == ["5"], f"the member records are {stored}")
     await page.click("#real-run")
     real_time = re.compile(r"^\d+\.\d{5}ms \((\d+)ns\)$")
     await expect(page.locator("#real-time")).to_have_text(real_time)
@@ -965,6 +994,21 @@ async def check_record(page, server: FakeServer, base: str, shots: Path | None) 
     # 대화창 머리의 제목은 `AI 바꾸기`와 함께 있어도 한 줄이다.
     height = await page.eval_on_selector("#chat-head .panel-title", "e => e.offsetHeight")
     need(height < 30, f"the chat title wraps: {height}px")
+    await look(page, "pc-record-gap", shots)
+    await check_member_order(page, base)
+
+    # 앞의 여덟 메모리를 서버에 기록해 두면, 다시 들어왔을 때 버튼이 있고 누르면 이것 하나를 낸다.
+    server.records = earlier_records()
+    await page.goto(base + "memory.html?memory=08")
+    await expect(page.locator("#record-note")).to_have_text("이 브라우저에 기록했어요")
+    await expect(page.locator("#record-send")).to_have_text("서버에 기록하기")
+    await look(page, "pc-record-button", shots)
+    await page.click("#record-send")
+    await expect(page.locator("#record-note")).to_have_text("기록을 남겼어요. 스텝 6")
+    await expect(page.locator("#record-send")).to_be_hidden()
+    sent = [record for record in server.records if record["memory"] == 5]
+    need(len(server.records) == 9 and len(sent) == 1, f"records on the server: {server.records}")
+    need(sent[0]["logic"] == ADD_RIGHT, f"record logic: {sent[0]['logic']}")
     await look(page, "pc-record", shots)
 
     # 다시 열면 키를 고르기 전에도 내 최고 기록의 로직이 들어 있다.
@@ -975,8 +1019,8 @@ async def check_record(page, server: FakeServer, base: str, shots: Path | None) 
         await page.locator("#logic li").count() == 6,
         "the best record logic is not on the logic tab",
     )
-    need(await cleared_lines(page, base) == [8], "the board does not mark the server record")
-    await check_member_order(page, base)
+    lines = await cleared_lines(page, base)
+    need(lines == list(range(9)), f"the board does not mark the server records: {lines}")
     await check_pings(page, server, base)
     await open_settings(page, "records")
     await expect(page.locator("#my-cleared")).to_have_text("1 / 2")
@@ -1068,27 +1112,77 @@ async def check_moderation(
 
 
 async def check_member_offline(page, server: FakeServer, base: str, shots: Path | None) -> None:
-    """로그인한 사람이 서버에 닿지 않을 때: 베껴 둔 표시를 보이고, 그때 깬 것은 올리지 않으며,
-    다시 닿으면 서버 기록만 보이고 다시 깨야 한다고 알린다. 로그아웃하면 표시를 지운다."""
+    """로그인한 사람의 기록은 이 브라우저에도 있어서, 서버가 기록을 잃거나 서버에 닿지 않아도
+    보드의 깬 표시와 차례가 그대로다. 서버에 닿지 않을 때 깨면 이 브라우저에 기록했다고 알리고
+    [서버에 기록하기]를 둔다. 다시 닿아도 버리지 않고 다시 깨라고 알리지 않는다. 대시보드에는
+    플래시 메모리로 가는 한 줄이 있다. 로그아웃하면 회원 번호만 지우고 기록은 둔다."""
     server.records = []
-    need(await cleared_lines(page, base) == [], "the board keeps a mark the server lost")
+    every = list(range(9))
+    need(await cleared_lines(page, base) == every, "the board drops the browser records")
     server.down = True
-    await clear_memory_08(page, base)
-    await expect(page.locator("#record-note")).to_have_text(
-        "서버에 닿지 않아 이번 클리어는 기록되지 않아요"
-    )
-    need(await cleared_lines(page, base) == [8], "the offline clear is not marked")
+    await clear_memory_08(page, base, fresh=False)
+    await expect(page.locator("#record-note")).to_have_text("이 브라우저에 기록했어요")
+    await expect(page.locator("#record-send")).to_be_visible()
+    need(await cleared_lines(page, base) == every, "the offline board drops the browser records")
     server.down = False
-    need(await cleared_lines(page, base) == [], "the board shows an offline clear after reconnect")
-    await expect(page.locator("#notices")).to_contain_text("않았어요: 메모리 2-1.")
-    await expect(page.locator("#notices")).to_contain_text("다시 깨야 기록에 남아요")
+    need(await cleared_lines(page, base) == every, "the board drops records after reconnect")
+    await expect(page.locator("#notices .notice")).to_have_count(2)
     need(not server.records, "an offline clear went to the server")
-    await look(page, "pc-lost", shots)
-    await open_settings(page, "account")
+    await look(page, "pc-offline-board", shots)
+    await page.goto(base)
+    flash = page.locator("#flash-link")
+    await expect(flash).to_have_text("플래시 메모리 · 얻은 명령 1개")
+    tops = await page.evaluate(
+        "['progress-card', 'flash-link', 'stat-cards'].map((id) =>"
+        " document.getElementById(id).getBoundingClientRect().top)"
+    )
+    need(tops == sorted(tops), f"the flash line is not under the progress card: {tops}")
+    await look(page, "pc-start-flash", shots)
+    await flash.click()
+    await page.wait_for_url("**/flash.html")
+    await expect(page.locator(".flash-card")).to_have_count(1)
+    await expect(page.locator(".flash-card")).to_contain_text("복사")
+    need(
+        await page.get_attribute("#flash-back", "href") == "index.html",
+        "the flash page does not go back to the dashboard",
+    )
+    await look(page, "pc-flash", shots)
+    await open_settings_from_board(page, base)
     await page.click("#logout")
     await page.wait_for_url("**/index.html")
-    kept = await page.evaluate("localStorage.getItem('member-cleared')")
-    need(kept is None, "the member marks stay after logout")
+    kept = await page.evaluate(
+        "['last-member', 'records-1'].map((name) => localStorage.getItem(name))"
+    )
+    need(kept[0] is None and kept[1] is not None, f"logging out kept {kept}")
+
+
+async def open_settings_from_board(page, base: str) -> None:
+    await page.goto(base + "board.html")
+    await open_settings(page, "account")
+
+
+async def check_guest_return(page, server: FakeServer, base: str, shots: Path | None) -> None:
+    """게스트가 맨 앞 메모리(1-1)를 깨면 [서버에 기록하기]가 있다. 누르면 로그인하고 그 메모리로
+    돌아와 방금 깬 것 하나만 낸다. 다른 게스트 기록(2-1)은 보내지 않는다."""
+    server.records = []
+    AI_LOGIC["lines"] = COPY_RIGHT
+    await clear_memory_08(page, base, "00")
+    AI_LOGIC["lines"] = ADD_RIGHT
+    await expect(page.locator("#record-note")).to_have_text("이 브라우저에 기록했어요")
+    await expect(page.locator("#record-send")).to_be_visible()
+    await look(page, "pc-guest-record", shots)
+    await page.click("#record-send")
+    await page.wait_for_url("**/login.html")
+    await page.click("#google")
+    await page.wait_for_url("**/memory.html?memory=00", timeout=20_000)
+    await expect(page.locator("#record-note")).to_have_text("기록을 남겼어요. 스텝 4")
+    need(
+        [record["memory"] for record in server.records] == [1],
+        f"the guest return sent {server.records}",
+    )
+    need(server.records[0]["logic"] == COPY_RIGHT, f"the sent logic is {server.records[0]}")
+    left = await page.evaluate("sessionStorage.getItem('record-after-login')")
+    need(left is None, "the way back after login stays")
 
 
 def watch_console(message, problems: list[str]) -> None:
@@ -1148,6 +1242,7 @@ async def main(base: str, shots: Path | None) -> int:
             await check_moderation(page, server, base, size, shots)
             if size == "pc":
                 await check_member_offline(page, server, base, shots)
+                await check_guest_return(page, server, base, shots)
             problems.extend(server.problems)
             await context.close()
         await browser.close()

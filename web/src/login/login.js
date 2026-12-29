@@ -10,8 +10,8 @@
 
 import { agree, cancelLeave, errorText, goodNickname, logout, me, rename, startLogin, termsList } from "./account.js";
 import { fillContact } from "../contact.js";
-import { forgetMarks } from "./cleared.js";
 import { forgetGuest, markGuest } from "./guest.js";
+import { forgetMember } from "./owner.js";
 import * as lang from "../lang.js";
 import { $, longDay } from "../util.js";
 
@@ -118,7 +118,7 @@ $("must-rename").oncancel = (event) => event.preventDefault();
 
 async function logOutHere(dialog) {
   await logout();
-  forgetMarks();
+  forgetMember();
   $(dialog).close();
   setProviders(true);
 }
@@ -172,6 +172,10 @@ $("agreed-close").onclick = () => $("agreed").close();
 $("agreed").onclose = goToStart;
 
 // 링크가 시작 화면으로 가기 전에 표시를 남긴다. 그래야 시작 화면이 바로 그 모습이다.
-$("as-guest").onclick = markGuest;
+// 회원이었던 번호를 지워, 그 뒤의 기록은 게스트의 것이 된다.
+$("as-guest").onclick = () => {
+  markGuest();
+  forgetMember();
+};
 
 start();

@@ -45,6 +45,7 @@ def me_body(conn, member):
         leaving = dates.day(member["leave_at"] + timedelta(days=settings.LEAVE_DAYS))
     ban = ban_of(conn, member["id"])
     return {
+        "id": member["id"],
         "nickname": member["nickname"],
         "company": link["company"] if link else None,
         "joined": dates.day(member["joined_at"]),

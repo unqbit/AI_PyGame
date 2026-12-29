@@ -1,12 +1,13 @@
 """플레이어가 보는 설명서와 대화 맨 위의 메모리 알림.
 
 둘 다 대화창에 AI의 말풍선처럼 보이지만 AI가 쓴 글이 아니고, AI에게 보내지도 않는다.
-설명서는 메모리와 명령 목록(commands.json), 언어 파일의 글(lang.text)로 만든다. 명령은 화면에
+설명서는 메모리와 명령 목록(commands.json, 얻은 명령은 earned.json), 언어 파일의 글(lang.text)로
+만든다. 얻은 명령은 쓸 수 있는 명령에 한 줄씩 더할 뿐 팁이 없다. 명령은 화면에
 보이는 이름("이동", "읽기")으로 쓴다. AI가 읽는 같은 명령 목록은 ai_prompt.py가 만든다.
 """
 
 from aipygame import lang
-from aipygame.rules import commands_for, new_commands
+from aipygame.rules import commands_for, earned_for, new_commands
 
 HELP = "/help"  # 이 메시지는 AI에게 가지 않고 설명서를 다시 보여 준다
 
@@ -31,7 +32,7 @@ def manual(memory: dict) -> str:
         "",
         lang.text("game.ai.manual_commands"),
     ]
-    for command in commands_for(memory):
+    for command in commands_for(memory) + earned_for(memory):
         lines.append("- " + lang.text(f"commands.{command['id']}.line"))
     tips = new_commands(memory)
     if tips:

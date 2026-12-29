@@ -7,12 +7,13 @@
 실행이 마지막 사이클에 한 번 닿았고 검증이 일치면 클리어다.
 빈 로직은 아무것도 실행하지 않고 판정하지도 않는다.
 
-깬 기록은 여기서 남기지 않는다. 기록은 로그인 판의 페이지가 서버에 낸다.
+깬 기록은 여기서 남기지 않는다. 남길 기록(record)만 만들고, 페이지가 이 브라우저에 남기며
+로그인 판은 서버에도 낸다.
 """
 
 import random
 
-from aipygame import lang, mcu, rules
+from aipygame import earned, lang, mcu, rules
 from aipygame.debugger import Debugger
 
 OTHERS = 7  # 화면의 시작값 말고 검증에 더 쓰는 시작값 수
@@ -59,9 +60,15 @@ class Play:
         self.judge()
 
     def fill_logic(self, lines: list[str]) -> None:
-        """로직이 비어 있을 때만 이 줄들을 넣는다. 최고 기록 로직에 쓴다."""
-        if lines and not self.logic:
-            self.set_logic(rules.parse_logic(self.memory, lines))
+        """로직이 비어 있을 때만 이 줄들을 넣는다. 내 기록의 로직에 쓴다.
+        지금 읽을 수 없는 로직(쓸 수 없게 된 얻은 명령 등)이면 비워 둔다."""
+        if not lines or self.logic:
+            return
+        try:
+            logic = rules.parse_logic(self.memory, lines)
+        except ValueError:
+            return
+        self.set_logic(logic)
 
     def judge(self) -> None:
         """지금 로직을 화면의 시작값과 다른 시작값으로 검증하고, 재생을 처음으로 돌린다."""
@@ -73,6 +80,7 @@ class Play:
         self.reported = False  # 이 로직의 불일치를 AI에게 알렸는가
         self.real_code = None  # 로직의 파이썬 줄을 모은 코드. 실제 코드로 실행해 보기 전에는 None
         self.real_ns = None  # 그 코드를 한 번 실행한 시간(ns)
+        self.made = None  # 이 로직의 기록. 클리어한 뒤 처음 물을 때 만든다
 
     def cleared(self) -> bool:
         """클리어했는가: 실행이 끝까지 한 번 닿았고 검증이 일치다."""
@@ -89,6 +97,16 @@ class Play:
         self.reported = True
         return not self.matched
 
+    def record(self) -> dict | None:
+        """클리어한 로직의 기록: 기본 명령으로 펼친 글과, 메모리의 첫 테스트로 돌린 스텝 수.
+        서버가 스텝을 같은 시작값으로 센다. 클리어 전에는 None이다."""
+        if not self.cleared():
+            return None
+        if self.made is None:
+            frames = rules.judge(self.memory, self.logic, self.memory["tests"][0])["frames"]
+            self.made = {"lines": rules.expanded_lines(self.logic), "steps": len(frames) - 1}
+        return self.made
+
     def other_starts(self) -> bool:
         """화면의 시작값에서는 맞았고 다른 시작값에서만 틀렸는가."""
         return self.result["matched"] and not self.other_matched
@@ -103,7 +121,9 @@ class Play:
         한 줄씩 실행한 결과와 같아야 한다."""
         if not self.cleared():
             raise ValueError(lang.text("game.play.clear_first"))
-        code = mcu.python_code(self.logic, [rules.shown_line(line) for line in self.logic])
+        expanded, owners = earned.expand(self.logic)
+        notes = [rules.shown_line(self.logic[owner]) for owner in owners]
+        code = mcu.python_code(expanded, notes)
         cells = rules.start_cells(self.memory, self.test)
         if mcu.run_python(code, cells)["memory"] != self.result["frames"][-1]["cells"]:
             raise ValueError(lang.text("game.play.code_differs"))

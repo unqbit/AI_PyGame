@@ -4,7 +4,6 @@
 // 열려 있는 동안 로그아웃되면(다른 곳에서 같은 계정으로 로그인했을 때 등) 로그인 페이지로 간다.
 
 import { me, sendPing } from "./account.js";
-import { forgetMarks } from "./cleared.js";
 
 const EVERY = 60_000; // 신호 사이(ms)
 
@@ -15,7 +14,6 @@ async function send() {
   const { status } = await sendPing();
   if (status !== 401) return;
   sending = false;
-  forgetMarks();
   location.href = "login.html";
 }
 

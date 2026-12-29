@@ -189,7 +189,7 @@ def python_code(logic: list[dict], notes: list[str]) -> list[str]:
         indent = "    " * len(opened)
         text = python_line(line)
         if line["id"] in CONDITIONS:
-            if index == len(logic) - 1:
+            if index == len(logic) - 1 or line["count"] == 0:
                 text = "pass"  # 건너뛸 줄이 없다
             else:
                 text = f"if {text}:"

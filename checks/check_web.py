@@ -10,6 +10,7 @@ AI 제공사(Anthropic, OpenAI, 내 컴퓨터)로 가는 요청은 검사가 대
 - web_play.py: 로직 재생, 돌아가기를 쓰는 시험용 메모리, 칸이 많은 메모리
 - web_ai.py: OpenAI 호환 방식과 내 컴퓨터의 AI
 - web_phone.py: 휴대폰 화면
+- web_flash.py: 깨서 얻은 명령, 플래시 메모리
 - web_common.py: 위 파일들이 함께 쓰는 값과 함수
 
     python checks/check_web.py http://127.0.0.1:8090/ [screenshot.png]
@@ -19,6 +20,7 @@ Playwright와 Chromium이 있어야 한다(requirements-check.txt).
 
 from web_ai import check_local, check_openai
 from web_common import main
+from web_flash import check_earned, check_flash
 from web_keys import check_default_and_change, check_key, check_old_key_store, check_saved_keys
 from web_memory import check_guide, check_leave, check_memory, check_order, check_without_key
 from web_pages import check_pages, check_python_start
@@ -45,5 +47,7 @@ if __name__ == "__main__":
             check_phone,
             check_rows,
             check_python_start,
+            check_earned,
+            check_flash,
         ]
     )

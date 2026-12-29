@@ -5,18 +5,33 @@
 rules.shown_line이 만든다.
 
 읽은 명령 한 줄은 딕셔너리다: {"text", "id", "address", "count", "cycles"}.
+얻는 명령(copy 00 01)의 줄에는 주소 목록 "addresses"가 더 있고 cycles는 0이다.
 로직은 그 목록이다. 규칙에 어긋난 글은 이유를 담은 ValueError를 낸다.
+
+얻는 명령을 기본 명령으로 펼친 로직(expanded)은 skip과 back의 수가 0이거나 MOST_COUNT보다
+클 수 있다. 펼친 로직을 다시 읽을 때만 그 수를 받는다.
 """
 
 from aipygame import lang
-from aipygame.memlang.language import COMMANDS, form_of
+from aipygame.memlang.language import COMMANDS, EARNED, form_of
 
 MOST_COUNT = 99  # skip과 back이 한 번에 넘어가는 가장 많은 줄
+MOST_EXPANDED_COUNT = 9999  # 펼친 로직에서 skip과 back이 넘어가는 가장 많은 줄
 
 
 def hex_address(address: int) -> str:
     """주소를 16진수 두 자리 글로 쓴다. 예: 15는 "0F"."""
     return format(address, "02X")
+
+
+def line_text(line: dict) -> str:
+    """기본 명령 한 줄을 로직의 글로 쓴다: "move 0A", "read", "skip 12"."""
+    words = [line["id"]]
+    if line["address"] is not None:
+        words.append(hex_address(line["address"]))
+    if line["count"] is not None:
+        words.append(str(line["count"]))
+    return " ".join(words)
 
 
 def parse_address(text: str, size: int) -> int:
@@ -31,22 +46,24 @@ def parse_address(text: str, size: int) -> int:
     return address
 
 
-def parse_count(text: str) -> int:
-    """skip과 back이 넘어갈 줄 수("4")를 읽는다. 1부터 MOST_COUNT까지의 10진수다."""
-    if not text.isdigit() or not 1 <= int(text) <= MOST_COUNT:
-        raise ValueError(lang.text("game.parse.bad_count", most=MOST_COUNT))
+def parse_count(text: str, expanded: bool = False) -> int:
+    """skip과 back이 넘어갈 줄 수("4")를 읽는다. 1부터 MOST_COUNT까지의 10진수다.
+    펼친 로직이면 0부터 MOST_EXPANDED_COUNT까지다."""
+    least, most = (0, MOST_EXPANDED_COUNT) if expanded else (1, MOST_COUNT)
+    if not text.isdigit() or not least <= int(text) <= most:
+        raise ValueError(lang.text("game.parse.bad_count", most=most))
     return int(text)
 
 
 def find_command(word: str, allowed: list[str]):
-    """id가 word인 명령. 쓸 수 있는 명령에 없으면 None이다."""
-    for command in COMMANDS:
+    """id가 word인 명령(기본 명령이나 얻는 명령). 쓸 수 있는 명령에 없으면 None이다."""
+    for command in COMMANDS + EARNED:
         if command["id"] == word and word in allowed:
             return command
     return None
 
 
-def parse_command(text: str, size: int, allowed: list[str]) -> dict:
+def parse_command(text: str, size: int, allowed: list[str], expanded: bool = False) -> dict:
     """명령 하나를 읽는다. size는 칸 수, allowed는 쓸 수 있는 명령의 id 목록이다."""
     words = text.split()
     if not words:
@@ -58,20 +75,19 @@ def parse_command(text: str, size: int, allowed: list[str]) -> dict:
     rest = words[1:]
     if len(rest) != len(command["args"]):
         raise ValueError(lang.text("game.parse.form", form=form_of(command)))
-    # id 뒤의 값은 많아야 하나다: move의 주소, skip과 back의 수.
-    address = None
-    count = None
+    line = {"text": " ".join(words), "id": command["id"], "address": None, "count": None}
+    if "from" in command:
+        # 얻는 명령은 주소만 여러 개 받는다. 사이클은 펼친 명령들이 센다.
+        line["addresses"] = [parse_address(word, size) for word in rest]
+        line["cycles"] = 0
+        return line
+    # 기본 명령의 값은 많아야 하나다: move의 주소, skip과 back의 수.
     if command["args"] == ["address"]:
-        address = parse_address(rest[0], size)
+        line["address"] = parse_address(rest[0], size)
     if command["args"] == ["count"]:
-        count = parse_count(rest[0])
-    return {
-        "text": " ".join(words),
-        "id": command["id"],
-        "address": address,
-        "count": count,
-        "cycles": command["cycles"],
-    }
+        line["count"] = parse_count(rest[0], expanded)
+    line["cycles"] = command["cycles"]
+    return line
 
 
 def blocks(logic: list[dict]) -> list[dict]:
@@ -120,13 +136,16 @@ def crossing_line(logic: list[dict]):
     return first
 
 
-def parse_logic(lines: list[str], size: int, allowed: list[str]) -> list[dict]:
+def parse_logic(
+    lines: list[str], size: int, allowed: list[str], expanded: bool = False
+) -> list[dict]:
     """모든 명령을 읽는다. 하나라도 틀리면 줄 번호와 함께 모두 거절한다.
-    back이 첫 줄보다 위로 가거나, skip과 back의 구간이 서로 엇갈려도 거절한다."""
+    back이 첫 줄보다 위로 가거나, skip과 back의 구간이 서로 엇갈려도 거절한다.
+    expanded는 얻는 명령을 펼친 로직을 읽는가다(skip과 back의 수를 넓게 받는다)."""
     logic = []
     for number, text in enumerate(lines, start=1):
         try:
-            line = parse_command(text, size, allowed)
+            line = parse_command(text, size, allowed, expanded)
         except ValueError as err:
             raise ValueError(lang.text("game.parse.line_error", number=number, error=err)) from None
         if line["id"] == "back" and line["count"] >= number:

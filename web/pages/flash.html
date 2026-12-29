@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer">
+    <!--CSP-->
+    <title>Explain It to Me</title>
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <link rel="stylesheet" href="css/design.css">
+    <link rel="stylesheet" href="css/base.css">
+    <link rel="stylesheet" href="css/flash.css">
+    <script type="module" src="flash.js"></script>
+</head>
+<!-- 플래시 메모리 페이지. 깨서 얻은 명령마다 흰 카드 한 장(이름, 그 명령을 준 메모리의 번호, 스텝)이
+     세로로 놓인다. 카드를 누르면 그 메모리로 가고, 내 로직이 채워져 있다. 엔진은 없다.
+     윗줄의 화살표는 공개 판은 보드로, 로그인 판은 시작 화면으로 간다. -->
+<body data-page="flash">
+    <header id="top">
+        <!--PUBLIC-->
+        <a id="flash-back" class="top-back" href="board.html" aria-label="{{page.flash.back}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8"/></svg></a>
+        <!--/PUBLIC-->
+        <!--LOGIN-->
+        <a id="flash-back" class="top-back" href="index.html" aria-label="{{page.flash.back}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8"/></svg></a>
+        <!--/LOGIN-->
+        <h1 id="top-title">{{page.flash.title}}</h1>
+    </header>
+    <main id="flash-page">
+        <p id="notice" aria-live="polite"></p>
+        <ul id="flash-cards" aria-label="{{page.flash.list}}"></ul>
+    </main>
+</body>
+</html>

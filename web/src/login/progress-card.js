@@ -8,16 +8,6 @@ import { nextMemory } from "../progress.js";
 import * as lang from "../lang.js";
 import { $ } from "../util.js";
 
-// 보드 목록(board.json). 못 받으면 null이다.
-async function loadList() {
-  try {
-    return await (await fetch("board.json")).json();
-  } catch (err) {
-    console.warn("loading the board list failed:", err?.message ?? "");
-    return null;
-  }
-}
-
 // 네모 하나. 깬 것은 done, 다음 것은 next다.
 function square(kind) {
   const item = document.createElement("li");
@@ -25,10 +15,8 @@ function square(kind) {
   return item;
 }
 
-// cleared는 깬 메모리 id의 집합이다. 보드 목록을 못 받으면 카드를 숨긴 채로 둔다.
-export async function drawProgress(cleared) {
-  const list = await loadList();
-  if (!list) return;
+// list는 board.json, cleared는 깬 메모리 id의 집합이다.
+export function drawProgress(list, cleared) {
   const next = nextMemory(list, cleared);
   const board = next ? list.boards.find((one) => one.memories.includes(next.number)) : list.boards.at(-1);
   const number = list.boards.indexOf(board) + 1;

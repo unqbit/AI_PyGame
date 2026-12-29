@@ -6,7 +6,7 @@
 // 창을 열 때마다 loadAccount가 서버에 묻고, 로그인했는지에 따라 보일 탭을 돌려준다.
 
 import { errorText, goodNickname, leave, logout, me, rename } from "./account.js";
-import { forgetMarks } from "./cleared.js";
+import { forgetMember } from "./owner.js";
 import { GUEST_NAME } from "./guest.js";
 import * as lang from "../lang.js";
 import { $ } from "../util.js";
@@ -86,7 +86,7 @@ async function quit() {
   $("quit-yes").disabled = true;
   const { status, data } = await leave();
   if (status === 200) {
-    forgetMarks();
+    forgetMember();
     location.replace("index.html");
     return;
   }
@@ -107,7 +107,7 @@ export function setupAccount() {
   $("rename-no").onclick = () => $("rename").close();
   $("logout").onclick = async () => {
     await logout();
-    forgetMarks();
+    forgetMember();
     location.replace("index.html");
   };
   // 탈퇴하기는 안내를 확인했다고 체크해야 켜진다.

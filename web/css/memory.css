@@ -9,6 +9,7 @@
 /* 로그인 판: 기록을 낸 결과와, 클리어한 로직을 실제 코드로 돌려 보는 줄과 그 코드.
    코드 칸은 옆으로 넘치면 스크롤되므로, min-height가 없으면 로직 칸의 격자가 코드를 한 줄로 누른다. */
 #record-note { margin: 8px 18px 0; font-size: 13px; color: var(--muted); word-break: keep-all; }
+#record-send { justify-self: start; margin: 6px 18px 0; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; color: var(--accent-dark); font-weight: 600; }
 #real-run-part { display: flex; align-items: center; gap: 10px; margin: 8px 18px 12px; font-size: 13px; }
 #real-time { font-family: var(--mono); color: var(--muted); }
 /* 처음 통과한 순간의 도장(stamp.js). 화면 가득 찍히고, 누르는 것은 아래로 지나간다.

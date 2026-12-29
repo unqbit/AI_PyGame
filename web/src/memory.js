@@ -13,8 +13,10 @@
 // 윗줄에는 메모리 이름("1-1 복사하기")과 그 앞의 작은 네모가 있다. 네모는 깬 적이 있거나
 // 지금 깨면 초록으로 찬다. 처음 통과하면 도장이 찍힌다(stamp.js).
 // 아직 차례가 오지 않은 메모리(progress.js)의 주소로 들어오면 보드로 돌려보낸다.
-// 공개 판은 깬 메모리를 이 브라우저에만 남긴다.
-// 로그인 판은 기록을 미리 넣고 클리어하면 서버에 낸다(login/record.js). 로그인했으면 열린 동안
+// 깬 로직은 이 브라우저에 사람마다 남기고(records.js), 다시 들어오면 그 로직을 미리 넣는다.
+// 앞 메모리에서 얻은 명령의 몸통도 그 기록에서 꺼내 메모리와 함께 Python에 넘긴다.
+// 그래서 메모리 파일, 보드 목록, 기록의 주인(로그인 판은 login/owner.js)을 모두 받은 뒤에 넘긴다.
+// 로그인 판은 클리어하면 서버에도 낸다(login/record.js). 로그인했으면 열린 동안
 // 접속 신호를 보낸다(login/ping.js).
 
 import { apiFormatOf, askAI, describeError, errorKind } from "./ai.js";
@@ -22,8 +24,10 @@ import { openGuide } from "./guide.js";
 import { clearLog, giveBack, lockChat, openChat, playerMessages, setBusy, show, showTrouble } from "./chat.js";
 import { defaultPick, haveKeys, openKeyDialog, setupKeyDialog } from "./keydialog.js";
 import { startPing } from "./login/ping.js";
-import { drawRecord, loadRecord } from "./login/record.js";
-import { browserCleared, markBrowserCleared, openNumbers } from "./progress.js";
+import { findOwner } from "./login/owner.js";
+import { clearedRecord, startRecord } from "./login/record.js";
+import { loadList, openNumbers } from "./progress.js";
+import { clearedIds, earnedBodies, keepRecord, readRecords } from "./records.js";
 import { startPython } from "./python.js";
 import { stamp } from "./stamp.js";
 import { drawScreen, setupScreen } from "./screen/draw.js";
@@ -57,7 +61,7 @@ function toPython(value) {
 }
 
 // 고른 메모리의 파일 하나만 받는다. 다른 메모리는 받지 않는다. 받은 메모리를, 받지 못했으면
-// null을 돌려준다.
+// null을 돌려준다. 받지 못했을 때만 그 까닭을 바로 Python에 넘긴다.
 async function fetchMemory() {
   if (memoryNumber === null) {
     memoryForPython = toPython({ ok: false, error: lang.text("page.memory.no_number") });
@@ -67,7 +71,6 @@ async function fetchMemory() {
     const answer = await fetch(`memories/${memoryNumber}.json`);
     if (!answer.ok) throw new Error(String(answer.status));
     const memory = await answer.json();
-    memoryForPython = toPython({ ok: true, memory });
     // 게임 직접 만들어보기의 메모리에는 번호와 이름이 없을 수 있다. 없으면 비워 둔다.
     $("memory-name").textContent = [memory.place, memory.title].filter(Boolean).join(" ");
     return memory;
@@ -87,22 +90,12 @@ function goBack() {
   location.href = memoryNumber === null ? "board.html" : `board.html?memory=${memoryNumber}`;
 }
 
-// 아직 차례가 오지 않은 메모리면 보드로 돌려보낸다. clearedReady는 깬 메모리의 id 목록을 주는
-// Promise다. 보드 목록을 받지 못하면 그대로 둔다.
-async function checkTurn(clearedReady) {
-  if (memoryNumber === null) return;
-  let list;
-  try {
-    list = await (await fetch("board.json")).json();
-  } catch (err) {
-    console.warn("loading the board list failed:", err?.message ?? "");
-    return;
-  }
-  const cleared = new Set(await clearedReady);
-  if (!openNumbers(list, cleared).has(memoryNumber)) {
-    leaving = true;
-    location.replace(`board.html?memory=${memoryNumber}`);
-  }
+// 아직 차례가 오지 않은 메모리면 보드로 돌려보내고 true를 돌려준다. cleared는 깬 메모리 id의 집합이다.
+function wrongTurn(list, cleared) {
+  if (memoryNumber === null || openNumbers(list, cleared).has(memoryNumber)) return false;
+  leaving = true;
+  location.replace(`board.html?memory=${memoryNumber}`);
+  return true;
 }
 
 // 윗줄의 작은 네모를 초록으로 채운다. 깬 적이 있거나 지금 깼을 때 부른다. 한 번 채우면 그대로다.
@@ -314,8 +307,28 @@ function drawMemory(state) {
   drawRealRun(state);
   // 도장이 오는 동안에는 제목 앞 네모를 그대로 두고, 도장이 작은 체크가 될 때 채운다.
   if (state.cleared && !stamping) markCleared();
-  if (LOGIN_EDITION) drawRecord(state);
-  else if (state.cleared && memoryId !== null) markBrowserCleared(memoryId);
+  if (state.record) saveRecord(state);
+}
+
+let owner = null; // 이 브라우저의 기록의 주인. "guest"이거나 회원 번호
+let memoryInfo = null; // 받아 온 메모리
+let lastSaved = null; // 마지막으로 남긴 펼친 로직. 같은 클리어를 다시 남기지 않는다
+
+// 새 로직을 클리어했다. 이 브라우저에 남기고(더 나을 때만), 로그인 판은 서버에도 낸다.
+function saveRecord(state) {
+  if (!owner || !memoryInfo) return;
+  const text = state.record.lines.join("\n");
+  if (text === lastSaved) return;
+  lastSaved = text;
+  const record = {
+    logic: state.lines,
+    lines: state.record.lines,
+    steps: state.record.steps,
+    questions: state.used,
+    version: memoryInfo.version,
+  };
+  keepRecord(owner, memoryInfo.id, record);
+  if (LOGIN_EDITION) clearedRecord(record);
 }
 
 let stamped = false; // 이 페이지에서 도장을 찍었는가. 처음 통과할 때만 찍는다
@@ -489,18 +502,27 @@ function tellPython(kind) {
 }
 $("python-retry").onclick = () => location.reload();
 
-const memoryReady = fetchMemory();
-let memoryId = null; // 받아 온 메모리의 id. 공개 판에서 깬 표시를 남길 때 쓴다
-memoryReady.then((memory) => {
-  memoryId = memory?.id ?? null;
-  if (!LOGIN_EDITION && memory && browserCleared().includes(memory.id)) markCleared();
-});
-if (LOGIN_EDITION) {
-  checkTurn(loadRecord(memoryReady, (action) => actions.push(action), markCleared));
-  startPing();
-} else {
-  checkTurn(Promise.resolve(browserCleared()));
+// 메모리 파일, 보드 목록, 기록의 주인을 받고 메모리를 Python에 넘긴다. 차례가 아니면 보드로 간다.
+// 이 메모리에 남긴 로직이 있으면 미리 넣는다. 보드 목록을 받지 못하면 얻은 명령 없이 연다.
+async function prepare() {
+  const who = LOGIN_EDITION ? findOwner() : Promise.resolve({ owner: "guest" });
+  const [memory, list, found] = await Promise.all([fetchMemory(), loadList(), who]);
+  if (!memory) return;
+  owner = found.owner;
+  const records = readRecords(owner);
+  const cleared = clearedIds(owner);
+  if (list && wrongTurn(list, cleared)) return;
+  memory.earned = list ? earnedBodies(list, records, memoryNumber) : {};
+  memoryInfo = memory;
+  memoryForPython = toPython({ ok: true, memory });
+  if (cleared.has(memory.id)) markCleared();
+  const mine = records[memory.id];
+  if (mine?.version === memory.version) actions.push({ do: "record", lines: mine.logic });
+  if (LOGIN_EDITION && list) startRecord(memory, memoryNumber, list, found);
 }
+
+prepare();
+if (LOGIN_EDITION) startPing();
 setupKeyDialog();
 setupSettings();
 // 키 고르기 창을 띄우거나 기본 키로 들어간 뒤에 Python을 켠다. Python을 켜는 동안은 페이지가 바빠서,

@@ -26,6 +26,7 @@
 <!-- 보드 페이지. 메모리를 고르기만 한다. 보드 목록 파일(board.json)만 읽고 엔진은 없다.
      보드 한 장은 세로 판 하나에 자리 8개(가로 2, 세로 4)이고, 자리마다 메모리 칩 하나가 있다.
      칩을 누르면 그 메모리 페이지로 간다. 보드가 다 들어가지 않으면 옆으로 넘긴다.
+     공개 판은 얻은 명령이 있으면 보드 아래에 플래시 메모리로 가는 한 줄이 있다.
      로그인 판은 보드 위에 서버의 공지와 내 알림을 띄운다. 윗줄의 `설정`은 설정 창(SETTINGS 자리)을 연다. -->
 <body data-page="board">
     <header id="top">
@@ -43,6 +44,9 @@
         <p id="notice" aria-live="polite"></p>
         <div id="boards"></div>
         <nav id="dots" aria-label="{{page.board.boards}}" hidden></nav>
+        <!--PUBLIC-->
+        <a id="flash-link" class="flash-link" href="flash.html" hidden></a>
+        <!--/PUBLIC-->
     </main>
     <!--SETTINGS-->
 </body>

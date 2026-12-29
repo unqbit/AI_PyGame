@@ -4,7 +4,7 @@ import pytest
 
 from aipygame import lang, mcu
 from aipygame.memlang import parse
-from aipygame.memlang.language import COMMANDS, form_of
+from aipygame.memlang.language import COMMANDS, EARNED_IDS, form_of
 from aipygame.memories import load_memories, memory_files, read_memory
 from aipygame.rules import (
     check_message,
@@ -78,7 +78,7 @@ def test_every_command_has_its_keys_and_can_be_run():
 def test_the_language_the_mcu_and_the_korean_words_name_the_same_commands():
     ids = {command["id"] for command in COMMANDS}
     assert set(mcu.PYTHON) == ids
-    assert set(KO) == ids
+    assert set(KO) == ids | set(EARNED_IDS)
     assert mcu.CONDITIONS <= ids
 
 
@@ -159,8 +159,9 @@ def test_adding_needs_the_cursor_and_a_value():
     assert frames[-1]["stop"] == "레지스터에 값이 없어요."
 
 
-def test_subtracting_is_not_a_command():
-    assert "빼기" not in [words["name"] for words in KO.values()]
+def test_subtracting_is_not_a_base_command():
+    """빼기는 3-6을 깨야 얻는다. 기본 명령에는 없다."""
+    assert "빼기" not in [KO[command["id"]]["name"] for command in COMMANDS]
 
 
 def test_skip_jumps_over_lines_only_when_the_register_is_0():

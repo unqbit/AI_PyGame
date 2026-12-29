@@ -25,7 +25,7 @@
      공개 판은 스크립트가 없고, 배경의 칩 위에 로고, 그 아래 제목과 시작 버튼이 있다.
      로그인 판은 시작 화면이 곧 대시보드다. 윗줄에 작은 로고 칩과 이름, 그 아래 작은 글이 있고,
      윗줄 아래에 버튼 한 줄(처음 온 사람은 `로그인`과 `게스트로 시작`, 나머지는
-     `보드로 가기`), 로그인한 사람과 게스트에게는 그 아래에 진행 카드, 그 아래에 통계 카드 둘(지금의 수 한 줄, 최근 7일의 방문 막대)이 있다. 윗줄의 `설정`은 설정 창(SETTINGS 자리)을 연다. -->
+     `보드로 가기`), 로그인한 사람과 게스트에게는 그 아래에 진행 카드와, 얻은 명령이 있으면 플래시 메모리로 가는 한 줄, 그 아래에 통계 카드 둘(지금의 수 한 줄, 최근 7일의 방문 막대)이 있다. 윗줄의 `설정`은 설정 창(SETTINGS 자리)을 연다. -->
 <body data-page="start">
     <!--PUBLIC-->
     <main id="start">
@@ -65,6 +65,7 @@
             <ol id="progress-squares" aria-hidden="true"></ol>
             <p id="progress-next"></p>
         </section>
+        <a id="flash-link" class="flash-link" href="flash.html" hidden></a>
         <p id="stats-error" class="note" hidden>{{page.start.stats_error}}</p>
         <div id="stat-cards" hidden>
             <section class="stat-card" aria-label="{{page.start.now_title}}">

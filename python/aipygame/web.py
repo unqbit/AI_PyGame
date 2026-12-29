@@ -14,7 +14,7 @@
 
 import json
 
-from aipygame import lang, rules
+from aipygame import earned, lang, rules
 from aipygame.chat import Chat
 from aipygame.debugger import SPEEDS
 from aipygame.memlang.language import COMMANDS
@@ -26,8 +26,8 @@ UPDATES_PER_SECOND = 30  # 페이지가 1초에 Game.update를 부르는 횟수
 
 def memory_from_page(raw: dict) -> dict:
     """페이지가 보낸 메모리 하나(웹 빌드가 만든 memories/NN.json)를 다시 검사해 읽는다.
-    빌드가 더한 메모리 번호(number), 화면에 보이는 번호(place), 쓸 수 있는 명령(commands)도
-    붙인다."""
+    빌드가 더한 메모리 번호(number), 화면에 보이는 번호(place), 쓸 수 있는 명령(commands)과
+    페이지가 더한 얻은 명령의 몸통(earned)도 붙인다."""
     number = raw["number"]
     place = raw["place"]
     commands = raw["commands"]
@@ -39,6 +39,7 @@ def memory_from_page(raw: dict) -> dict:
     memory["number"] = number
     memory["place"] = place
     memory["commands"] = commands
+    memory["earned"] = earned.read_bodies(raw.get("earned"))
     return memory
 
 
@@ -201,7 +202,8 @@ class Game:
         elif do == "resend":
             self.chat.resend()
         elif do == "record":
-            # 로그인한 사람의 최고 기록 로직
+            # 이 브라우저에 남은 내 기록의 로직
+            # 플래시 메모리의 카드와 다시 들어온 메모리가 보낸다
             self.play.fill_logic([str(line) for line in action["lines"]])
         elif do == "real_run":
             self.play.real_run()
@@ -261,6 +263,7 @@ class Game:
         if debugger.ended and debugger.at_end():
             verdict = "match" if play.matched else "mismatch"
         texts = [rules.shown_line(line) for line in play.logic]
+        joined = [index for index, line in enumerate(play.logic) if "body" in line]
         return {
             "readonly": play.memory["readonly"],
             "expected_addresses": sorted(play.test["expected"]),
@@ -268,7 +271,7 @@ class Game:
             "left": play.messages_left(),
             "used": play.messages_used,
             "logic": debugger.line_cycles(texts),
-            "chapters": debugger.chapters(texts),
+            "chapters": debugger.chapters(texts, joined),
             "lines": [line["text"] for line in play.logic],
             "position": debugger.position,
             "total": debugger.last(),
@@ -293,6 +296,7 @@ class Game:
             "notice": self.notice,
             "real_code": play.real_code,
             "real_ns": play.real_ns,
+            "record": play.record(),
         }
 
 
