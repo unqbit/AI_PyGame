@@ -3,7 +3,7 @@
 // 빌드가 만든 보드 목록(board.json: 판 한 장의 자리 수, 보드, 메모리)만 읽는다. 메모리 내용은
 // 받지 않는다. 보드 하나는 주제 하나이고, 판 한 장에 자리가 16개(가로 4, 세로 4) 있다. 메모리가
 // 더 많은 보드는 같은 이름의 판이 더 붙고 번호가 이어진다("1-17"). 메모리가 있는 자리에는 칩이,
-// 없는 자리에는 그 자리 번호를 적은 점선 네모가 있다. 칩에는 화면에 보이는 번호("1-1")와 이름이
+// 없는 자리에는 글 없는 점선 네모만 있다. 칩에는 화면에 보이는 번호("1-1")와 이름이
 // 있고, 누르면 그 메모리 페이지로 간다. 열리지 않은 메모리의 칩은 누를 수 없다. 메모리 페이지에서
 // 돌아오면(?memory=00) 그 칩이 있는 판을 보인다.
 // 판이 다 들어가지 않으면 옆으로 밀기, 휠, 아래 점 누르기로 넘긴다.
@@ -62,8 +62,8 @@ function drawChip(memory) {
   return chip;
 }
 
-// 자리 하나. 메모리가 없으면 자리 번호("1-9")를 적은 점선 네모만 있고 화면 읽기는 건너뛴다.
-function drawPlace(memory, number) {
+// 자리 하나. 메모리가 없으면 글 없는 점선 네모만 있고 화면 읽기는 건너뛴다.
+function drawPlace(memory) {
   const place = document.createElement("li");
   place.className = "place";
   if (memory) {
@@ -72,7 +72,6 @@ function drawPlace(memory, number) {
     place.setAttribute("aria-hidden", "true");
     const empty = document.createElement("span");
     empty.className = "empty";
-    empty.textContent = number;
     place.append(empty);
   }
   return place;
@@ -112,7 +111,7 @@ function drawPlate(one, index) {
   for (let place = 0; place < places; place++) {
     const number = one.memories[place];
     const memory = memories.find((item) => item.number === number);
-    plate.append(drawPlace(memory, `${one.board}-${one.start + place}`));
+    plate.append(drawPlace(memory));
   }
   card.append(title, plate);
   return card;

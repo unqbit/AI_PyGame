@@ -142,7 +142,7 @@ async def page_policy(page) -> dict[str, list[str]]:
     )
 
 
-ADD_KEY_TEXT = "AI 키 추가하기"  # 키가 하나도 없을 때 입력칸 자리의 버튼
+ADD_KEY_TEXT = "AI 등록하기"  # 키가 하나도 없을 때 입력칸 자리의 버튼
 
 # 검사가 요청을 가로채면(page.route) Chromium은 페이지 사이의 밀리는 움직임을 끄고, 끈 움직임을
 # 페이지 오류로 알린다. 가로채지 않는 실제 방문에는 없는 일이라 이 오류만 세지 않는다.
@@ -178,7 +178,7 @@ async def close_settings(page) -> None:
 
 
 async def add_key(page, name: str, key: str = FAKE_KEY, provider: str = "anthropic") -> None:
-    """설정 창의 AI 키 탭에서 새 키를 넣어 저장한다. 입력칸 자리에 `AI 키 추가하기`가 있으면
+    """설정 창의 AI 키 탭에서 새 키를 넣어 저장한다. 입력칸 자리에 `AI 등록하기`가 있으면
     그것으로 창을 연다. 처음 저장한 키는 기본이 되고, 키 없이 있던 메모리 페이지는 그 키로
     대화를 열며 창을 닫는다. 다른 때는 창이 열린 채로 남는다.
 
@@ -192,7 +192,7 @@ async def add_key(page, name: str, key: str = FAKE_KEY, provider: str = "anthrop
         await open_key_tab(page)
         await page.click("#add-key")
     rows = await page.locator("#saved-list li").count()
-    await page.select_option("#provider", provider)
+    await page.click(f"#provider [data-provider={provider}]")
     await page.fill("#port" if provider == "local" else "#key", key)
     await page.fill("#key-name", name)
     await page.click("#save-key")
@@ -210,13 +210,18 @@ async def add_key(page, name: str, key: str = FAKE_KEY, provider: str = "anthrop
         )
 
 
+async def pick_card(page, number: int = 1) -> None:
+    """AI 바꾸기 창에서 number째 카드의 `선택`을 누르고 창이 닫히기를 기다린다."""
+    await page.click(f"#pick-list li:nth-child({number}) .card-top button")
+    await page.wait_for_selector("#login", state="hidden", timeout=10_000)
+
+
 async def go_in(page) -> None:
-    """설정 창이 열려 있으면 닫고, 키 고르기 창이 열려 있으면 고른 키로 `선택`한다.
+    """설정 창이 열려 있으면 닫고, AI 바꾸기 창이 열려 있으면 첫 카드를 `선택`한다.
     AI와 대화를 열 때까지 기다린다."""
     await close_settings(page)
     if await page.is_visible("#login"):
-        await page.click("#pick")
-        await page.wait_for_selector("#login", state="hidden", timeout=10_000)
+        await pick_card(page)
     await page.wait_for_selector(".msg.hint", state="attached", timeout=60_000)
 
 
@@ -353,7 +358,7 @@ async def hover_seek(page, ratio: float) -> str:
 
 
 async def saved_names(page, where: str = "#saved-list") -> list[str]:
-    """기억한 키의 "이름표/제공사" 목록. 설정 창(#saved-list)이나 키 고르기 창(#pick-list)."""
+    """기억한 키의 "이름/제공사" 목록. 설정 창(#saved-list)이나 AI 바꾸기 창(#pick-list)."""
     return await page.eval_on_selector_all(
         f"{where} li",
         "rows => rows.map(r => r.querySelector('.saved-name').textContent"

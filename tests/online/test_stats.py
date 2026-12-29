@@ -44,6 +44,22 @@ def test_stats_count_logins_signups_and_visits(client, database):
     assert stat(database, "login_failed", "github") == 1
 
 
+def test_daily_visits_match_today(client, database):
+    sign_up(client)
+    today = "(now() AT TIME ZONE 'Asia/Seoul')::date"
+    admin(
+        database,
+        f"INSERT INTO visits (member_id, day) SELECT id, {today} - 3 FROM members;"
+        f" INSERT INTO visits (member_id, day) SELECT id, {today} - 9 FROM members;",
+    )
+    visitors = client.get("/api/stats").json()["visitors"]
+    daily = visitors["daily"]
+    # 최근 7일이 오래된 날부터 차례로 있고, 방문이 없는 날도 0으로 있다
+    assert len(daily) == 7 and [day["count"] for day in daily] == [0, 0, 0, 1, 0, 0, 1]
+    assert daily == sorted(daily, key=lambda day: day["day"])
+    assert daily[-1]["count"] == visitors["today"]
+
+
 def test_return_is_counted_on_day_1_7_30(client, database):
     sign_up(client)
     admin(database, "UPDATE members SET joined_at = now() - interval '7 days'; DELETE FROM visits;")

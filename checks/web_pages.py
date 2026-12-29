@@ -118,16 +118,16 @@ async def check_pages(browser, base: str, failures: list[str]) -> None:
 
 async def check_settings_dialog(page, failures: list[str]) -> None:
     """공개 판의 설정 창: 보드 위에 뜨고 페이지는 그대로다. AI 키 탭뿐이라 탭 줄과 계정 부분이
-    없다. 키가 없으면 그렇다고 하고, 열어 보는 것만으로 저장소를 만들지 않는다. X, Esc, 창 바깥
-    누르기로 닫히고, 닫으면 `설정`에 초점이 돌아온다."""
+    없다. 키가 없으면 카드 없이 `+ AI 등록하기`만 있고, 열어 보는 것만으로 저장소를 만들지
+    않는다. X, Esc, 창 바깥 누르기로 닫히고, 닫으면 `설정`에 초점이 돌아온다."""
     url = page.url
     await page.click("#to-settings")
     await page.wait_for_selector("#settings", state="visible")
     if page.url != url:
         failures.append(f"설정 went to another page: {page.url}")
-    await page.wait_for_selector("#no-saved:not([hidden])")
-    if await page.is_visible("#forget-all"):
-        failures.append("전부 지우기 shown with no saved key")
+    await page.wait_for_selector("#add-key", state="visible")
+    if await page.is_visible("#saved-list") or await page.locator("#forget-all").count():
+        failures.append("cards or 전부 지우기 shown with no saved key")
     if await page.locator("#settings-tabs, #panel-account, #panel-records, #settings a").count():
         failures.append("the public settings show tabs, the account parts or links")
     title = await page.inner_text("#settings-title")

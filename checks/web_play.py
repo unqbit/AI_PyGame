@@ -180,16 +180,24 @@ async def check_played(browser, base: str, failures: list[str]) -> None:
     await page.wait_for_selector(".flying", state="detached", timeout=3000)
     await wait_where(page, "스텝 2 / 6")
     # 끝까지 재생해 클리어한다. 그 뒤에는 바가 초록이고 어디로든 간다.
+    # 움직임 줄이기를 켜 두면 처음 통과해도 도장 없이 바로 끝난다.
+    await page.emulate_media(reduced_motion="reduce")
     await set_speed(page, "4×")
     await page.click("#run")
     await page.wait_for_selector("#verdict.match", timeout=15_000)
+    stamp = await page.evaluate(
+        "() => [!!document.getElementById('stamp'),"
+        " document.getElementById('memory-mark').classList.contains('cleared')]"
+    )
+    if stamp != [False, True]:
+        failures.append(f"with less motion the first pass still stamped or waited: {stamp}")
     if await judged(page) != ["02 cell pointed won"]:
         failures.append(f"memory 04 cells wrong: {await judged(page)}")
     if await page.locator("#seek.pending").count() or await page.is_enabled("#forward"):
         failures.append("after the clear the bar is not green or ▶ is on at the end")
-    # 클리어: 큰 체크, 일치, 쓴 스텝 수와 메시지 수. 발자국은 거쳐 간 차례대로 남는다.
+    # 클리어: 체크, 통과, 쓴 스텝 수와 메시지 수. 발자국은 거쳐 간 차례대로 남는다.
     verdict = " ".join((await page.inner_text("#verdict")).split())
-    if verdict != "일치 스텝 6 · 메시지 1" or not await page.is_visible("#verdict .check"):
+    if verdict != "통과 스텝 6 · 메시지 1" or not await page.is_visible("#verdict .check"):
         failures.append(f"memory 04 clear display wrong: {verdict!r}")
     check = await page.locator("#verdict .check").bounding_box()
     if check["height"] < 28:

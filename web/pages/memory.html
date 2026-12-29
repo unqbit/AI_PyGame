@@ -82,7 +82,6 @@
                 <button id="send" disabled>{{page.memory.send}}</button>
             </div>
             <div id="need-key" hidden>
-                <p>{{page.chat.need_key}}</p>
                 <button type="button" id="get-key"></button>
             </div>
         </form>
@@ -90,26 +89,22 @@
     <!--SETTINGS-->
 
     <dialog id="login" aria-labelledby="login-title">
-        <form id="setup" autocomplete="off">
-            <h2 id="login-title">{{page.keydialog.title}}</h2>
-            <p>{{page.keydialog.how}}</p>
-            <ul id="pick-list" aria-labelledby="login-title"></ul>
-            <label id="model-pick">{{page.keydialog.model}} <select id="model"></select></label>
-            <div id="model-type" hidden>
-                <label for="model-name">{{page.keydialog.model}}</label>
-                <div id="model-row">
-                    <input id="model-name" list="model-list" type="text" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="{{page.keydialog.model_name}}">
-                    <button type="button" id="load-models" class="plain">{{page.keydialog.load_models}}</button>
-                </div>
-                <datalist id="model-list"></datalist>
-            </div>
+        <div id="setup">
+            <header class="pick-head">
+                <h2 id="login-title">{{page.common.change_ai}}</h2>
+                <button type="button" id="close-pick" class="icon" aria-label="{{page.common.close}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+            </header>
+            <ul id="pick-list" class="ai-cards" aria-labelledby="login-title"></ul>
             <p id="key-problem" aria-live="polite"></p>
-            <p id="key-goes">{{page.keydialog.key_goes}}</p>
-            <div class="buttons">
-                <button type="button" id="close-pick" class="plain">{{page.common.close}}</button>
-                <button id="pick" disabled>{{page.keydialog.pick}}</button>
-            </div>
-        </form>
+        </div>
+    </dialog>
+
+    <dialog id="change-ask" aria-labelledby="change-question">
+        <h2 id="change-question">{{page.memory.change_question}}</h2>
+        <div class="row">
+            <button type="button" id="change-no" class="plain">{{page.common.cancel}}</button>
+            <button type="button" id="change-yes">{{page.common.change}}</button>
+        </div>
     </dialog>
 
     <dialog id="leave" aria-labelledby="leave-question">

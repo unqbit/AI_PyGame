@@ -1,7 +1,7 @@
 // 대화창이다. 메모리 페이지만 쓴다.
 //
 // AI와 주고받은 말을 보이고, 플레이어의 메시지를 Python이 가져갈 때까지 쌓아 둔다.
-// 로직과 탭을 나눠 쓰고, 둘 중 하나만 보인다. 키가 없으면 입력칸 대신 키를 얻는 버튼이 있다.
+// 로직과 탭을 나눠 쓰고, 둘 중 하나만 보인다. 키가 없으면 입력칸 대신 AI를 등록하는 버튼이 있다.
 
 import * as lang from "./lang.js";
 import { $, phone } from "./util.js";
@@ -83,8 +83,8 @@ export function openChat() {
   setBusy(false);
 }
 
-// 키가 없으면 AI는 꺼진다. 입력칸 자리에 키가 필요하다는 글과 버튼 하나를 보인다.
-// label은 버튼의 글이고, 누르면 getKey를 부른다(설정 창의 새 키 칸, 또는 키 고르기 창).
+// 키가 없으면 AI는 꺼진다. 입력칸 자리에 가로로 꽉 찬 버튼 하나만 보인다.
+// label은 버튼의 글이고, 누르면 getKey를 부른다(설정 창의 등록 칸, 또는 AI 바꾸기 창).
 export function lockChat(label, getKey) {
   open = false;
   showTyping(false);

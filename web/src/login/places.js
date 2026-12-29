@@ -1,8 +1,7 @@
-// 보드 목록 파일(board.json)을 읽는다. 대시보드가 메모리를 보드별로 적고, 내 기록이 메모리를
-// 보드와 같은 번호("1-1")로 적는 데 쓴다.
+// 보드 목록 파일(board.json)을 읽는다. 내 기록이 메모리를 보드와 같은 번호("1-1")로 적는 데 쓴다.
 
 // 보드 목록 파일 그대로({boards, memories}). 못 읽으면 null이다.
-export async function loadBoards() {
+async function loadBoards() {
   try {
     return await (await fetch("board.json")).json();
   } catch (err) {

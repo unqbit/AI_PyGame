@@ -145,7 +145,25 @@ def visit_numbers(conn):
     ):
         hours[row["hour"]] = row["count"]
     visitors["hours"] = hours
+    visitors["daily"] = daily_visits(conn)
     return visitors
+
+
+def daily_visits(conn):
+    """최근 7일의 날마다 방문한 회원 수: [{day, count}]. 오늘 방문(today)과 같이 센다.
+    방문이 없는 날도 0으로 넣고, 오래된 날부터 오늘까지 차례로 둔다."""
+    first = since(7)
+    found = db.rows(
+        conn,
+        "SELECT day, count(DISTINCT member_id) AS n FROM visits WHERE day >= %s GROUP BY day",
+        (first,),
+    )
+    by_day = {row["day"]: row["n"] for row in found}
+    days = []
+    for offset in range(7):
+        day = first + timedelta(days=offset)
+        days.append({"day": day.isoformat(), "count": by_day.get(day, 0)})
+    return days
 
 
 @router.get("/api/stats")

@@ -16,11 +16,22 @@
 #go .start-button.second { background: var(--white); color: var(--text); border: 1px solid var(--line); }
 #stats-error { margin-top: 12px; text-align: center; }
 
-/* 보드별 메모리 목록. 줄마다 번호, 이름, (깬 사람이 있으면) 깬 사람 수다. */
-.memory-list h2 { margin: 24px 0 8px 4px; font-size: 15px; }
-.memory-list .item { min-height: 46px; }
-.memory-list ol { margin: 0; padding: 0; list-style: none; }
-.memory-list .place { flex: none; min-width: 2.2em; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* 통계 카드 둘. 첫 카드는 수 넷의 한 줄, 둘째 카드는 최근 7일의 방문 막대다. */
+#stat-cards { display: grid; gap: 12px; margin-top: 20px; }
+.stat-card { padding: 16px; background: var(--white); border: 1px solid var(--line); border-radius: var(--corner); }
+.stat-card h2 { margin: 0 0 12px; font-size: 15px; }
+#now-numbers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 0; text-align: center; }
+#now-numbers dt { color: var(--muted); font-size: 12px; word-break: keep-all; }
+#now-numbers dd { margin: 4px 0 0; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+/* 막대 하나는 위에 수, 가운데 막대, 아래에 요일이다. 방문이 없는 날은 막대 없이 자리만 있다. */
+#visit-bars { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+#visit-bars li { display: grid; grid-template-rows: auto 96px auto; justify-items: center; gap: 4px; min-width: 0; }
+.bar-count { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.bar-track { width: 100%; max-width: 32px; display: flex; align-items: flex-end; border-bottom: 1px solid var(--line); }
+.bar { width: 100%; background: var(--accent-soft); border-radius: 4px 4px 0 0; }
+.today .bar { background: var(--accent); }
+.bar-day { color: var(--muted); font-size: 12px; }
+.today .bar-day, .today .bar-count { color: var(--text); font-weight: 700; }
 
 /* 설정의 내 기록 */
 #my-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0 0 8px; }

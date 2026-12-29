@@ -2,15 +2,16 @@
 //
 // 주소의 memory=03에서 고른 메모리를 읽고, 그 메모리 파일 하나만 받아 Python(브라우저 안에서
 // 돈다, python.js)에 넘긴다. 설정에서 정한 기본 키가 있으면 그 키와 모델로 바로 시작한다. 없으면
-// 대화 입력칸 자리에 키가 필요하다는 글과 버튼이 있고, 기억한 키가 있을 때만 엔진을 싣는 동안
-// 키 고르기 창이 맨 앞에 뜬다. 키는 설정 창의 AI 키 탭에서 넣는다. Python이 놀이와 AI 대화를
+// 대화 입력칸 자리에 버튼 하나가 있고, 기억한 키가 있을 때만 엔진을 싣는 동안 AI 바꾸기 창이
+// 맨 앞에 뜬다. 키는 설정 창의 AI 키 탭에서 등록한다. Python이 놀이와 AI 대화를
 // 모두 쥐고, 이 파일은 Python, 페이지, AI 제공사 사이에서 문자열을 옮기기만 한다.
 // Python과 주고받는 값은 모두 ASCII 문자만 쓴 JSON이라서 한글이 가는 길에 깨지지 않는다.
 // 고른 키는 이 페이지의 메모리에만 있다. Python에 넘기지 않고, 제공사 말고는 어디에도
 // 보내지 않는다. 페이지를 떠나면 함께 사라진다.
-// 키와 모델은 "AI 바꾸기"로만 바뀐다. 바꾸면 Python이 메모리를 처음부터 한다.
+// 키와 모델은 "AI 바꾸기"로만 바뀐다. 바꾸면 Python이 메모리를 처음부터 한다. 설정에서 기본을
+// 바꾸거나 쓰던 키를 지워도 하던 대화는 그대로다.
 // 윗줄에는 메모리 이름("1-1 복사하기")과 그 앞의 작은 네모가 있다. 네모는 깬 적이 있거나
-// 지금 깨면 초록으로 찬다.
+// 지금 깨면 초록으로 찬다. 처음 통과하면 도장이 찍힌다(stamp.js).
 // 로그인 판은 기록을 미리 넣고 클리어하면 서버에 낸다(login/record.js). 로그인했으면 열린 동안
 // 접속 신호를 보낸다(login/ping.js).
 
@@ -20,6 +21,7 @@ import { defaultPick, haveKeys, openKeyDialog, setupKeyDialog } from "./keydialo
 import { startPing } from "./login/ping.js";
 import { drawRecord, loadRecord } from "./login/record.js";
 import { startPython } from "./python.js";
+import { stamp } from "./stamp.js";
 import { drawScreen, setupScreen } from "./screen/draw.js";
 import { blinkRun } from "./screen/player.js";
 import { leaveFull } from "./screen/full.js";
@@ -106,7 +108,7 @@ function showAI() {
   $("ai-name").textContent = picked ? `${picked.name} · ${picked.model}` : "";
 }
 
-let keyFromButton = false; // 입력칸 자리의 `AI 키 추가하기`로 설정 창을 열었는가
+let keyFromButton = false; // 입력칸 자리의 `AI 등록하기`로 설정 창을 열었는가
 
 function enter(chosen) {
   picked = chosen;
@@ -127,16 +129,26 @@ $("settings").addEventListener("close", () => {
   keyFromButton = false;
 });
 
-// 키가 없다. 문제만 보이고 로직은 비어 있다. 입력칸 자리에 키가 필요하다는 글과 버튼이 있다.
-// 기억한 키가 하나도 없으면 버튼은 설정 창의 새 키 칸을, 있으면 키 고르기 창을 연다.
+// 키가 없다. 문제만 보이고 로직은 비어 있다. 입력칸 자리에 버튼 하나가 있다.
+// 기억한 키가 하나도 없으면 버튼은 `AI 등록하기`이고 설정 창의 등록 칸을 연다. 있으면 `AI 고르기`이고
+// AI 바꾸기 창을 연다.
 async function withoutKey() {
   if (await haveKeys()) lockChat(lang.text("page.chat.pick_ai"), () => openKeyDialog(null, enter));
   else lockChat(lang.text("page.chat.add_key"), addKey);
 }
 
+// 대화를 시작했는가: 메시지를 하나라도 썼거나 보낸 메시지가 Python에 가는 중이다.
+// 거절되어 입력칸으로 돌아온 메시지는 쓴 것이 아니라서 세지 않는다.
+function talked() {
+  if (playerMessages.length > 0) return true;
+  if (!latest?.limits) return $("log").querySelector(".msg.player") !== null;
+  return latest.left < latest.limits.messages;
+}
+
+let changing = null; // 바꿀지 묻는 동안 고른 AI
+
 // AI 바꾸기 창에서 골랐다. 지금과 같은 키와 모델이면 아무것도 바꾸지 않는다. 쓰던 키가 없었으면
-// 그 키로 대화를 연다. 다른 AI면 게임이 돌고 있을 때 Python에 알려 메모리를 처음부터 하게 하고,
-// 새 키는 그때부터 쓴다(page.switchAI). 게임이 아직 돌지 않으면 바로 쓴다.
+// 그 키로 대화를 연다. 대화를 시작한 뒤면 처음부터 다시 하는지 먼저 묻는다.
 function changeTo(chosen) {
   if (leaving) return;
   if (picked && chosen.id === picked.id && chosen.model === picked.model) return;
@@ -144,6 +156,17 @@ function changeTo(chosen) {
     enter(chosen);
     return;
   }
+  if (talked()) {
+    changing = chosen;
+    $("change-ask").showModal();
+    return;
+  }
+  switchTo(chosen);
+}
+
+// 다른 AI로 바꾼다. 게임이 돌고 있으면 Python에 알려 메모리를 처음부터 하게 하고, 새 키는
+// 그때부터 쓴다(page.switchAI). 게임이 아직 돌지 않으면 바로 쓴다.
+function switchTo(chosen) {
   if (engineReady && latest) {
     nextPicked = chosen;
     actions.push({ do: "change_ai" });
@@ -154,7 +177,7 @@ function changeTo(chosen) {
   openChat();
 }
 
-// AI 바꾸기. 기억한 키가 없으면 설정 창의 새 키 칸을 연다.
+// AI 바꾸기. 기억한 키가 없으면 설정 창의 등록 칸을 연다.
 async function askToChange() {
   if (leaving) return;
   if (await haveKeys()) openKeyDialog(picked, changeTo);
@@ -192,10 +215,12 @@ function showTab(name) {
 }
 
 // 판정. 재생이 끝에 닿으면 레지스터 줄 오른쪽에 생긴다. 불일치는 `불일치` 한 줄뿐이고(화면의 값은
-// 맞았는데 다른 시작값에서 틀렸으면 `다른 시작값에서 불일치`), 어디서 엇나갔는지, 걸린 규칙은 보이지 않는다. 클리어하면 큰 체크, `일치`, 쓴 스텝 수와 메시지 수다.
+// 맞았는데 다른 시작값에서 틀렸으면 `다른 시작값에서 불일치`), 어디서 엇나갔는지, 걸린 규칙은 보이지 않는다.
+// 클리어하면 작은 체크, `통과`, 쓴 스텝 수와 메시지 수다. 도장이 오는 동안 체크는 비워 둔다.
 function drawVerdict(state) {
   const verdict = $("verdict");
   verdict.className = state.verdict ?? "";
+  verdict.classList.toggle("stamping", stamping);
   verdict.replaceChildren();
   if (!state.verdict) return;
   const word = document.createElement("b");
@@ -211,7 +236,7 @@ function drawVerdict(state) {
   verdict.append(drawCheck(), word, counts);
 }
 
-// 클리어의 큰 체크. 초록 동그라미 안의 흰 체크다.
+// 클리어의 작은 체크. 초록 동그라미 안의 흰 체크다.
 function drawCheck() {
   const SVG = "http://www.w3.org/2000/svg";
   const check = document.createElementNS(SVG, "svg");
@@ -251,10 +276,11 @@ function drawMemory(state) {
   $("limits").textContent = lang.text("page.memory.limits", {
     left: state.left,
     messages: state.limits.messages,
-    bytes: state.limits.message_bytes,
   });
   drawBytes();
   $("retry").disabled = false;
+  const firstPass = state.verdict === "match" && before?.verdict !== "match" && !stamped;
+  if (firstPass) startStamp();
   drawVerdict(state);
   const count = lang.text("page.memory.step", { step: state.step, steps: state.steps });
   drawScreen({ ...state, count, canRun: true });
@@ -263,8 +289,23 @@ function drawMemory(state) {
   if (wasPlaying && !state.playing && state.verdict === "mismatch") showTab("chat");
   if (state.logic.length > 0 && logicText(state) !== logicText(before)) blinkRun();
   drawRealRun(state);
-  if (state.cleared) markCleared();
+  // 도장이 오는 동안에는 제목 앞 네모를 그대로 두고, 도장이 작은 체크가 될 때 채운다.
+  if (state.cleared && !stamping) markCleared();
   if (LOGIN_EDITION) drawRecord(state);
+}
+
+let stamped = false; // 이 페이지에서 도장을 찍었는가. 처음 통과할 때만 찍는다
+let stamping = false; // 도장이 찍혀 작은 체크로 오는 중인가
+
+// 처음 통과했다. 도장을 찍고, 끝나면 판정의 체크를 보이고 제목 앞 네모를 채운다.
+function startStamp() {
+  stamped = true;
+  stamping = true;
+  stamp(lang.text("page.memory.right"), () => document.querySelector("#verdict .check")).finally(() => {
+    stamping = false;
+    $("verdict").classList.remove("stamping");
+    if (latest?.cleared) markCleared();
+  });
 }
 
 // 실제 코드로 한 번 돌린 시간. 0.00005ms (50ns) 꼴이다.
@@ -309,6 +350,16 @@ $("resend").onclick = () => {
 // AI 바꾸기. 키 고르기 창에서 다른 AI를 고르면 메모리를 처음부터 다시 한다.
 $("change-ai").onclick = askToChange;
 $("trouble-change").onclick = askToChange;
+// 대화를 시작한 뒤에 AI를 바꾸면 먼저 묻는다. 바꾸기를 눌러야만 바꾼다.
+$("change-no").onclick = () => $("change-ask").close();
+$("change-ask").onclose = () => {
+  changing = null;
+};
+$("change-yes").onclick = () => {
+  const chosen = changing;
+  $("change-ask").close();
+  if (chosen && !leaving) switchTo(chosen);
+};
 // 윗줄의 화살표(보드로)는 먼저 묻는다. 예라고 해야만 메모리를 그만두고 나간다.
 $("back-select").onclick = () => $("leave").showModal();
 $("leave-no").onclick = () => $("leave").close();

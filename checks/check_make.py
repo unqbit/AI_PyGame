@@ -89,9 +89,9 @@ def open_memory(page, base: str, number: str, key: bool) -> None:
     page.goto(f"{base}memory.html?memory={number}")
     page.wait_for_selector("#need-key", state="visible", timeout=20_000)
     if key:
-        # 입력칸 자리의 `AI 키 추가하기`로 넣는다. 첫 키로 바로 이야기한다.
+        # 입력칸 자리의 `AI 등록하기`로 넣는다. 첫 키로 바로 이야기한다.
         page.click("#get-key")
-        page.select_option("#provider", "anthropic")
+        page.click("#provider [data-provider=anthropic]")
         page.fill("#key", FAKE_KEY)
         page.fill("#key-name", "확인용")
         page.click("#save-key")
@@ -113,7 +113,7 @@ def talk(page) -> None:
     page.fill("#message", ASK)
     page.click("#send")
     wait_text(page, "#log", "move 01")
-    wait_text(page, "#verdict", "일치")
+    wait_text(page, "#verdict", "통과")
 
 
 def expect(failures: list[str], name: str, ok: bool, seen) -> None:
@@ -152,11 +152,11 @@ def check(page, base: str, name: str, failures: list[str]) -> None:
     elif name == "step6_clear":
         open_memory(page, base, "00", key=False)
         forward(page, 4)
-        wait_text(page, "#verdict", "일치")
+        wait_text(page, "#verdict", "통과")
     elif name == "step7_commands":
         open_memory(page, base, "04", key=False)
         forward(page, 6)
-        wait_text(page, "#verdict", "일치")
+        wait_text(page, "#verdict", "통과")
         expect(failures, name, cells(page)[:3] == ["3", "4", "7"], cells(page))
     elif name == "step8_ai":
         open_memory(page, base, "00", key=True)

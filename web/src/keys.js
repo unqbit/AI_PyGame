@@ -5,7 +5,8 @@
 // 이름표와 제공사는 잠그지 않는다. 화면에는 이름표와 제공사만 보이고, 키는 끝자리도
 // 보이지 않는다.
 //
-// "기본"으로 고른 키는 그 키의 id와 모델 이름만 localStorage에 둔다. 키 값은 두지 않는다.
+// "기본"으로 고른 키는 그 키의 id와 모델 이름만 localStorage에 둔다. 키마다 고른 모델 이름도
+// localStorage에 둔다. 키 값은 두지 않는다.
 // 내 컴퓨터의 AI는 키가 없다. 이름표, 제공사, 포트만 같은 목록에 둔다.
 
 import PROVIDERS from "../../python/aipygame/providers.json";
@@ -13,6 +14,7 @@ import * as lang from "./lang.js";
 
 const KEY_DB = "aipygame-keys";
 const DEFAULT_ITEM = "aipygame-default";
+const MODELS_ITEM = "aipygame-models";
 // 제공사의 화면 이름. 명단(providers.json)에서 가져온다.
 export const PROVIDER_NAMES = Object.fromEntries(
   Object.entries(PROVIDERS).map(([provider, about]) => [provider, about.name]),
@@ -118,12 +120,7 @@ export async function openKey(id) {
 
 // 기본 키: {id, model}. 없거나 그 키가 지워졌으면 null이고, 지워진 기본은 함께 푼다.
 export async function defaultChoice() {
-  let choice = null;
-  try {
-    choice = JSON.parse(localStorage.getItem(DEFAULT_ITEM));
-  } catch {
-    choice = null;
-  }
+  const choice = readDefault();
   if (!choice) return null;
   const list = await savedKeys();
   const saved = list.find((one) => one.id === choice.id);
@@ -143,17 +140,55 @@ export function clearDefault() {
   localStorage.removeItem(DEFAULT_ITEM);
 }
 
+// 키마다 고른 모델 이름: {키 id: 모델}. 키 값은 두지 않는다.
+function readModels() {
+  try {
+    return JSON.parse(localStorage.getItem(MODELS_ITEM)) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+// 저장한 기본: {id, model}. 없거나 읽지 못하면 null이다. 그 키가 아직 있는지는 보지 않는다.
+function readDefault() {
+  try {
+    return JSON.parse(localStorage.getItem(DEFAULT_ITEM));
+  } catch {
+    return null;
+  }
+}
+
+// 그 키에 고른 모델 이름. 따로 고른 적이 없고 기본 키면 기본의 모델이다. 없으면 null이다.
+export function modelOf(id) {
+  const model = readModels()[id];
+  if (model !== undefined) return model;
+  const choice = readDefault();
+  return choice?.id === id ? String(choice.model) : null;
+}
+
+// 그 키의 모델을 정한다. 기본 키면 기본의 모델도 함께 바꾼다.
+export function setModel(id, model) {
+  const models = readModels();
+  models[id] = model;
+  localStorage.setItem(MODELS_ITEM, JSON.stringify(models));
+  if (readDefault()?.id === id) setDefault(id, model);
+}
+
 // 키 하나를 지운다. 그 키가 기본이면 기본도 푼다. 남은 키가 없으면 암호화 키까지 지운다.
 export async function deleteKey(id) {
   const choice = await defaultChoice();
   if (choice?.id === id) clearDefault();
+  const models = readModels();
+  delete models[id];
+  localStorage.setItem(MODELS_ITEM, JSON.stringify(models));
   await inStore("keys", "readwrite", (store) => store.delete(id));
   const left = await inStore("keys", "readonly", (store) => store.count());
   if (left === 0) await deleteAllKeys();
 }
 
-// 기본과 암호화 키까지 통째로 지운다.
+// 기본, 모델, 암호화 키까지 통째로 지운다.
 export function deleteAllKeys() {
   clearDefault();
+  localStorage.removeItem(MODELS_ITEM);
   return finished(indexedDB.deleteDatabase(KEY_DB));
 }

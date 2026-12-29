@@ -1,7 +1,7 @@
 """메모리 페이지의 Python이 고른 브라우저에서 켜지고 도는지 본다. 진짜 AI에는 보내지 않는다.
 
 PC 크기와 폰 크기에서 메모리 04를 가짜 키로 열어, 가짜 AI가 적은 로직을 끝까지 재생하고
-일치가 나오는지 본다.
+통과가 나오는지 본다.
 check_web.py는 Chromium으로 화면 전체를 보고, 이 파일은 다른 브라우저(WebKit 등)에서
 Python이 도는지만 본다.
 
@@ -39,7 +39,7 @@ def check(browser, base: str, size: str) -> list[str]:
     page.on("pageerror", lambda e: failures.append(f"{size}: page error {e}"))
     page.route(AI + "**", answer_logic)
     page.goto(base + "memory.html?memory=04")
-    # 키가 없으니 입력칸 자리의 `AI 키 추가하기`로 넣는다. 첫 키로 바로 이야기한다.
+    # 키가 없으니 입력칸 자리의 `AI 등록하기`로 넣는다. 첫 키로 바로 이야기한다.
     page.click("#get-key", timeout=120_000)
     page.fill("#key", "sk-ant-fake-key-for-checking-0000")
     page.fill("#key-name", "검사")

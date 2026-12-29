@@ -134,7 +134,7 @@ AI에게 닿지 못하면 `Chat.failed`가 그 차례를 멈춘다. 페이지가
 
 `Debugger.reached`는 지금까지 진행한 가장 먼 사이클 번호다. `Debugger.footprints`는 사이클 1부터 그 번호까지 커서가 간 칸을 처음 간 차례대로 모아 `footprints`로 보내고, 화면은 그 칸의 왼쪽 위에 차례 번호를 적는다. 로직이 바뀌거나 `다시 하기`를 누르면 `Debugger.load`가 `reached`를 0으로 돌려 발자국과 진행이 지워진다. `used`는 쓴 메시지 수(`messages_used`)이고 클리어 표시에 쓴다.
 
-클리어 전에는 진행한 곳까지만 앞뒤로 간다([D121](ARCHITECTURE.md#결정-기록)). `Play.limit`은 클리어 전에는 `reached` 안에서 끝난 마지막 명령의 경계(`marks`), 클리어 뒤(`cleared`: 끝에 한 번 닿았고 검증이 일치)에는 마지막 사이클이다(`Debugger.limit(open_all)`). `seek`는 `limit`까지만 가고, `line`은 그 줄의 시작 바로 전이 `limit`보다 멀면 아무것도 하지 않는다. 진행을 늘리는 것은 재생(`run`)뿐이다. 재생은 지금 사이클부터 한 사이클씩 가며 `reached`를 늘린다. `screen_values`가 `limit`과 `cleared`를 보내면 화면은 챕터 바 누르기와 키보드를 `limit`까지로 막고, 더 갈 수 없는 쪽의 ◀나 ▶를 끄며, 클리어 전에는 챕터 바를 초록 대신 회색(`#seek.pending`)으로 채운다. 보드는 `first`(1)와 `total`로 양 끝의 ◀, ▶를 끈다.
+클리어 전에는 진행한 곳까지만 앞뒤로 간다([D121](ARCHITECTURE.md#결정-기록)). `Play.limit`은 클리어 전에는 `reached` 안에서 끝난 마지막 명령의 경계(`marks`), 클리어 뒤(`cleared`: 끝에 한 번 닿았고 검증이 통과)에는 마지막 사이클이다(`Debugger.limit(open_all)`). `seek`는 `limit`까지만 가고, `line`은 그 줄의 시작 바로 전이 `limit`보다 멀면 아무것도 하지 않는다. 진행을 늘리는 것은 재생(`run`)뿐이다. 재생은 지금 사이클부터 한 사이클씩 가며 `reached`를 늘린다. `screen_values`가 `limit`과 `cleared`를 보내면 화면은 챕터 바 누르기와 키보드를 `limit`까지로 막고, 더 갈 수 없는 쪽의 ◀나 ▶를 끄며, 클리어 전에는 챕터 바를 초록 대신 회색(`#seek.pending`)으로 채운다. 보드는 `first`(1)와 `total`로 양 끝의 ◀, ▶를 끈다.
 
 ## 판정
 
@@ -142,7 +142,7 @@ AI에게 닿지 못하면 `Chat.failed`가 그 차례를 멈춘다. 페이지가
 
 검증은 `Play.judge`가 로직이 바뀔 때마다 한다([D120](ARCHITECTURE.md#결정-기록), 임시 [D127](ARCHITECTURE.md#결정-기록)). `Play.new_play`(처음과 `다시 하기`)가 메모리의 테스트에서 화면의 1벌(`test`, 처음에는 첫 테스트, 다시 하기마다 다른 벌)과 나머지에서 임의의 7벌(`others`, `OTHERS`)을 고르고, `judge`가 8벌 모두에 `rules.judge`를 실행한다. 모두 맞아야 `matched`이고, 화면에는 화면 1벌의 실행만 보인다. 고르는 것은 `Play`의 `random.Random`(테스트는 씨앗을 준다)이다.
 
-화면은 판정을 목적지 칸의 색과 레지스터 줄 오른쪽의 판정 글로 보인다([D55](ARCHITECTURE.md#결정-기록), [D114](ARCHITECTURE.md#결정-기록), [D120](ARCHITECTURE.md#결정-기록)). `Game.screen_values`가 목적지 칸의 주소(`expected_addresses`)를 보내고, 화면은 주소만 써서 그 칸을 늘 파랑으로 칠한다. 재생이 마지막 사이클에 닿으면 `verdict`가 `match`나 `mismatch`가 된다. `match`면 목적지 칸이 초록이 되고 큰 체크, `일치`, `스텝 N · 메시지 M`(N은 실행한 명령 수 `steps`, M은 `used`)이 보인다. `mismatch`면 `불일치`만 보이고(화면의 값은 맞고 다른 벌에서만 틀렸으면 `other`가 참이고 `다른 시작값에서 불일치`), 칸의 색은 그대로이며 기대값과 틀린 칸, 중단한 줄은 보이지 않는다([D67](ARCHITECTURE.md#결정-기록)). 틀렸으면 `Chat`이 `result_notice`로 불일치만(다른 벌에서만 틀렸으면 그렇다는 한 줄만) AI에게 알리고(틀린 칸, 기대값, 시작값, 멈춘 까닭은 넣지 않는다, [D122](ARCHITECTURE.md#결정-기록)), AI가 플레이어의 설명과 로직을 보고 까닭을 짐작해 답한다. 이 알림은 플레이어 메시지로 세지 않는다.
+화면은 판정을 목적지 칸의 색과 레지스터 줄 오른쪽의 판정 글로 보인다([D55](ARCHITECTURE.md#결정-기록), [D114](ARCHITECTURE.md#결정-기록), [D120](ARCHITECTURE.md#결정-기록)). `Game.screen_values`가 목적지 칸의 주소(`expected_addresses`)를 보내고, 화면은 주소만 써서 그 칸을 늘 파랑으로 칠한다. 재생이 마지막 사이클에 닿으면 `verdict`가 `match`나 `mismatch`가 된다. `match`면 목적지 칸이 초록이 되고 체크, `통과`, `스텝 N · 메시지 M`(N은 실행한 명령 수 `steps`, M은 `used`)이 보인다. `mismatch`면 `불일치`만 보이고(화면의 값은 맞고 다른 벌에서만 틀렸으면 `other`가 참이고 `다른 시작값에서 불일치`), 칸의 색은 그대로이며 기대값과 틀린 칸, 중단한 줄은 보이지 않는다([D67](ARCHITECTURE.md#결정-기록)). 틀렸으면 `Chat`이 `result_notice`로 불일치만(다른 벌에서만 틀렸으면 그렇다는 한 줄만) AI에게 알리고(틀린 칸, 기대값, 시작값, 멈춘 까닭은 넣지 않는다, [D122](ARCHITECTURE.md#결정-기록)), AI가 플레이어의 설명과 로직을 보고 까닭을 짐작해 답한다. 이 알림은 플레이어 메시지로 세지 않는다.
 
 ## 제한
 

@@ -50,28 +50,14 @@
             </section>
             <!--/LOGIN-->
             <section id="panel-keys" role="tabpanel" aria-label="{{page.settings.keys}}">
-                <div class="group">
-                    <h3>{{page.common.saved_keys}}</h3>
-                    <p id="no-saved" class="list item">{{page.settings.no_saved}}</p>
-                    <ul id="saved-list"></ul>
-                    <p class="note">{{page.settings.saved_note}}</p>
-                </div>
-                <div id="default-part" class="group" hidden>
-                    <h3>{{page.settings.default_title}}</h3>
-                    <p class="note">{{page.settings.default_note}}</p>
-                    <label id="default-model-row" hidden>{{page.settings.default_model}} <select id="default-model"></select></label>
-                    <label id="default-name-row" hidden>{{page.settings.default_name}} <input id="default-model-name" type="text" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="{{page.settings.default_name_hint}}"></label>
-                    <p id="default-name-note" class="note" hidden>{{page.settings.default_name_note}}</p>
-                </div>
-                <button type="button" id="add-key" class="plain">{{page.keydialog.add}}</button>
-                <form id="new-key" class="group" autocomplete="off" hidden>
-                    <h3>{{page.keydialog.add}}</h3>
-                    <p id="key-advice">{{page.keydialog.advice}}</p>
-                    <label>{{page.keydialog.provider}} <select id="provider"></select></label>
+                <ul id="saved-list" class="ai-cards"></ul>
+                <button type="button" id="add-key">{{page.keydialog.add}}</button>
+                <form id="new-key" autocomplete="off" hidden>
+                    <div id="provider" role="radiogroup" aria-label="{{page.keydialog.provider}}"></div>
                     <div id="key-part">
                         <label for="key">{{page.keydialog.api_key}}</label>
                         <div id="key-row">
-                            <input id="key" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="key-advice">
+                            <input id="key" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
                             <button type="button" id="paste-key" class="plain">{{page.keydialog.paste}}</button>
                         </div>
                     </div>
@@ -79,25 +65,20 @@
                         <label for="port">{{page.keydialog.port}}</label>
                         <input id="port" type="text" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="{{page.keydialog.port_hint}}">
                         <div id="local-advice">
-                            <p>{{page.keydialog.local_where}}</p>
                             <p>{{page.keydialog.local_cors}}</p>
-                            <p>{{page.keydialog.local_lmstudio}}</p>
-                            <p>{{page.keydialog.local_ask}}</p>
+                            <p class="warn">{{page.keydialog.local_warn}}</p>
                         </div>
                     </div>
                     <label for="key-name">{{page.keydialog.name}}</label>
                     <input id="key-name" type="text" maxlength="40" autocomplete="off" placeholder="{{page.keydialog.name_hint_key}}">
-                    <p>{{page.keydialog.name_note}}</p>
-                    <p id="lock-note">{{page.keydialog.lock_note}}</p>
                     <p id="add-problem" aria-live="polite"></p>
                     <div class="buttons">
                         <button type="button" id="cancel-key" class="plain">{{page.common.cancel}}</button>
                         <button id="save-key">{{page.keydialog.save}}</button>
                     </div>
+                    <p id="key-safer">{{page.keydialog.safer}}</p>
                 </form>
                 <p class="note">{{page.keydialog.key_goes}}</p>
-                <button type="button" id="forget-all" class="plain" hidden>{{page.settings.forget_all}}</button>
-                <p class="note">{{page.settings.wipe_note}}</p>
             </section>
             <!--LOGIN-->
             <section id="panel-terms" role="tabpanel" aria-labelledby="tab-terms" hidden>

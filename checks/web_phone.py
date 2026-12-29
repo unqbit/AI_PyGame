@@ -26,6 +26,7 @@ from web_common import (
     check_stack,
     check_tab,
     check_text_buttons,
+    close_settings,
     done,
     drag,
     go_in,
@@ -296,7 +297,8 @@ async def check_plate(page, failures: list[str]) -> None:
 
 
 async def check_small_phone(browser, base: str, failures: list[str]) -> None:
-    """320px 폭의 폰에서도 판이 화면 안에 다 들어오고 페이지가 옆으로 넓어지지 않는다."""
+    """320px 폭의 폰에서도 판이 화면 안에 다 들어오고 페이지가 옆으로 넓어지지 않는다.
+    설정의 등록 칸은 넘치지 않고, 대화 머리의 AI 이름은 잘리지 않는다."""
     page = await browser.new_page(viewport={"width": 320, "height": 640}, is_mobile=True)
     page.on("pageerror", page_errors(failures, "320px phone"))
     await page.goto(base + "board.html")
@@ -307,6 +309,35 @@ async def check_small_phone(browser, base: str, failures: list[str]) -> None:
     )
     if wider or not await plate_inside(page) or any(names):
         failures.append(f"the board does not fit a 320px phone: {wider} {names}")
+    # 설정의 등록 칸도 오른쪽으로 넘치지 않는다. 키 칸과 내 컴퓨터의 포트 칸 둘 다 본다.
+    await page.goto(base + "memory.html?memory=00")
+    await page.wait_for_selector("#need-key", state="visible", timeout=30_000)
+    await page.click("#get-key")
+    await page.wait_for_selector("#new-key", state="visible")
+    for provider in ["anthropic", "local"]:
+        await page.click(f"#provider [data-provider={provider}]")
+        over = await page.evaluate(
+            """() => [...document.querySelectorAll('#panel-keys *')]
+                .filter(e => e.checkVisibility()
+                    && e.getBoundingClientRect().right > innerWidth + 0.5)
+                .map(e => e.id || e.tagName)"""
+        )
+        if over:
+            failures.append(f"the new key field goes past a 320px phone ({provider}): {over}")
+    await page.click("#provider [data-provider=anthropic]")
+    await page.click("#cancel-key")
+    await close_settings(page)
+    # 폰에서는 고른 AI의 이름이 잘리지 않는다.
+    name = "아주 긴 이름을 붙인 연습용 키"
+    await add_key(page, name)
+    await go_in(page)
+    shown = await page.eval_on_selector(
+        "#ai-name", "n => [n.textContent, n.scrollWidth <= n.clientWidth + 1]"
+    )
+    if shown != [f"{name} · claude-opus-5-5", True]:
+        failures.append(f"the AI name is cut on a 320px phone: {shown}")
+    if await page.evaluate("document.documentElement.scrollWidth > innerWidth"):
+        failures.append("the game page is wider than a 320px phone")
     await page.close()
 
 
@@ -350,12 +381,13 @@ async def check_phone(browser, base: str, failures: list[str]) -> None:
     await page.evaluate("document.activeElement.blur()")
     if not await page.is_visible("#chat-head #retry"):
         failures.append("phone chat head wrong")
-    if await page.inner_text("#limits") != "남은 메시지 3 / 3 · 한 번에 90바이트":
+    if await page.inner_text("#limits") != "남은 메시지 3 / 3":
         failures.append(f"phone message count wrong: {await page.inner_text('#limits')!r}")
     if REQUIREMENT in await page.inner_text("body"):
         failures.append("the requirement is on the phone screen")
     # 대화 머리의 AI 바꾸기와 윗줄의 설정은 테두리 없는 글자 버튼이다. 그 둘과 윗줄의 화살표는
-    # 누를 곳이 44px 높이다.
+    # 누를 곳이 44px 높이다. 마우스가 그 위에 남아 있으면 바탕이 보이므로 먼저 치운다.
+    await page.mouse.move(0, 0)
     await check_text_buttons(page, failures, ["#change-ai", "#to-settings"], "phone")
     for button in ["#change-ai", "#back-select", "#to-settings"]:
         if (await page.locator(button).bounding_box())["height"] < 44:

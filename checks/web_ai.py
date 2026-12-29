@@ -95,22 +95,19 @@ async def check_openai(browser, base: str, failures: list[str]) -> None:
     await add_key(page, "오픈", FAKE_KEY, "openai")
     if await saved_names(page) != ["오픈/OpenAI"]:
         failures.append(f"the OpenAI key is not listed: {await saved_names(page)}")
-    rows = [await page.is_visible("#default-model-row"), await page.is_visible("#default-name-row")]
-    if rows != [False, True]:
-        failures.append("the settings do not ask for the OpenAI default model name")
+    # 모델 목록이 없는 제공사라 카드의 모델 칸은 이름을 넣는 칸이다.
+    field = await page.eval_on_selector("#saved-list li:first-child .card-model", "f => f.tagName")
+    if field != "INPUT":
+        failures.append(f"the settings do not ask for the OpenAI model name: {field}")
     await close_settings(page)
     await page.wait_for_selector("#get-key:has-text('AI 고르기')")
     await page.click("#get-key")
     await page.wait_for_selector("#login[open]")
-    if await page.is_visible("#model-pick") or not await page.is_visible("#model-name"):
-        failures.append("an OpenAI key does not ask for a model name")
-    await page.click("#pick")
-    if not await page.locator("#key-problem:has-text('모델 이름')").count():
-        failures.append("went in with no model name")
-    await page.click("#load-models")
-    await page.wait_for_function("() => document.querySelector('#model-name').value")
-    if await page.input_value("#model-name") != "gpt-a":
-        failures.append(f"the model list was not loaded: {await page.input_value('#model-name')!r}")
+    # AI 바꾸기 창은 그 AI의 모델 목록을 불러와 첫 모델을 넣어 둔다.
+    model = "#pick-list li:first-child .card-model"
+    await page.wait_for_function(f"() => document.querySelector('{model}').value")
+    if await page.input_value(model) != "gpt-a":
+        failures.append(f"the model list was not loaded: {await page.input_value(model)!r}")
     await go_in(page)
     if await page.inner_text("#ai-name") != "오픈 · gpt-a":
         failures.append(f"the AI in use is not shown: {await page.inner_text('#ai-name')!r}")
@@ -147,7 +144,7 @@ async def check_local(browser, base: str, failures: list[str]) -> None:
     await page.goto(base + "memory.html?memory=00")
     await page.click("#get-key")
     await page.wait_for_selector("#new-key", state="visible")
-    await page.select_option("#provider", "local")
+    await page.click("#provider [data-provider=local]")
     if await page.is_visible("#key") or not await page.is_visible("#port"):
         failures.append("내 컴퓨터 asks for a key instead of a port")
     advice = await page.inner_text("#local-advice")
@@ -162,20 +159,22 @@ async def check_local(browser, base: str, failures: list[str]) -> None:
     await add_key(page, "", str(LOCAL_PORT), "local")
     if await saved_names(page) != ["내 컴퓨터 1/내 컴퓨터"]:
         failures.append(f"the local AI is not listed: {await saved_names(page)}")
-    # 키 고르기 창은 내 컴퓨터의 AI가 켜 둔 모델을 바로 불러온다.
+    # AI 바꾸기 창은 내 컴퓨터의 AI가 켜 둔 모델을 바로 불러온다.
     await close_settings(page)
     await page.click("#get-key")
     await page.wait_for_selector("#login[open]")
-    await page.wait_for_function("() => document.querySelector('#model-name').value")
-    if await page.input_value("#model-name") != "llama3.1":
+    model = "#pick-list li:first-child .card-model"
+    await page.wait_for_function(f"() => document.querySelector('{model}').value")
+    if await page.input_value(model) != "llama3.1":
         failures.append("the local models were not loaded")
     await page.click("#close-pick")
 
-    # 첫 키라 기본이 되었고, 모델 이름은 설정 창에서 적는다. 적으면 그 AI로 대화가 열린다.
+    # 첫 키라 기본이 되었다. 모델 이름은 설정 창의 카드에서 적는다. 적으면 그 AI로 대화가 열린다.
     await open_key_tab(page)
-    await page.wait_for_selector("#default-model-name:visible")
-    await page.fill("#default-model-name", "llama3.1")
-    await page.dispatch_event("#default-model-name", "change")
+    field = "#saved-list li:first-child .card-model"
+    await page.wait_for_selector(f"{field}:visible")
+    await page.fill(field, "llama3.1")
+    await page.dispatch_event(field, "change")
     kept = await page.evaluate("() => localStorage.getItem('aipygame-default')")
     if kept != json.dumps({"id": 1, "model": "llama3.1"}, separators=(",", ":")):
         failures.append(f"the local default was not kept: {kept}")

@@ -1,10 +1,12 @@
-"""키를 넣고 기억하고 고르는 것(설정 창의 AI 키 탭과 키 고르기 창)을 검사한다.
+"""키를 넣고 기억하고 고르는 것(설정 창의 AI 키 탭과 AI 바꾸기 창)을 검사한다.
 
 - API 키는 AI 제공자에게 보내는 Authorization 헤더 말고는 어디에도 없다.
 - 기억한 키: 설정 창에서 넣고, IndexedDB에 암호화해 저장하고, 암호화 키는 꺼낼 수 없다.
   처음 저장한 키가 기본이 된다. 고른 키와 모델은 그 메모리에서 바뀌지 않는다. 설정 창에서
-  하나씩 또는 전부 지우고, 마지막 키가 지워지면 암호화 키도 지운다. 키는 끝자리도 보이지 않는다.
-- 키 고르기 창(AI 바꾸기)은 고르기만 한다. 버튼은 `닫기`와 `선택`이고, 닫으면 그대로다.
+  하나씩 지우고, 마지막 키가 지워지면 암호화 키도 지운다. 키는 끝자리도 보이지 않는다.
+  키처럼 보이는 이름은 저장하지 않는다.
+- AI 바꾸기 창은 고르기만 한다. 카드마다 `선택됨`이나 `선택`이 있고, X로 닫으면 그대로다.
+  대화를 시작한 뒤에 다른 AI를 고르면 처음부터 하는지 먼저 묻는다.
 - 예전 판의 키 저장소: 칸 이름이 바뀌어도 저장한 키가 그대로 풀린다.
 - 기본 키, AI 바꾸기, AI 오류.
 
@@ -32,6 +34,7 @@ from web_common import (
     open_key_tab,
     page_errors,
     page_policy,
+    pick_card,
     pick_tab,
     saved_names,
     say,
@@ -235,12 +238,9 @@ async def check_saved_keys(browser, base: str, failures: list[str]) -> None:
     if await saved_names(page) != both:
         failures.append(f"saved keys not listed by name: {await saved_names(page)}")
     # 처음 저장한 키가 기본이다. 다음 키는 기본을 바꾸지 않는다.
-    checked = await page.eval_on_selector_all(
-        "#saved-list input[type=radio]", "rs => rs.map(r => r.checked)"
-    )
-    marks = await page.locator("#saved-list li:first-child .saved-default").count()
-    if checked != [True, False] or marks != 1:
-        failures.append(f"the first key saved is not the default: {checked}")
+    tops = await card_tops(page, "#saved-list")
+    if tops != [["기본", ""], ["", "기본으로"]]:
+        failures.append(f"the first key saved is not the default: {tops}")
     shown = await page.evaluate("() => document.documentElement.outerHTML")
     if any(k in shown or k[-6:] in shown for k in [FAKE_KEY, OTHER_KEY]):
         failures.append("a key or its last letters are on the page")
@@ -259,28 +259,34 @@ async def check_saved_keys(browser, base: str, failures: list[str]) -> None:
     # 첫 키를 넣을 때 그 키로 대화가 열렸다. 그 키가 AI에 간다.
     await go_in(page)
     await talk()
-    # AI 바꾸기 창은 고르기만 한다. 닫기는 아무것도 바꾸지 않는다.
+    # AI 바꾸기 창은 고르기만 한다. 지금 쓰는 카드는 `선택됨`, 다른 카드는 `선택`이다.
+    # X로 닫으면 아무것도 바뀌지 않는다.
     await open_game()
     await page.click("#change-ai")
     await page.wait_for_selector("#login[open]")
-    buttons = await page.eval_on_selector_all(
-        "#login button:not(#load-models)", "bs => bs.map(b => b.textContent)"
-    )
-    if buttons != ["닫기", "선택"] or await page.locator("#login a, #login #new-key").count():
-        failures.append(f"the key dialog does more than pick: {buttons}")
+    buttons = await page.locator("#login button").count()
+    tops = await card_tops(page, "#pick-list")
+    if buttons != 2 or tops != [["선택됨", ""], ["", "선택"]]:
+        failures.append(f"the AI dialog does more than pick: {buttons} {tops}")
+    if await page.locator("#login a, #login #new-key, #login #add-key").count():
+        failures.append("the AI dialog can add a key")
+    if await page.get_attribute("#close-pick", "aria-label") != "닫기":
+        failures.append("the AI dialog has no X named 닫기")
     listed = await saved_names(page, "#pick-list")
     if listed != both:
-        failures.append(f"the key dialog does not list the keys: {listed}")
+        failures.append(f"the AI dialog does not list the keys: {listed}")
     using = await page.inner_text("#ai-name")
     await page.click("#close-pick")
     await page.wait_for_selector("#login", state="hidden")
     if await page.inner_text("#ai-name") != using or await page.locator(".msg.player").count():
-        failures.append("닫기 in the key dialog changed something")
+        failures.append("X in the AI dialog changed something")
     # 다른 키와 다른 모델을 선택하면 그것만 쓴다. 다시 하기를 해도 그대로다.
+    # 대화를 시작하기 전이라 묻지 않는다.
     await page.click("#change-ai")
-    await page.check("#pick-list li:nth-child(2) input")
-    await page.select_option("#model", "claude-haiku-5-5")
-    await page.click("#pick")
+    await page.select_option("#pick-list li:nth-child(2) select", "claude-haiku-5-5")
+    await pick_card(page, 2)
+    if await page.locator("#change-ask[open]").count():
+        failures.append("changing the AI before talking asked first")
     await page.wait_for_function(
         "() => document.querySelector('#ai-name').textContent"
         " === 'Anthropic 키 1 · claude-haiku-5-5'",
@@ -302,7 +308,7 @@ async def check_saved_keys(browser, base: str, failures: list[str]) -> None:
     # 설정 창에서 하나씩 지운다. 키가 남으면 암호화 키도 남는다.
     await open_key_tab(page)
     await page.wait_for_selector("#saved-list li")
-    if await saved_names(page) != both or not await page.is_visible("#forget-all"):
+    if await saved_names(page) != both:
         failures.append(f"settings does not list the saved keys: {await saved_names(page)}")
     # 지우기는 먼저 묻는다. 취소하면 아무것도 지우지 않는다.
     await page.click("button[aria-label='연습용 지우기']")
@@ -322,29 +328,41 @@ async def check_saved_keys(browser, base: str, failures: list[str]) -> None:
     await page.wait_for_function("() => document.querySelectorAll('#saved-list li').length === 1")
     if (await page.evaluate(READ_KEY_STORE))["crypto_keys"] != 1:
         failures.append("the crypto key went away while a key is left")
-    await page.click("#saved-list li button")
+    await page.click("button[aria-label='Anthropic 키 1 지우기']")
     await page.click("#forget-yes")
-    await page.wait_for_selector("#no-saved:not([hidden])", timeout=5_000)
+    await page.wait_for_selector("#saved-list", state="hidden", timeout=5_000)
     if await key_store_exists(page):
         failures.append("the crypto key was left after the last key was removed")
-    # 전부 지우기는 키와 암호화 키를 함께 지운다.
-    await open_game()
-    await add_key(page, "하나")
-    await add_key(page, "둘")
-    await open_key_tab(page)
-    await page.click("#forget-all")
-    await page.wait_for_selector("#forget-ask[open]")
-    if await page.text_content("#forget-question") != "기억한 키를 전부 지울까요?":
-        failures.append("전부 지우기 does not ask first")
-    await page.click("#forget-no")
-    if await page.locator("#saved-list li").count() != 2:
-        failures.append("취소 on 전부 지우기 removed keys")
-    await page.click("#forget-all")
-    await page.click("#forget-yes")
-    await page.wait_for_selector("#no-saved:not([hidden])", timeout=5_000)
-    if await key_store_exists(page) or await page.is_visible("#forget-all"):
-        failures.append("전부 지우기 left the key store or its button")
+    if await page.locator("#forget-all").count():
+        failures.append("the old 전부 지우기 button is still there")
+    await check_name_like_key(page, failures)
     await context.close()
+
+
+async def card_tops(page, where: str) -> list[list[str]]:
+    """카드마다 첫 줄 오른쪽의 [표시, 버튼] 글."""
+    return await page.eval_on_selector_all(
+        f"{where} li",
+        "rows => rows.map(r => [r.querySelector('.card-mark')?.textContent ?? '',"
+        " r.querySelector('.card-top button')?.textContent ?? ''])",
+    )
+
+
+async def check_name_like_key(page, failures: list[str]) -> None:
+    """키처럼 보이는 이름은 저장하지 않고 알린다. 이름은 잠그지 않기 때문이다."""
+    await open_key_tab(page)
+    await page.click("#add-key")
+    for name in [FAKE_KEY, "내 키 sk-ant-abcd", "A1b2C3d4E5f6G7h8I9j0K"]:
+        await page.fill("#key", OTHER_KEY)
+        await page.fill("#key-name", name)
+        await page.click("#save-key")
+        problem = await page.text_content("#add-problem")
+        if "키처럼" not in problem or not await page.is_visible("#new-key"):
+            failures.append(f"a name like a key was not refused: {problem!r}")
+    if await key_store_exists(page) or await page.locator("#saved-list li").count():
+        failures.append("a key with a name like a key was saved")
+    await page.click("#cancel-key")
+    await close_settings(page)
 
 
 async def read_left(page) -> str:
@@ -360,8 +378,9 @@ async def check_default_and_change(browser, base: str, failures: list[str]) -> N
     처음 저장한 키가 기본이 되고, 설정 창에서 고른 기본 모델로 게임이 창 없이 시작한다.
     저장되는 것은 키 id와 모델 이름뿐이다. 잠깐의 오류(529, 연결 끊김)는 메시지 수를 쓰지 않고
     다시 보내기와 AI 바꾸기를 보이며, 다시 보내면 이어 간다. 키 오류(401)는 AI 바꾸기만 보인다.
-    AI를 바꾸면 메모리를 처음부터 하고 새 키와 모델만 쓴다. 기본 키를 지우면 기본도 풀리고,
-    다음에 연 게임은 입력칸 자리의 `AI 고르기`와 키 고르기 창으로 시작한다.
+    대화를 시작한 뒤에 AI를 바꾸면 먼저 묻고, 바꾸면 메모리를 처음부터 하며 새 키와 모델만 쓴다.
+    쓰던 기본 키를 지워도 하던 대화는 그대로이고 기본은 풀린다. 다음에 연 게임은 입력칸 자리의
+    `AI 고르기`와 AI 바꾸기 창으로 시작한다.
     """
     context = await browser.new_context(viewport=PC)
     page = await context.new_page()
@@ -405,21 +424,23 @@ async def check_default_and_change(browser, base: str, failures: list[str]) -> N
     await add_key(page, "기본용")
     await add_key(page, "다른", OTHER_KEY)
 
-    # 처음 저장한 키가 기본이고 모델은 목록의 첫 모델이다. 설정 창에서 모델을 고른다.
-    await page.wait_for_selector("#saved-list li:first-child .saved-default")
-    if await page.input_value("#default-model") != "claude-opus-5-5":
+    # 처음 저장한 키가 기본이고 모델은 목록의 첫 모델이다. 설정 창의 카드에서 모델을 고른다.
+    first_model = "#saved-list li:first-child select"
+    await page.wait_for_selector("#saved-list li:first-child .card-mark")
+    if await page.input_value(first_model) != "claude-opus-5-5":
         failures.append("the first key is not the default with the first model")
-    await page.select_option("#default-model", "claude-sonnet-5-5")
+    await page.select_option(first_model, "claude-sonnet-5-5")
     kept = await stored()
     choice = json.dumps({"id": 1, "model": "claude-sonnet-5-5"}, separators=(",", ":"))
-    if kept != {"aipygame-default": choice}:
+    models = json.dumps({"1": "claude-sonnet-5-5"}, separators=(",", ":"))
+    if kept != {"aipygame-default": choice, "aipygame-models": models}:
         failures.append(f"the default keeps more than the key id and the model: {kept}")
 
-    # 기본이 있으면 게임은 키 고르기 창 없이 그 키와 모델로 시작한다.
+    # 기본이 있으면 게임은 AI 바꾸기 창 없이 그 키와 모델로 시작한다.
     await page.reload()
     await page.wait_for_selector(".msg.hint", state="attached", timeout=60_000)
     await open_key_tab(page)
-    if await page.input_value("#default-model") != "claude-sonnet-5-5":
+    if await page.input_value(first_model) != "claude-sonnet-5-5":
         failures.append("the default model was not kept")
     await close_settings(page)
     if await page.locator("#login[open]").count():
@@ -460,6 +481,21 @@ async def check_default_and_change(browser, base: str, failures: list[str]) -> N
             failures.append(f"{trouble}: resending did not go on: {used[sent:]}")
         left = await read_left(page)
 
+    # 대화를 시작한 뒤에 다른 AI를 고르면 먼저 묻는다. 취소하면 그대로다.
+    await page.click("#change-ai")
+    await page.wait_for_selector("#login[open]")
+    await page.select_option("#pick-list li:nth-child(2) select", "claude-haiku-5-5")
+    await pick_card(page, 2)
+    await page.wait_for_selector("#change-ask[open]")
+    question = await page.text_content("#change-question")
+    if question != "AI를 바꾸면 처음부터 다시 해요. 바꿀까요?":
+        failures.append(f"changing the AI asks something else: {question!r}")
+    await page.click("#change-no")
+    await page.wait_for_selector("#change-ask", state="hidden")
+    kept = await page.inner_text("#ai-name") == "기본용 · claude-sonnet-5-5"
+    if not kept or await read_left(page) != left:
+        failures.append("취소 on changing the AI changed it")
+
     # 메시지를 다 썼으니 다시 하기로 처음부터 한다. 다시 하기는 AI를 바꾸지 않는다.
     await pick_tab(page, "chat")
     await page.click("#chat-head #retry")
@@ -478,30 +514,28 @@ async def check_default_and_change(browser, base: str, failures: list[str]) -> N
         failures.append("a refused key used a message")
     mode[0] = "ok"
 
-    # AI 바꾸기: 키 고르기 창이 바로 뜨고, 닫거나 같은 AI를 선택하면 그대로다.
+    # AI 바꾸기: 창이 바로 뜨고, 지금 쓰는 AI는 `선택됨`이라 고를 수 없다. 닫으면 그대로다.
     await page.click("#trouble-change")
     await page.wait_for_selector("#login[open]")
-    if "처음부터" not in await page.inner_text("#login"):
-        failures.append("the key dialog does not say another AI starts the memory over")
+    if await card_tops(page, "#pick-list") != [["선택됨", ""], ["", "선택"]]:
+        failures.append(f"the AI in use is not marked: {await card_tops(page, '#pick-list')}")
     await page.click("#close-pick")
     await page.click("#change-ai")
     await page.wait_for_selector("#login[open]")
     await page.keyboard.press("Escape")
     await page.wait_for_selector("#login", state="hidden")
-    await page.click("#change-ai")
-    await page.click("#pick")
-    await page.wait_for_selector("#login", state="hidden")
     if await page.inner_text("#ai-name") != "기본용 · claude-sonnet-5-5":
-        failures.append("closing AI 바꾸기 or picking the same AI changed the AI")
+        failures.append("closing AI 바꾸기 changed the AI")
     if not await page.is_visible("#trouble") or await read_left(page) != left:
-        failures.append("picking the same AI started the memory over")
+        failures.append("closing AI 바꾸기 started the memory over")
 
-    # 다른 키와 모델로 바꾸면 메모리를 처음부터 하고 그것만 쓴다.
+    # 다시 하기 뒤에 보낸 메시지는 거절되어 입력칸으로 돌아왔으니 대화를 시작하기 전이다.
+    # 다른 키와 모델로 바꾸면 묻지 않고 메모리를 처음부터 하며 그것만 쓴다.
     await page.click("#change-ai")
     await page.wait_for_selector("#login[open]")
-    await page.check("#pick-list li:nth-child(2) input")
-    await page.select_option("#model", "claude-haiku-5-5")
-    await page.click("#pick")
+    await pick_card(page, 2)
+    if await page.locator("#change-ask[open]").count():
+        failures.append("changing the AI before the talk started asked first")
     await page.wait_for_function(
         "() => document.querySelector('#ai-name').textContent === '다른 · claude-haiku-5-5'"
         " && !document.querySelector('.msg.player')",
@@ -514,23 +548,33 @@ async def check_default_and_change(browser, base: str, failures: list[str]) -> N
     if used[sent:] != [(OTHER_KEY, "claude-haiku-5-5")]:
         failures.append(f"after AI 바꾸기 the new key and model were not used: {used[sent:]}")
 
-    # 새로 연 게임의 AI 바꾸기 창은 기본 키와 모델을 미리 골라 둔다.
+    # 새로 연 게임은 기본 키와 모델로 시작하고, AI 바꾸기 창에서 그 카드가 `선택됨`이다.
+    # 카드에서 고른 모델은 키마다 남는다.
     await page.goto(base + "memory.html?memory=00")
     await page.wait_for_selector(".msg.hint", state="attached", timeout=60_000)
     await page.click("#change-ai")
     await page.wait_for_selector("#login[open]")
-    await page.wait_for_selector("#pick-list li:first-child input:checked")
-    if await page.input_value("#model") != "claude-sonnet-5-5":
-        failures.append("the key dialog did not choose the default model")
+    picked = [
+        await page.input_value("#pick-list li:nth-child(1) select"),
+        await page.input_value("#pick-list li:nth-child(2) select"),
+    ]
+    if await card_tops(page, "#pick-list") != [["선택됨", ""], ["", "선택"]]:
+        failures.append("the AI dialog of a new game does not mark the default")
+    if picked != ["claude-sonnet-5-5", "claude-haiku-5-5"]:
+        failures.append(f"the models chosen on the cards were not kept: {picked}")
     await page.click("#close-pick")
 
-    # 기본 키를 지우면 기본도 풀린다. 다음에 연 게임은 `AI 고르기`와 키 고르기 창으로 시작한다.
+    # 쓰던 기본 키를 지워도 하던 대화는 그대로다. 기본도 풀린다.
+    # 다음에 연 게임은 `AI 고르기`와 AI 바꾸기 창으로 시작한다.
     await open_key_tab(page)
     await page.click("button[aria-label='기본용 지우기']")
     await page.click("#forget-yes")
     await page.wait_for_function("() => document.querySelectorAll('#saved-list li').length === 1")
-    if await stored() != {} or await page.locator(".saved-default").count():
+    if "aipygame-default" in await stored() or await page.locator("#saved-list .card-mark").count():
         failures.append(f"removing the default key left the default: {await stored()}")
+    await close_settings(page)
+    if await page.inner_text("#ai-name") != "기본용 · claude-sonnet-5-5":
+        failures.append("removing the key in use changed the talk")
     await page.goto(base + "memory.html?memory=00")
     await page.wait_for_selector("#login[open]", timeout=10_000)
     offered = await page.inner_text("#get-key")

@@ -4,11 +4,11 @@
 이 파일의 가짜 API(FakeServer)가 /api/를 받는다. 가짜 API는 ONLINE의 API 목록과 같은
 모양으로 답하고, 쓰기 요청에 Origin이 있는지 본다.
 
-- 서버에 닿지 않으면 로그인 버튼이 꺼지고 로그인 없이 시작은 그대로다. 대시보드는 깬 사람
-  수를 못 불러와도 Guest로 시작되고, 보드와 설정 창(Guest와 AI 키 탭)도 돈다.
-- 대시보드의 세 모습: 처음 온 사람의 버튼 둘, 로그인 없이 시작한 사람의 Guest, 로그인한
-  사람의 닉네임. 윗줄의 작은 글만 바뀌고, 버튼 아래의 보드별 메모리 목록은 세 모습에서 같은
-  자리에서 시작한다. 깬 사람이 있는 줄에만 "9명"이 붙는다. 닉네임은 누를 수 없다.
+- 서버에 닿지 않으면 로그인 버튼이 꺼지고 로그인 없이 시작은 그대로다. 대시보드는 통계를
+  못 불러와도 Guest로 시작되고, 보드와 설정 창(Guest와 AI 키 탭)도 돈다.
+- 대시보드의 세 모습: 처음 온 사람의 버튼 둘, 그냥 시작한 사람의 Guest, 로그인한 사람의
+  닉네임. 윗줄의 작은 글만 바뀌고, 버튼 아래의 통계 카드 둘(지금의 수, 최근 7일 방문 막대)은
+  세 모습에서 같은 자리에서 시작한다. 닉네임은 누를 수 없다.
 - 시작 → 로그인 → 첫 로그인 → 시작. 로그인한 사람은 로그인 화면을 건너뛴다. 회사에서
   실패하고 돌아오면 알린다. 보드에 공지가 글로 보인다.
 - 첫 로그인의 동의 줄은 서버의 약관 목록으로 만들고, 닉네임과 필수가 다 있어야 가입하기가
@@ -18,9 +18,9 @@
   뒤 24시간 잠김), 로그아웃, 탈퇴와 탈퇴 취소가 된다. Guest는 계정(Guest와 로그인하기)과
   AI 키 탭만 본다. 바뀐 약관 동의.
 - 로그인한 사람의 페이지만 서버에 신호를 보내고, 신호에는 아무것도 담지 않는다.
-- 메모리 페이지: 키가 없으면 입력칸 자리의 `AI 키 추가하기`로 넣는다. 클리어하면 윗줄의
-  네모가 초록으로 차고, 기록을 내고 결과를 보이며, 실제 코드로 돌려 볼 수 있다. 다시 열면
-  내 최고 기록의 로직이 들어 있다.
+- 메모리 페이지: 키가 없으면 입력칸 자리의 `AI 등록하기`로 넣는다. 클리어하면 통과 도장
+  뒤에 윗줄의 네모가 초록으로 차고, 기록을 내고 결과를 보이며, 실제 코드로 돌려 볼 수
+  있다. 다시 열면 내 최고 기록의 로직이 들어 있다.
 - 우리 주소 밖으로 연결하지 않고, 옆으로 넘치는 화면이 없고, 버튼의 둥글기는 높이의 6/64다.
 
     python checks/check_login.py http://127.0.0.1:8091/ [화면을 저장할 폴더]
@@ -79,7 +79,17 @@ STOPPED_OK = {
 STATS = {
     "online": {"now": 3, "today_peak": 5},
     "logins": {"today": {"google": 2}, "days7": {"google": 4}, "days30": {"google": 9}},
-    "visitors": {"today": 7, "days7": 12, "days30": 20, "hours": [0] * 24},
+    "visitors": {
+        "today": 7,
+        "days7": 12,
+        "days30": 20,
+        "hours": [0] * 24,
+        # 2026-12-23(수)부터 2026-12-29(화)까지. 마지막 날이 today와 같다.
+        "daily": [
+            {"day": f"2026-12-{day}", "count": count}
+            for day, count in zip(range(23, 30), [4, 0, 6, 12, 3, 0, 7], strict=True)
+        ],
+    },
     "members": 1234,
     "memories": [
         {"memory": 1, "number": "00", "title": "한 칸 옮기기", "clearers": 2, "today": 1},
@@ -347,9 +357,9 @@ async def shown_tabs(page) -> list[str]:
 
 
 async def list_top(page) -> float:
-    """대시보드의 메모리 목록이 시작하는 자리."""
-    await expect(page.locator("#memory-lists .item").first).to_be_visible()
-    return await page.eval_on_selector("#memory-lists", "e => e.getBoundingClientRect().top")
+    """대시보드의 통계 카드가 시작하는 자리."""
+    await expect(page.locator("#stat-cards")).to_be_visible()
+    return await page.eval_on_selector("#stat-cards", "e => e.getBoundingClientRect().top")
 
 
 async def check_google_button(page) -> None:
@@ -383,14 +393,13 @@ async def check_offline(context, base: str, size: str, shots: Path | None) -> No
     await page.wait_for_url(base)
     await expect(page.locator("#top-sub")).to_have_text(GUEST_SUB)
     await expect(page.locator("#stats-error")).to_be_visible()
-    # 깬 사람 수가 없어도 목록은 보이고, 수는 붙지 않는다.
-    await expect(page.locator("#memory-lists .item")).to_have_count(8)
-    need(await page.locator("#memory-lists .value").count() == 0, "offline counts are shown")
+    # 통계를 못 불러오면 카드는 숨고, 버튼은 그대로 눌린다.
+    await expect(page.locator("#stat-cards")).to_be_hidden()
     await page.click("#to-board")
     await page.wait_for_url("**/board.html")
     await expect(page.locator(".chip").first).to_be_visible()
     await expect(page.locator("#notices")).to_be_hidden()
-    # 처음 온 사람의 `로그인 없이 시작`도 서버 없이 된다.
+    # 처음 온 사람의 `그냥 시작`도 서버 없이 된다.
     await page.evaluate("localStorage.removeItem('guest')")
     await page.goto(base)
     await page.click("#start-guest")
@@ -422,15 +431,15 @@ async def answer_logic(route) -> None:
 
 async def clear_memory_04(page, base: str) -> None:
     """메모리 04에서 가짜 AI에게 로직을 받아 4배속에 클리어한다. 메시지는 하나 쓴다.
-    키는 처음 한 번 입력칸 자리의 `AI 키 추가하기`로 저장하고, 그 뒤로는 기본 키로 들어간다.
-    윗줄의 네모는 깨기 전에 비어 있다가 깨는 순간 초록으로 찬다."""
+    키는 처음 한 번 입력칸 자리의 `AI 등록하기`로 저장하고, 그 뒤로는 기본 AI로 들어간다.
+    윗줄의 네모는 깨기 전에 비어 있다가 통과 도장이 끝나면 초록으로 찬다."""
     await page.goto(base + "memory.html?memory=04")
     await page.wait_for_function(
         "() => document.querySelector('.msg.hint') || !document.getElementById('need-key').hidden",
         timeout=60_000,
     )
     if await page.is_visible("#get-key"):
-        await expect(page.locator("#get-key")).to_have_text("AI 키 추가하기")
+        await expect(page.locator("#get-key")).to_have_text("AI 등록하기")
         await page.click("#get-key")
         await expect(page.locator("#new-key")).to_be_visible()
         await page.fill("#key", FAKE_KEY)
@@ -451,7 +460,7 @@ async def clear_memory_04(page, base: str) -> None:
         await page.wait_for_timeout(100)
     await page.click("#run")
     await page.wait_for_selector("#verdict.match", timeout=15_000)
-    await expect(mark).to_have_class(re.compile(r"\bcleared\b"))
+    await expect(mark).to_have_class(re.compile(r"\bcleared\b"), timeout=10_000)
     await expect(mark).to_have_attribute("aria-label", "클리어")
 
 
@@ -468,23 +477,35 @@ async def cleared_lines(page, base: str) -> list[int]:
 
 
 async def check_start_stats(page) -> None:
-    """대시보드의 보드별 메모리 목록. 보드 번호 차례이고, 깬 사람이 있는 줄에만 수가 붙는다.
-    숫자 칸과 정렬 버튼은 없다."""
-    await expect(page.locator("#memory-lists h2")).to_have_text(["보드 1. 값 옮기고 더하기"])
-    rows = page.locator("#memory-lists .item")
-    await expect(rows).to_have_count(8)
-    # 메모리는 보드와 같은 번호("1-5")로 적는다.
-    await expect(rows.first).to_have_text("1-1복사하기2명")
-    await expect(rows.nth(1)).to_have_text("1-2두 칸에 복사하기")
-    await expect(rows.nth(4)).to_have_text("1-5두 수 더하기9명")
-    await expect(rows.locator(".value")).to_have_count(2)
-    old_parts = "#stat-online, #memory-sort, #action-counts, #dashboard table"
+    """대시보드의 카드 둘: 지금의 수 한 줄과 최근 7일 방문 막대. 메모리 목록은 없다."""
+    await expect(page.locator("#stat-cards .stat-card")).to_have_count(2)
+    await expect(page.locator("#now-numbers dt")).to_have_text(
+        ["접속 중", "오늘 방문", "회원", "오늘 통과"]
+    )
+    await expect(page.locator("#now-numbers dd")).to_have_text(["3", "7", "1,234", "3"])
+    await expect(page.locator("#visits-title")).to_have_text("방문 (최근 7일)")
+    bars = page.locator("#visit-bars li")
+    await expect(bars).to_have_count(7)
+    # 12-23은 수요일이다. 0인 날도 자리와 수가 있고, 막대 높이는 가장 큰 날에 맞춘다.
+    await expect(bars.locator(".bar-day")).to_have_text(["수", "목", "금", "토", "일", "월", "화"])
+    await expect(bars.locator(".bar-count")).to_have_text(["4", "0", "6", "12", "3", "0", "7"])
+    heights = await page.eval_on_selector_all(
+        "#visit-bars .bar", "bs => bs.map((b) => b.style.height)"
+    )
+    need(heights[3] == "100%" and heights[1] == "0%", f"the bar heights are {heights}")
+    today = await page.eval_on_selector(
+        "#visit-bars li:last-child", "e => e.classList.contains('today')"
+    )
+    need(today, "the last bar is not today")
+    old_parts = "#memory-lists, #stat-online, #memory-sort, #action-counts, #dashboard table"
     gone = await page.locator(old_parts).count()
-    need(gone == 0, "the dashboard still shows the number tiles or the sort buttons")
+    need(gone == 0, "the dashboard still shows the memory list or the old tiles")
+    width = await page.evaluate("[document.documentElement.scrollWidth, innerWidth]")
+    need(width[0] <= width[1], f"the dashboard is wider than the screen: {width}")
 
 
 async def check_guest(page, server: FakeServer, base: str, size: str, shots: Path | None) -> None:
-    """대시보드의 세 모습 가운데 처음 온 사람과 로그인 없이 시작한 사람, 아래의 목록, 깬 표시."""
+    """대시보드의 세 모습 가운데 처음 온 사람과 그냥 시작한 사람, 아래의 카드, 깬 표시."""
     await page.goto(base)
     await page.evaluate("localStorage.removeItem('guest')")
     await page.reload()
@@ -497,7 +518,7 @@ async def check_guest(page, server: FakeServer, base: str, size: str, shots: Pat
         await page.get_attribute("#start-login", "href") == "login.html",
         "로그인하고 시작 does not go to login",
     )
-    await expect(page.locator("#start-guest")).to_have_text("로그인 없이 시작")
+    await expect(page.locator("#start-guest")).to_have_text("그냥 시작")
     await expect(page.locator("#to-board")).to_be_hidden()
     login, guest = [
         await page.locator(part).bounding_box() for part in ("#start-login", "#start-guest")
@@ -511,12 +532,12 @@ async def check_guest(page, server: FakeServer, base: str, size: str, shots: Pat
     first_top = await list_top(page)
     await check_start_stats(page)
     await look(page, f"{size}-start", shots)
-    # 로그인 없이 시작: 페이지를 옮기지 않고 윗줄의 글이 Guest로 바뀐다. 표시만 남는다.
+    # 그냥 시작: 페이지를 옮기지 않고 윗줄의 글이 Guest로 바뀐다. 표시만 남는다.
     await page.click("#start-guest")
     await expect(page.locator("#top-sub")).to_have_text(GUEST_SUB)
     await expect(page.locator("#choose")).to_be_hidden()
     await expect(page.locator("#to-board")).to_have_text("보드로 가기")
-    need(page.url == base, "로그인 없이 시작 left the start page")
+    need(page.url == base, "그냥 시작 left the start page")
     guest_top = await list_top(page)
     need(abs(guest_top - first_top) < 1, f"the list moved: {first_top} → {guest_top}")
     mark = await page.evaluate("localStorage.getItem('guest')")
@@ -668,12 +689,12 @@ async def check_first_login(page, base: str, size: str, shots: Path | None) -> N
     member_top = await list_top(page)
     await check_start_stats(page)
     await look(page, f"{size}-start-member", shots)
-    # 세 모습에서 목록이 같은 자리에서 시작한다. 처음 온 사람의 자리와 견준다.
+    # 세 모습에서 카드가 같은 자리에서 시작한다. 처음 온 사람의 자리와 견준다.
     first_top = await page.evaluate("""() => {
         const buttons = document.getElementById('choose');
         const board = document.getElementById('to-board');
         buttons.hidden = false; board.hidden = true;
-        const top = document.getElementById('memory-lists').getBoundingClientRect().top;
+        const top = document.getElementById('stat-cards').getBoundingClientRect().top;
         buttons.hidden = true; board.hidden = false;
         return top; }""")
     need(abs(member_top - first_top) < 1, f"the member list moved: {first_top} → {member_top}")

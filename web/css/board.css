@@ -65,14 +65,12 @@ a.chip:hover .name { color: var(--accent-dark); }
 a.chip:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .chip.locked { color: var(--muted); }
 .chip.locked .art { opacity: 0.5; }
-/* 메모리가 없는 자리. 칩 몸통만 한 점선 네모이고, 안에 그 자리 번호가 연한 회색으로 있다.
+/* 메모리가 없는 자리. 칩 몸통만 한 점선 네모이고 안에 글이 없다.
    칩 몸통과 같은 높이에 오도록, 칩 그림이 위로 나간 만큼을 뺀다. */
 .empty {
     --body: calc(var(--chip) * 80 / 120);
     width: var(--body); height: var(--body); margin-top: calc(var(--chip) * 20 / 120 - var(--lift));
     border: 1.5px dashed var(--line); border-radius: calc(var(--body) * var(--round));
-    display: grid; place-items: center;
-    font: 600 calc(var(--number) - 4px)/1 var(--mono); color: var(--strong);
 }
 
 /* 화면 읽기만 듣는 글. */

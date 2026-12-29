@@ -618,18 +618,18 @@ erDiagram
 
 ### 전체 통계
 
-`GET /api/stats` — 누구나 읽는다. 로그인 판의 대시보드는 이 가운데 메모리마다의 `clearers`만 메모리 목록의 `12명`으로 보인다. 나머지 값은 화면에 보이지 않는다.
+`GET /api/stats` — 누구나 읽는다. 로그인 판의 대시보드는 이 가운데 `online.now`, `visitors.today`, `members`, `total.today`를 `접속 중·오늘 방문·회원·오늘 통과`로, `visitors.daily`를 `방문 (최근 7일)` 막대로 보인다. 나머지 값은 화면에 보이지 않는다.
 
 ```json
 {"online": {"now": 3, "today_peak": 5},
  "logins": {"today": {"github": 2}, "days7": {"github": 4}, "days30": {"github": 9}},
- "visitors": {"today": 7, "days7": 12, "days30": 20, "hours": [0, 0, 1, "… 24칸"]},
+ "visitors": {"today": 7, "days7": 12, "days30": 20, "hours": [0, 0, 1, "… 24칸"], "daily": [{"day": "2027-01-01", "count": 4}, "… 7칸"]},
  "members": 1234,
  "memories": [{"memory": 1, "number": "00", "title": "한 칸 옮기기", "clearers": 2, "today": 1, "fewest": 4, "average": 4.5, "steps": {"4": 1, "5": 1}, "checks": {"passed": 3, "failed": 1}, "new_best": 1}],
  "total": {"clearers": 9, "today": 3, "checks": {"passed": 30, "failed": 6}, "new_best": 4, "reached": {"1": 5, "2": 4}, "all_cleared": 0, "days_to_first_clear": {"0": 6, "3": 1}}}
 ```
 
-- `online.now`는 최근 2분 안에 신호를 보낸 회원 수, `today_peak`는 오늘 시간마다 적은 가장 큰 값이다. `logins`는 회사별 로그인 수, `visitors`는 그 기간에 온 회원 수와 오늘의 시간대별 처음 온 수, `members`는 탈퇴를 기다리지 않는 회원 수다. 기간은 오늘을 넣은 1일, 7일, 30일(한국 시간)이다.
+- `online.now`는 최근 2분 안에 신호를 보낸 회원 수, `today_peak`는 오늘 시간마다 적은 가장 큰 값이다. `logins`는 회사별 로그인 수, `visitors`는 그 기간에 온 회원 수와 오늘의 시간대별 처음 온 수, `daily`는 오늘을 넣은 7일의 날마다 온 회원 수다. `daily`는 오래된 날부터 일곱 칸이고, 아무도 오지 않은 날은 0이며, 마지막 칸은 `today`와 같다. `members`는 탈퇴를 기다리지 않는 회원 수다. 기간은 오늘을 넣은 1일, 7일, 30일(한국 시간)이다.
 - `memories`는 플레이할 수 있는 메모리를 보드 차례로 한 줄씩 준다. 서버가 가진 지금 버전의 숨기지 않은 기록만 센다: `clearers`는 깬 사람, `today`는 오늘 처음 깬 수, `fewest`와 `average`는 최소와 평균 스텝, `steps`는 스텝별 인원이다. `checks`와 `new_best`는 숫자 표에 쌓인 모든 기간의 수다.
 - `total`은 메모리를 합친 것이다. `reached`는 지금 메모리를 몇 개까지 깼는지별 인원, `all_cleared`는 플레이할 수 있는 메모리를 모두 깬 사람, `days_to_first_clear`는 가입 뒤 처음 깰 때까지 걸린 날별 인원이다.
 - 운영 숫자(요청, 오류, 응답 시간, 막은 요청, 숨김과 영구 정지, 막은 재가입, 약관 재동의, DB 크기), 로그인 실패, 가입과 그만둔 수, 다시 온 수, 탈퇴는 내보내지 않는다. 운영자가 서버에서 `online/admin/report.py`로 본다([운영자가 하는 일](#운영자가-하는-일)).
