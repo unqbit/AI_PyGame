@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ONLINE = ROOT / "online"
 VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 CLEANUP = (ONLINE / "cleanup.sql").read_text(encoding="utf-8")
-ONE_CELL = "01-copy/01-one-cell.json"
+ONE_CELL = "01-memory/01-copy.json"
 PG_BIN = Path(os.environ.get("AIPYGAME_PG_BIN", "/usr/lib/postgresql/16/bin"))
 PORT = "5439"
 ORIGIN = "https://explain.unqbit.com"
@@ -211,7 +211,7 @@ def unlock(database, nickname="메모리왕"):
 
 
 def record_id(database, client):
-    """지금 로그인한 회원이 메모리 01을 깬 기록의 번호."""
+    """지금 로그인한 회원이 메모리 1-1을 깬 기록의 번호."""
     memory = memory_file(ONE_CELL)
     client.post("/api/records", json=record(memory, memory["solution"]))
     return admin_value(database, "SELECT max(id) FROM records")

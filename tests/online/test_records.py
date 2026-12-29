@@ -7,7 +7,7 @@ from conftest import ONE_CELL, admin, memory_file, moderate, my_steps, record, r
 
 def test_record_clear_and_best(client):
     sign_up(client)
-    memory = memory_file("01-copy/01-one-cell.json")
+    memory = memory_file(ONE_CELL)
     slow = ["move 00", "read", "move 01", "move 01", "write"]
     first = client.post("/api/records", json=record(memory, slow, questions=3)).json()
     assert first == {
@@ -33,7 +33,7 @@ def test_a_loop_is_rechecked_only_up_to_the_step_limit(client):
 
     sign_up(client)
     memory = memory_file(ONE_CELL)
-    # 공식 메모리는 아직 돌아가기를 쓰지 않는다.
+    # 메모리 1-1에서는 돌아가기를 쓸 수 없다.
     loop = ["move 00", "back 1"]
     assert client.post("/api/records", json=record(memory, loop)).json() == {"cleared": False}
     # 모든 명령을 쓰는 메모리에서도 끝없는 로직은 메모리 파일의 스텝 상한에서 멈춘다.
@@ -46,7 +46,7 @@ def test_a_loop_is_rechecked_only_up_to_the_step_limit(client):
 
 def test_record_wrong_logic_is_not_clear(client):
     sign_up(client)
-    memory = memory_file("01-copy/01-one-cell.json")
+    memory = memory_file(ONE_CELL)
     assert client.post("/api/records", json=record(memory, ["move 00"])).json() == {
         "cleared": False
     }
@@ -58,7 +58,7 @@ def test_record_wrong_logic_is_not_clear(client):
 
 def test_record_checks(client, database):
     sign_up(client)
-    memory = memory_file("01-copy/01-one-cell.json")
+    memory = memory_file(ONE_CELL)
     logic = memory["solution"]
     cases = [
         (record(memory, logic, memory=9999), 404, "memory"),
@@ -77,7 +77,7 @@ def test_record_checks(client, database):
 
 def test_record_old_and_retired_memory(client, database):
     sign_up(client)
-    memory = memory_file("01-copy/01-one-cell.json")
+    memory = memory_file(ONE_CELL)
     admin(
         database,
         f"INSERT INTO memories (id, version, hash) VALUES ({memory['id']}, 99, 'sha256:new');",
@@ -98,7 +98,7 @@ def test_record_old_and_retired_memory(client, database):
 
 def test_record_rate_limit(client):
     sign_up(client)
-    memory = memory_file("01-copy/01-one-cell.json")
+    memory = memory_file(ONE_CELL)
     codes = [
         client.post("/api/records", json=record(memory, ["move 00"])).status_code for _ in range(11)
     ]
@@ -106,7 +106,7 @@ def test_record_rate_limit(client):
 
 
 def test_record_needs_login(client):
-    memory = memory_file("01-copy/01-one-cell.json")
+    memory = memory_file(ONE_CELL)
     assert client.post("/api/records", json=record(memory, ["move 00"])).json() == {
         "error": "login"
     }
