@@ -616,7 +616,7 @@ async def check_memories(page, failures: list[str], where: str) -> None:
     """보드 페이지를 검사한다. 판 한 장에 자리가 16개(가로 4, 세로 4)이고, 메모리가 있는 자리는
     칩, 없는 자리는 글 없는 점선 네모다. 칩에는 "1-1" 같은 번호와 이름, 왼쪽 위의
     표시가 있고 누르면 그 메모리로 간다. 플레이 화면의 부품은 없다. 판은 폰과 PC에서 같은
-    크기(355×540px)이고, 다섯 장이라 넘기기 점이 있다."""
+    크기(355×540px)이고, 다섯 장이라 넘기기 숫자 버튼이 있다."""
     fetched = []
     page.on("request", lambda r: fetched.append(path_of(r.url)))
     await page.wait_for_selector(".chip", timeout=30_000)
@@ -667,14 +667,59 @@ async def check_memories(page, failures: list[str], where: str) -> None:
         failures.append(f"the chips are not one size ({where}): {sizes}")
     if await page.evaluate("document.documentElement.scrollWidth > innerWidth"):
         failures.append(f"the board page is wider than the screen ({where})")
-    dots = await page.locator("#dots button").count()
-    if not await page.is_visible("#dots") or dots != len(COUNTS):
-        failures.append(f"the dots are not one per plate ({where}): {dots}")
+    await check_plate_buttons(page, failures, where)
     await check_keyboard(page, failures, where)
     # 보드 목록만 받는다. 메모리 내용도 엔진도 받지 않는다.
     loaded = [p for p in fetched if p.startswith(("cdn/", "memories/")) or p.endswith(".tar.gz")]
     if loaded:
         failures.append(f"the board loaded memories or the engine ({where}): {loaded}")
+
+
+async def check_plate_buttons(page, failures: list[str], where: str) -> None:
+    """넘기기 숫자 버튼. 판마다 하나(1~5)이고 48×44px, 사이는 6px이다. 화면 읽기에는 보드 이름으로
+    들린다. 보고 있는 판의 버튼만 흰 바탕, 2px 검은 테두리, 굵은 검은 숫자이고, 나머지는 테두리와
+    바탕 없이 흐린 숫자다. 초록은 쓰지 않는다."""
+    if not await page.is_visible("#dots"):
+        failures.append(f"the plate buttons are hidden ({where})")
+        return
+    found = await page.eval_on_selector_all(
+        "#dots button",
+        """bs => bs.map((b) => { const s = getComputedStyle(b), r = b.getBoundingClientRect();
+            return [b.textContent, b.getAttribute('aria-label'), b.getAttribute('aria-current'),
+            r.width, r.height, r.left, s.backgroundColor, s.borderTopWidth, s.borderTopColor,
+            s.color, s.fontWeight]; })""",
+    )
+    texts = [one[0] for one in found]
+    labels = [one[1] for one in found]
+    if texts != [str(n) for n in range(1, len(COUNTS) + 1)] or labels != TITLES:
+        failures.append(f"the plate buttons are wrong ({where}): {texts} {labels}")
+        return
+    if any(abs(one[3] - 48) > 0.5 or abs(one[4] - 44) > 0.5 for one in found):
+        failures.append(f"the plate buttons are not 48x44 ({where}): {[one[3:5] for one in found]}")
+    gaps = [found[i + 1][5] - found[i][5] - found[i][3] for i in range(len(found) - 1)]
+    if any(abs(gap - 6) > 0.5 for gap in gaps):
+        failures.append(f"the plate buttons are not 6px apart ({where}): {gaps}")
+    text = await page.evaluate("getComputedStyle(document.body).getPropertyValue('--text')")
+    muted = await page.evaluate("getComputedStyle(document.body).getPropertyValue('--muted')")
+    shown = [one for one in found if one[2] == "true"]
+    others = [one for one in found if one[2] != "true"]
+    look = [shown[0][6:], [one[6:] for one in others[:1]]] if shown else []
+    dark = rgb(text.strip())
+    if len(shown) != 1 or shown[0][6] != "rgb(255, 255, 255)" or shown[0][7] != "2px":
+        failures.append(
+            f"the shown plate's button is not white with a 2px border ({where}): {look}"
+        )
+    elif shown[0][8] != dark or shown[0][9] != dark or shown[0][10] != "700":
+        failures.append(f"the shown plate's button is not black and bold ({where}): {look}")
+    faint = rgb(muted.strip())
+    if any(one[6] != "rgba(0, 0, 0, 0)" or one[9] != faint for one in others):
+        failures.append(f"the other plate buttons are not faint numbers ({where}): {look}")
+
+
+def rgb(color: str) -> str:
+    """#rrggbb를 getComputedStyle이 돌려주는 rgb(r, g, b) 꼴로 바꾼다."""
+    red, green, blue = (int(color[i : i + 2], 16) for i in (1, 3, 5))
+    return f"rgb({red}, {green}, {blue})"
 
 
 async def check_keyboard(page, failures: list[str], where: str) -> None:

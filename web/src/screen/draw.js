@@ -15,10 +15,10 @@
 // import는 한 방향으로만 간다: draw.js가 나머지를 쓰고, 나머지는 draw.js를 쓰지 않는다.
 
 import * as lang from "../lang.js";
-import { $, hex, phone } from "../util.js";
+import { $, hex } from "../util.js";
 import { lineName, setupSeek, drawSeek, previousMark, nextMark, stepBack, stepForward } from "./player.js";
-import { CELL, HEAD, LABEL, corner, now, perRow } from "./state.js";
-import { followAgain, followCursor, inFull, placeAgain, sizeBoard } from "./view.js";
+import { CELL, HEAD, LABEL, PER_ROW, corner, now } from "./state.js";
+import { followAgain, followCursor, inFull, sizeBoard } from "./view.js";
 import { enterFull, leaveFull } from "./full.js";
 import "./split.js";
 
@@ -35,8 +35,8 @@ function svg(name, attributes, text) {
 
 // 배율 1에서 메모리의 열 수, 줄 수, 너비, 높이를 정한다.
 function layout(state) {
-  const columns = Math.min(state.cells.length, perRow());
-  const rows = Math.ceil(state.cells.length / perRow());
+  const columns = Math.min(state.cells.length, PER_ROW);
+  const rows = Math.ceil(state.cells.length / PER_ROW);
   return { columns, rows, width: LABEL + columns * CELL + GAP, height: HEAD + rows * CELL + GAP };
 }
 
@@ -75,7 +75,7 @@ function drawLocked(state) {
   let first = null;
   for (let address = 0; address <= state.cells.length; address++) {
     const locked = state.readonly.includes(address);
-    const rowStart = address % perRow() === 0;
+    const rowStart = address % PER_ROW === 0;
     if (first !== null && (!locked || rowStart)) {
       const { x, y } = corner(first);
       const width = (address - first) * CELL;
@@ -116,11 +116,12 @@ function drawMemory(state) {
     const x = LABEL + column * CELL + CELL / 2;
     parts.push(svg("text", { class: "head", x, y: HEAD / 2 - 2, "text-anchor": "middle", "dominant-baseline": "central" }, column.toString(16).toUpperCase()));
   }
-  // 줄 앞에는 그 줄 첫 칸의 주소를 적는다(00, 10, 20 또는 00, 08, 10).
+  // 줄 앞에는 그 줄 첫 칸의 주소를 적는다(00, 10, 20).
   for (let row = 0; row < place.rows; row++) {
-    parts.push(label(LABEL - 10, HEAD + row * CELL + CELL / 2, hex(row * perRow()), "head"));
+    parts.push(label(LABEL - 10, HEAD + row * CELL + CELL / 2, hex(row * PER_ROW), "head"));
   }
-  // 목적지 칸은 늘 색으로 칠하고, 클리어하면 초록이 된다. 기대값과 틀린 칸은 보이지 않는다.
+  // 목적지 칸은 늘 색으로 칠하고, 클리어하면 초록이 된다. 틀린 칸은 보이지 않는다.
+  // [정답]을 누른 동안만 목적지 칸에 기대값을 다른 글자색으로 적는다.
   // 목적지 칸의 굵은 테두리는 이웃 칸이 덮지 않게 모든 칸 뒤에 따로 그린다.
   const footprints = state.footprints ?? [];
   const outlines = [];
@@ -131,13 +132,19 @@ function drawMemory(state) {
     // 명령의 주소 사이클: 그 명령이 건드릴 칸이 잠깐 드러난다.
     if (address === state.aim && !state.move) kinds.push("aimed");
     const { x, y } = corner(address);
-    if (state.expected_addresses.includes(address)) {
+    let value = state.cells[address];
+    const goal = state.expected_addresses.indexOf(address);
+    if (goal >= 0) {
       const kind = state.verdict === "match" ? "won" : "goal";
       kinds.push(kind);
       outlines.push(svg("rect", { class: `outline ${kind}`, x, y, width: CELL, height: CELL }));
+      if (now.answer) {
+        value = state.expected_values[goal];
+        kinds.push("answer");
+      }
     }
     const step = footprints.indexOf(address);
-    const cell = drawBox(x, y, state.cells[address], kinds, step >= 0 ? step + 1 : undefined);
+    const cell = drawBox(x, y, value, kinds, step >= 0 ? step + 1 : undefined);
     cell.dataset.address = hex(address);
     parts.push(cell);
   }
@@ -201,6 +208,48 @@ function drawRegisters(state) {
   });
   $("registers").replaceChildren(...cells);
   $("carry").hidden = !state.carry;
+}
+
+// 레지스터 줄이 화면 폭을 넘으면 덜 중요한 것부터 접는다. 판정의 스텝·메시지 글을 숨기고,
+// 다음에 `레지스터` 글자를 숨기고, 그래도 넘치면 판정 글을 두 줄로 접는다.
+// 이것이 없으면 좁은 폰에서 r0 칸이나 [정답]이 화면 밖으로 밀린다.
+const FOLDS = ["fold-counts", "fold-name", "fold-word"];
+
+function fitRegline() {
+  const line = $("regline");
+  line.classList.remove(...FOLDS);
+  for (const fold of FOLDS) {
+    if (line.scrollWidth <= line.clientWidth) return;
+    line.classList.add(fold);
+  }
+}
+
+// ---- 정답 ----
+// [정답]을 누르면 목적지 칸만 화면의 시작값의 기대값으로 바뀐다. 실행 기록, 로직, 판정은 그대로다.
+// 한 번 더 누르거나, 재생하거나, 스텝을 옮기면 원래 값으로 돌아온다. 화면 읽기에는 칸과 값을 글로 알린다.
+
+function markAnswer() {
+  const state = now.board;
+  $("answer").setAttribute("aria-pressed", String(now.answer));
+  const cells = state.expected_addresses.map((address, index) =>
+    lang.text("page.screen.answer_cell", { address: hex(address), value: state.expected_values[index] }),
+  );
+  $("answer-said").textContent = now.answer ? lang.text("page.screen.answer_said", { cells: cells.join(", ") }) : "";
+}
+
+function toggleAnswer() {
+  if (!now.board) return;
+  now.answer = !now.answer;
+  drawMemory(now.board);
+  markAnswer();
+}
+
+// 재생하거나 스텝을 옮겼거나, 시작값이 바뀌었으면 정답 보기를 끝낸다.
+function answerStillShown(before, state) {
+  if (!now.answer || !before) return false;
+  const moved = state.position !== before.position || state.playing;
+  const changed = String(state.expected_values) !== String(before.expected_values);
+  return !moved && !changed;
 }
 
 // ---- 값이 옮겨 가는 모습 ----
@@ -278,11 +327,20 @@ export function setupScreen(given) {
   $("full").onclick = () => (inFull() ? leaveFull() : enterFull());
   $("run").addEventListener("animationend", () => $("run").classList.remove("blink"));
   $("to-cursor").onclick = followAgain;
+  $("answer").onclick = toggleAnswer;
+  // 화면 폭이 바뀌거나 전체 화면에 드나들면 레지스터 줄을 다시 맞춘다. 접어서 높이만 바뀐
+  // 것은 넘긴다. 그러지 않으면 접기와 다시 맞추기가 끝없이 돈다.
+  let width = 0;
+  new ResizeObserver(() => {
+    if ($("regline").clientWidth === width) return;
+    width = $("regline").clientWidth;
+    fitRegline();
+  }).observe($("regline"));
   setupSeek();
 }
 
 // 화면 상태 하나를 그린다. 상태에 있는 것:
-//   cells, readonly, expected_addresses, cursor, register, carry, footprints, logic, line, position, total,
+//   cells, readonly, expected_addresses, expected_values(정답 보기), cursor, register, carry, footprints, logic, line, position, total,
 //   playing, verdict, notice  — 메모리와 레지스터와 목록과 재생
 //   aim, move  — 지금 사이클에 명령이 건드리는 칸, 값이 옮겨 가는 쪽("read", "write")
 //   marks  — 명령의 경계(스텝마다 끝나는 자리). 없으면 한 칸씩이다
@@ -296,9 +354,13 @@ export function drawScreen(state) {
   const before = now.board;
   now.board = state;
   now.sent = null; // Python이 보낸 동작을 모두 가져가고 그린 화면이다
+  now.answer = answerStillShown(before, state);
   drawMemory(state);
   sizeBoard();
   drawRegisters(state);
+  $("answer").hidden = !state.expected_values?.length;
+  markAnswer();
+  fitRegline();
   $("logic").replaceChildren(...state.logic.map((line, index) => drawLine(line, index, state)));
   drawSeek(state);
   $("count").textContent = state.count;
@@ -317,10 +379,3 @@ export function drawScreen(state) {
   showCurrentLine();
   showMove(before, state);
 }
-
-// 넓은 화면과 좁은 화면을 오가면 한 줄의 칸 수가 바뀌므로 메모리를 다시 그리고 자리를 맞춘다.
-phone.addEventListener("change", () => {
-  if (!now.board) return;
-  drawMemory(now.board);
-  placeAgain();
-});

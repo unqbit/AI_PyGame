@@ -40,12 +40,18 @@ function fitZoom() {
 const MIN_ZOOM = 0.4; // 휠과 두 손가락으로 줄일 수 있는 가장 작은 배율
 const MAX_ZOOM = 3; // 키울 수 있는 가장 큰 배율
 const PHONE_MAX_ZOOM = 2.2; // 휴대폰의 기본 크기가 넘지 않는 배율
+// 휴대폰의 기본 크기가 내려가지 않는 배율. 한 줄 16칸이 폭에 다 들어가지 않아도 숫자가 읽히는
+// 크기로 시작하고, 나머지는 옆으로 밀거나 두 손가락으로 줄여 본다.
+const PHONE_MIN_ZOOM = 0.7;
+
+// 휴대폰에서 보기 영역의 너비를 채우는 배율.
+const phoneZoom = () => clamp($("view").clientWidth / boardSize().width, PHONE_MIN_ZOOM, PHONE_MAX_ZOOM);
 
 // 기본 크기. 칸이 크게 보이도록 보기 영역의 너비를 채운다. 전체 화면에서는 다 들어가게 한다.
 function defaultZoom() {
   if (inFull()) return 0.94 * fitZoom();
-  const across = $("view").clientWidth / boardSize().width;
-  return phone.matches ? clamp(across, 0.7, PHONE_MAX_ZOOM) : clamp(across, 0.5, 1.6);
+  if (phone.matches) return phoneZoom();
+  return clamp($("view").clientWidth / boardSize().width, 0.5, 1.6);
 }
 
 function currentZoom() {
@@ -66,8 +72,7 @@ function besideMemory() {
 // 넘지 않는다. 화면이 짧아지면(키보드가 열리면) MIN_MEMORY까지 작아진다.
 function placeScreen() {
   if (!phone.matches || !now.board) return;
-  const { width, height } = boardSize();
-  const fill = height * Math.min($("view").clientWidth / width, PHONE_MAX_ZOOM);
+  const fill = boardSize().height * phoneZoom();
   // 짧은 화면(가로로 든 휴대폰)에서는 메모리를 줄여, 목록이 들어가게 한다.
   const share = window.innerHeight < 520 ? 0.3 : 0.42;
   const wanted = now.screenHeight ?? Math.min(fill, window.innerHeight * share);
@@ -310,10 +315,3 @@ new ResizeObserver(() => {
 new ResizeObserver(() => {
   if (!phone.matches) sizeBoard();
 }).observe($("view"));
-
-// 메모리를 다시 그린 뒤(넓은 화면과 좁은 화면을 오갈 때) 원래 자리에서 크기를 맞추고 커서를 보인다.
-export function placeAgain() {
-  pan = null;
-  sizeBoard();
-  followCursor(false, true);
-}

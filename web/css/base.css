@@ -27,6 +27,8 @@ button.plain, a.button.plain { background: transparent; color: var(--text); bord
 button.plain:not(:disabled):hover, a.button.plain:hover { background: var(--bg); }
 button.icon { background: transparent; border: 0; width: 40px; height: 40px; padding: 0; display: grid; place-items: center; }
 button.icon svg { width: 18px; height: 18px; fill: var(--text); }
+/* 화면 읽기만 듣는 글. */
+.reader { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 h2 { font-size: 14px; font-weight: 700; margin: 0; }
 /* minmax(0, 1fr)로 카드가 화면에 맞게 줄어든다. 없으면 휴대폰에서 메모리가 페이지를 넓힌다. */
 .card { background: var(--white); border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: grid; gap: 10px; align-content: start; grid-template-columns: minmax(0, 1fr); }

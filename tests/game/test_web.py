@@ -102,6 +102,8 @@ def test_the_screen_starts_with_the_first_test_and_no_logic():
     assert state["cells"] == [7, 0]
     assert state["readonly"] == []
     assert state["expected_addresses"] == [1]
+    # [정답]에 보일 값은 화면의 시작값의 기대값이다. 00의 7을 01에 복사한다.
+    assert state["expected_values"] == [7]
     assert state["logic"] == [] and state["total"] == 0 and state["verdict"] is None
     assert state["left"] == 3 and state["speed"] == 1
 

@@ -264,9 +264,12 @@ class Game:
             verdict = "match" if play.matched else "mismatch"
         texts = [rules.shown_line(line) for line in play.logic]
         joined = [index for index, line in enumerate(play.logic) if "body" in line]
+        goals = sorted(play.test["expected"])
         return {
             "readonly": play.memory["readonly"],
-            "expected_addresses": sorted(play.test["expected"]),
+            "expected_addresses": goals,
+            # [정답]을 누르면 목적지 칸에 보일 값. 화면의 시작값의 기대값이다
+            "expected_values": [play.test["expected"][address] for address in goals],
             "limits": play.memory["limits"],
             "left": play.messages_left(),
             "used": play.messages_used,

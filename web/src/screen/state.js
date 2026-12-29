@@ -1,7 +1,5 @@
 // 메모리 화면의 상태와 칸의 자리. 메모리 화면의 파일들이 모두 이것을 읽는다.
-// 이 파일은 메모리 화면의 다른 파일을 import하지 않는다. 그래서 파일끼리 서로를 부르며 얽히지 않는다.
-
-import { phone } from "../util.js";
+// 이 파일은 아무것도 import하지 않는다. 그래서 파일끼리 서로를 부르며 얽히지 않는다.
 
 // 화면 상태. 그리기(draw.js)가 바꾸고, 나머지 파일은 읽는다.
 export const now = {
@@ -11,16 +9,17 @@ export const now = {
   // 페이지가 준 버튼의 할 일: run, stop, seek(to), line(index), speed(), cell(index), runLabel
   actions: null,
   screenHeight: null, // 플레이어가 손잡이를 끈 뒤의 휴대폰 메모리 높이
+  answer: false, // [정답]을 눌러 목적지 칸에 기대값을 보이는 중인가
 };
 
 export const CELL = 52; // 배율 1에서 칸 하나의 너비와 높이
 export const HEAD = 28; // 칸 위에 열 머리글을 적을 자리
 export const LABEL = 36; // 칸 왼쪽에 행 이름을 적을 자리
 
-// 한 줄의 칸 수. 넓은 화면은 16칸, 좁은 화면은 8칸이다.
-export const perRow = () => (phone.matches ? 8 : 16);
+// 한 줄의 칸 수. 폰도 넓은 화면처럼 0~F를 한 줄에 놓는다.
+export const PER_ROW = 16;
 
 // 메모리 칸의 왼쪽 위 모서리를 돌려준다.
 export function corner(address) {
-  return { x: LABEL + (address % perRow()) * CELL, y: HEAD + Math.floor(address / perRow()) * CELL };
+  return { x: LABEL + (address % PER_ROW) * CELL, y: HEAD + Math.floor(address / PER_ROW) * CELL };
 }

@@ -11,7 +11,8 @@
 // 키와 모델은 "AI 바꾸기"로만 바뀐다. 바꾸면 Python이 메모리를 처음부터 한다. 설정에서 기본을
 // 바꾸거나 쓰던 키를 지워도 하던 대화는 그대로다.
 // 윗줄에는 메모리 이름("1-1 복사하기")과 그 앞의 작은 네모가 있다. 네모는 깬 적이 있거나
-// 지금 깨면 초록으로 찬다. 처음 통과하면 도장이 찍힌다(stamp.js).
+// 지금 깨면 초록으로 찬다. 처음 통과하면 도장이 찍힌다(stamp.js). 그 바로 아래, 메모리 위에
+// 할 일 한 줄이 늘 보인다.
 // 아직 차례가 오지 않은 메모리(progress.js)의 주소로 들어오면 보드로 돌려보낸다.
 // 깬 로직은 이 브라우저에 사람마다 남기고(records.js), 다시 들어오면 그 로직을 미리 넣는다.
 // 앞 메모리에서 얻은 명령의 몸통도 그 기록에서 꺼내 메모리와 함께 Python에 넘긴다.
@@ -71,8 +72,9 @@ async function fetchMemory() {
     const answer = await fetch(`memories/${memoryNumber}.json`);
     if (!answer.ok) throw new Error(String(answer.status));
     const memory = await answer.json();
-    // 게임 직접 만들어보기의 메모리에는 번호와 이름이 없을 수 있다. 없으면 비워 둔다.
+    // 게임 직접 만들어보기의 메모리에는 번호, 이름, 할 일이 없을 수 있다. 없으면 비워 둔다.
     $("memory-name").textContent = [memory.place, memory.title].filter(Boolean).join(" ");
+    $("task").textContent = memory.task ?? "";
     return memory;
   } catch (err) {
     console.warn("loading the memory failed:", err?.message ?? "");

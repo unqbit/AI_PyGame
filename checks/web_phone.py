@@ -287,24 +287,60 @@ async def plate_inside(page, index: int = 0) -> bool:
     )
 
 
+async def current_button(page) -> str | None:
+    """테두리가 있는(보고 있는 판의) 숫자 버튼의 글."""
+    return await page.evaluate(
+        "document.querySelector('#dots button[aria-current=\"true\"]')?.textContent ?? null"
+    )
+
+
 async def check_plate(page, failures: list[str]) -> None:
     """폰의 판은 PC와 같은 크기(355×540px)로 화면 안에 다 보인다. 옆으로 밀면 다음 판이
-    화면 안에 들어온다."""
+    화면 안에 들어오고 숫자 버튼의 테두리도 2로 옮겨 간다. 숫자 1을 누르면 첫 판으로 돌아간다."""
     plate = await page.locator(".plate").first.bounding_box()
     if abs(plate["width"] - 355) > 1 or abs(plate["height"] - 540) > 1:
         failures.append(f"the phone plate is not 355x540: {plate}")
-    if not await plate_inside(page):
-        failures.append("the plate is not inside the phone screen")
+    if not await plate_inside(page) or await current_button(page) != "1":
+        failures.append(f"the first plate is not shown first: {await current_button(page)}")
     box = await page.locator("#boards").bounding_box()
     await finger(page, [(330 - 50 * n, box["y"] + 200) for n in range(6)], 20)
     await page.wait_for_timeout(800)
     if not await plate_inside(page, 1):
         failures.append("swiping did not bring the next plate into the screen")
+    if await current_button(page) != "2":
+        failures.append(f"the border did not follow the swipe: {await current_button(page)}")
+    await page.tap("#dots button >> nth=0")
+    await page.wait_for_timeout(800)
+    if not await plate_inside(page) or await current_button(page) != "1":
+        failures.append(f"pressing 1 did not show the first plate: {await current_button(page)}")
+
+
+async def check_next_plate(page, failures: list[str]) -> None:
+    """처음 들어오면 다음에 풀 메모리가 있는 판이 보인다. 보드 1의 메모리를 모두 깼으면 2-1이
+    있는 둘째 판이다. 메모리 페이지에서 돌아오면 그 메모리의 판이 보인다."""
+    ids = await page.evaluate(
+        """async () => { const list = await (await fetch('board.json')).json();
+            const first = list.boards[0].memories;
+            return first.map((n) => list.memories.find((m) => m.number === n).id); }"""
+    )
+    await page.evaluate("ids => localStorage.setItem('guest-cleared', JSON.stringify(ids))", ids)
+    await page.reload()
+    await page.wait_for_selector("#dots button[aria-current='true']")
+    if not await plate_inside(page, 1) or await current_button(page) != "2":
+        shown = await current_button(page)
+        failures.append(f"the plate of the next memory is not shown first: {shown}")
+    await page.goto(page.url.split("?")[0] + "?memory=00")
+    await page.wait_for_selector("#dots button[aria-current='true']")
+    if not await plate_inside(page) or await current_button(page) != "1":
+        shown = await current_button(page)
+        failures.append(f"coming back from 1-1 did not show its plate: {shown}")
+    await page.evaluate("localStorage.removeItem('guest-cleared')")
 
 
 async def check_small_phone(browser, base: str, failures: list[str]) -> None:
     """320px 폭의 폰에서도 판이 화면 안에 다 들어오고 페이지가 옆으로 넓어지지 않는다.
-    설정의 등록 칸은 넘치지 않고, 대화 머리의 AI 이름은 잘리지 않는다."""
+    처음 보이는 판은 다음에 풀 메모리의 판이다. 설정의 등록 칸은 넘치지 않고,
+    대화 머리의 AI 이름은 잘리지 않는다."""
     page = await browser.new_page(viewport={"width": 320, "height": 640}, is_mobile=True)
     page.on("pageerror", page_errors(failures, "320px phone"))
     await page.goto(base + "board.html")
@@ -315,6 +351,7 @@ async def check_small_phone(browser, base: str, failures: list[str]) -> None:
     )
     if wider or not await plate_inside(page) or any(names):
         failures.append(f"the board does not fit a 320px phone: {wider} {names}")
+    await check_next_plate(page, failures)
     # 설정의 등록 칸도 오른쪽으로 넘치지 않는다. 키 칸과 내 컴퓨터의 포트 칸 둘 다 본다.
     await page.goto(base + "memory.html?memory=00")
     await page.wait_for_selector("#need-key", state="visible", timeout=30_000)

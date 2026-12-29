@@ -6,8 +6,8 @@
 // 없는 자리에는 글 없는 점선 네모만 있다. 칩에는 화면에 보이는 번호("1-1")와 이름이
 // 있고, 누르면 그 메모리 페이지로 간다. 메모리는 차례대로 열린다(progress.js). 아직 열리지
 // 않은 메모리의 칩은 흐리고 누를 수 없다. 메모리 페이지에서 돌아오면(?memory=00) 그 칩이 있는
-// 판을 보인다.
-// 판이 다 들어가지 않으면 옆으로 밀기, 휠, 아래 점 누르기로 넘긴다.
+// 판을, 처음 들어오면 다음에 풀 메모리가 있는 판을 보인다.
+// 판이 다 들어가지 않으면 옆으로 밀기, 휠, 아래 숫자 버튼 누르기로 넘긴다.
 // 윗줄 왼쪽의 화살표는 시작 화면으로 가고, 오른쪽의 `설정`은 설정 창을 연다(settings/dialog.js).
 // 로그인 판은 보드 위에 서버의 공지를 글로만 띄운다. 서버에 닿지 않으면 공지 없이 돈다.
 // 깬 메모리의 칩 표시를 초록으로 채운다. 깬 것은 이 브라우저에 사람마다 남긴 기록이다(records.js).
@@ -22,7 +22,7 @@ import { notices } from "./login/account.js";
 import { findOwner, lastOwner } from "./login/owner.js";
 import { fillContact } from "./contact.js";
 import { drawFlashLink } from "./flash-link.js";
-import { openNumbers } from "./progress.js";
+import { nextMemory, openNumbers } from "./progress.js";
 import { clearedIds, readRecords } from "./records.js";
 import { startPing } from "./login/ping.js";
 import { setupSettings } from "./settings/dialog.js";
@@ -36,6 +36,9 @@ let list = null; // 받아 온 board.json
 let memories = []; // [{number, id, title, open, place}]
 // 깬 메모리의 id. 로그인 판은 서버에 묻기 전에 적어 둔 주인의 기록으로 먼저 그린다.
 let cleared = clearedIds(LOGIN_EDITION ? lastOwner() : "guest");
+// 메모리 페이지에서 돌아왔으면 그 메모리 번호("03"), 아니면 null
+const back = new URLSearchParams(location.search).get("memory");
+let firstShown = 0; // 처음 보인 판의 순번
 let serverNotices = []; // 서버의 공지
 let myNotices = []; // 내 알림
 
@@ -120,7 +123,7 @@ function drawPlate(one, index) {
 }
 
 // ---- 넘기기 ----
-// 보드가 다 들어가면 점이 없고 휠도 그대로 둔다.
+// 보드가 다 들어가면 숫자 버튼이 없고 휠도 그대로 둔다.
 
 const cards = () => [...$("boards").querySelectorAll(".board-card")];
 const overflowing = () => $("boards").scrollWidth > $("boards").clientWidth + 1;
@@ -145,24 +148,37 @@ function showBoard(index, smooth = true) {
   box.scrollTo({ left, behavior: smooth ? "smooth" : "instant" });
 }
 
+// 아래의 숫자 버튼. 보고 있는 판의 버튼에 테두리가 있고, 밀어서 넘기면 테두리도 따라 옮겨 간다.
 function markDots() {
   $("dots").hidden = !overflowing();
   const now = shownBoard();
-  $("dots").querySelectorAll("button").forEach((dot, index) => {
-    dot.setAttribute("aria-current", String(index === now));
+  $("dots").querySelectorAll("button").forEach((button, index) => {
+    button.setAttribute("aria-current", String(index === now));
   });
 }
 
+// 판마다 숫자 버튼 하나. 화면 읽기에는 보드 이름("보드 2. 계산")으로 들린다.
 function drawDots() {
-  const dots = plates.map((plate, index) => {
-    const dot = document.createElement("button");
-    dot.type = "button";
-    dot.setAttribute("aria-label", lang.text("page.board.dot", { number: index + 1 }));
-    dot.onclick = () => showBoard(index);
-    return dot;
+  const buttons = plates.map((plate, index) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = String(index + 1);
+    button.setAttribute("aria-label", lang.text("page.board.title", { number: plate.board, name: plate.title }));
+    button.onclick = () => showBoard(index);
+    return button;
   });
-  $("dots").replaceChildren(...dots);
+  $("dots").replaceChildren(...buttons);
   markDots();
+}
+
+// 처음 보일 판. 메모리 페이지에서 돌아오면 그 메모리의 판, 아니면 다음에 풀 메모리의 판이다.
+// 모두 깼으면 마지막 판이다.
+function firstPlate(back) {
+  const backIndex = plates.findIndex((plate) => plate.memories.includes(back));
+  if (backIndex >= 0) return backIndex;
+  const next = nextMemory(list, cleared);
+  if (!next) return plates.length - 1;
+  return Math.max(0, plates.findIndex((plate) => plate.memories.includes(next.number)));
 }
 
 // 위아래 휠은 옆 보드로 넘긴다. 한 번 넘기는 동안 이어 오는 휠은 그 넘기기에 묶는다.
@@ -192,12 +208,9 @@ async function load() {
   markChips();
   if (!LOGIN_EDITION) drawFlashLink(list, readRecords("guest"));
   // 메모리 페이지에서 돌아오면 그 칩이 있는 판을 보이고 칩에 초점을 둔다.
-  const back = new URLSearchParams(location.search).get("memory");
-  const index = plates.findIndex((plate) => plate.memories.includes(back));
-  if (index >= 0) {
-    showBoard(index, false);
-    $("boards").querySelector(`[data-memory="${back}"]`)?.focus({ preventScroll: true });
-  }
+  firstShown = firstPlate(back);
+  showBoard(firstShown, false);
+  $("boards").querySelector(`[data-memory="${back}"]`)?.focus({ preventScroll: true });
   drawDots();
 }
 
@@ -292,7 +305,14 @@ async function loadCleared() {
   for (const record of server?.rows ?? []) if (record.hidden) myNotices.push(hiddenNotice(record));
   if (status === 200 && data.ban) myNotices.unshift(banNotice(data.ban));
   await listed;
-  if (list) markChips();
+  if (list) {
+    markChips();
+    // 서버의 기록을 더해 다음에 풀 메모리가 바뀌었으면, 아직 넘기지 않은 판을 그쪽으로 옮긴다.
+    if (shownBoard() === firstShown) {
+      firstShown = firstPlate(back);
+      showBoard(firstShown, false);
+    }
+  }
   drawNotices();
 }
 

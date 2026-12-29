@@ -28,14 +28,21 @@ def self_check() -> bool:
 
 
 def addresses(memory: dict) -> dict:
-    """메모리 파일에서 화면이 늘 쓰는 값: 읽기 전용 칸, 판정하는 칸, 제한."""
+    """메모리 파일에서 화면이 늘 쓰는 값: 읽기 전용 칸, 판정하는 칸과 그 기대값, 제한."""
     readonly = []
     if "readonly" in memory:
         start = int(memory["readonly"]["from"], 16)
         end = int(memory["readonly"]["to"], 16)
         readonly = list(range(start, end + 1))
-    expected = sorted(int(address, 16) for address in memory["tests"][0]["expected"])
-    return {"readonly": readonly, "expected_addresses": expected, "limits": memory["limits"]}
+    goals = memory["tests"][0]["expected"]
+    expected = sorted(int(address, 16) for address in goals)
+    values = [goals[f"{address:02X}"] for address in expected]
+    return {
+        "readonly": readonly,
+        "expected_addresses": expected,
+        "expected_values": values,
+        "limits": memory["limits"],
+    }
 
 
 def logic_rows(lines: list, ran: list) -> list:
