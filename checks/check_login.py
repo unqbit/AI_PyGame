@@ -4,11 +4,14 @@
 이 파일의 가짜 API(FakeServer)가 /api/를 받는다. 가짜 API는 ONLINE의 API 목록과 같은
 모양으로 답하고, 쓰기 요청에 Origin이 있는지 본다.
 
-- 서버에 닿지 않으면 로그인 버튼이 꺼지고 로그인 없이 시작은 그대로다. 대시보드는 통계를
+- 서버에 닿지 않으면 로그인 버튼이 꺼지고 게스트로 시작은 그대로다. 대시보드는 통계를
   못 불러와도 Guest로 시작되고, 보드와 설정 창(Guest와 AI 키 탭)도 돈다.
-- 대시보드의 세 모습: 처음 온 사람의 버튼 둘, 그냥 시작한 사람의 Guest, 로그인한 사람의
-  닉네임. 윗줄의 작은 글만 바뀌고, 버튼 아래의 통계 카드 둘(지금의 수, 최근 7일 방문 막대)은
-  세 모습에서 같은 자리에서 시작한다. 닉네임은 누를 수 없다.
+- 대시보드의 세 모습: 처음 온 사람의 버튼 둘(`로그인`, `게스트로 시작`), 게스트의 Guest,
+  로그인한 사람의 닉네임. 윗줄의 작은 글만 바뀌고 버튼 줄은 세 모습에서 같은 자리에서 끝난다.
+  게스트와 로그인한 사람에게는 그 아래에 진행 카드가 있고, 그 아래에 통계 카드 둘(지금의 수,
+  최근 7일 방문 막대)이 있다. 닉네임은 누를 수 없다.
+- 차례대로 열기: 게스트는 이 브라우저의 깬 표시로, 로그인한 사람은 서버의 내 기록으로 정한다.
+  다른 검사는 메모리 08을 바로 열려고 차례 없이 연다.
 - 시작 → 로그인 → 첫 로그인 → 시작. 로그인한 사람은 로그인 화면을 건너뛴다. 회사에서
   실패하고 돌아오면 알린다. 보드에 공지가 글로 보인다.
 - 첫 로그인의 동의 줄은 서버의 약관 목록으로 만들고, 닉네임과 필수가 다 있어야 가입하기가
@@ -38,12 +41,14 @@ from urllib.parse import urlsplit
 import fake_ai
 from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import async_playwright, expect
+from web_common import any_order
 
 ROOT = Path(__file__).resolve().parent.parent
 SIZES = {"pc": (1280, 800), "phone": (390, 844), "small": (320, 568)}
 VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 # 보드 번호 08(2-1 더하기)의 메모리: 가짜 AI가 적는 ADD_RIGHT가 클리어한다.
-MEMORY_08 = sorted((ROOT / "memories").glob("*/*.json"))[8]
+MEMORY_FILES = sorted((ROOT / "memories").glob("*/*.json"))  # 메모리 번호 차례
+MEMORY_08 = MEMORY_FILES[8]
 VERSION_08 = json.loads(MEMORY_08.read_text(encoding="utf-8"))["version"]  # 메모리 08의 지금 버전
 GUIDE_SEEN = "localStorage.setItem('aipygame-guide', '1')"  # 처음 안내를 본 것으로 둔다
 ADD_RIGHT = ["move 00", "read", "move 01", "add", "move 02", "write"]
@@ -358,9 +363,9 @@ async def shown_tabs(page) -> list[str]:
 
 
 async def list_top(page) -> float:
-    """대시보드의 통계 카드가 시작하는 자리."""
+    """대시보드의 버튼 줄이 끝나는 자리. 그 아래에서 카드가 시작한다."""
     await expect(page.locator("#stat-cards")).to_be_visible()
-    return await page.eval_on_selector("#stat-cards", "e => e.getBoundingClientRect().top")
+    return await page.eval_on_selector("#go", "e => e.getBoundingClientRect().bottom")
 
 
 async def check_google_button(page) -> None:
@@ -389,7 +394,7 @@ async def check_offline(context, base: str, size: str, shots: Path | None) -> No
     for company in ("google", "github", "discord"):
         await expect(page.locator(f"#{company}")).to_be_disabled()
     await look(page, f"{size}-offline", shots)
-    # 로그인 없이 시작은 서버 없이도 시작 화면의 Guest 모습으로 간다.
+    # 로그인 페이지의 게스트로 시작은 서버 없이도 시작 화면의 Guest 모습으로 간다.
     await page.click("#as-guest")
     await page.wait_for_url(base)
     await expect(page.locator("#top-sub")).to_have_text(GUEST_SUB)
@@ -400,7 +405,7 @@ async def check_offline(context, base: str, size: str, shots: Path | None) -> No
     await page.wait_for_url("**/board.html")
     await expect(page.locator(".chip").first).to_be_visible()
     await expect(page.locator("#notices")).to_be_hidden()
-    # 처음 온 사람의 `그냥 시작`도 서버 없이 된다.
+    # 처음 온 사람의 `게스트로 시작`도 서버 없이 된다.
     await page.evaluate("localStorage.removeItem('guest')")
     await page.goto(base)
     await page.click("#start-guest")
@@ -505,8 +510,67 @@ async def check_start_stats(page) -> None:
     need(width[0] <= width[1], f"the dashboard is wider than the screen: {width}")
 
 
+# 아무것도 깨지 않았을 때 진행 카드의 네모와 다음 줄.
+FIRST_SQUARES = ["next"] + [""] * 7
+FIRST_NEXT = "다음 1-1 복사하기"
+
+
+async def check_progress_card(page, title: str, count: str, squares: list, next_text) -> None:
+    """대시보드의 진행 카드: 보드 이름, 깬 수 / 전체, 네모마다의 모습(done, next, ""), 다음 줄.
+    next_text가 None이면 다음 줄이 없다. 카드는 버튼 줄 아래, 통계 카드 위에 있다."""
+    card = page.locator("#progress-card")
+    await expect(card).to_be_visible()
+    await expect(page.locator("#progress-title")).to_have_text(title)
+    await expect(page.locator("#progress-count")).to_have_text(count)
+    shown = await page.eval_on_selector_all(
+        "#progress-squares li", "ls => ls.map((l) => l.className)"
+    )
+    need(shown == squares, f"the progress squares are {shown}")
+    if next_text is None:
+        await expect(page.locator("#progress-next")).to_be_hidden()
+    else:
+        await expect(page.locator("#progress-next")).to_have_text(next_text)
+    tops = await page.evaluate(
+        "['go', 'progress-card', 'stat-cards'].map((id) =>"
+        " document.getElementById(id).getBoundingClientRect().top)"
+    )
+    need(tops == sorted(tops), f"the progress card is out of place: {tops}")
+
+
+async def check_guest_progress(page, base: str) -> None:
+    """게스트의 진행 카드와 차례. 깬 메모리는 이 브라우저(guest-cleared)에 있다.
+    1-1(id 1), 1-2(id 9), 1-3(id 10)을 깼으면 1-4가 다음이다.
+    모두 깼으면 마지막 보드를 보이고 다음 줄이 없다."""
+    await page.evaluate("localStorage.setItem('guest-cleared', '[1, 9, 10]')")
+    await page.reload()
+    squares = ["done"] * 3 + ["next"] + [""] * 4
+    await check_progress_card(page, "보드 1. 메모리", "3 / 8", squares, "다음 1-4 비우기")
+    every = [json.loads(path.read_text(encoding="utf-8"))["id"] for path in MEMORY_FILES]
+    await page.evaluate(f"localStorage.setItem('guest-cleared', '{json.dumps(every)}')")
+    await page.reload()
+    await check_progress_card(page, "보드 5. 자료 구조", "9 / 9", ["done"] * 9, None)
+    await page.evaluate("localStorage.removeItem('guest-cleared')")
+    await page.reload()
+
+
+async def check_member_order(page, base: str) -> None:
+    """로그인한 사람의 차례와 진행 카드는 서버의 내 기록으로 정한다. 2-1(id 5)만 깼으면 2-1과
+    1-1만 열리고, 1-2의 주소로 들어오면 보드로 돌아간다. 이 검사에서만 차례를 지킨다."""
+    context = page.context
+    await context.unroute("**/board.json")
+    await page.goto(base)
+    await check_progress_card(page, "보드 1. 메모리", "0 / 8", FIRST_SQUARES, FIRST_NEXT)
+    await page.goto(base + "board.html")
+    await expect(page.locator(".chip.cleared")).to_have_count(1)
+    opened = await page.eval_on_selector_all(".chip[href]", "cs => cs.map((c) => c.dataset.memory)")
+    need(opened == ["00", "08"], f"the member's open chips are {opened}")
+    await page.goto(base + "memory.html?memory=01")
+    await page.wait_for_url(lambda u: "/board.html?memory=01" in u, timeout=10_000)
+    await context.route("**/board.json", any_order)
+
+
 async def check_guest(page, server: FakeServer, base: str, size: str, shots: Path | None) -> None:
-    """대시보드의 세 모습 가운데 처음 온 사람과 그냥 시작한 사람, 아래의 카드, 깬 표시."""
+    """대시보드의 세 모습 가운데 처음 온 사람과 게스트, 아래의 카드, 깬 표시."""
     await page.goto(base)
     await page.evaluate("localStorage.removeItem('guest')")
     await page.reload()
@@ -514,13 +578,15 @@ async def check_guest(page, server: FakeServer, base: str, size: str, shots: Pat
     await expect(page.locator("#choose")).to_be_visible()
     await expect(page.locator("#brand")).to_have_text("Explain It to Me")
     await expect(page.locator("#top-sub")).to_have_text("메모리를 배우는 게임")
-    await expect(page.locator("#start-login")).to_have_text("로그인하고 시작")
+    await expect(page.locator("#start-login")).to_have_text("로그인")
     need(
         await page.get_attribute("#start-login", "href") == "login.html",
-        "로그인하고 시작 does not go to login",
+        "로그인 does not go to login",
     )
-    await expect(page.locator("#start-guest")).to_have_text("그냥 시작")
+    await expect(page.locator("#start-guest")).to_have_text("게스트로 시작")
     await expect(page.locator("#to-board")).to_be_hidden()
+    # 처음 온 사람에게는 진행 카드가 없다.
+    await expect(page.locator("#progress-card")).to_be_hidden()
     login, guest = [
         await page.locator(part).bounding_box() for part in ("#start-login", "#start-guest")
     ]
@@ -533,18 +599,20 @@ async def check_guest(page, server: FakeServer, base: str, size: str, shots: Pat
     first_top = await list_top(page)
     await check_start_stats(page)
     await look(page, f"{size}-start", shots)
-    # 그냥 시작: 페이지를 옮기지 않고 윗줄의 글이 Guest로 바뀐다. 표시만 남는다.
+    # 게스트로 시작: 페이지를 옮기지 않고 윗줄의 글이 Guest로 바뀐다. 표시만 남는다.
     await page.click("#start-guest")
     await expect(page.locator("#top-sub")).to_have_text(GUEST_SUB)
     await expect(page.locator("#choose")).to_be_hidden()
     await expect(page.locator("#to-board")).to_have_text("보드로 가기")
-    need(page.url == base, "그냥 시작 left the start page")
+    need(page.url == base, "게스트로 시작 left the start page")
+    await check_progress_card(page, "보드 1. 메모리", "0 / 8", FIRST_SQUARES, FIRST_NEXT)
     guest_top = await list_top(page)
     need(abs(guest_top - first_top) < 1, f"the list moved: {first_top} → {guest_top}")
     mark = await page.evaluate("localStorage.getItem('guest')")
     named = await page.evaluate("Object.values(localStorage).some((v) => v.includes('Guest'))")
     need(mark == "1" and not named, f"the guest keeps more than one mark: {mark}, {named}")
     await look(page, f"{size}-start-guest", shots)
+    await check_guest_progress(page, base)
     # 다음에 와도 바로 이 모습이다.
     await page.reload()
     await expect(page.locator("#top-sub")).to_have_text(GUEST_SUB)
@@ -622,7 +690,7 @@ async def check_first_login(page, base: str, size: str, shots: Path | None) -> N
         "이미 로그인되어 있어서 모두 로그아웃했어요. 다시 로그인해 주세요."
     )
 
-    # 로그인 없이 시작하면 시작 화면의 Guest로 가고, 보드에는 공지가 글로만 보인다.
+    # 게스트로 시작하면 시작 화면의 Guest로 가고, 보드에는 공지가 글로만 보인다.
     await page.click("#as-guest")
     await page.wait_for_url(base)
     await expect(page.locator("#top-sub")).to_have_text(GUEST_SUB)
@@ -695,7 +763,7 @@ async def check_first_login(page, base: str, size: str, shots: Path | None) -> N
         const buttons = document.getElementById('choose');
         const board = document.getElementById('to-board');
         buttons.hidden = false; board.hidden = true;
-        const top = document.getElementById('stat-cards').getBoundingClientRect().top;
+        const top = document.getElementById('go').getBoundingClientRect().bottom;
         buttons.hidden = true; board.hidden = false;
         return top; }""")
     need(abs(member_top - first_top) < 1, f"the member list moved: {first_top} → {member_top}")
@@ -908,6 +976,7 @@ async def check_record(page, server: FakeServer, base: str, shots: Path | None) 
         "the best record logic is not on the logic tab",
     )
     need(await cleared_lines(page, base) == [8], "the board does not mark the server record")
+    await check_member_order(page, base)
     await check_pings(page, server, base)
     await open_settings(page, "records")
     await expect(page.locator("#my-cleared")).to_have_text("1 / 2")
@@ -1052,6 +1121,8 @@ async def main(base: str, shots: Path | None) -> int:
             )
             # 처음 안내는 공개 판 검사가 본다. 여기서는 본 것으로 두어 화면을 가리지 않게 한다.
             await context.add_init_script(GUIDE_SEEN)
+            # 메모리 08을 바로 열어야 해서 차례 없이 연다. 차례는 check_member_order만 지킨다.
+            await context.route("**/board.json", any_order)
 
             def watch(request):
                 if not request.url.startswith((base, "data:", AI)):

@@ -132,9 +132,11 @@
       "passed": "오늘 통과",
       "visits_title": "방문 (최근 7일)",
       "weekdays": "일월화수목금토",
-      "login_start": "로그인하고 시작",
-      "guest_start": "그냥 시작",
-      "to_board": "보드로 가기"
+      "login_start": "로그인",
+      "guest_start": "게스트로 시작",
+      "to_board": "보드로 가기",
+      "progress_count": "{done} / {all}",
+      "progress_next": "다음 {place} {title}"
     },
     "board": {
       "pick": "메모리 고르기",
@@ -302,7 +304,7 @@
       "google": "Google 계정으로 계속하기",
       "github": "GitHub 계정으로 계속하기",
       "discord": "Discord 계정으로 계속하기",
-      "as_guest": "로그인 없이 시작",
+      "as_guest": "게스트로 시작",
       "changed_title": "약관이 바뀌었어요",
       "changed_text": "바뀐 약관에 동의해야 로그인을 이어 갈 수 있어요.",
       "changed_yes": "동의하고 계속",
@@ -321,7 +323,7 @@
       "rename_why": "운영자가 닉네임을 바꿔 달라고 했어요. 까닭: {reason}",
       "failed": "로그인하지 못했어요. 다시 해 주세요.",
       "already": "이미 로그인되어 있어서 모두 로그아웃했어요. 다시 로그인해 주세요.",
-      "offline": "서버에 닿지 않아 지금은 로그인할 수 없어요. 로그인 없이 시작할 수 있어요."
+      "offline": "서버에 닿지 않아 지금은 로그인할 수 없어요. 게스트로 시작할 수 있어요."
     },
     "welcome": {
       "title": "가입",

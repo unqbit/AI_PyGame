@@ -12,6 +12,8 @@
 // 바꾸거나 쓰던 키를 지워도 하던 대화는 그대로다.
 // 윗줄에는 메모리 이름("1-1 복사하기")과 그 앞의 작은 네모가 있다. 네모는 깬 적이 있거나
 // 지금 깨면 초록으로 찬다. 처음 통과하면 도장이 찍힌다(stamp.js).
+// 아직 차례가 오지 않은 메모리(progress.js)의 주소로 들어오면 보드로 돌려보낸다.
+// 공개 판은 깬 메모리를 이 브라우저에만 남긴다.
 // 로그인 판은 기록을 미리 넣고 클리어하면 서버에 낸다(login/record.js). 로그인했으면 열린 동안
 // 접속 신호를 보낸다(login/ping.js).
 
@@ -21,6 +23,7 @@ import { clearLog, giveBack, lockChat, openChat, playerMessages, setBusy, show, 
 import { defaultPick, haveKeys, openKeyDialog, setupKeyDialog } from "./keydialog.js";
 import { startPing } from "./login/ping.js";
 import { drawRecord, loadRecord } from "./login/record.js";
+import { browserCleared, markBrowserCleared, openNumbers } from "./progress.js";
 import { startPython } from "./python.js";
 import { stamp } from "./stamp.js";
 import { drawScreen, setupScreen } from "./screen/draw.js";
@@ -82,6 +85,24 @@ function goBack() {
   if (wentBack) return;
   wentBack = true;
   location.href = memoryNumber === null ? "board.html" : `board.html?memory=${memoryNumber}`;
+}
+
+// 아직 차례가 오지 않은 메모리면 보드로 돌려보낸다. clearedReady는 깬 메모리의 id 목록을 주는
+// Promise다. 보드 목록을 받지 못하면 그대로 둔다.
+async function checkTurn(clearedReady) {
+  if (memoryNumber === null) return;
+  let list;
+  try {
+    list = await (await fetch("board.json")).json();
+  } catch (err) {
+    console.warn("loading the board list failed:", err?.message ?? "");
+    return;
+  }
+  const cleared = new Set(await clearedReady);
+  if (!openNumbers(list, cleared).has(memoryNumber)) {
+    leaving = true;
+    location.replace(`board.html?memory=${memoryNumber}`);
+  }
 }
 
 // 윗줄의 작은 네모를 초록으로 채운다. 깬 적이 있거나 지금 깼을 때 부른다. 한 번 채우면 그대로다.
@@ -294,6 +315,7 @@ function drawMemory(state) {
   // 도장이 오는 동안에는 제목 앞 네모를 그대로 두고, 도장이 작은 체크가 될 때 채운다.
   if (state.cleared && !stamping) markCleared();
   if (LOGIN_EDITION) drawRecord(state);
+  else if (state.cleared && memoryId !== null) markBrowserCleared(memoryId);
 }
 
 let stamped = false; // 이 페이지에서 도장을 찍었는가. 처음 통과할 때만 찍는다
@@ -468,8 +490,17 @@ function tellPython(kind) {
 $("python-retry").onclick = () => location.reload();
 
 const memoryReady = fetchMemory();
-if (LOGIN_EDITION) loadRecord(memoryReady, (action) => actions.push(action), markCleared);
-if (LOGIN_EDITION) startPing();
+let memoryId = null; // 받아 온 메모리의 id. 공개 판에서 깬 표시를 남길 때 쓴다
+memoryReady.then((memory) => {
+  memoryId = memory?.id ?? null;
+  if (!LOGIN_EDITION && memory && browserCleared().includes(memory.id)) markCleared();
+});
+if (LOGIN_EDITION) {
+  checkTurn(loadRecord(memoryReady, (action) => actions.push(action), markCleared));
+  startPing();
+} else {
+  checkTurn(Promise.resolve(browserCleared()));
+}
 setupKeyDialog();
 setupSettings();
 // 키 고르기 창을 띄우거나 기본 키로 들어간 뒤에 Python을 켠다. Python을 켜는 동안은 페이지가 바빠서,

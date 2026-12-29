@@ -6,14 +6,8 @@
 // 알린다. 로그인한 적이 있는데 서버에 닿지 않으면 그때 깬 것은 올리지 않고 이 브라우저에 따로 적는다.
 
 import { errorText, me, myRecords, submitRecord } from "./account.js";
-import {
-  addServerMark,
-  forgetMarks,
-  guestCleared,
-  markGuestCleared,
-  markOffline,
-  offlineMarks,
-} from "./cleared.js";
+import { addServerMark, forgetMarks, markOffline, offlineMarks } from "./cleared.js";
+import { browserCleared, markBrowserCleared } from "../progress.js";
 import * as lang from "../lang.js";
 import { $ } from "../util.js";
 
@@ -32,6 +26,7 @@ function recordNote(text) {
 // memoryReady는 받아 온 메모리 파일(받지 못했으면 null)을 주는 Promise이고,
 // addAction은 Python에 넘길 동작을 줄에 세운다. 이 메모리를 깬 적이 있으면 markDone을 부른다.
 // 깬 적은 보드의 칩과 같게 본다: 로그인했으면 서버의 내 기록, 아니면 이 브라우저에 남긴 것이다.
+// 깬 메모리의 id 목록을 돌려준다. 메모리를 여는 차례를 볼 때 쓴다.
 export async function loadRecord(memoryReady, addAction, markDone) {
   memoryReady.then((memory) => {
     if (memory) memoryInfo = { id: memory.id, version: memory.version, hash: memory.hash };
@@ -40,22 +35,25 @@ export async function loadRecord(memoryReady, addAction, markDone) {
   guest = status === 401;
   if (guest) forgetMarks();
   offline = status === 0 && offlineMarks() !== null;
+  const known = guest ? browserCleared() : (offlineMarks() ?? []);
   await memoryReady;
-  if (!memoryInfo) return;
-  if (guest && guestCleared().includes(memoryInfo.id)) markDone();
-  if (offline && offlineMarks().includes(memoryInfo.id)) markDone();
-  if (status !== 200 || data.leaving || !data.terms_ok || data.stopped || data.rename) return;
+  if (!memoryInfo) return known;
+  if ((guest || offline) && known.includes(memoryInfo.id)) markDone();
+  if (status !== 200 || data.leaving || !data.terms_ok || data.stopped || data.rename) return known;
   member = true;
   const records = await myRecords();
-  if (records.status !== 200) return;
-  if (records.data.records.some((record) => record.memory === memoryInfo.id)) markDone();
+  if (records.status !== 200) return known;
+  const ids = records.data.records.map((record) => record.memory);
+  if (ids.includes(memoryInfo.id)) markDone();
   const mine = records.data.records.find(
     (record) => record.memory === memoryInfo.id && record.memory_version === memoryInfo.version,
   );
-  if (!mine) return;
-  lastSent = mine.logic.join("\n");
-  addAction({ do: "record", lines: mine.logic });
-  recordNote(lang.text("page.memory.record_best", { steps: mine.steps }));
+  if (mine) {
+    lastSent = mine.logic.join("\n");
+    addAction({ do: "record", lines: mine.logic });
+    recordNote(lang.text("page.memory.record_best", { steps: mine.steps }));
+  }
+  return ids;
 }
 
 // 클리어한 로직을 기록으로 낸다. 서버가 다른 시작값으로 다시 돌려 보고 스텝을 센다.
@@ -93,7 +91,7 @@ export function drawRecord(state) {
   if ((guest || offline) && !state.cleared) recordNote("");
   if (!state.cleared || !memoryInfo) return;
   if (guest) {
-    markGuestCleared(memoryInfo.id);
+    markBrowserCleared(memoryInfo.id);
     recordNote(lang.text("page.memory.record_guest"));
     return;
   }

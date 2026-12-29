@@ -61,7 +61,7 @@
     width: 100%; font-size: var(--name); line-height: 1.3; text-align: center; word-break: keep-all;
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
 }
-a.chip:hover .name { color: var(--accent-dark); }
+a.chip[href]:hover .name { color: var(--accent-dark); }
 a.chip:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .chip.locked { color: var(--muted); }
 .chip.locked .art { opacity: 0.5; }

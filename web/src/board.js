@@ -4,21 +4,23 @@
 // 받지 않는다. 보드 하나는 주제 하나이고, 판 한 장에 자리가 16개(가로 4, 세로 4) 있다. 메모리가
 // 더 많은 보드는 같은 이름의 판이 더 붙고 번호가 이어진다("1-17"). 메모리가 있는 자리에는 칩이,
 // 없는 자리에는 글 없는 점선 네모만 있다. 칩에는 화면에 보이는 번호("1-1")와 이름이
-// 있고, 누르면 그 메모리 페이지로 간다. 열리지 않은 메모리의 칩은 누를 수 없다. 메모리 페이지에서
-// 돌아오면(?memory=00) 그 칩이 있는 판을 보인다.
+// 있고, 누르면 그 메모리 페이지로 간다. 메모리는 차례대로 열린다(progress.js). 아직 열리지
+// 않은 메모리의 칩은 흐리고 누를 수 없다. 메모리 페이지에서 돌아오면(?memory=00) 그 칩이 있는
+// 판을 보인다.
 // 판이 다 들어가지 않으면 옆으로 밀기, 휠, 아래 점 누르기로 넘긴다.
 // 윗줄 왼쪽의 화살표는 시작 화면으로 가고, 오른쪽의 `설정`은 설정 창을 연다(settings/dialog.js).
 // 로그인 판은 보드 위에 서버의 공지를 글로만 띄운다. 서버에 닿지 않으면 공지 없이 돈다.
-// 로그인 판은 깬 메모리의 칩 표시를 초록으로 채운다. 로그인했으면 서버에 있는 내 기록만,
-// 로그인하지 않았으면 이 브라우저에 남긴 것만 쓴다. 서버에 닿지 않으면 로그인했을 때 베껴 둔
-// 표시를 쓰고, 로그인한 적이 없어 어느 쪽인지 모르면 채우지 않는다.
+// 깬 메모리의 칩 표시를 초록으로 채운다. 공개 판은 이 브라우저에 남긴 것을 쓴다. 로그인 판은
+// 로그인했으면 서버에 있는 내 기록만, 로그인하지 않았으면 이 브라우저에 남긴 것만 쓴다. 서버에
+// 닿지 않으면 로그인했을 때 베껴 둔 표시를 쓰고, 로그인한 적이 없어 어느 쪽인지 모르면 채우지 않는다.
 // 로그인했으면 공지 아래에 내 알림을 띄운다: 영구 정지, 숨긴 기록, 서버에 닿지 않을 때 깬 것.
 // 운영자가 닉네임을 바꾸라고 했으면 로그인 페이지로 보내 새 닉네임을 정하게 한다.
 // 로그인 판은 로그인했으면 열린 동안 접속 신호를 보낸다(login/ping.js).
 
 import { me, myRecords, notices } from "./login/account.js";
-import { forgetMarks, guestCleared, keepServerMarks, offlineMarks } from "./login/cleared.js";
+import { forgetMarks, keepServerMarks, offlineMarks } from "./login/cleared.js";
 import { fillContact } from "./contact.js";
+import { browserCleared, openNumbers } from "./progress.js";
 import { startPing } from "./login/ping.js";
 import { setupSettings } from "./settings/dialog.js";
 import { $, longDay } from "./util.js";
@@ -27,25 +29,26 @@ import * as lang from "./lang.js";
 let places = 16; // 판 한 장의 자리 수. board.json의 값을 쓴다
 let boards = []; // [{title, memories: ["00", ...]}]
 let plates = []; // 화면에 놓는 판: [{board: 보드 번호, title, start: 첫 자리 번호, memories}]
+let list = null; // 받아 온 board.json
 let memories = []; // [{number, id, title, open, place}]
-let cleared = new Set(); // 깬 메모리의 id
+// 깬 메모리의 id. 로그인 판은 서버에 묻기 전에 베껴 둔 표시로 먼저 그린다.
+let cleared = new Set(LOGIN_EDITION ? (offlineMarks() ?? browserCleared()) : browserCleared());
 let serverNotices = []; // 서버의 공지
 let myNotices = []; // 내 알림
 
-// 화면 읽기만 듣는 글.
-function readerText(text) {
+// 화면 읽기만 듣는 글. kind는 다시 달 때 찾을 이름이다.
+function readerText(text, kind = "") {
   const span = document.createElement("span");
-  span.className = "reader";
+  span.className = kind ? `reader ${kind}` : "reader";
   span.textContent = text;
   return span;
 }
 
-// 칩 하나. 열린 메모리는 링크이고, 잠긴 메모리는 누를 수 없는 칸이다.
+// 칩 하나. 열렸는지는 markChips가 단다.
 function drawChip(memory) {
-  const chip = document.createElement(memory.open ? "a" : "div");
+  const chip = document.createElement("a");
   chip.className = "chip";
   chip.dataset.memory = memory.number;
-  if (memory.open) chip.href = `memory.html?memory=${memory.number}`;
   const art = document.createElement("span");
   art.className = "art";
   const mark = document.createElement("span");
@@ -55,10 +58,6 @@ function drawChip(memory) {
   name.className = "name";
   name.textContent = memory.title;
   chip.append(art, name);
-  if (!memory.open) {
-    chip.classList.add("locked");
-    chip.append(readerText(lang.text("page.board.locked")));
-  }
   return chip;
 }
 
@@ -176,10 +175,10 @@ function onWheel(event) {
 
 async function load() {
   try {
-    const found = await (await fetch("board.json")).json();
-    places = found.places;
-    boards = found.boards;
-    memories = found.memories;
+    list = await (await fetch("board.json")).json();
+    places = list.places;
+    boards = list.boards;
+    memories = list.memories;
   } catch (err) {
     console.warn("loading the board list failed:", err?.message ?? "");
     $("notice").textContent = lang.text("page.board.list_error");
@@ -187,6 +186,7 @@ async function load() {
   }
   plates = cutPlates();
   $("boards").replaceChildren(...plates.map(drawPlate));
+  markChips();
   // 메모리 페이지에서 돌아오면 그 칩이 있는 판을 보이고 칩에 초점을 둔다.
   const back = new URLSearchParams(location.search).get("memory");
   const index = plates.findIndex((plate) => plate.memories.includes(back));
@@ -261,17 +261,24 @@ function lostNotice(ids) {
   return noticeItem("notice", lang.text("page.board.offline_title"), body);
 }
 
-// 칩의 표시만 다시 단다. 다시 그리지 않아야 고른 칩의 초점과 넘긴 자리가 남는다.
-function markCleared() {
+// 칩의 깬 표시와 열림만 다시 단다. 다시 그리지 않아야 고른 칩의 초점과 넘긴 자리가 남는다.
+// 열리지 않은 칩은 주소(href)가 없어 누를 수도, Tab으로 갈 수도 없고, 화면 읽기에 잠겼다고 들린다.
+function markChips() {
+  const open = openNumbers(list, cleared);
   for (const chip of $("boards").querySelectorAll(".chip")) {
     const memory = memories.find((item) => item.number === chip.dataset.memory);
     const done = cleared.has(memory.id);
     chip.classList.toggle("cleared", done);
     chip.querySelector(".reader.done")?.remove();
-    if (done) {
-      const text = readerText(lang.text("page.board.cleared"));
-      text.classList.add("done");
-      chip.append(text);
+    if (done) chip.append(readerText(lang.text("page.board.cleared"), "done"));
+    const locked = !open.has(memory.number);
+    chip.classList.toggle("locked", locked);
+    chip.querySelector(".reader.lock")?.remove();
+    if (locked) {
+      chip.removeAttribute("href");
+      chip.append(readerText(lang.text("page.board.locked"), "lock"));
+    } else {
+      chip.href = `memory.html?memory=${memory.number}`;
     }
   }
 }
@@ -293,7 +300,7 @@ async function loadCleared() {
     for (const record of data.records) if (record.hidden) myNotices.push(hiddenNotice(record));
   } else if (status === 401) {
     forgetMarks();
-    cleared = new Set(guestCleared());
+    cleared = new Set(browserCleared());
   } else {
     // 서버에 닿지 않거나 정지되었으면 베껴 둔 표시를 보인다
     cleared = new Set(offlineMarks() ?? []);
@@ -303,7 +310,7 @@ async function loadCleared() {
     if (mine.status === 200 && mine.data.ban) myNotices.unshift(banNotice(mine.data.ban));
   }
   await listed;
-  markCleared();
+  if (list) markChips();
   drawNotices();
 }
 

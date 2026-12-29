@@ -1,7 +1,7 @@
 """메모리 페이지의 Python이 고른 브라우저에서 켜지고 도는지 본다. 진짜 AI에는 보내지 않는다.
 
-PC 크기와 폰 크기에서 메모리 08(2-1 더하기)을 가짜 키로 열어, 가짜 AI가 적은 로직을 끝까지 재생하고
-통과가 나오는지 본다.
+PC 크기와 폰 크기에서 보드 1을 깬 것으로 두고 메모리 08(2-1 더하기)을 가짜 키로 열어,
+가짜 AI가 적은 로직을 끝까지 재생하고 통과가 나오는지 본다.
 check_web.py는 Chromium으로 화면 전체를 보고, 이 파일은 다른 브라우저(WebKit 등)에서
 Python이 도는지만 본다.
 
@@ -22,6 +22,12 @@ PROVIDERS = json.loads(
 AI = PROVIDERS["anthropic"]["url"] + "/"
 ADD_RIGHT = ["move 00", "read", "move 01", "add", "move 02", "write"]  # 메모리 08을 푼다
 SIZES = {"pc": {"width": 1280, "height": 800}, "phone": {"width": 390, "height": 844}}
+# 메모리는 차례대로 열린다. 보드 1의 여덟(메모리 00~07)을 깬 것으로 두면 08이 다음 차례다.
+BOARD_1 = [
+    json.loads(path.read_text(encoding="utf-8"))["id"]
+    for path in sorted((ROOT / "memories").glob("*/*.json"))[:8]
+]
+CLEARED = f"localStorage.setItem('guest-cleared', '{json.dumps(BOARD_1)}')"
 
 
 def answer_logic(route) -> None:
@@ -36,6 +42,7 @@ def answer_logic(route) -> None:
 def check(browser, base: str, size: str) -> list[str]:
     failures = []
     page = browser.new_page(viewport=SIZES[size])
+    page.add_init_script(CLEARED)
     page.on("pageerror", lambda e: failures.append(f"{size}: page error {e}"))
     page.route(AI + "**", answer_logic)
     page.goto(base + "memory.html?memory=08")

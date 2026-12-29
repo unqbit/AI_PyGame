@@ -438,14 +438,24 @@ def print_failures(failures: list[str]) -> None:
 GUIDE_SEEN = "localStorage.setItem('aipygame-guide', '1')"
 
 
+async def any_order(route) -> None:
+    """보드 목록에 "in_order": false를 붙여 내준다. 그러면 차례 없이 모든 메모리가 열린다."""
+    answer = await route.fetch()
+    board = await answer.json()
+    board["in_order"] = False
+    await route.fulfill(response=answer, json=board)
+
+
 def skip_guide(browser) -> None:
-    """이 브라우저가 여는 창은 모두 처음 안내를 본 것으로 시작한다.
-    안내 창이 떠 있으면 다른 검사가 화면을 누르지 못한다. 안내는 first_visit로 연 창에서만 본다."""
+    """이 브라우저가 여는 창은 모두 처음 안내를 본 것으로 시작하고, 메모리가 차례 없이 열린다.
+    안내 창이 떠 있으면 다른 검사가 화면을 누르지 못하고, 차례를 지키면 검사가 고른 메모리에
+    들어갈 수 없다. 안내와 차례는 first_visit로 연 창에서만 본다."""
     plain_context = browser.new_context
 
     async def new_context(**options):
         context = await plain_context(**options)
         await context.add_init_script(GUIDE_SEEN)
+        await context.route("**/board.json", any_order)
         return context
 
     async def new_page(**options):

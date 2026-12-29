@@ -13,6 +13,7 @@
 
 import http.server
 import io
+import json
 import sys
 import tarfile
 import traceback
@@ -93,6 +94,11 @@ def make_handler(web: Path, game: Path):
                     self.send_error(404)
                 else:
                     self.send_bytes(found.read_bytes(), "application/json")
+            elif path == "/board.json":
+                # 만들어보기에서는 어느 메모리든 바로 열어 본다. 없으면 깨지 않은 메모리가 잠긴다.
+                board = json.loads((web / "board.json").read_text(encoding="utf-8"))
+                board["in_order"] = False
+                self.send_bytes(json.dumps(board).encode("utf-8"), "application/json")
             else:
                 super().do_GET()
 

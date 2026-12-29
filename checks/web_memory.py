@@ -30,6 +30,7 @@ from web_common import (
     API,
     CORS,
     FAKE_KEY,
+    GUIDE_SEEN,
     NAME,
     OPENAI,
     PC,
@@ -404,7 +405,8 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
     if memories_loaded != ["memories/00.json", "memories/01.json"]:
         failures.append(f"the memory pages loaded other memories: {memories_loaded}")
 
-    # 브라우저 저장소에는 기본 키의 id와 모델 이름, 키마다 고른 모델 이름만 있다. 키 값은 없다.
+    # 브라우저 저장소에는 기본 키의 id와 모델 이름, 키마다 고른 모델 이름, 처음 안내를 본 표시,
+    # 깬 메모리의 id만 있다. 키 값은 없다.
     stored = await page.evaluate(
         "() => [Object.keys(localStorage).sort(), localStorage.getItem('aipygame-default'),"
         " JSON.stringify(sessionStorage) + document.cookie,"
@@ -412,7 +414,7 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
     )
     kept = json.loads(stored[1] or "{}")
     models = json.loads(stored[3])
-    names = ["aipygame-default", "aipygame-guide", "aipygame-models"]
+    names = ["aipygame-default", "aipygame-guide", "aipygame-models", "guest-cleared"]
     if not set(stored[0]) <= set(names) or sorted(kept) != ["id", "model"] or stored[2] != "{}":
         failures.append(f"something else was kept in browser storage: {stored!r}")
     if not all(isinstance(model, str) and FAKE_KEY not in model for model in models.values()):
@@ -654,7 +656,7 @@ async def check_memories(page, failures: list[str], where: str) -> None:
         failures.append(f"chip numbers or links wrong ({where}): {shown} {links}")
     if chips[0][1] != "복사하기" or not all(chip[3] for chip in chips):
         failures.append(f"a chip has no name or no mark ({where}): {chips[0]}")
-    # 공개 판에는 깬 표시가 없다. 메모리는 모두 열려 있다.
+    # 이 브라우저는 순서를 끄고 아무것도 깨지 않아, 칩은 깬 것도 잠긴 것도 없다.
     if any(chip[4] != "chip" for chip in chips):
         failures.append(f"a chip is cleared or locked ({where}): {[c[4] for c in chips]}")
     # 칩의 크기는 보드마다 같다.
@@ -820,7 +822,8 @@ async def guide_page(page) -> list:
 
 async def check_guide(browser, base: str, failures: list[str]) -> None:
     """처음 메모리에 들어오면 키가 없어도 안내가 뜬다. 그림 넷을 이전과 다음으로 넘기고,
-    마지막 쪽의 `시작`이나 `건너뛰기`로 닫으면 이 브라우저에서는 다시 뜨지 않는다."""
+    마지막 쪽의 `시작`이나 `건너뛰기`로 닫으면 이 브라우저에서는 다시 뜨지 않는다.
+    처음 온 브라우저라 차례가 온 메모리는 00뿐이다."""
     context = await browser.first_visit(viewport=PHONE)
     page = await context.new_page()
     page.on("pageerror", page_errors(failures))
@@ -843,7 +846,7 @@ async def check_guide(browser, base: str, failures: list[str]) -> None:
     pictures = [await page.request.get(base + f"images/guide-{n}.svg") for n in range(1, 5)]
     if not all(p.ok for p in pictures):
         failures.append("a guide picture is missing")
-    await page.goto(base + "memory.html?memory=01")
+    await page.goto(base + "memory.html?memory=00")
     await page.wait_for_selector("#get-key:visible", timeout=60_000)
     if await page.locator("#guide[open]").count():
         failures.append("the guide came back after it was seen")
@@ -856,6 +859,61 @@ async def check_guide(browser, base: str, failures: list[str]) -> None:
     await page.wait_for_selector("#guide", state="hidden")
     if await page.evaluate("localStorage.getItem('aipygame-guide')") != "1":
         failures.append("건너뛰기 did not keep that the guide was seen")
+    await context.close()
+
+
+async def chip_states(page) -> list:
+    """보드 1의 칩 넷: [자리 번호, 주소가 있는가, 잠겼는가, 깬 표시가 있는가, 화면 읽기 글]."""
+    return await page.eval_on_selector_all(
+        ".chip",
+        """chips => chips.slice(0, 4).map(c => [c.querySelector('.art').textContent,
+            c.hasAttribute('href'), c.classList.contains('locked'), c.classList.contains('cleared'),
+            [...c.querySelectorAll('.reader')].map(r => r.textContent).join(' ')])""",
+    )
+
+
+async def check_order(browser, base: str, failures: list[str]) -> None:
+    """메모리는 1-1부터 차례대로 열린다. 깬 것과 다음 하나만 열리고, 깬 것은 앞이 비어 있어도
+    열려 있다. 잠긴 칩은 주소가 없고 화면 읽기에 잠겼다고 들린다. 잠긴 메모리의 주소로 들어오면
+    보드로 돌아간다. 깬 메모리는 이 브라우저(guest-cleared)에만 남는다."""
+    context = await browser.first_visit(viewport=PC)
+    await context.add_init_script(GUIDE_SEEN)
+    page = await context.new_page()
+    page.on("pageerror", page_errors(failures))
+    await page.goto(base + "board.html")
+    await page.wait_for_selector(".chip[href]")
+    want = [
+        ["1-1", True, False, False, ""],
+        ["1-2", False, True, False, "잠김"],
+        ["1-3", False, True, False, "잠김"],
+        ["1-4", False, True, False, "잠김"],
+    ]
+    if await chip_states(page) != want:
+        failures.append(f"only 1-1 should be open at first: {await chip_states(page)}")
+    await page.click(".chip[data-memory='01']", force=True)
+    await page.wait_for_timeout(300)
+    if "board.html" not in page.url:
+        failures.append("a locked chip could be opened")
+    await page.goto(base + "memory.html?memory=01")
+    await page.wait_for_url(lambda u: "/board.html?memory=01" in u, timeout=10_000)
+    # 1-1(id 1)과 1-3(id 10)을 깼다: 1-2가 다음이고, 1-3은 앞이 비어도 열려 있다.
+    await page.evaluate("localStorage.setItem('guest-cleared', '[1, 10]')")
+    await page.goto(base + "board.html")
+    await page.wait_for_selector(".chip.cleared")
+    want = [
+        ["1-1", True, False, True, "클리어"],
+        ["1-2", True, False, False, ""],
+        ["1-3", True, False, True, "클리어"],
+        ["1-4", False, True, False, "잠김"],
+    ]
+    shown = await chip_states(page)
+    if shown != want:
+        failures.append(f"cleared memories and the next one are not open: {shown}")
+    await page.goto(base + "memory.html?memory=02")
+    await page.wait_for_selector("#memory-mark.cleared", timeout=30_000)
+    await page.wait_for_timeout(500)
+    if "memory.html?memory=02" not in page.url:
+        failures.append("a cleared memory sent the player back to the board")
     await context.close()
 
 
@@ -1238,4 +1296,4 @@ async def check_leave(browser, base: str, failures: list[str]) -> None:
 
 
 if __name__ == "__main__":
-    main([check_memory, check_guide, check_without_key, check_leave])
+    main([check_memory, check_guide, check_order, check_without_key, check_leave])

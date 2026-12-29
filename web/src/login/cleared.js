@@ -1,7 +1,5 @@
-// 로그인 판에서 깬 메모리의 표시를 이 브라우저에 남긴다. 로그인한 사람의 것과 로그인하지 않고
-// 하는 사람의 것은 따로 둔다.
-//
-// 로그인하지 않은 사람: 깬 메모리의 id 목록 하나다. 서버로 보내지 않고, 로그인해도 서버로 옮기지 않는다.
+// 로그인 판에서 로그인한 사람의 깬 메모리 표시를 이 브라우저에 남긴다. 로그인하지 않고
+// 하는 사람의 것은 progress.js가 따로 두고, 로그인해도 서버로 옮기지 않는다.
 //
 // 로그인한 사람: 서버에 닿으면 서버의 내 기록이 정답이고, 그 목록을 그대로 베껴 둔다. 서버에 닿지
 // 않으면 베껴 둔 표시를 보이고, 그동안 깬 것은 따로 적어 둔다. 그것은 서버에 올리지 않는다.
@@ -10,21 +8,8 @@
 
 import { readIds, remove, write } from "../storage.js";
 
-const GUEST_ITEM = "guest-cleared";
 const SERVER_ITEM = "member-cleared";
 const OFFLINE_ITEM = "member-offline-cleared";
-
-// ---- 로그인하지 않은 사람 ----
-
-// 깬 메모리의 id 목록.
-export const guestCleared = () => readIds(GUEST_ITEM) ?? [];
-
-export function markGuestCleared(id) {
-  const ids = guestCleared();
-  if (!ids.includes(id)) write(GUEST_ITEM, JSON.stringify([...ids, id]));
-}
-
-// ---- 로그인한 사람 ----
 
 // 서버가 돌려준 깬 메모리 id를 베껴 둔다. 서버에 닿지 않을 때 깬 것 가운데 서버에 없는 것을 돌려준다.
 export function keepServerMarks(ids) {

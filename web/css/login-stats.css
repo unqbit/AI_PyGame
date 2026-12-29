@@ -16,6 +16,18 @@
 #go .start-button.second { background: var(--white); color: var(--text); border: 1px solid var(--line); }
 #stats-error { margin-top: 12px; text-align: center; }
 
+/* 진행 카드. 보드 이름과 깬 수 / 전체, 메모리마다 작은 네모, 다음 메모리 한 줄이다. */
+#progress-card { margin-top: 20px; }
+#progress-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+#progress-head h2 { margin: 0; }
+#progress-count { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+#progress-squares { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
+#progress-squares li { width: 16px; height: 16px; border: 1.5px solid var(--line); border-radius: 4px; }
+#progress-squares li.next { border-color: var(--accent); }
+#progress-squares li.done { background: var(--accent); border-color: var(--accent); }
+#progress-next { margin: 12px 0 0; font-size: 14px; }
+#progress-next[hidden] { display: none; }
+
 /* 통계 카드 둘. 첫 카드는 수 넷의 한 줄, 둘째 카드는 최근 7일의 방문 막대다. */
 #stat-cards { display: grid; gap: 12px; margin-top: 20px; }
 .stat-card { padding: 16px; background: var(--white); border: 1px solid var(--line); border-radius: var(--corner); }
