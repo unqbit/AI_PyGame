@@ -128,33 +128,33 @@ def check(page, base: str, name: str, failures: list[str]) -> None:
         expect(failures, name, cells(page) == [], cells(page))
     elif name == "step1_memory":
         open_memory(page, base, "00", key=False)
-        expect(failures, name, cells(page) == ["3", "0", "0", "0", "0", "0", "0", "0"], cells(page))
+        expect(failures, name, cells(page) == ["7", "0"], cells(page))
     elif name == "step2_cursor":
         open_memory(page, base, "00", key=False)
-        wait_text(page, "#logic", "move 03")
+        wait_text(page, "#logic", "move 01")
     elif name == "step3_read_write":
         open_memory(page, base, "00", key=False)
-        expect(failures, name, cells(page)[:2] == ["3", "3"], cells(page))
-        wait_text(page, "#regline", "3")
+        expect(failures, name, cells(page) == ["7", "7"], cells(page))
+        wait_text(page, "#regline", "7")
     elif name == "step4_frames":
         open_memory(page, base, "00", key=False)
         wait_text(page, "#count", "스텝 0 / 4")
         forward(page, 2)
         wait_text(page, "#count", "스텝 2 / 4")
-        expect(failures, name, cells(page)[:2] == ["3", "0"], cells(page))
-        wait_text(page, "#regline", "3")
+        expect(failures, name, cells(page) == ["7", "0"], cells(page))
+        wait_text(page, "#regline", "7")
     elif name == "step5_play":
         open_memory(page, base, "00", key=False)
         wait_text(page, "#count", "스텝 0 / 4")
         page.click("#run")
         wait_text(page, "#count", "스텝 4 / 4")
-        expect(failures, name, cells(page)[:2] == ["3", "3"], cells(page))
+        expect(failures, name, cells(page) == ["7", "7"], cells(page))
     elif name == "step6_clear":
         open_memory(page, base, "00", key=False)
         forward(page, 4)
         wait_text(page, "#verdict", "통과")
     elif name == "step7_commands":
-        open_memory(page, base, "04", key=False)
+        open_memory(page, base, "08", key=False)
         forward(page, 6)
         wait_text(page, "#verdict", "통과")
         expect(failures, name, cells(page)[:3] == ["3", "4", "7"], cells(page))
@@ -184,6 +184,8 @@ def main(args: list[str]) -> int:
             server, base = start(f"steps/{path.name}")
             context = browser.new_context(viewport=PC, device_scale_factor=2 if shots else 1)
             context.route(API + "**", answer_ai)
+            # 처음 안내를 본 것으로 둔다. 안내 창이 떠 있으면 단계의 화면을 누르지 못한다.
+            context.add_init_script("localStorage.setItem('aipygame-guide', '1')")
             page = context.new_page()
             page.on("pageerror", lambda err, name=name: failures.append(f"{name}: {err}"))
             try:
@@ -192,6 +194,7 @@ def main(args: list[str]) -> int:
                 expect(failures, f"{name} 알림", notice == "", notice)
                 if shots:
                     page.wait_for_timeout(600)  # 값이 칸에 닿는 움직임이 끝나기를 기다린다
+                    page.wait_for_selector("#stamp", state="detached", timeout=10_000)
                     page.screenshot(path=str(shots / f"make-web-{name}.png"))
             except Exception as err:
                 # 첫 두 줄에 무엇을 기다리다 멈췄는지가 있다.

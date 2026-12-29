@@ -33,10 +33,11 @@ from web_common import (
     NAME,
     OPENAI,
     PC,
+    PHONE,
     PLAYER_TEXT,
     REPLY_TEXT,
-    REQUIREMENT,
     RIGHT,
+    TASK,
     WRONG,
     add_key,
     board_place,
@@ -163,21 +164,22 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
         failures.append(f"the memory notice is not first: {said[:1]!r}")
     if not first[-1].startswith("하는 법:"):
         failures.append(f"the memory notice lacks how to play: {said[:1]!r}")
+    # 설명서는 제목 바로 아래에 할 일을 한 줄로 적는다.
     manual = said[1] if len(said) > 1 else ""
-    if not manual.startswith("복사하기") or "- 이동 주소\n" not in manual:
+    if not manual.startswith(f"복사하기\n{TASK}\n") or "- 이동 주소\n" not in manual:
         failures.append(f"manual not shown after the notice: {manual!r}")
-    if await cell_values(page) != ["3"] + ["0"] * 7:
+    if await cell_values(page) != ["7", "0"]:
         failures.append(f"memory not drawn from the first test: {await cell_values(page)}")
-    if await heads(page) != [*"01234567", "00"]:
+    if await heads(page) != ["0", "1", "00"]:
         failures.append(f"header or row label wrong: {await heads(page)}")
     kinds = await cell_kinds(page)
     if kinds[0] != "cell" or kinds[1] != "cell goal zero":
         failures.append(f"cell kinds wrong: {kinds}")
     # 목적지 칸은 열린 칸들과 다른 색이다. 기대값 숫자는 어디에도 없다.
     fills = await page.eval_on_selector_all(
-        "#memory g .box", "bs => bs.slice(0, 3).map(b => getComputedStyle(b).fill)"
+        "#memory g .box", "bs => bs.slice(0, 2).map(b => getComputedStyle(b).fill)"
     )
-    if fills[1] in (fills[0], fills[2]):
+    if fills[1] == fills[0]:
         failures.append(f"the goal cell is not painted apart: {fills}")
     if await page.locator("#memory .wish, #verdict.match, #verdict.mismatch").count():
         failures.append("cells judged before any run")
@@ -185,9 +187,7 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
         failures.append("the real run shows before a clear")
     if await page.inner_text("#limits") != "남은 메시지 3 / 3":
         failures.append(f"limits wrong: {await page.inner_text('#limits')}")
-    # 요구사항은 AI에게만 가고 화면에는 없다. 판정 줄은 아직 없다. 대화 탭이 열려 있다.
-    if REQUIREMENT in await page.inner_text("body"):
-        failures.append("the requirement is on the memory page")
+    # 판정 줄은 아직 없다. 대화 탭이 열려 있다.
     # 넓은 화면은 두 열이다. 왼쪽은 칸, 레지스터 줄, 재생 막대이고, 오른쪽은 위에 로직,
     # 아래에 AI 대화가 함께 보인다. 경계선을 끌면 크기가 바뀐다.
     right = ["#logic-card", "#split-y", "#chat"]
@@ -229,10 +229,10 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
     await page.wait_for_selector(".msg.ai >> nth=2", timeout=10_000)
     # 바이트 상한을 넘는 메시지는 보내기 전에 거절되고 입력 칸에 돌려준다.
     await say(page, LONG_TEXT)
-    await page.wait_for_selector(".msg.system:has-text('93바이트')", timeout=10_000)
+    await page.wait_for_selector(".msg.system:has-text('123바이트')", timeout=10_000)
     if await page.input_value("#message") != LONG_TEXT:
         failures.append("refused message was not given back")
-    if await page.inner_text("#bytes") != "93 / 90바이트":
+    if await page.inner_text("#bytes") != "123 / 120바이트":
         failures.append(f"byte count wrong: {await page.inner_text('#bytes')!r}")
     if bodies:
         failures.append("/help or a too long message reached the AI")
@@ -283,7 +283,7 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
         failures.append(f"wrong logic not failed: {await page.inner_text('#verdict')!r}")
     if await judged(page) != ["01 cell goal zero"]:
         failures.append(f"goal cell wrong after a mismatch: {await judged(page)}")
-    if await footprints(page) != {"00": "1", "02": "2"}:
+    if await footprints(page) != {"00": "1"}:
         failures.append(f"footprints wrong after a mismatch: {await footprints(page)}")
     await check_tab(page, failures, "chat", "after a mismatch")
     await page.wait_for_selector(f".msg.ai:has-text('{EXPLAIN_TEXT}')", timeout=30_000)
@@ -377,7 +377,7 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
         failures.append("retry did not clear the logic")
     # 시작값은 00 한 칸뿐이고, 다시 할 때마다 다른 값이 된다.
     values = await cell_values(page)
-    if values[1:] != ["0"] * 7 or values[0] == "3":
+    if values[1:] != ["0"] or values[0] == "7":
         failures.append(f"retry did not bring a new start value: {values}")
     if await page.inner_text("#limits") != "남은 메시지 3 / 3":
         failures.append("retry did not give the messages back")
@@ -395,10 +395,10 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
     if not using.startswith("둘째 · "):
         failures.append(f"memory 01 did not start with the default key: {using!r}")
     await page.wait_for_function(
-        "() => document.querySelector('#memory g.cell .value')?.textContent === '5'"
+        "() => document.querySelector('#memory g.cell .value')?.textContent === '4'"
     )
-    goals = ["01 cell goal zero", "02 cell goal zero"]
-    if await cell_values(page) != ["5"] + ["0"] * 7 or sorted(await judged(page)) != goals:
+    goals = ["00 cell goal"]
+    if await cell_values(page) != ["4", "9"] or sorted(await judged(page)) != goals:
         failures.append(f"memory 01 not drawn: {await cell_values(page)}")
     await leave_memory(page, failures, "01")
     if memories_loaded != ["memories/00.json", "memories/01.json"]:
@@ -412,7 +412,7 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
     )
     kept = json.loads(stored[1] or "{}")
     models = json.loads(stored[3])
-    names = ["aipygame-default", "aipygame-models"]
+    names = ["aipygame-default", "aipygame-guide", "aipygame-models"]
     if not set(stored[0]) <= set(names) or sorted(kept) != ["id", "model"] or stored[2] != "{}":
         failures.append(f"something else was kept in browser storage: {stored!r}")
     if not all(isinstance(model, str) and FAKE_KEY not in model for model in models.values()):
@@ -433,9 +433,9 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
         first, second, third, _, _, sixth = bodies
         if first["messages"][0]["content"] != PLAYER_TEXT:
             failures.append(f"unexpected first message: {first['messages'][0]['content']!r}")
-        if [t["name"] for t in first["tools"]] != ["set_logic"] or first["max_tokens"] != 662:
+        if [t["name"] for t in first["tools"]] != ["set_logic"] or first["max_tokens"] != 692:
             failures.append("tools or reply cap wrong")
-        if "00에 있는 값을 01에도" in first["system"] or "복사하기" in first["system"]:
+        if TASK in first["system"] or "복사하기" in first["system"]:
             failures.append("the system prompt still carries the memory's task or name")
         if "one register, r0" not in first["system"] or "read" not in first["system"]:
             failures.append("the system prompt does not carry the commands and the register")
@@ -454,14 +454,14 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
 
 
 SAFER = "월 사용 한도를 건 키를 쓰면 더 안전해요"
-FIX_TEXT = "02가 아니라 01로 옮겨 줘"
+FIX_TEXT = "00이 아니라 01에 써 줘"
 LAST_TEXT = "고마워"
-LONG_TEXT = "가" * 31  # 93바이트. 메모리 00의 메시지 상한 90바이트를 넘는다
-EXPLAIN_TEXT = "02로 옮겨서 01이 그대로 0이에요."
+LONG_TEXT = "가" * 41  # 123바이트. 메모리 00의 메시지 상한 120바이트를 넘는다
+EXPLAIN_TEXT = "00에 다시 써서 01이 그대로 0이에요."
 # AI가 도구 호출 옆에 쓰는 글이다. 대화창에 나오면 안 된다.
 WORKING_NOTE = "Copy 00 to 01. One call."
 # 화면은 로직 줄을 명령의 한국어 이름으로 보인다.
-WRONG_SHOWN = ["이동 00", "읽기", "이동 02", "쓰기"]
+WRONG_SHOWN = ["이동 00", "읽기", "이동 00", "쓰기"]
 REPLIES = [
     {
         "stop_reason": "tool_use",
@@ -581,8 +581,9 @@ async def check_back(page, failures: list[str], memory: str) -> None:
         failures.append(f"back from {memory}, its board is not shown: {chip}")
 
 
-PLACES = [f"1-{n}" for n in range(1, 9)]  # 칩에 보이는 번호
-TITLES = ["보드 1. 값 옮기고 더하기"]
+COUNTS = [8, 10, 8, 8, 9]  # 보드마다의 메모리 수
+PLACES = [f"{b}-{n}" for b, count in enumerate(COUNTS, 1) for n in range(1, count + 1)]
+TITLES = ["보드 1. 메모리", "보드 2. 계산", "보드 3. 흐름", "보드 4. 주소", "보드 5. 자료 구조"]
 
 
 async def check_top(page, failures: list[str], title: str, back: str, where: str) -> None:
@@ -613,7 +614,7 @@ async def check_memories(page, failures: list[str], where: str) -> None:
     """보드 페이지를 검사한다. 판 한 장에 자리가 16개(가로 4, 세로 4)이고, 메모리가 있는 자리는
     칩, 없는 자리는 글 없는 점선 네모다. 칩에는 "1-1" 같은 번호와 이름, 왼쪽 위의
     표시가 있고 누르면 그 메모리로 간다. 플레이 화면의 부품은 없다. 판은 폰과 PC에서 같은
-    크기(355×540px)이고, 한 장뿐이라 넘기기 점이 없다."""
+    크기(355×540px)이고, 다섯 장이라 넘기기 점이 있다."""
     fetched = []
     page.on("request", lambda r: fetched.append(path_of(r.url)))
     await page.wait_for_selector(".chip", timeout=30_000)
@@ -631,12 +632,12 @@ async def check_memories(page, failures: list[str], where: str) -> None:
         "ps => ps.map(p => [p.querySelectorAll('li').length,"
         " p.querySelectorAll('.empty').length, p.querySelectorAll('.corner').length])",
     )
-    if places != [[16, 8, 4]]:
+    if places != [[16, 16 - count, 4] for count in COUNTS]:
         failures.append(f"places, empty places or corners wrong ({where}): {places}")
     empty = await page.eval_on_selector_all(".empty", "es => es.map(e => e.textContent)")
-    if empty != [""] * 8:
+    if empty != [""] * (16 * len(COUNTS) - sum(COUNTS)):
         failures.append(f"an empty place shows words ({where}): {empty}")
-    plate = await page.locator(".plate").bounding_box()
+    plate = await page.locator(".plate").first.bounding_box()
     columns = await page.eval_on_selector(
         ".plate", "p => getComputedStyle(p).gridTemplateColumns.split(' ').length"
     )
@@ -649,11 +650,11 @@ async def check_memories(page, failures: list[str], where: str) -> None:
     )
     shown = [chip[0] for chip in chips]
     links = [chip[2] for chip in chips]
-    if shown != PLACES or links != [f"memory.html?memory={n:02X}" for n in range(8)]:
+    if shown != PLACES or links != [f"memory.html?memory={n:02X}" for n in range(sum(COUNTS))]:
         failures.append(f"chip numbers or links wrong ({where}): {shown} {links}")
     if chips[0][1] != "복사하기" or not all(chip[3] for chip in chips):
         failures.append(f"a chip has no name or no mark ({where}): {chips[0]}")
-    # 공개 판에는 깬 표시가 없다. 메모리 여덟은 모두 열려 있다.
+    # 공개 판에는 깬 표시가 없다. 메모리는 모두 열려 있다.
     if any(chip[4] != "chip" for chip in chips):
         failures.append(f"a chip is cleared or locked ({where}): {[c[4] for c in chips]}")
     # 칩의 크기는 보드마다 같다.
@@ -664,8 +665,9 @@ async def check_memories(page, failures: list[str], where: str) -> None:
         failures.append(f"the chips are not one size ({where}): {sizes}")
     if await page.evaluate("document.documentElement.scrollWidth > innerWidth"):
         failures.append(f"the board page is wider than the screen ({where})")
-    if await page.is_visible("#dots"):
-        failures.append(f"the dots are shown though there is one plate ({where})")
+    dots = await page.locator("#dots button").count()
+    if not await page.is_visible("#dots") or dots != len(COUNTS):
+        failures.append(f"the dots are not one per plate ({where}): {dots}")
     await check_keyboard(page, failures, where)
     # 보드 목록만 받는다. 메모리 내용도 엔진도 받지 않는다.
     loaded = [p for p in fetched if p.startswith(("cdn/", "memories/")) or p.endswith(".tar.gz")]
@@ -793,6 +795,70 @@ async def check_need_key(page, failures: list[str], where: str) -> None:
         failures.append(f"the key dialog opened without a saved key ({where})")
 
 
+GUIDE = [
+    ("메모리", "칸마다 값이 하나씩 있어요. 위의 번호가 주소예요."),
+    ("커서", "지금 보고 있는 칸이에요. 이동하면 다른 칸으로 가요."),
+    ("레지스터", "읽은 값이 여기에 담겨요. 값은 하나만 담을 수 있어요."),
+    (
+        "AI에게 설명해요",
+        "이렇게 말하면 AI가 명령으로 바꿔 줘요. (예: 00에 있는 값을 01에 복사해 줘)",
+    ),
+]
+
+
+async def guide_page(page) -> list:
+    """처음 안내의 지금 쪽: 쪽 번호, 그림, 제목, 설명, 이전을 누를 수 있는지, 다음 버튼의 글."""
+    return await page.evaluate(
+        """() => [document.getElementById('guide-count').textContent,
+            document.getElementById('guide-picture').getAttribute('src'),
+            document.getElementById('guide-title').textContent,
+            document.getElementById('guide-text').textContent,
+            !document.getElementById('guide-before').disabled,
+            document.getElementById('guide-next').textContent]"""
+    )
+
+
+async def check_guide(browser, base: str, failures: list[str]) -> None:
+    """처음 메모리에 들어오면 키가 없어도 안내가 뜬다. 그림 넷을 이전과 다음으로 넘기고,
+    마지막 쪽의 `시작`이나 `건너뛰기`로 닫으면 이 브라우저에서는 다시 뜨지 않는다."""
+    context = await browser.first_visit(viewport=PHONE)
+    page = await context.new_page()
+    page.on("pageerror", page_errors(failures))
+    await page.goto(base + "memory.html?memory=00")
+    await page.wait_for_selector("#guide[open]", timeout=30_000)
+    for n, (title, text) in enumerate(GUIDE, 1):
+        last = "시작" if n == len(GUIDE) else "다음"
+        want = [f"{n} / 4", f"images/guide-{n}.svg", title, text, n > 1, last]
+        shown = await guide_page(page)
+        if shown != want:
+            failures.append(f"guide page {n} is wrong: {shown}")
+        if n == 2:
+            await page.click("#guide-before")
+            if (await guide_page(page))[0] != "1 / 4":
+                failures.append("이전 did not go back a page")
+            await page.click("#guide-next")
+        await page.click("#guide-next")
+    await page.wait_for_selector("#guide", state="hidden")
+    await page.wait_for_selector("#get-key:visible", timeout=60_000)
+    pictures = [await page.request.get(base + f"images/guide-{n}.svg") for n in range(1, 5)]
+    if not all(p.ok for p in pictures):
+        failures.append("a guide picture is missing")
+    await page.goto(base + "memory.html?memory=01")
+    await page.wait_for_selector("#get-key:visible", timeout=60_000)
+    if await page.locator("#guide[open]").count():
+        failures.append("the guide came back after it was seen")
+    await context.close()
+    # 건너뛰기로 닫아도 본 것으로 친다.
+    context = await browser.first_visit(viewport=PC)
+    page = await context.new_page()
+    await page.goto(base + "memory.html?memory=00")
+    await page.click("#guide-skip", timeout=30_000)
+    await page.wait_for_selector("#guide", state="hidden")
+    if await page.evaluate("localStorage.getItem('aipygame-guide')") != "1":
+        failures.append("건너뛰기 did not keep that the guide was seen")
+    await context.close()
+
+
 async def check_without_key(browser, base: str, failures: list[str]) -> None:
     """키 없이 연다. 로직 칸은 비어 있고, 실행을 눌러도 아무것도 돌지 않는다.
     `AI 등록하기`는 설정 창의 AI 키 탭을 등록 칸이 열린 채로 띄운다. 키를 넣지 않고 닫으면
@@ -805,7 +871,8 @@ async def check_without_key(browser, base: str, failures: list[str]) -> None:
     await check_need_key(page, failures, "memory 02")
     await page.wait_for_selector(".msg.ai >> nth=1", timeout=60_000)
     said = await page.eval_on_selector_all(".msg.ai", "ms => ms.map(m => m.textContent)")
-    if not said[0].startswith("메모리 1-3\n\n앞 칸부터") or not said[1].startswith("한 칸씩 밀기"):
+    manual = "여러 칸에 복사하기\n00의 값을 나머지 세 칸에 모두 복사해요.\n"
+    if not said[0].startswith("메모리 1-3\n\n레지스터의") or not said[1].startswith(manual):
         failures.append(f"no-key mode does not show the notice and the manual: {said[:2]}")
     # 고정 안내 문장은 없다. 설명서만 있다.
     await page.wait_for_timeout(500)
@@ -1088,14 +1155,13 @@ async def check_columns(
 
 
 async def check_splits(page, failures: list[str]) -> None:
-    """경계선을 끌면 왼쪽 열 너비와 로직 높이가 바뀌고, 메모리도 새 너비에 맞는다.
-    끝나면 처음 크기로 돌려 둔다."""
-    size = await page.get_attribute("#memory", "width")
+    """경계선을 끌면 왼쪽 열 너비와 로직 높이가 바뀐다. 칸이 둘뿐인 메모리는 좁아진 열에도
+    그대로 들어가서 메모리의 크기는 보지 않는다. 끝나면 처음 크기로 돌려 둔다."""
     view = (await page.locator("#view").bounding_box())["width"]
     await drag(page, "#split-x", -200, 0)
     await page.wait_for_timeout(200)
     narrower = (await page.locator("#view").bounding_box())["width"]
-    if narrower > view - 150 or await page.get_attribute("#memory", "width") == size:
+    if narrower > view - 150:
         failures.append(f"dragging the column line did not narrow the memory: {view} {narrower}")
     logic = (await page.locator("#logic-card").bounding_box())["height"]
     await drag(page, "#split-y", 0, 100)
@@ -1172,4 +1238,4 @@ async def check_leave(browser, base: str, failures: list[str]) -> None:
 
 
 if __name__ == "__main__":
-    main([check_memory, check_without_key, check_leave])
+    main([check_memory, check_guide, check_without_key, check_leave])

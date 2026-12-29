@@ -2,7 +2,7 @@
 
 코드가 부르는 키는 모두 언어 파일에 있어야 하고, 언어 파일의 글은 모두 어딘가에서 불려야 한다.
 파이썬은 lang.text("..."), 페이지 스크립트는 lang.text("..."), HTML은 {{...}}로 부른다.
-f-string 키의 {...} 자리는 점 없는 아무 이름으로 본다.
+f-string 키의 {...}와 템플릿 문자열의 ${...} 자리는 점 없는 아무 이름으로 본다.
 """
 
 import json
@@ -53,8 +53,9 @@ def used_keys() -> set[str]:
 
 
 def pattern_of(key: str) -> re.Pattern:
-    """키 하나를 맞춰 볼 꼴. f-string의 {...} 자리는 점 없는 한 이름이다."""
-    parts = re.split(r"\{[^}]*\}", key)
+    """키 하나를 맞춰 볼 꼴. f-string의 {...}와 템플릿 문자열의 ${...} 자리는
+    점 없는 한 이름이다."""
+    parts = re.split(r"\$?\{[^}]*\}", key)
     return re.compile("[^.]+".join(re.escape(part) for part in parts))
 
 

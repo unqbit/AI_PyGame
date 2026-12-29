@@ -1,6 +1,6 @@
 """메모리 페이지의 Python이 고른 브라우저에서 켜지고 도는지 본다. 진짜 AI에는 보내지 않는다.
 
-PC 크기와 폰 크기에서 메모리 04를 가짜 키로 열어, 가짜 AI가 적은 로직을 끝까지 재생하고
+PC 크기와 폰 크기에서 메모리 08(2-1 더하기)을 가짜 키로 열어, 가짜 AI가 적은 로직을 끝까지 재생하고
 통과가 나오는지 본다.
 check_web.py는 Chromium으로 화면 전체를 보고, 이 파일은 다른 브라우저(WebKit 등)에서
 Python이 도는지만 본다.
@@ -20,12 +20,12 @@ PROVIDERS = json.loads(
     (ROOT / "python" / "aipygame" / "providers.json").read_text(encoding="utf-8")
 )
 AI = PROVIDERS["anthropic"]["url"] + "/"
-ADD_RIGHT = ["move 00", "read", "move 01", "add", "move 02", "write"]  # 메모리 04를 푼다
+ADD_RIGHT = ["move 00", "read", "move 01", "add", "move 02", "write"]  # 메모리 08을 푼다
 SIZES = {"pc": {"width": 1280, "height": 800}, "phone": {"width": 390, "height": 844}}
 
 
 def answer_logic(route) -> None:
-    """가짜 AI. 검사의 부탁에 메모리 04를 푸는 로직을 적는다."""
+    """가짜 AI. 검사의 부탁에 메모리 08을 푸는 로직을 적는다."""
     if route.request.method == "OPTIONS":
         route.fulfill(status=204, headers=fake_ai.CORS)
         return
@@ -38,7 +38,10 @@ def check(browser, base: str, size: str) -> list[str]:
     page = browser.new_page(viewport=SIZES[size])
     page.on("pageerror", lambda e: failures.append(f"{size}: page error {e}"))
     page.route(AI + "**", answer_logic)
-    page.goto(base + "memory.html?memory=04")
+    page.goto(base + "memory.html?memory=08")
+    # 이 브라우저는 처음이라 처음 안내가 먼저 뜬다. 건너뛰면 다시 뜨지 않는다.
+    page.click("#guide-skip", timeout=30_000)
+    page.wait_for_selector("#guide", state="hidden")
     # 키가 없으니 입력칸 자리의 `AI 등록하기`로 넣는다. 첫 키로 바로 이야기한다.
     page.click("#get-key", timeout=120_000)
     page.fill("#key", "sk-ant-fake-key-for-checking-0000")

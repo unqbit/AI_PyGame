@@ -20,10 +20,10 @@
 | :--- | :--- | :--- |
 | 규칙 | 메모리 파일과 명령 목록, 명령 검사, 스텝 실행, 기대값 판정, 메시지 제한, AI 함수(`set_logic`), AI와의 대화 | 주소 칸, 커서 범위, 문자([확정 설계와 다른 곳](PRACTICE.md#확정-설계와-다른-곳)) |
 | 웹 | 페이지는 셋이다 — 시작, 보드, 메모리이고, 설정은 보던 화면 위에 뜨는 창이다. 셋은 같은 윗줄을 쓰고 옆으로 밀리며 오간다. 보드의 판은 16칸이다([WEB](WEB.md#페이지)). 게임의 Python은 우리 서버가 내주는 Pyodide 0.29.5로 플레이어의 브라우저에서 돈다([D196](ARCHITECTURE.md#결정-기록), [D197](ARCHITECTURE.md#결정-기록)). 진짜 아이폰, iPad, Safari에서는 아직 해 보지 않았다 | — |
-| 메모리 게임 | 예시 메모리 여덟 개(00~07)가 모두 열려 있고 모두 풀 수 있다([D80](ARCHITECTURE.md#결정-기록), [D107](ARCHITECTURE.md#결정-기록)). 명령은 일곱이고 메모리 00~07은 그 가운데 다섯(이동, 읽기, 쓰기, 더하기, 0이면 건너뛰기)만 쓴다([D226](ARCHITECTURE.md#결정-기록)). 규칙과 화면은 [게임 설계](GAME_DESIGN.md)에, 코드 구조는 [메모리 게임 구조](PRACTICE.md)에 있다. 판정의 다른 시작값과 화면의 시작값은 임시다([D127](ARCHITECTURE.md#결정-기록)). 실제 키로 하는 시험은 사용자가 한다([D22](ARCHITECTURE.md#결정-기록)) | 판정과 폰 화면의 남은 세부([Q36](../QUESTIONS.md), [Q39](../QUESTIONS.md)). 코드가 정한 세부([Q35](../QUESTIONS.md)). AI가 게임 규칙을 지키는 법([Q64](../QUESTIONS.md)). 돌아가기와 따라가기를 쓰는 메모리([Q90](../QUESTIONS.md)) |
+| 메모리 게임 | 메모리 43개가 보드 다섯(`메모리`, `계산`, `흐름`, `주소`, `자료 구조`)에 놓여 모두 열려 있고, 모두 답 로직으로 풀린다 (2026-12-29, [D234](ARCHITECTURE.md#결정-기록), [D80](ARCHITECTURE.md#결정-기록), [D107](ARCHITECTURE.md#결정-기록)). 명령은 일곱이고 1-1, 2-1, 3-1, 3-4, 4-1에서 차례로 들어온다([D226](ARCHITECTURE.md#결정-기록)). 설명서에 할 일 한 줄이 있고, 읽기 전용 칸은 빗금이며, 처음 들어오면 안내 창이 뜬다([D235](ARCHITECTURE.md#결정-기록)~[D237](ARCHITECTURE.md#결정-기록)). 규칙과 화면은 [게임 설계](GAME_DESIGN.md)에, 코드 구조는 [메모리 게임 구조](PRACTICE.md)에 있다. 판정의 다른 시작값과 화면의 시작값은 임시다([D127](ARCHITECTURE.md#결정-기록)). 실제 키로 하는 시험은 사용자가 한다([D22](ARCHITECTURE.md#결정-기록)) | 판정과 폰 화면의 남은 세부([Q36](../QUESTIONS.md), [Q39](../QUESTIONS.md)). 코드가 정한 세부([Q35](../QUESTIONS.md)). AI가 게임 규칙을 지키는 법([Q64](../QUESTIONS.md)) |
 | AI 연결 | 고르는 AI는 Anthropic, OpenAI, 내 컴퓨터(로컬 LLM) 셋이고, 명단 `python/aipygame/providers.json` 한 곳이 CSP와 보내는 주소를 쥔다([D97](ARCHITECTURE.md#결정-기록), [D99](ARCHITECTURE.md#결정-기록), [D111](ARCHITECTURE.md#결정-기록)). 로직은 도구 호출로 받는다([D16](ARCHITECTURE.md#결정-기록)). 내 컴퓨터의 AI면 게임을 실은 뒤 인터넷 없이 메모리를 깬다 (2026-12-18, 가짜 AI) | Anthropic 모델 목록 받기, 글 형식의 답([WEB](WEB.md#정한-것과-다른-곳)) |
 | 로그인과 기록 | 서버에 DB `aipygame`, 계정과 DB 역할 `aipygame`, 매일 백업과 정리 타이머를 만들었다 (2026-12-24, [D162](ARCHITECTURE.md#결정-기록)). API 코드(`online/api/`)와 운영자 명령(`online/admin/`)은 임시 DB와 가짜 로그인 회사로 시험을 통과했다 (2026-12-28). API는 서버에 아직 설치하지 않았고 서버 DB에는 마이그레이션 0002~0007을 아직 넣지 않았다([D166](ARCHITECTURE.md#결정-기록)). 로그인 판은 가짜 API로 브라우저 검사를 통과했고 (2026-12-29), 약관 확인과 API 설치 전이라 공개 사이트에 넣지 않았다([D172](ARCHITECTURE.md#결정-기록)). 받는 것과 운영은 [로그인과 기록](ONLINE.md)에 있다 | 약관과 처리방침([Q66](../QUESTIONS.md), [Q81](../QUESTIONS.md), [Q89](../QUESTIONS.md)) |
-| 공개 | `https://explain.unqbit.com/`. AI가 준비하고 사람이 명령 하나로 배포한다([D100](ARCHITECTURE.md#결정-기록)). 공개 주소에서 브라우저 검사가 통과하고 로그인 페이지는 404다 (2026-12-25) | 준비 폴더의 0.8.5(AI 카드, 통과 도장, 대시보드 카드, [D231](ARCHITECTURE.md#결정-기록)~[D233](ARCHITECTURE.md#결정-기록))를 배포하기 |
+| 공개 | `https://explain.unqbit.com/`. AI가 준비하고 사람이 명령 하나로 배포한다([D100](ARCHITECTURE.md#결정-기록)). 공개 주소에서 브라우저 검사가 통과하고 로그인 페이지는 404다 (2026-12-25) | 준비 폴더의 0.9.0(AI 카드, 통과 도장, 대시보드 카드, 보드 다섯과 메모리 43개, 처음 안내, [D231](ARCHITECTURE.md#결정-기록)~[D237](ARCHITECTURE.md#결정-기록))을 배포하기 |
 | 검증 | ruff, pytest, 웹 빌드, 브라우저 검사, 서버 시험, GitHub CI가 통과한다 (2026-12-28, [D192](ARCHITECTURE.md#결정-기록)). 브라우저 검사는 올릴 때 `check_all.sh`에서 한 번만 돌고, CI는 린트, pytest, WebKit 확인만 돌린다. `ship.sh`는 CI를 기다리지 않는다([D227](ARCHITECTURE.md#결정-기록)) | 배포하기 전에 CI 결과 보기 |
 
 ## 다음에 할 것
@@ -37,7 +37,6 @@
 | 3 | 사용자가 메모리를 실제 키로 해 본 뒤, 코드가 정한 세부를 정한다 | [Q35](../QUESTIONS.md) |
 | 4 | 판정과 폰 화면의 남은 세부를 정하고, 남은 확정 설계를 코드에 넣는다 — 칸 정보 창, 16칸 줄, 문자, 커서 범위 | [Q36](../QUESTIONS.md), [Q39](../QUESTIONS.md), [확정 설계와 다른 곳](PRACTICE.md#확정-설계와-다른-곳) |
 | 5 | 임시 검증을 다시 보고, AI가 컴파일러로서 게임 규칙을 지키는 법을 문서로 정리한다 | [D127](ARCHITECTURE.md#결정-기록), [Q64](../QUESTIONS.md) |
-| 6 | 돌아가기와 따라가기를 쓰는 메모리를 정한다 | [Q90](../QUESTIONS.md) |
 | — | 잠금 없이 추천 순서만 둘지 정한다 | [Q46](../QUESTIONS.md) |
 | — | 플레이어가 만든 메모리를 나누게 할지 정한다 | [Q47](../QUESTIONS.md) |
 | — | 다시 하기 횟수를 제한할지 정한다 | [Q43](../QUESTIONS.md) |

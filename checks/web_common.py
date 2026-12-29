@@ -26,8 +26,8 @@ OPENAI = PROVIDERS["openai"]["url"]
 PLAYER_TEXT = "00을 읽어서 01에 써 줘"
 # 한글, BMP 밖의 이모지, Latin-1 글자, 인쇄용 문장 부호를 섞는다.
 REPLY_TEXT = "로직을 적었어요 🙂 café — “끝”"
-REQUIREMENT = "00에 있는 값을 01에도 똑같이 만들어라"  # AI에게만 가고 화면에는 없다
-WRONG = ["move 00", "read", "move 02", "write"]
+TASK = "00의 값을 01에 복사해요."  # 메모리 00의 할 일. 설명서에만 있고 AI에게는 가지 않는다
+WRONG = ["move 00", "read", "move 00", "write"]
 RIGHT = ["move 00", "read", "move 01", "write"]
 
 
@@ -435,12 +435,35 @@ def print_failures(failures: list[str]) -> None:
     print("ok" if not failures else f"{len(failures)} failure(s)")
 
 
+GUIDE_SEEN = "localStorage.setItem('aipygame-guide', '1')"
+
+
+def skip_guide(browser) -> None:
+    """이 브라우저가 여는 창은 모두 처음 안내를 본 것으로 시작한다.
+    안내 창이 떠 있으면 다른 검사가 화면을 누르지 못한다. 안내는 first_visit로 연 창에서만 본다."""
+    plain_context = browser.new_context
+
+    async def new_context(**options):
+        context = await plain_context(**options)
+        await context.add_init_script(GUIDE_SEEN)
+        return context
+
+    async def new_page(**options):
+        context = await new_context(**options)
+        return await context.new_page()
+
+    browser.first_visit = plain_context
+    browser.new_context = new_context
+    browser.new_page = new_page
+
+
 async def run(checks: list, base: str) -> int:
     """브라우저 하나로 검사들을 차례로 돌리고 실패를 찍는다. 실패가 있으면 1을 돌려준다."""
     failures: list[str] = []
     try:
         async with async_playwright() as p:
             browser = await p.chromium.launch()
+            skip_guide(browser)
             for check in checks:
                 await check(browser, base, failures)
             await browser.close()

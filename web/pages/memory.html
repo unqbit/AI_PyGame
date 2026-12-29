@@ -115,6 +115,19 @@
         </div>
     </dialog>
 
+    <!-- 처음 메모리에 들어온 사람에게 한 번 보이는 안내. 그림 넷을 이전과 다음으로 넘긴다. -->
+    <dialog id="guide" aria-labelledby="guide-title">
+        <p id="guide-count" class="guide-count"></p>
+        <img id="guide-picture" src="images/guide-1.svg" alt="" width="280" height="160">
+        <h2 id="guide-title"></h2>
+        <p id="guide-text"></p>
+        <div class="guide-buttons">
+            <button type="button" id="guide-skip" class="plain">{{page.guide.skip}}</button>
+            <button type="button" id="guide-before" class="plain">{{page.guide.before}}</button>
+            <button type="button" id="guide-next" autofocus>{{page.guide.next}}</button>
+        </div>
+    </dialog>
+
     <script type="module" src="memory.js"></script>
 </body>
 </html>

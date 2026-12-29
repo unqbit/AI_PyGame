@@ -15,7 +15,7 @@ from web_common import (
     PHONE,
     PLAYER_TEXT,
     REPLY_TEXT,
-    REQUIREMENT,
+    TASK,
     WRONG,
     add_key,
     board_place,
@@ -67,10 +67,15 @@ async def pinch(page, x: float, y: float, start: float, end: float) -> None:
 
 
 async def check_fingers(page, failures: list[str], where: str) -> None:
-    """손가락 둘로 보드를 키우고, 손가락 하나로 두 방향으로 옮겨 본다."""
+    """손가락 둘로 보드를 줄였다가 키우고, 손가락 하나로 두 방향으로 옮겨 본다.
+    칸이 둘뿐인 메모리는 처음부터 크게 보여서, 먼저 줄여야 키울 틈이 생긴다."""
     box = await page.locator("#view").bounding_box()
     x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    start = float(await page.get_attribute("#memory", "width"))
+    await pinch(page, x, y, 90, 40)
     before = float(await page.get_attribute("#memory", "width"))
+    if before >= start * 0.7:
+        failures.append(f"two fingers did not make the memory smaller ({where})")
     await pinch(page, x, y, 40, 90)
     if float(await page.get_attribute("#memory", "width")) <= before * 1.5:
         failures.append(f"two fingers did not make the memory bigger ({where})")
@@ -206,7 +211,7 @@ async def check_touch_bar(page, failures: list[str], where: str) -> None:
         # 보드에서도 메모리를 고르지 않는다.
         before = await now_line(page)
         for now in [not shown, shown]:
-            await tap_cell(2)
+            await tap_cell(1)
             await expect(now, "a tap on a cell")
         if await now_line(page) != before:
             failures.append(f"a tap on a cell in full screen picked it ({where})")
@@ -273,18 +278,19 @@ async def fake_phone_api(route):
 MEMORY_STACK = ["#view", "#regline", "#player", "#tabs", "#chat"]
 
 
-async def plate_inside(page) -> bool:
-    """판 한 장이 화면 폭 안에 다 들어와 있는가."""
+async def plate_inside(page, index: int = 0) -> bool:
+    """`index`번째 판이 화면 폭 안에 다 들어와 있는가."""
     return await page.evaluate(
-        "() => { const r = document.querySelector('.plate').getBoundingClientRect();"
-        " return r.left >= 0 && r.right <= innerWidth }"
+        "i => { const r = document.querySelectorAll('.plate')[i].getBoundingClientRect();"
+        " return r.left >= 0 && r.right <= innerWidth }",
+        index,
     )
 
 
 async def check_plate(page, failures: list[str]) -> None:
-    """폰의 판은 PC와 같은 크기(355×540px)로 화면 안에 다 보인다. 한 장뿐이라 옆으로 밀어도
-    그대로다."""
-    plate = await page.locator(".plate").bounding_box()
+    """폰의 판은 PC와 같은 크기(355×540px)로 화면 안에 다 보인다. 옆으로 밀면 다음 판이
+    화면 안에 들어온다."""
+    plate = await page.locator(".plate").first.bounding_box()
     if abs(plate["width"] - 355) > 1 or abs(plate["height"] - 540) > 1:
         failures.append(f"the phone plate is not 355x540: {plate}")
     if not await plate_inside(page):
@@ -292,8 +298,8 @@ async def check_plate(page, failures: list[str]) -> None:
     box = await page.locator("#boards").bounding_box()
     await finger(page, [(330 - 50 * n, box["y"] + 200) for n in range(6)], 20)
     await page.wait_for_timeout(800)
-    if not await plate_inside(page):
-        failures.append("swiping moved the only plate away")
+    if not await plate_inside(page, 1):
+        failures.append("swiping did not bring the next plate into the screen")
 
 
 async def check_small_phone(browser, base: str, failures: list[str]) -> None:
@@ -383,8 +389,8 @@ async def check_phone(browser, base: str, failures: list[str]) -> None:
         failures.append("phone chat head wrong")
     if await page.inner_text("#limits") != "남은 메시지 3 / 3":
         failures.append(f"phone message count wrong: {await page.inner_text('#limits')!r}")
-    if REQUIREMENT in await page.inner_text("body"):
-        failures.append("the requirement is on the phone screen")
+    if TASK not in await page.inner_text("#log"):
+        failures.append("the task is not in the manual on the phone screen")
     # 대화 머리의 AI 바꾸기와 윗줄의 설정은 테두리 없는 글자 버튼이다. 그 둘과 윗줄의 화살표는
     # 누를 곳이 44px 높이다. 마우스가 그 위에 남아 있으면 바탕이 보이므로 먼저 치운다.
     await page.mouse.move(0, 0)

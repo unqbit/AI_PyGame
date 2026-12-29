@@ -25,5 +25,16 @@
 /* 도장이 작아져 오는 동안 판정의 작은 체크는 비워 둔다. */
 #verdict.stamping .check { visibility: hidden; }
 
+/* 처음 안내(guide.js). 그림, 제목, 한 줄 설명, 버튼 셋. 좁은 화면에서는 그림이 창 너비로 줄어든다. */
+#guide { width: min(340px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 12px; padding: 20px; color: var(--text); }
+#guide::backdrop { background: var(--shade); }
+#guide img { display: block; width: 100%; height: auto; margin-bottom: 14px; }
+#guide h2 { font-size: 17px; margin-bottom: 6px; }
+#guide p { word-break: keep-all; overflow-wrap: anywhere; line-height: 1.5; }
+#guide .guide-count { font-family: var(--mono); font-size: 12px; color: var(--muted); text-align: right; margin-bottom: 8px; }
+#guide-text { min-height: 3em; margin-bottom: 16px; }
+#guide .guide-buttons { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+#guide button { min-height: 44px; }
+
 #real-code { min-height: max-content; margin: 0 18px 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px;
     font-family: var(--mono); font-size: 12px; line-height: 1.5; overflow-x: auto; white-space: pre; }

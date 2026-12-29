@@ -39,17 +39,18 @@
 .board .value { fill: var(--text); font-size: 20px; }
 /* 발자국: 커서가 처음 거친 차례. 칸의 왼쪽 위 모서리에 작게 적는다. */
 .board .foot { fill: var(--muted); font-size: 10px; font-weight: 600; }
-.board .readonly .foot { fill: var(--white); }
 .board .zero .value { fill: var(--strong); }
 .board .box { fill: var(--white); stroke: var(--strong); stroke-width: 1; }
-/* 테두리를 칸보다 밝게 해서, 나란한 회색 칸이 서로 구분된다. */
-.board .readonly .box { fill: var(--muted); stroke: var(--line); stroke-width: 1.5; }
-.board .readonly .value { fill: var(--white); }
+/* 잠긴 칸: 줄마다 한 덩어리의 빗금. 칸 사이 선과 값은 없다. */
+.board .locked { stroke: var(--strong); stroke-width: 1; }
+.board .hatch-ground { fill: var(--bg); }
+.board .hatch-line { stroke: var(--line); stroke-width: 3; }
+/* 값이 날아가는 모습이 찾는 자리 표시. 보이지 않는다. */
+.board .spot .box { fill: none; stroke: none; }
 .board .pointed .value { font-weight: 700; }
-.board .pointed:not(.readonly, .goal, .won) .box { fill: var(--accent-soft); }
-/* 목적지 칸은 파랑, 클리어하면 초록이다. 읽기 전용 칸이어도 테두리로 목적지를 보인다. */
+.board .pointed:not(.goal, .won) .box { fill: var(--accent-soft); }
+/* 목적지 칸은 파랑, 클리어하면 초록이다. */
 .board .goal .box { fill: var(--goal-soft); }
-.board .goal.readonly .box { fill: var(--muted); }
 .board .won .box { fill: var(--accent-soft); }
 .board .outline { fill: none; pointer-events: none; stroke: var(--goal); stroke-width: 2; }
 .board .outline.won { stroke: var(--accent); stroke-width: 3; }

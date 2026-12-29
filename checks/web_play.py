@@ -36,7 +36,7 @@ from web_common import (
 
 # ▶를 화면이 바뀌기 전에 네 번 누른다.
 FOUR_CLICKS = "() => { for (let i = 0; i < 4; i++) document.getElementById('forward').click(); }"
-ADD_RIGHT = ["move 00", "read", "move 01", "add", "move 02", "write"]  # 메모리 04를 푼다
+ADD_RIGHT = ["move 00", "read", "move 01", "add", "move 02", "write"]  # 메모리 08을 푼다
 
 
 async def registers(page) -> list[str]:
@@ -78,12 +78,13 @@ async def check_played(browser, base: str, failures: list[str]) -> None:
     """가짜 AI가 적은 로직을 재생한다. 레지스터 칸이 바뀌고, 발자국과 판정이 보인다. 목적지 칸은
     늘 칠해져 있고 기대값과 틀린 칸은 보이지 않는다. 진행바는 명령마다 한 구간이고,
     구간에 마우스를 올리면 그 명령이 보인다."""
-    # 01에서 02를 빠뜨린 로직은 불일치한다.
-    page = await logic_memory(browser, base, "01", RIGHT, failures)
-    if sorted(await judged(page)) != ["01 cell goal zero", "02 cell goal zero"]:
-        failures.append(f"memory 01 goals not painted before the run: {await judged(page)}")
+    # 02(1-3 여러 칸에 복사하기)에서 02와 03을 빠뜨린 로직은 불일치한다.
+    page = await logic_memory(browser, base, "02", RIGHT, failures)
+    goals = ["01 cell goal zero", "02 cell goal zero", "03 cell goal zero"]
+    if sorted(await judged(page)) != goals:
+        failures.append(f"memory 02 goals not painted before the run: {await judged(page)}")
     if await registers(page) != ["r0:"] or not await page.is_visible("#registers"):
-        failures.append(f"memory 01 register line not open and empty: {await registers(page)}")
+        failures.append(f"memory 02 register line not open and empty: {await registers(page)}")
     # 레지스터 줄은 늘 펴져 있다. "레지스터"는 누를 수 없는 이름표다.
     name = await page.evaluate(
         "() => { const n = document.querySelector('#reg-name');"
@@ -96,13 +97,14 @@ async def check_played(browser, base: str, failures: list[str]) -> None:
     # 판정 글이 마지막 칸 그림보다 먼저 올 수 있어, 커서가 01에 닿을 때까지 잠깐 기다린다.
     await page.wait_for_selector("#memory g.pointed[data-address='01']", timeout=5_000)
     if await page.inner_text("#verdict") != "불일치":
-        failures.append(f"memory 01 verdict wrong: {await page.inner_text('#verdict')!r}")
-    if sorted(await judged(page)) != ["01 cell pointed goal", "02 cell goal zero"]:
-        failures.append(f"memory 01 cells wrong: {await judged(page)}")
+        failures.append(f"memory 02 verdict wrong: {await page.inner_text('#verdict')!r}")
+    cells = ["01 cell pointed goal", "02 cell goal zero", "03 cell goal zero"]
+    if sorted(await judged(page)) != cells:
+        failures.append(f"memory 02 cells wrong: {await judged(page)}")
     if await registers(page) != ["r0:5"] or await page.is_visible("#carry"):
-        failures.append(f"memory 01 register wrong: {await registers(page)}")
+        failures.append(f"memory 02 register wrong: {await registers(page)}")
     if await footprints(page) != {"00": "1", "01": "2"}:
-        failures.append(f"memory 01 footprints wrong: {await footprints(page)}")
+        failures.append(f"memory 02 footprints wrong: {await footprints(page)}")
     marks = await page.locator("#memory .wish, #memory .mismatch, #memory .stopped").count()
     if marks or await page.locator("#verdict .check").count():
         failures.append("a mismatch showed an expected value, a red cell or the clear check")
@@ -131,10 +133,10 @@ async def check_played(browser, base: str, failures: list[str]) -> None:
         failures.append("a run wrong on other starts counted as a clear")
     await page.close()
 
-    # 04는 더하기를 쓴다. 구간은 사이클 수에 비례한다
+    # 08(2-1 더하기)은 더하기를 쓴다. 구간은 사이클 수에 비례한다
     # (이동 2, 읽기 3, 이동 2, 더하기 3, 이동 2, 쓰기 3).
-    page = await logic_memory(browser, base, "04", ADD_RIGHT, failures)
-    await check_bar(page, failures, 6, "memory 04")
+    page = await logic_memory(browser, base, "08", ADD_RIGHT, failures)
+    await check_bar(page, failures, 6, "memory 08")
     widths = await page.eval_on_selector_all(
         "#seek .chapters span", "ss => ss.map(s => s.getBoundingClientRect().width)"
     )
@@ -192,18 +194,18 @@ async def check_played(browser, base: str, failures: list[str]) -> None:
     if stamp != [False, True]:
         failures.append(f"with less motion the first pass still stamped or waited: {stamp}")
     if await judged(page) != ["02 cell pointed won"]:
-        failures.append(f"memory 04 cells wrong: {await judged(page)}")
+        failures.append(f"memory 08 cells wrong: {await judged(page)}")
     if await page.locator("#seek.pending").count() or await page.is_enabled("#forward"):
         failures.append("after the clear the bar is not green or ▶ is on at the end")
     # 클리어: 체크, 통과, 쓴 스텝 수와 메시지 수. 발자국은 거쳐 간 차례대로 남는다.
     verdict = " ".join((await page.inner_text("#verdict")).split())
     if verdict != "통과 스텝 6 · 메시지 1" or not await page.is_visible("#verdict .check"):
-        failures.append(f"memory 04 clear display wrong: {verdict!r}")
+        failures.append(f"memory 08 clear display wrong: {verdict!r}")
     check = await page.locator("#verdict .check").bounding_box()
     if check["height"] < 28:
         failures.append(f"the clear check is not big: {check}")
     if await footprints(page) != {"00": "1", "01": "2", "02": "3"}:
-        failures.append(f"memory 04 footprints wrong: {await footprints(page)}")
+        failures.append(f"memory 08 footprints wrong: {await footprints(page)}")
     # 챕터 바는 사이클 단위로 간다. 읽기와 더하기의 주소 사이클에는 건드릴 칸이 드러난다.
     for ratio, address in [(3.5 / 15, "00"), (8.5 / 15, "01")]:
         await click_seek(page, ratio)
@@ -244,14 +246,14 @@ async def check_played(browser, base: str, failures: list[str]) -> None:
     await wait_where(page, "스텝 6 / 6")
     await page.close()
 
-    # 07은 0이면 건너뛰기를 쓰는 메모리다. 열려서 플레이할 수 있다.
+    # 12(3-1 있을 때만 쓰기)는 0이면 건너뛰기를 쓰는 메모리다. 열려서 플레이할 수 있다.
     page = await browser.new_page(viewport=PC)
-    page.on("pageerror", lambda e: failures.append(f"page error (memory 07): {e}"))
-    await page.goto(base + "memory.html?memory=07")
+    page.on("pageerror", lambda e: failures.append(f"page error (memory 12): {e}"))
+    await page.goto(base + "memory.html?memory=12")
     await page.wait_for_selector(".msg.ai >> nth=1", timeout=60_000)
     manual = await page.inner_text(".msg.ai >> nth=1")
     if "- 0이면 건너뛰기 수\n" not in manual or "- 더하기\n" not in manual:
-        failures.append(f"memory 07 does not offer 더하기 and 0이면 건너뛰기: {manual!r}")
+        failures.append(f"memory 12 does not offer 더하기 and 0이면 건너뛰기: {manual!r}")
     await page.close()
 
 
@@ -261,8 +263,8 @@ COUNT_DOWN += ["move 02", "read", "move 03", "add", "move 02", "write", "back 13
 
 
 async def check_loops(browser, base: str, failures: list[str]) -> None:
-    """돌아가기를 쓰는 시험용 메모리. 페이지가 받는 메모리 07을 일곱 명령을 모두 쓰는
-    메모리로 바꾼다. 제한은 07의 것을 그대로 쓴다. 설명서에 새 명령이 보이고, 두 번 도는
+    """돌아가기를 쓰는 시험용 메모리. 페이지가 받는 메모리 12를 일곱 명령을 모두 쓰는
+    네 칸 메모리로 바꾸고, 스텝과 줄 상한을 넉넉히 늘린다. 설명서에 새 명령이 보이고, 두 번 도는
     로직이 31스텝으로 재생되며, 챕터 바는 실행한 명령마다 한 구간이고, 실제 코드는
     while 블록이다."""
 
@@ -271,13 +273,15 @@ async def check_loops(browser, base: str, failures: list[str]) -> None:
         memory = await answer.json()
         memory["commands"] = memory["commands"] + ["back", "follow"]
         memory["new"] = ["back", "follow"]
+        memory["size"] = 4
+        memory["limits"] = {**memory["limits"], "steps": 64, "lines": 16}
         memory["tests"] = [{"start": {"00": 2, "01": 255, "03": 1}, "expected": {"02": 2}}]
         await route.fulfill(response=answer, body=json.dumps(memory))
 
     async def prepare(page):
-        await page.route("**/memories/07.json", test_memory)
+        await page.route("**/memories/12.json", test_memory)
 
-    page = await logic_memory(browser, base, "07", COUNT_DOWN, failures, prepare)
+    page = await logic_memory(browser, base, "12", COUNT_DOWN, failures, prepare)
     manual = await page.inner_text(".msg.ai >> nth=1")
     if "- 돌아가기 수\n" not in manual or "- 따라가기\n" not in manual:
         failures.append(f"the test memory does not offer 돌아가기 and 따라가기: {manual!r}")

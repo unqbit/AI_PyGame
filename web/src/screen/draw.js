@@ -58,6 +58,42 @@ function label(x, y, text, kind) {
   return svg("text", { class: kind, x, y, "text-anchor": "end", "dominant-baseline": "central" }, text);
 }
 
+// 빗금 무늬. 잠긴 칸의 덩어리를 채운다.
+function hatchPattern() {
+  const pattern = svg("pattern", { id: "hatch", width: 8, height: 8, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" });
+  pattern.append(svg("rect", { class: "hatch-ground", width: 8, height: 8 }));
+  pattern.append(svg("line", { class: "hatch-line", x1: 0, y1: 0, x2: 0, y2: 8 }));
+  const defs = svg("defs", {});
+  defs.append(pattern);
+  return defs;
+}
+
+// 잠긴 칸을 줄마다 한 덩어리로 그린다. 칸 사이 선, 값, 아이콘은 없다.
+// 값이 날아가는 모습이 칸 자리를 찾도록, 칸마다 보이지 않는 자리 표시를 둔다.
+function drawLocked(state) {
+  const parts = [];
+  let first = null;
+  for (let address = 0; address <= state.cells.length; address++) {
+    const locked = state.readonly.includes(address);
+    const rowStart = address % perRow() === 0;
+    if (first !== null && (!locked || rowStart)) {
+      const { x, y } = corner(first);
+      const width = (address - first) * CELL;
+      parts.push(svg("rect", { class: "locked", x, y, width, height: CELL, fill: "url(#hatch)" }));
+      first = null;
+    }
+    if (locked && first === null) first = address;
+  }
+  for (const address of state.readonly) {
+    const { x, y } = corner(address);
+    const spot = svg("g", { class: "spot" });
+    spot.append(svg("rect", { class: "box", x, y, width: CELL, height: CELL }));
+    spot.dataset.address = hex(address);
+    parts.push(spot);
+  }
+  return parts;
+}
+
 // 커서를 그린다. 칸의 네 모서리에 꺾쇠만 그려서, 클리어한 칸의 테두리와
 // 헷갈리지 않게 한다.
 function drawCursor(x, y) {
@@ -75,7 +111,7 @@ function drawCursor(x, y) {
 // 메모리를 그린다. 그린 뒤에는 view.js의 sizeBoard로 크기와 자리를 맞춰야 한다.
 function drawMemory(state) {
   const place = layout(state);
-  const parts = [];
+  const parts = [hatchPattern()];
   for (let column = 0; column < place.columns; column++) {
     const x = LABEL + column * CELL + CELL / 2;
     parts.push(svg("text", { class: "head", x, y: HEAD / 2 - 2, "text-anchor": "middle", "dominant-baseline": "central" }, column.toString(16).toUpperCase()));
@@ -89,8 +125,8 @@ function drawMemory(state) {
   const footprints = state.footprints ?? [];
   const outlines = [];
   for (let address = 0; address < state.cells.length; address++) {
+    if (state.readonly.includes(address)) continue;
     const kinds = [];
-    if (state.readonly.includes(address)) kinds.push("readonly");
     if (address === state.cursor) kinds.push("pointed");
     // 명령의 주소 사이클: 그 명령이 건드릴 칸이 잠깐 드러난다.
     if (address === state.aim && !state.move) kinds.push("aimed");
@@ -105,6 +141,7 @@ function drawMemory(state) {
     cell.dataset.address = hex(address);
     parts.push(cell);
   }
+  parts.push(...drawLocked(state));
   parts.push(...outlines);
   if (state.cursor !== null) {
     const { x, y } = corner(state.cursor);

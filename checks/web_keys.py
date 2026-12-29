@@ -433,7 +433,8 @@ async def check_default_and_change(browser, base: str, failures: list[str]) -> N
     kept = await stored()
     choice = json.dumps({"id": 1, "model": "claude-sonnet-5-5"}, separators=(",", ":"))
     models = json.dumps({"1": "claude-sonnet-5-5"}, separators=(",", ":"))
-    if kept != {"aipygame-default": choice, "aipygame-models": models}:
+    want = {"aipygame-default": choice, "aipygame-models": models, "aipygame-guide": "1"}
+    if kept != want:
         failures.append(f"the default keeps more than the key id and the model: {kept}")
 
     # 기본이 있으면 게임은 AI 바꾸기 창 없이 그 키와 모델로 시작한다.

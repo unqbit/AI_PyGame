@@ -16,6 +16,7 @@
 // 접속 신호를 보낸다(login/ping.js).
 
 import { apiFormatOf, askAI, describeError, errorKind } from "./ai.js";
+import { openGuide } from "./guide.js";
 import { clearLog, giveBack, lockChat, openChat, playerMessages, setBusy, show, showTrouble } from "./chat.js";
 import { defaultPick, haveKeys, openKeyDialog, setupKeyDialog } from "./keydialog.js";
 import { startPing } from "./login/ping.js";
@@ -64,7 +65,8 @@ async function fetchMemory() {
     if (!answer.ok) throw new Error(String(answer.status));
     const memory = await answer.json();
     memoryForPython = toPython({ ok: true, memory });
-    $("memory-name").textContent = `${memory.place} ${memory.title}`;
+    // 게임 직접 만들어보기의 메모리에는 번호와 이름이 없을 수 있다. 없으면 비워 둔다.
+    $("memory-name").textContent = [memory.place, memory.title].filter(Boolean).join(" ");
     return memory;
   } catch (err) {
     console.warn("loading the memory failed:", err?.message ?? "");
@@ -472,4 +474,6 @@ setupKeyDialog();
 setupSettings();
 // 키 고르기 창을 띄우거나 기본 키로 들어간 뒤에 Python을 켠다. Python을 켜는 동안은 페이지가 바빠서,
 // 함께 시작하면 창이 Python보다 늦게 뜨고 그동안 화면이 비어 있을 수 있다.
-begin().finally(() => startPython(page, tellPython));
+// 처음 안내가 뜨면 안내를 보는 동안 Python을 켜고, 안내가 닫힌 뒤에 키를 고른다. 두 창이 겹치지 않는다.
+if (openGuide(begin)) startPython(page, tellPython);
+else begin().finally(() => startPython(page, tellPython));
