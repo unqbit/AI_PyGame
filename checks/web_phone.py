@@ -10,7 +10,6 @@
 import json
 
 from web_common import (
-    API,
     CORS,
     PHONE,
     PLAYER_TEXT,
@@ -35,6 +34,7 @@ from web_common import (
     now_line,
     page_errors,
     pick_tab,
+    route_api,
     wait_where,
 )
 
@@ -343,6 +343,7 @@ async def check_small_phone(browser, base: str, failures: list[str]) -> None:
     대화 머리의 AI 이름은 잘리지 않는다."""
     page = await browser.new_page(viewport={"width": 320, "height": 640}, is_mobile=True)
     page.on("pageerror", page_errors(failures, "320px phone"))
+    await route_api(page, fake_phone_api)
     await page.goto(base + "board.html")
     await page.wait_for_selector(".chip", timeout=30_000)
     wider = await page.evaluate("document.documentElement.scrollWidth > innerWidth")
@@ -404,7 +405,7 @@ async def check_phone(browser, base: str, failures: list[str]) -> None:
     """휴대폰 화면: 위에서부터 메모리, 레지스터 줄, 재생 막대, 탭, 목록 순서다."""
     page = await browser.new_page(viewport=PHONE, is_mobile=True, has_touch=True)
     page.on("pageerror", page_errors(failures, "phone"))
-    await page.route(API + "**", fake_phone_api)
+    await route_api(page, fake_phone_api)
     await page.goto(base + "board.html")
     await page.wait_for_selector(".chip", timeout=30_000)
     if await page.evaluate("document.documentElement.scrollWidth") > 390:

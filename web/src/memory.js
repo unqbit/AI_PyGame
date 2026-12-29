@@ -116,9 +116,15 @@ function leave() {
   setTimeout(goBack, 3000);
 }
 
-// Python에 알리는 고른 AI: 제공사, API 형식, 모델. 키와 포트는 넣지 않는다.
+// Python에 알리는 고른 AI: 제공사, API 형식, 모델, 그 모델이 받는 것(모르면 null). 키와 포트는
+// 넣지 않는다.
 function aiSettings() {
-  return { provider: picked.provider, api_format: apiFormatOf(picked.provider), model: picked.model };
+  return {
+    provider: picked.provider,
+    api_format: apiFormatOf(picked.provider),
+    model: picked.model,
+    facts: picked.facts ?? null,
+  };
 }
 
 // 대화창 머리에 지금 쓰는 키의 이름표와 모델을 보인다.
@@ -216,11 +222,17 @@ async function begin() {
 
 // 설정 창에서 키가 바뀌었다(저장, 지우기, 기본). 키 없이 있던 중이면 기본 키로 대화를 연다.
 // 지금 쓰는 키는 이미 풀어 두었으므로, 그 키를 지우거나 기본을 바꿔도 대화는 그대로다.
+// 모델을 아직 고르지 않았으면 대화를 열지 않고 `AI 고르기`를 둔다. 키를 얻으려고 연 설정 창은
+// 그때도 닫아, 그 버튼으로 모델을 고르게 한다.
 window.addEventListener("keys-changed", async () => {
   if (picked || leaving) return;
   const pick = await defaultPick();
-  if (pick) enter(pick);
-  else await withoutKey();
+  if (pick) {
+    enter(pick);
+    return;
+  }
+  await withoutKey();
+  if (keyFromButton && (await haveKeys())) $("settings").close();
 });
 
 // 로직 탭이나 AI 대화 탭 하나만 보인다. 대화는 지우지 않아서 언제든 오갈 수 있다.

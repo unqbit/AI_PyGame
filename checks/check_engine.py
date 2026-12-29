@@ -35,6 +35,10 @@ def answer_logic(route) -> None:
     if route.request.method == "OPTIONS":
         route.fulfill(status=204, headers=fake_ai.CORS)
         return
+    if fake_ai.is_models(route.request.url):
+        status, body = fake_ai.models_answer(route.request.url)
+        route.fulfill(status=status, headers=fake_ai.HEADERS, body=body)
+        return
     body = fake_ai.answer(route.request.post_data, ADD_RIGHT)
     route.fulfill(status=200, headers=fake_ai.HEADERS, body=body)
 
@@ -49,12 +53,21 @@ def check(browser, base: str, size: str) -> list[str]:
     # 이 브라우저는 처음이라 처음 안내가 먼저 뜬다. 건너뛰면 다시 뜨지 않는다.
     page.click("#guide-skip", timeout=30_000)
     page.wait_for_selector("#guide", state="hidden")
-    # 키가 없으니 입력칸 자리의 `AI 등록하기`로 넣는다. 첫 키로 바로 이야기한다.
+    # 키가 없으니 입력칸 자리의 `AI 등록하기`로 넣는다. 모델은 저절로 정하지 않으므로
+    # `AI 고르기`의 창에서 모델을 넣고 선택한다.
     page.click("#get-key", timeout=120_000)
     page.fill("#key", "sk-ant-fake-key-for-checking-0000")
     page.fill("#key-name", "검사")
     page.click("#save-key")
     page.wait_for_selector("#settings", state="hidden", timeout=10_000)
+    page.click("#get-key:has-text('AI 고르기')")
+    field = "#pick-list li:first-child .card-model"
+    page.wait_for_selector(field)
+    page.eval_on_selector(field, "f => { f.dataset.old = '1'; }")
+    page.fill(field, fake_ai.MODEL)
+    page.dispatch_event(field, "change")
+    page.wait_for_selector("#pick-list .card-model[data-old]", state="detached")
+    page.click("#pick-list li:first-child .card-top button")
     page.wait_for_selector(".msg.hint", state="attached", timeout=120_000)
     page.fill("#message", fake_ai.ASK)
     page.click("#send")

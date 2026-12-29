@@ -50,6 +50,10 @@ def answer_ai(route) -> None:
     if route.request.method == "OPTIONS":
         route.fulfill(status=204, headers=fake_ai.CORS)
         return
+    if fake_ai.is_models(route.request.url):
+        status, body = fake_ai.models_answer(route.request.url)
+        route.fulfill(status=status, headers=fake_ai.HEADERS, body=body)
+        return
     body = json.loads(route.request.post_data or "{}")
     message = {
         "id": "msg_fake",
@@ -89,13 +93,21 @@ def open_memory(page, base: str, number: str, key: bool) -> None:
     page.goto(f"{base}memory.html?memory={number}")
     page.wait_for_selector("#need-key", state="visible", timeout=20_000)
     if key:
-        # 입력칸 자리의 `AI 등록하기`로 넣는다. 첫 키로 바로 이야기한다.
+        # 입력칸 자리의 `AI 등록하기`로 넣고, `AI 고르기`의 창에서 모델을 넣고 선택한다.
         page.click("#get-key")
         page.click("#provider [data-provider=anthropic]")
         page.fill("#key", FAKE_KEY)
         page.fill("#key-name", "확인용")
         page.click("#save-key")
         page.wait_for_selector("#settings", state="hidden", timeout=10_000)
+        page.click("#get-key:has-text('AI 고르기')")
+        field = "#pick-list li:first-child .card-model"
+        page.wait_for_selector(field)
+        page.eval_on_selector(field, "f => { f.dataset.old = '1'; }")
+        page.fill(field, fake_ai.MODEL)
+        page.dispatch_event(field, "change")
+        page.wait_for_selector("#pick-list .card-model[data-old]", state="detached")
+        page.click("#pick-list li:first-child .card-top button")
     wait_text(page, "#count", "스텝")
 
 

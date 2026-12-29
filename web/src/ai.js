@@ -44,16 +44,22 @@ async function fetchJSON(url, options) {
   return body;
 }
 
+// 거절당했을 때 다른 모델이 대신 답하는 기능의 베타 이름. 빌드가 Python(aipygame/ai_formats.py)에서
+// 가져온다. 모델 목록도 이 이름을 보내야 대신 답할 모델(allowed_fallback_models)을 알려 준다.
+const FALLBACK_BETA = AI_FALLBACK_BETA;
+
+// 고른 키로 Anthropic의 공식 SDK 클라이언트를 만든다. 주소는 명단의 Anthropic 주소다.
+function anthropicClient(picked) {
+  return new Anthropic({
+    apiKey: picked.key,
+    baseURL: baseURL(picked),
+    dangerouslyAllowBrowser: true,
+  });
+}
+
 // 방식마다 보내는 함수가 하나씩 있다. 요청 본문을 받아 응답 객체를 돌려준다.
 const senders = {
-  anthropic: async (body, picked) => {
-    const client = new Anthropic({
-      apiKey: picked.key,
-      baseURL: baseURL(picked),
-      dangerouslyAllowBrowser: true,
-    });
-    return client.beta.messages.create(body);
-  },
+  anthropic: (body, picked) => anthropicClient(picked).beta.messages.create(body),
   openai: (body, picked) =>
     fetchJSON(`${baseURL(picked)}/chat/completions`, {
       method: "POST",
@@ -72,10 +78,31 @@ export function apiFormatOf(provider) {
   return PROVIDERS[provider].api_format;
 }
 
-// OpenAI 호환 제공사의 모델 이름 목록을 {주소}/models에서 받는다.
+// 그 키로 쓸 수 있는 모델 이름을 모두 받는다. 거르지 않는다. Anthropic은 GET /v1/models를 여러
+// 쪽이면 끝까지 받고(받은 차례 그대로), OpenAI 호환 방식은 {주소}/models를 이름순으로 받는다.
 export async function listModels(picked) {
+  if (apiFormatOf(picked.provider) === "anthropic") {
+    const names = [];
+    const pages = anthropicClient(picked).beta.models.list({ betas: [FALLBACK_BETA] });
+    for await (const model of pages) names.push(String(model.id));
+    return names;
+  }
   const body = await fetchJSON(`${baseURL(picked)}/models`, { headers: headers(picked) });
   return (body?.data ?? []).map((model) => String(model.id)).sort();
+}
+
+// 그 Anthropic 모델이 받는 것: {effort, fallback_models}. 모델 정보(GET /v1/models/{id})의
+// capabilities.effort와 allowed_fallback_models를 그대로 옮긴다. 요청에 무엇을 넣을지는 Python이
+// 정한다. OpenAI 호환 방식이거나 정보를 받지 못하면 null이다.
+export async function modelFacts(picked, model) {
+  if (apiFormatOf(picked.provider) !== "anthropic") return null;
+  try {
+    const info = await anthropicClient(picked).beta.models.retrieve(model, { betas: [FALLBACK_BETA] });
+    return { effort: info.capabilities?.effort ?? null, fallback_models: info.allowed_fallback_models ?? null };
+  } catch (err) {
+    console.warn("loading the model facts failed:", err?.status ?? "", err?.name ?? "");
+    return null;
+  }
 }
 
 // 기다려도 풀리지 않는 429: Anthropic의 월 사용 한도, OpenAI의 크레딧 부족.

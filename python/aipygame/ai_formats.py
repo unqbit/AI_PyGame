@@ -21,11 +21,8 @@ import json
 
 from aipygame.ai_prompt import TOOLS
 
-PROVIDER = "anthropic"  # 목록에서 모델을 고르는 제공사
-MODELS = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]
-
-# 거절당했을 때 다른 모델로 대신 답하게 하는 기능. 이 두 모델만 된다.
-FALLBACK_MODELS = ["claude-opus-5-5", "claude-sonnet-5-5"]
+# 거절당했을 때 다른 모델로 대신 답하게 하는 기능의 베타 이름. 페이지가 모델 목록을 불러올 때도
+# 이 이름을 보내야 목록이 대신 답할 모델(allowed_fallback_models)을 알려 준다.
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
 # 답 길이 상한을 적는 칸의 이름. OpenAI는 새 이름만 받고, 다른 곳은 옛 이름을 받는다.
@@ -47,12 +44,29 @@ FUNCTIONS = [
 
 class AnthropicWay:
     """Anthropic Messages API의 요청과 응답 모양. AI가 보낸 내용(생각 블록까지)은
-    고치지 않고 그대로 다시 보내야 한다."""
+    고치지 않고 그대로 다시 보내야 한다.
 
-    def __init__(self, model: str):
-        if model not in MODELS:
+    facts는 그 모델이 받는 것으로, 페이지가 Anthropic의 모델 정보(GET /v1/models/{id})에서
+    그대로 옮겨 온다. 모르면 None이고, 그때는 어느 모델이든 받는 칸만 보낸다.
+
+        effort          capabilities.effort. low.supported가 참이면 effort low를 넣는다
+        fallback_models allowed_fallback_models. 비어 있지 않으면 fallbacks를 넣는다
+    """
+
+    def __init__(self, model: str, facts: dict | None = None):
+        model = model.strip()
+        if not model or len(model) > 200:
             raise ValueError(f"unsupported model: {model}")
         self.model = model
+        self.facts = facts or {}
+
+    def takes_low_effort(self) -> bool:
+        effort = self.facts.get("effort") or {}
+        low = effort.get("low") or {}
+        return low.get("supported") is True
+
+    def takes_fallbacks(self) -> bool:
+        return bool(self.facts.get("fallback_models"))
 
     def request(self, system: str, messages: list[dict], tokens: int) -> dict:
         """페이지가 client.beta.messages.create()에 넘길 요청."""
@@ -62,9 +76,10 @@ class AnthropicWay:
             "system": system,
             "tools": TOOLS,
             "messages": messages,
-            "output_config": {"effort": "low"},
         }
-        if self.model in FALLBACK_MODELS:
+        if self.takes_low_effort():
+            body["output_config"] = {"effort": "low"}
+        if self.takes_fallbacks():
             body["betas"] = [FALLBACK_BETA]
             body["fallbacks"] = "default"
         return body

@@ -137,10 +137,10 @@ def run(*cmd: str, cwd: Path = ROOT) -> None:
 
 
 def bundle() -> None:
-    """페이지마다 시작 파일 하나를 SDK와 함께 묶는다. 모델 목록은 Python에서 가져온다.
-    LOGIN_EDITION이 false인 판에서는 서버에 묻는 코드가 묶음에서 빠진다."""
+    """페이지마다 시작 파일 하나를 SDK와 함께 묶는다. 모델 목록을 불러올 때 보낼 베타 이름은
+    Python에서 가져온다. LOGIN_EDITION이 false인 판에서는 서버에 묻는 코드가 묶음에서 빠진다."""
     esbuild = ESBUILD
-    models = json.dumps({ai_formats.PROVIDER: ai_formats.MODELS})
+    beta = json.dumps(ai_formats.FALLBACK_BETA)
     version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
     shutil.rmtree(WEB / "dist", ignore_errors=True)
     run(
@@ -151,7 +151,7 @@ def bundle() -> None:
         "--minify",
         "--target=es2022",
         "--outdir=dist",
-        "--define:AI_MODELS=" + models,
+        "--define:AI_FALLBACK_BETA=" + beta,
         "--define:LOGIN_EDITION=" + json.dumps(LOGIN),
         "--define:GAME_VERSION=" + json.dumps(version),
         "--define:PYODIDE_VERSION=" + json.dumps(read_lock()[0]),

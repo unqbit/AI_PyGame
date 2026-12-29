@@ -82,7 +82,6 @@ AI 연결 설계([D16](docs/ARCHITECTURE.md), [D97](docs/ARCHITECTURE.md), [D99]
 | | 정할 것 | 무엇이 걸리나 |
 | :--- | :--- | :--- |
 | 2 | `내 컴퓨터`가 되지 않는 브라우저를 어떻게 하는가 | Safari는 HTTPS 페이지에서 `http://localhost`로 가는 요청을 막는 것으로 보이고, Chrome은 142부터 허락을 묻는다. 실제 브라우저로 확인하지 않았다 |
-| 3 | 모델 목록에서 무엇을 먼저 고른 채로 두고, 무엇을 거르는가 | 지금은 불러온 목록의 이름순 첫 모델을 넣고 거르지 않는다. OpenAI의 목록에는 대화를 하지 못하는 모델도 섞일 수 있다 |
 | 4 | 로직을 받는 글 형식의 꼴, 형식이 어긋났을 때 다시 묻는 횟수. 지금은 도구 호출로 받아, 도구를 부르지 못하는 로컬 모델은 로직을 적지 못한다 | 다시 물을 때마다 플레이어의 비용이 든다. 지금 한 차례 상한은 16번이다 |
 | 6 | 맨 위 안내([D94](docs/ARCHITECTURE.md))를 AI마다 다르게 적는가 | "워크스페이스"는 Anthropic의 말이다. `내 컴퓨터`에는 키가 없고, 지금은 새 키 칸에서 내 컴퓨터를 고를 때만 따로 안내가 나온다 |
 
@@ -243,3 +242,16 @@ Chromium에서는 `'wasm-unsafe-eval'`만으로 Python이 켜지고 메모리를
 
 - **정할 것**: 게임 설계의 x86-64, ARM64 짝 표에 두 명령의 짝을 제조사 문서로 확인해 적을지. 재생 막대의 버튼 이름을 바꿀지.
 - **영향**: [게임 설계의 명령](docs/GAME_DESIGN.md#명령), `python/aipygame/ko.json`의 `page.screen.follow`.
+
+## Q92. 모델 목록만으로 알 수 없는 요청 설정
+
+요청의 effort와 fallbacks는 모델 정보의 `capabilities.effort`와 `allowed_fallback_models`를 보고 넣는다([D247](docs/ARCHITECTURE.md)). 공식 SDK 문서(`resources/beta/models.d.ts`)는 `allowed_fallback_models`가 빈 목록이면 그 모델은 `fallbacks`를 받지 않는다고 적고, 그 값은 `server-side-fallback-*` beta를 보냈을 때만 내준다고 적는다. 진짜 키로 시험하지 않았다.
+
+| | 모르는 것 | 무엇이 걸리나 |
+| :--- | :--- | :--- |
+| 1 | `allowed_fallback_models`가 비어 있지 않은 모든 모델이 `fallbacks: "default"`(목록이 아니라 기본 차례)도 받는가 | 문서는 목록에 적을 수 있는 모델만 말한다. 받지 않는 모델이 있으면 그 모델의 요청이 400이 된다 |
+| 2 | 모델 정보를 받지 못했을 때(연결 끊김 등) effort와 fallbacks 없이 보내도 되는가 | 지금은 둘 다 빼고 보낸다. 요청은 되지만 effort가 기본값(모델마다 다르다)이 되어 비용이 늘 수 있고, 거절되면 다른 모델이 대신 답하지 않는다 |
+| 3 | 목록에는 대화(Messages API)나 도구 호출을 하지 못하는 모델도 섞일 수 있는가 | 거르지 않으므로 그런 모델을 고르면 첫 요청이 오류가 되고 까닭만 보인다. OpenAI의 목록에는 대화 모델이 아닌 것도 있다 |
+| 4 | 게임 직접 만들어보기의 단계 코드(`make/steps/step8_ai.py`, `more_python_code.py`)도 모델 정보를 보는가 | 지금은 늘 `effort: "low"`를 보낸다. 책 코드를 쉽게 두려고 그대로 두었으나, effort를 받지 않는 모델을 고르면 그 요청이 400이 된다 |
+
+- **영향**: `python/aipygame/ai_formats.py`, `web/src/ai.js`, `make/steps/`, [MAKE](docs/MAKE.md), [WEB](docs/WEB.md).

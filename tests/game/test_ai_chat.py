@@ -10,8 +10,17 @@ from aipygame.memories import load_memories
 COPY = load_memories()[0]
 
 
-def anthropic(model="claude-opus-5-5"):
-    return AIChat(COPY, AnthropicWay(model))
+# 모델 정보(GET /v1/models/{id})에서 페이지가 옮겨 오는 것. 앞은 effort low와 대신 답할 모델이
+# 있는 모델, 뒤는 둘 다 없는 모델이다.
+FULL = {
+    "effort": {"low": {"supported": True}, "high": {"supported": True}},
+    "fallback_models": ["claude-opus-4-8"],
+}
+BARE = {"effort": {"low": {"supported": False}}, "fallback_models": []}
+
+
+def anthropic(model="claude-opus-5-5", facts=FULL):
+    return AIChat(COPY, AnthropicWay(model, facts))
 
 
 def openai(model="m", provider="local"):
@@ -72,16 +81,26 @@ def test_a_refusal_drops_the_whole_turn():
     assert session.messages == []
 
 
-def test_haiku_has_no_fallback():
-    with_fallback = anthropic().player_says("안녕")
-    assert with_fallback["model"] == "claude-opus-5-5" and with_fallback["fallbacks"] == "default"
-    body = anthropic("claude-haiku-5-5").player_says("안녕")
-    assert "fallbacks" not in body and "betas" not in body
+def test_effort_and_fallbacks_follow_what_the_model_list_says():
+    body = anthropic().player_says("안녕")
+    assert body["model"] == "claude-opus-5-5" and body["output_config"] == {"effort": "low"}
+    assert body["fallbacks"] == "default" and body["betas"] == ["server-side-fallback-2026-07-01"]
+    # 이름은 보지 않는다. 같은 이름이라도 목록이 받지 않는다고 하면 넣지 않는다.
+    body = anthropic("claude-opus-5-5", BARE).player_says("안녕")
+    assert not {"output_config", "fallbacks", "betas"} & body.keys()
 
 
-def test_an_unknown_anthropic_model_is_refused():
-    with pytest.raises(ValueError):
-        AnthropicWay("claude-x")
+def test_an_unknown_model_gets_the_plain_request():
+    for facts in [None, {}, {"effort": None, "fallback_models": None}]:
+        body = anthropic("claude-new-model", facts).player_says("안녕")
+        assert body["model"] == "claude-new-model"
+        assert not {"output_config", "fallbacks", "betas"} & body.keys()
+
+
+def test_an_empty_anthropic_model_is_refused():
+    for model in ["", "  ", "c" * 201]:
+        with pytest.raises(ValueError):
+            AnthropicWay(model)
 
 
 def test_a_cut_reply_is_told_to_the_ai_with_the_next_message():
@@ -214,7 +233,10 @@ def test_a_runaway_tool_loop_stops(session, looping):
 
 
 def test_open_chat_picks_the_way_by_the_api_format():
-    opus = open_chat(COPY, {"provider": "anthropic", "model": "claude-opus-5-5"})
-    assert isinstance(opus.way, AnthropicWay)
+    opus = open_chat(COPY, {"provider": "anthropic", "model": "claude-opus-5-5", "facts": FULL})
+    assert isinstance(opus.way, AnthropicWay) and opus.way.takes_fallbacks()
+    # 예전에 골라 기억한 모델은 정보 없이 와도 열린다.
+    old = open_chat(COPY, {"provider": "anthropic", "api_format": "anthropic", "model": "claude-x"})
+    assert isinstance(old.way, AnthropicWay) and not old.way.takes_low_effort()
     local = open_chat(COPY, {"provider": "local", "api_format": "openai", "model": "llama3.1"})
     assert isinstance(local.way, OpenAIWay) and local.way.provider == "local"

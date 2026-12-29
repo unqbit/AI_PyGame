@@ -13,6 +13,8 @@ import traceback
 from pathlib import Path
 from urllib.parse import urlsplit
 
+import fake_ai
+from fake_ai import MODEL
 from playwright.async_api import async_playwright
 
 NAME = "Explain It to Me"
@@ -42,8 +44,24 @@ def done(text):
 CORS = {
     "access-control-allow-origin": "*",
     "access-control-allow-headers": "*",
-    "access-control-allow-methods": "POST, OPTIONS",
+    "access-control-allow-methods": "GET, POST, OPTIONS",
 }
+
+
+async def answer_models(route) -> None:
+    """Anthropic의 모델 목록과 모델 정보를 가짜 목록(fake_ai.MODELS)으로 답한다."""
+    if route.request.method == "OPTIONS":
+        await route.fulfill(status=204, headers=CORS)
+        return
+    status, body = fake_ai.models_answer(route.request.url)
+    await route.fulfill(status=status, headers=fake_ai.HEADERS, body=body)
+
+
+async def route_api(page, handler) -> None:
+    """Anthropic 주소로 가는 요청을 handler가 받게 하고, 모델 목록과 모델 정보는 가짜 목록이
+    답하게 한다. 뒤에 단 route가 먼저 돈다."""
+    await page.route(API + "**", handler)
+    await page.route(API + "v1/models**", answer_models)
 
 
 async def heads(page) -> list[str]:
@@ -210,17 +228,37 @@ async def add_key(page, name: str, key: str = FAKE_KEY, provider: str = "anthrop
         )
 
 
+async def choose_model(page, where: str, number: int, model: str) -> None:
+    """`where`(#saved-list, #pick-list)의 number째 카드에 모델 이름을 넣는다. 플레이어가 칸을
+    떠날 때처럼 change를 알리고, 카드를 다시 그리기를 기다린다(옛 칸에 표시를 해 두고 본다)."""
+    field = f"{where} li:nth-child({number}) .card-model"
+    await page.eval_on_selector(field, "f => { f.dataset.old = '1'; }")
+    await page.fill(field, model)
+    await page.dispatch_event(field, "change")
+    if where == "#pick-list":
+        await page.wait_for_selector(f"{where} .card-model[data-old]", state="detached")
+
+
 async def pick_card(page, number: int = 1) -> None:
     """AI 바꾸기 창에서 number째 카드의 `선택`을 누르고 창이 닫히기를 기다린다."""
     await page.click(f"#pick-list li:nth-child({number}) .card-top button")
     await page.wait_for_selector("#login", state="hidden", timeout=10_000)
 
 
-async def go_in(page) -> None:
-    """설정 창이 열려 있으면 닫고, AI 바꾸기 창이 열려 있으면 첫 카드를 `선택`한다.
+async def go_in(page, model: str = MODEL) -> None:
+    """설정 창이 열려 있으면 닫고, 입력칸 자리에 `AI 고르기`가 있으면 AI 바꾸기 창을 연다.
+    창이 열려 있으면 첫 카드의 모델이 비었을 때 model을 넣고 `선택`한다.
     AI와 대화를 열 때까지 기다린다."""
     await close_settings(page)
+    button = page.locator("#get-key")
+    if not await page.is_visible("#login") and await button.is_visible():
+        if await button.inner_text() == "AI 고르기":
+            await button.click()
+            await page.wait_for_selector("#login[open]")
     if await page.is_visible("#login"):
+        await page.wait_for_selector("#pick-list li")
+        if not await page.input_value("#pick-list li:first-child .card-model"):
+            await choose_model(page, "#pick-list", 1, model)
         await pick_card(page)
     await page.wait_for_selector(".msg.hint", state="attached", timeout=60_000)
 

@@ -21,7 +21,7 @@ sudo -u claude tar -C "$ready" -cf - . | tar -x -C "$new" -f -
 set -- "$new"/cdn/pyodide-*/
 if [ "$#" -ne 1 ] || [ ! -d "$1" ]; then echo "멈췄어요. 준비된 폴더에 Python 런타임(cdn/pyodide-*)이 하나가 아니에요."; exit 1; fi
 runtime=${1#"$new"/}
-for f in index.html board.html memory.html settings.html memory.js board.js settings.js board.json memories/00.json css/base.css manifest.json python.tar.gz \
+for f in index.html board.html memory.html flash.html memory.js board.js flash.js board.json memories/00.json css/base.css manifest.json python.tar.gz \
     "${runtime}pyodide.js" "${runtime}pyodide.asm.js" "${runtime}pyodide.asm.wasm" "${runtime}python_stdlib.zip" "${runtime}pyodide-lock.json"; do
     test -s "$new/$f" || { echo "멈췄어요. 준비된 폴더에 $f 파일이 없어요."; exit 1; }
 done

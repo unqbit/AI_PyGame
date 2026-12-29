@@ -27,7 +27,7 @@ def open_chat(memory: dict, chosen: dict):
     if chosen.get("api_format") == "openai":
         way = OpenAIWay(chosen["model"], chosen["provider"])
     else:
-        way = AnthropicWay(chosen["model"])
+        way = AnthropicWay(chosen["model"], chosen.get("facts"))
     return AIChat(memory, way)
 
 

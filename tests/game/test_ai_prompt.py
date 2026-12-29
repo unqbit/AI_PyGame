@@ -3,7 +3,6 @@ from pathlib import Path
 
 import pytest
 
-from aipygame.ai_formats import PROVIDER
 from aipygame.ai_prompt import (
     TOOLS,
     cut_reply,
@@ -98,7 +97,7 @@ def test_the_result_notice_names_no_cell_value_or_reason():
 
 def test_the_provider_list_names_only_https_or_this_computer():
     providers = json.loads(PROVIDERS_FILE.read_text(encoding="utf-8"))
-    assert providers[PROVIDER]["api_format"] == "anthropic"
+    assert providers["anthropic"]["api_format"] == "anthropic"
     for name, about in providers.items():
         assert about["api_format"] in ("anthropic", "openai") and about["name"]
         assert not about["url"].endswith("/")

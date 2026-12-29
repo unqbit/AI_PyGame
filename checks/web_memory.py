@@ -5,7 +5,8 @@
   보드 목록만, 메모리 페이지는 고른 메모리 하나만 받는다.
 - 윗줄: 높이 56px, 왼쪽의 화살표와 깨지 않은 표시와 "1-1 복사하기", 오른쪽 끝의 `설정`.
 - 키가 없으면 AI 바꾸기 창이 뜨지 않고, 입력칸 자리에 `AI 등록하기`만 있다. 누르면 설정
-  창의 등록 칸이 열리고, 저장하면 창이 닫히며 그 키로 바로 이야기한다.
+  창의 등록 칸이 열리고, 저장하면 창이 닫히며 `AI 고르기`가 된다. AI 바꾸기 창은 그 키로
+  모델 목록을 끝까지 불러오고, 모델은 플레이어가 고른다. 목록이 알려 준 기능이 요청에 들어간다.
 - 설정 창을 열고 닫거나, 기본 키를 바꾸거나, 지금 쓰는 키를 지워도 대화, 로직, 쓰던 글이
   그대로다. 키 값은 저장한 뒤 화면 어디에도 보이지 않는다.
 - 대화창은 진짜 키 입력을 받고, 시작 안내는 말을 걸면 사라지고, AI가 도구 호출 옆에
@@ -65,6 +66,7 @@ from web_common import (
     page_errors,
     path_of,
     pick_tab,
+    route_api,
     saved_names,
     say,
     screenshot_path,
@@ -79,6 +81,7 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
     shot = screenshot_path()
     origin = "{0.scheme}://{0.netloc}".format(urlsplit(base))
     bodies: list[dict] = []
+    betas: list[str | None] = []  # 요청마다의 anthropic-beta 헤더
     foreign: list[str] = []
     memories_loaded: list[str] = []
     log = ""
@@ -111,6 +114,7 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
             failures.append("authorization header missing or wrong")
         body = json.loads(req.post_data or "{}")
         bodies.append(body)
+        betas.append(headers.get("anthropic-beta"))
         reply = REPLIES[min(len(bodies), len(REPLIES)) - 1]
         await route.fulfill(
             status=200,
@@ -118,7 +122,7 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
             body=json.dumps(fake_reply(body, reply), ensure_ascii=False).encode("utf-8"),
         )
 
-    await page.route(API + "**", fake_api)
+    await route_api(page, fake_api)
 
     # 시작 페이지에서 시작을 눌러 보드로 간다.
     await page.goto(base)
@@ -138,19 +142,27 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
     if await page.evaluate("window.dialogOpened ?? null") is not None:
         failures.append("the key dialog opened with no saved key")
     await check_key_field(page, failures)
-    # `AI 등록하기`로 넣은 첫 키는 기본이 되고, 설정 창이 닫히며 바로 이야기할 수 있다.
+    # `AI 등록하기`로 넣은 첫 키는 기본이 되고 설정 창이 닫힌다. 모델은 저절로 정하지 않아서
+    # 입력칸 자리는 `AI 고르기`가 된다.
     await add_key(page, "연습용")
     await page.wait_for_selector("#settings", state="hidden", timeout=10_000)
     if await saved_names(page) != ["연습용/Anthropic"]:
         failures.append(f"the new key is not listed: {await saved_names(page)}")
-    if await page.is_visible("#need-key") or not await page.is_visible("#message"):
-        failures.append("the chat box did not come back after the first key")
-    # 카드의 모델 칸은 그 제공사의 모델로 채워진다.
-    models = await page.eval_on_selector_all(
-        "#saved-list li:first-child select option", "els => els.map(e => e.value)"
+    if await page.inner_text("#get-key") != "AI 고르기" or await page.is_visible("#message"):
+        failures.append("a model was chosen by itself after the first key")
+    # AI 바꾸기 창은 그 키로 모델 목록을 여러 쪽 끝까지 불러와 후보로 두고, 칸은 비워 둔다.
+    await page.click("#get-key")
+    await page.wait_for_selector("#login[open]")
+    await page.wait_for_function(
+        "() => document.querySelectorAll('#pick-list datalist option').length === 3"
     )
-    if "claude-opus-5-5" not in models:
+    models = await page.eval_on_selector_all(
+        "#pick-list li:first-child datalist option", "els => els.map(e => e.value)"
+    )
+    if models != ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]:
         failures.append(f"model list not filled: {models}")
+    if await page.input_value("#pick-list li:first-child .card-model"):
+        failures.append("the model field was filled by itself")
     await go_in(page)
     if await page.input_value("#key"):
         failures.append("key field was not cleared")
@@ -437,6 +449,11 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
             failures.append(f"unexpected first message: {first['messages'][0]['content']!r}")
         if [t["name"] for t in first["tools"]] != ["set_logic"] or first["max_tokens"] != 692:
             failures.append("tools or reply cap wrong")
+        # 모델 목록이 effort low와 대신 답할 모델을 알려 준 모델이라 둘 다 넣는다.
+        # 베타 이름은 SDK가 본문이 아니라 anthropic-beta 헤더로 보낸다.
+        sent = [first.get("output_config"), first.get("fallbacks"), betas[0]]
+        if sent != [{"effort": "low"}, "default", "server-side-fallback-2026-07-01"]:
+            failures.append(f"the model facts did not shape the request: {sent}")
         if TASK in first["system"] or "복사하기" in first["system"]:
             failures.append("the system prompt still carries the memory's task or name")
         if "one register, r0" not in first["system"] or "read" not in first["system"]:
@@ -1310,7 +1327,7 @@ async def check_leave(browser, base: str, failures: list[str]) -> None:
         with contextlib.suppress(Exception):
             await route.fulfill(json=fake_reply(body, reply), headers=CORS)
 
-    await page.route(API + "**", answer)
+    await route_api(page, answer)
     await page.goto(base + "memory.html?memory=00")
     await add_key(page, "나가기")
     await go_in(page)

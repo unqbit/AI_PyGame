@@ -438,13 +438,18 @@ async def answer_logic(route) -> None:
     if route.request.method == "OPTIONS":
         await route.fulfill(status=204, headers=fake_ai.CORS)
         return
+    if fake_ai.is_models(route.request.url):
+        status, body = fake_ai.models_answer(route.request.url)
+        await route.fulfill(status=status, headers=fake_ai.HEADERS, body=body)
+        return
     body = fake_ai.answer(route.request.post_data, AI_LOGIC["lines"])
     await route.fulfill(status=200, headers=fake_ai.HEADERS, body=body)
 
 
 async def clear_memory_08(page, base: str, number: str = "08", fresh: bool = True) -> None:
     """메모리 08(number)에서 가짜 AI에게 로직을 받아 4배속에 클리어한다. 메시지는 하나 쓴다.
-    키는 처음 한 번 입력칸 자리의 `AI 등록하기`로 저장하고, 그 뒤로는 기본 AI로 들어간다.
+    키는 처음 한 번 입력칸 자리의 `AI 등록하기`로 저장하고 `AI 고르기`의 창에서 모델을 고른다.
+    그 뒤로는 기본 AI로 들어간다.
     처음 깨면(fresh) 윗줄의 네모는 깨기 전에 비어 있다가 통과 도장이 끝나면 초록으로 찬다."""
     await page.goto(base + f"memory.html?memory={number}")
     await page.wait_for_function(
@@ -459,6 +464,14 @@ async def clear_memory_08(page, base: str, number: str = "08", fresh: bool = Tru
         await page.fill("#key-name", "검사")
         await page.click("#save-key")
         await expect(page.locator("#settings")).to_be_hidden(timeout=10_000)
+        await page.click("#get-key:has-text('AI 고르기')")
+        field = "#pick-list li:first-child .card-model"
+        await page.wait_for_selector(field)
+        await page.eval_on_selector(field, "f => { f.dataset.old = '1'; }")
+        await page.fill(field, fake_ai.MODEL)
+        await page.dispatch_event(field, "change")
+        await page.wait_for_selector("#pick-list .card-model[data-old]", state="detached")
+        await page.click("#pick-list li:first-child .card-top button")
     await page.wait_for_selector(".msg.hint", state="attached", timeout=60_000)
     mark = page.locator("#memory-mark")
     if fresh:

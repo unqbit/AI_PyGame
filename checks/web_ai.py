@@ -83,9 +83,16 @@ def fake_chat(sent: list, models: list[str]):
     return answer
 
 
+async def listed_models(page) -> list[str]:
+    """AI 바꾸기 창의 첫 카드가 불러온 모델 후보. 불러올 때까지 기다린다."""
+    options = "#pick-list li:first-child datalist option"
+    await page.wait_for_selector(options, state="attached")
+    return await page.eval_on_selector_all(options, "els => els.map(e => e.value)")
+
+
 async def check_openai(browser, base: str, failures: list[str]) -> None:
     """OpenAI: 키로 모델 목록을 불러오고, Chat Completions로 보내 도구 호출로 로직을 적는다.
-    모델 목록이 없는 제공사라 첫 키는 모델 없는 기본이 되고, 입력칸 자리에 `AI 고르기`가 나온다."""
+    첫 키는 모델 없는 기본이 되고, 입력칸 자리에 `AI 고르기`가 나온다."""
     context = await browser.new_context(viewport=PC)
     page = await context.new_page()
     page.on("pageerror", page_errors(failures, "openai"))
@@ -95,7 +102,7 @@ async def check_openai(browser, base: str, failures: list[str]) -> None:
     await add_key(page, "오픈", FAKE_KEY, "openai")
     if await saved_names(page) != ["오픈/OpenAI"]:
         failures.append(f"the OpenAI key is not listed: {await saved_names(page)}")
-    # 모델 목록이 없는 제공사라 카드의 모델 칸은 이름을 넣는 칸이다.
+    # 카드의 모델 칸은 이름을 넣는 칸이다.
     field = await page.eval_on_selector("#saved-list li:first-child .card-model", "f => f.tagName")
     if field != "INPUT":
         failures.append(f"the settings do not ask for the OpenAI model name: {field}")
@@ -103,12 +110,13 @@ async def check_openai(browser, base: str, failures: list[str]) -> None:
     await page.wait_for_selector("#get-key:has-text('AI 고르기')")
     await page.click("#get-key")
     await page.wait_for_selector("#login[open]")
-    # AI 바꾸기 창은 그 AI의 모델 목록을 불러와 첫 모델을 넣어 둔다.
-    model = "#pick-list li:first-child .card-model"
-    await page.wait_for_function(f"() => document.querySelector('{model}').value")
-    if await page.input_value(model) != "gpt-a":
-        failures.append(f"the model list was not loaded: {await page.input_value(model)!r}")
-    await go_in(page)
+    # AI 바꾸기 창은 그 AI의 모델 목록을 이름순으로 불러와 후보로 두고, 칸은 비워 둔다.
+    models = await listed_models(page)
+    if models != ["gpt-a", "gpt-b"]:
+        failures.append(f"the model list was not loaded: {models}")
+    if await page.input_value("#pick-list li:first-child .card-model"):
+        failures.append("the OpenAI model was filled by itself")
+    await go_in(page, "gpt-a")
     if await page.inner_text("#ai-name") != "오픈 · gpt-a":
         failures.append(f"the AI in use is not shown: {await page.inner_text('#ai-name')!r}")
     await say(page, PLAYER_TEXT)
@@ -163,10 +171,10 @@ async def check_local(browser, base: str, failures: list[str]) -> None:
     await close_settings(page)
     await page.click("#get-key")
     await page.wait_for_selector("#login[open]")
-    model = "#pick-list li:first-child .card-model"
-    await page.wait_for_function(f"() => document.querySelector('{model}').value")
-    if await page.input_value(model) != "llama3.1":
+    if await listed_models(page) != ["llama3.1"]:
         failures.append("the local models were not loaded")
+    if await page.input_value("#pick-list li:first-child .card-model"):
+        failures.append("the local model was filled by itself")
     await page.click("#close-pick")
 
     # 첫 키라 기본이 되었다. 모델 이름은 설정 창의 카드에서 적는다. 적으면 그 AI로 대화가 열린다.

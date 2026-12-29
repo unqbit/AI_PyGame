@@ -148,7 +148,7 @@ tools/check_part.sh game
 tools/check_all.sh
 ```
 
-린트, 포맷, 게임 테스트, 공개 판과 로그인 판의 빌드를 차례로 돌린 뒤, 서로 영향을 주지 않는 `check_web.py`, `check_login.py`, `check_engine.py`(Chromium), API 테스트를 함께 돌리고, 끝나면 `check_make.py`를 혼자 돌린다. `check_make.py`는 단계마다 페이지를 새로 켜 10초를 기다려, 함께 돌리면 CPU가 모자라 시간을 넘긴다. 차례로 도는 검사가 실패하면 그 자리에서, 함께 도는 검사가 실패하면 모두 끝난 뒤에 실패한 검사의 출력 끝부분과 `FAIL 이름`을 찍고 멈춘다. 다 통과하면 걸린 시간을 찍는다. 개발 서버(CPU 2개)에서 전체가 약 340초 걸린다 (2026-12-28). 검사마다의 전체 출력은 `.cache/check/`에 남는다. 검사용 서버는 `127.0.0.1`의 8090, 8091번에 띄우고, 그 포트를 다른 프로그램이 쓰고 있으면 멈춘다.
+린트, 포맷, 게임 테스트, 공개 판과 로그인 판의 빌드, `checks/check_publish.py`를 차례로 돌린 뒤, 서로 영향을 주지 않는 `check_web.py`, `check_login.py`, `check_engine.py`(Chromium), API 테스트를 함께 돌리고, 끝나면 `check_make.py`를 혼자 돌린다. `check_make.py`는 단계마다 페이지를 새로 켜 10초를 기다려, 함께 돌리면 CPU가 모자라 시간을 넘긴다. 차례로 도는 검사가 실패하면 그 자리에서, 함께 도는 검사가 실패하면 모두 끝난 뒤에 실패한 검사의 출력 끝부분과 `FAIL 이름`을 찍고 멈춘다. 다 통과하면 걸린 시간을 찍는다. 개발 서버(CPU 2개)에서 전체가 약 340초 걸린다 (2026-12-28). 검사마다의 전체 출력은 `.cache/check/`에 남는다. 검사용 서버는 `127.0.0.1`의 8090, 8091번에 띄우고, 그 포트를 다른 프로그램이 쓰고 있으면 멈춘다.
 
 ```bash
 tools/ship.sh
@@ -190,7 +190,7 @@ API까지 고치는 길은 `sudo`, `systemctl`, `curl`, `seed.py`를 가짜로 �
 rsync -rpc --delete --chmod=D755,F644 ~/aipygame-prev/ /var/www/aipygame/
 ```
 
-**배포 명령 설치 — `ubuntu`.** `deploy/aipygame-publish`가 바뀌면 다음 배포 전에 반드시 다시 넣는다. 설치한 것은 `/usr/local/bin/`의 사본이라 저장소를 고쳐도 바뀌지 않는다. 운영 명령이 `online/admin/`에 있어, 그 전에 넣은 배포 명령은 옛 경로의 `migrate.py`와 `seed.py`를 찾다가 멈춘다. 배포 명령은 준비 폴더에 꼭 있어야 할 파일(페이지 넷, 페이지 스크립트 셋, `board.json`, `memories/00.json`, `css/base.css`, `manifest.json`, `python.tar.gz`)과 Python 런타임 폴더(`cdn/pyodide-<판>/`, 하나뿐이어야 한다)의 다섯 파일이 있는지 먼저 본다. 판 번호는 폴더 이름에서 읽어, 런타임을 바꿔도 배포 명령은 고치지 않는다. 관리 계정은 작업 계정의 홈을 바로 읽지 못하므로, 작업 계정의 권한으로 읽어 넣는다. 넣기 전에 내용을 읽어 본다.
+**배포 명령 설치 — `ubuntu`.** `deploy/aipygame-publish`가 바뀌면 다음 배포 전에 반드시 다시 넣는다. 설치한 것은 `/usr/local/bin/`의 사본이라 저장소를 고쳐도 바뀌지 않는다. 운영 명령이 `online/admin/`에 있어, 그 전에 넣은 배포 명령은 옛 경로의 `migrate.py`와 `seed.py`를 찾다가 멈춘다. 배포 명령은 준비 폴더에 꼭 있어야 할 파일(페이지 넷 `index.html`, `board.html`, `memory.html`, `flash.html`, 페이지 스크립트 셋 `memory.js`, `board.js`, `flash.js`, `board.json`, `memories/00.json`, `css/base.css`, `manifest.json`, `python.tar.gz`)과 Python 런타임 폴더(`cdn/pyodide-<판>/`, 하나뿐이어야 한다)의 다섯 파일이 있는지 먼저 본다. 판 번호는 폴더 이름에서 읽어, 런타임을 바꿔도 배포 명령은 고치지 않는다. `check_all.sh`는 빌드한 뒤 `checks/check_publish.py`로 배포 명령의 이 목록을 그대로 읽어 `dist/`에 다 있는지 본다. 페이지가 바뀌어 목록이 낡으면 올리기 전에 멈춘다. 옛 목록(`settings.html`, `settings.js`)이면 그 두 이름을 찍고 멈추고, 고친 목록이면 17개가 다 있다 (2026-12-29). 관리 계정은 작업 계정의 홈을 바로 읽지 못하므로, 작업 계정의 권한으로 읽어 넣는다. 넣기 전에 내용을 읽어 본다.
 
 ```bash
 sudo -u claude cat /home/claude/workspace/AI_PyGame/deploy/aipygame-publish

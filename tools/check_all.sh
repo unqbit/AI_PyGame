@@ -82,6 +82,8 @@ run format .venv/bin/ruff format --check .
 run tests "$PY" -m pytest -q -p no:cacheprovider
 run build "$PY" tools/build_web.py
 run build-login "$PY" tools/build_web.py --login
+# 배포 명령이 꼭 찾는 파일이 공개 판 빌드에 다 있어야 한다. 없으면 배포가 그 자리에서 멈춘다.
+run publish-files "$PY" checks/check_publish.py dist
 serve "$WEB_PORT" dist
 serve "$LOGIN_PORT" dist-login
 sleep 1

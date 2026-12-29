@@ -13,7 +13,6 @@ import json
 import fake_ai
 from playwright.async_api import TimeoutError as PlaywrightTimeout
 from web_common import (
-    API,
     PC,
     PHONE,
     RIGHT,
@@ -29,6 +28,7 @@ from web_common import (
     main,
     page_errors,
     pick_tab,
+    route_api,
     say,
     wait_where,
     wide,
@@ -62,7 +62,7 @@ async def logic_memory(browser, base: str, number: str, lines: list[str], failur
     `prepare`가 있으면 페이지를 열기 전에 그것으로 페이지를 손본다."""
     page = await browser.new_page(viewport=PC)
     page.on("pageerror", page_errors(failures, f"memory {number}"))
-    await page.route(API + "**", lambda route: answer_logic(route, lines))
+    await route_api(page, lambda route: answer_logic(route, lines))
     if prepare:
         await prepare(page)
     await page.goto(base + f"memory.html?memory={number}")

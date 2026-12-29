@@ -2,7 +2,8 @@
 
 - API 키는 AI 제공자에게 보내는 Authorization 헤더 말고는 어디에도 없다.
 - 기억한 키: 설정 창에서 넣고, IndexedDB에 암호화해 저장하고, 암호화 키는 꺼낼 수 없다.
-  처음 저장한 키가 기본이 된다. 고른 키와 모델은 그 메모리에서 바뀌지 않는다. 설정 창에서
+  처음 저장한 키가 기본이 되고, 모델은 저절로 정하지 않는다. 요청은 모델 목록이 알려 준
+  기능(effort, 대신 답할 모델)을 따른다. 고른 키와 모델은 그 메모리에서 바뀌지 않는다. 설정 창에서
   하나씩 지우고, 마지막 키가 지워지면 암호화 키도 지운다. 키는 끝자리도 보이지 않는다.
   키처럼 보이는 이름은 저장하지 않는다.
 - AI 바꾸기 창은 고르기만 한다. 카드마다 `선택됨`이나 `선택`이 있고, X로 닫으면 그대로다.
@@ -17,7 +18,6 @@ import json
 import re
 
 from web_common import (
-    API,
     CORS,
     FAKE_KEY,
     PC,
@@ -25,6 +25,7 @@ from web_common import (
     PROVIDERS,
     add_key,
     check_waiting,
+    choose_model,
     close_settings,
     done,
     fake_reply,
@@ -36,6 +37,7 @@ from web_common import (
     page_policy,
     pick_card,
     pick_tab,
+    route_api,
     saved_names,
     say,
 )
@@ -82,7 +84,7 @@ async def check_key(browser, base: str, failures: list[str]) -> None:
         message = {"id": "m", "type": "message", "role": "assistant", "model": "m"}
         await route.fulfill(json={**message, **done("네.")}, headers=CORS)
 
-    await page.route(API + "**", fine)
+    await route_api(page, fine)
     await page.goto(base + "memory.html?memory=00")
     await add_key(page, "연습용")
     await go_in(page)
@@ -181,10 +183,18 @@ READ_MOVED_KEY = """async () => {
 
 
 async def check_old_key_store(browser, base: str, failures: list[str]) -> None:
-    """예전 판에 저장한 키도 그대로 풀린다. 암호화 키는 새 칸으로 옮겨지고 옛 칸은 지워진다."""
+    """예전 판에 저장한 키도 그대로 풀린다. 암호화 키는 새 칸으로 옮겨지고 옛 칸은 지워진다.
+    AI에 연결하지 않는 보드 페이지의 설정 창은 모델 목록을 불러오지 않는다."""
     context = await browser.new_context(viewport=PC)
     page = await context.new_page()
     page.on("pageerror", page_errors(failures, "old key store"))
+    asked = []
+
+    def watch(request) -> None:
+        if "/models" in request.url:
+            asked.append(request.url)
+
+    page.on("request", watch)
     await page.goto(base)
     await page.evaluate(MAKE_OLD_KEY_STORE, FAKE_KEY)
     await page.goto(base + "board.html")
@@ -195,6 +205,9 @@ async def check_old_key_store(browser, base: str, failures: list[str]) -> None:
     moved = await page.evaluate(READ_MOVED_KEY)
     if moved != {"stores": ["crypto_key", "keys"], "key": FAKE_KEY}:
         failures.append(f"the old key store was not moved: {moved['stores']}")
+    await page.wait_for_timeout(500)
+    if asked:
+        failures.append(f"the board page loaded a model list: {asked}")
     await context.close()
 
 
@@ -206,6 +219,7 @@ async def check_saved_keys(browser, base: str, failures: list[str]) -> None:
     page = await context.new_page()
     page.on("pageerror", page_errors(failures, "saved keys"))
     used = []  # (키, 모델)
+    shaped = []  # (모델, fallbacks를 넣었나, effort를 넣었나)
 
     async def answer(route):
         if route.request.method == "OPTIONS":
@@ -214,6 +228,7 @@ async def check_saved_keys(browser, base: str, failures: list[str]) -> None:
         headers = await route.request.all_headers()
         body = json.loads(route.request.post_data or "{}")
         used.append((headers.get("authorization", "").removeprefix("Bearer "), body["model"]))
+        shaped.append((body["model"], "fallbacks" in body, "output_config" in body))
         await route.fulfill(json=fake_reply(body, done("네.")), headers=CORS)
 
     async def talk() -> None:
@@ -226,7 +241,7 @@ async def check_saved_keys(browser, base: str, failures: list[str]) -> None:
         await page.wait_for_selector("#need-key, .msg.hint", state="attached", timeout=60_000)
         await page.wait_for_timeout(300)
 
-    await page.route(API + "**", answer)
+    await route_api(page, answer)
     await open_game()
     if await key_store_exists(page):
         failures.append("opening a memory without keys made a key store")
@@ -256,7 +271,7 @@ async def check_saved_keys(browser, base: str, failures: list[str]) -> None:
     )
     if FAKE_KEY in kept or OTHER_KEY in kept:
         failures.append("key found in localStorage, sessionStorage or cookies")
-    # 첫 키를 넣을 때 그 키로 대화가 열렸다. 그 키가 AI에 간다.
+    # 첫 키가 기본이지만 모델은 아직 없어서 `AI 고르기`로 모델을 고른다. 그 키가 AI에 간다.
     await go_in(page)
     await talk()
     # AI 바꾸기 창은 고르기만 한다. 지금 쓰는 카드는 `선택됨`, 다른 카드는 `선택`이다.
@@ -283,7 +298,8 @@ async def check_saved_keys(browser, base: str, failures: list[str]) -> None:
     # 다른 키와 다른 모델을 선택하면 그것만 쓴다. 다시 하기를 해도 그대로다.
     # 대화를 시작하기 전이라 묻지 않는다.
     await page.click("#change-ai")
-    await page.select_option("#pick-list li:nth-child(2) select", "claude-haiku-5-5")
+    await page.wait_for_selector("#login[open]")
+    await choose_model(page, "#pick-list", 2, "claude-haiku-5-5")
     await pick_card(page, 2)
     if await page.locator("#change-ask[open]").count():
         failures.append("changing the AI before talking asked first")
@@ -305,6 +321,9 @@ async def check_saved_keys(browser, base: str, failures: list[str]) -> None:
     ]
     if used != right:
         failures.append(f"the chosen key and model did not reach the AI: {used}")
+    # 요청은 모델 목록이 알려 준 대로다. haiku는 대신 답할 모델이 없어 fallbacks가 없다.
+    if shaped != [("claude-opus-5-5", True, True)] + [("claude-haiku-5-5", False, True)] * 2:
+        failures.append(f"the requests do not follow the model facts: {shaped}")
     # 설정 창에서 하나씩 지운다. 키가 남으면 암호화 키도 남는다.
     await open_key_tab(page)
     await page.wait_for_selector("#saved-list li")
@@ -375,7 +394,8 @@ READY_TEXT = "AI에게 어떻게 풀지 말해 주세요"
 async def check_default_and_change(browser, base: str, failures: list[str]) -> None:
     """기본 키, AI 바꾸기, AI 오류.
 
-    처음 저장한 키가 기본이 되고, 설정 창에서 고른 기본 모델로 게임이 창 없이 시작한다.
+    처음 저장한 키가 기본이 되지만 모델은 비어 있다. 설정 창의 카드에 넣은 기본 모델로 게임이
+    창 없이 시작한다.
     저장되는 것은 키 id와 모델 이름뿐이다. 잠깐의 오류(529, 연결 끊김)는 메시지 수를 쓰지 않고
     다시 보내기와 AI 바꾸기를 보이며, 다시 보내면 이어 간다. 키 오류(401)는 AI 바꾸기만 보인다.
     대화를 시작한 뒤에 AI를 바꾸면 먼저 묻고, 바꾸면 메모리를 처음부터 하며 새 키와 모델만 쓴다.
@@ -419,17 +439,18 @@ async def check_default_and_change(browser, base: str, failures: list[str]) -> N
     async def stored() -> dict:
         return await page.evaluate("() => ({...localStorage})")
 
-    await page.route(API + "**", answer)
+    await route_api(page, answer)
     await page.goto(base + "memory.html?memory=00")
     await add_key(page, "기본용")
     await add_key(page, "다른", OTHER_KEY)
 
-    # 처음 저장한 키가 기본이고 모델은 목록의 첫 모델이다. 설정 창의 카드에서 모델을 고른다.
-    first_model = "#saved-list li:first-child select"
+    # 처음 저장한 키가 기본이지만 모델은 저절로 정하지 않는다. 설정 창의 카드에 모델 이름을
+    # 넣으면 그 모델이 기본의 모델이 되고, 그 키와 모델로 대화가 열린다.
+    first_model = "#saved-list li:first-child .card-model"
     await page.wait_for_selector("#saved-list li:first-child .card-mark")
-    if await page.input_value(first_model) != "claude-opus-5-5":
-        failures.append("the first key is not the default with the first model")
-    await page.select_option(first_model, "claude-sonnet-5-5")
+    if await page.input_value(first_model) != "":
+        failures.append("the first key got a model by itself")
+    await choose_model(page, "#saved-list", 1, "claude-sonnet-5-5")
     kept = await stored()
     choice = json.dumps({"id": 1, "model": "claude-sonnet-5-5"}, separators=(",", ":"))
     models = json.dumps({"1": "claude-sonnet-5-5"}, separators=(",", ":"))
@@ -485,7 +506,7 @@ async def check_default_and_change(browser, base: str, failures: list[str]) -> N
     # 대화를 시작한 뒤에 다른 AI를 고르면 먼저 묻는다. 취소하면 그대로다.
     await page.click("#change-ai")
     await page.wait_for_selector("#login[open]")
-    await page.select_option("#pick-list li:nth-child(2) select", "claude-haiku-5-5")
+    await choose_model(page, "#pick-list", 2, "claude-haiku-5-5")
     await pick_card(page, 2)
     await page.wait_for_selector("#change-ask[open]")
     question = await page.text_content("#change-question")
@@ -556,8 +577,8 @@ async def check_default_and_change(browser, base: str, failures: list[str]) -> N
     await page.click("#change-ai")
     await page.wait_for_selector("#login[open]")
     picked = [
-        await page.input_value("#pick-list li:nth-child(1) select"),
-        await page.input_value("#pick-list li:nth-child(2) select"),
+        await page.input_value("#pick-list li:nth-child(1) .card-model"),
+        await page.input_value("#pick-list li:nth-child(2) .card-model"),
     ]
     if await card_tops(page, "#pick-list") != [["선택됨", ""], ["", "선택"]]:
         failures.append("the AI dialog of a new game does not mark the default")

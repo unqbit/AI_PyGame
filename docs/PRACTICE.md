@@ -18,7 +18,7 @@
 | 게임 기능 | `python/aipygame/ai_prompt.py` | AI 안내문과 도구: AI 함수(`set_logic`, `use_tool`), 시스템 프롬프트, 결과 알림. 한 차례의 도구 호출 상한 `MAX_TOOL_CALLS`, 회사에 보내는 토큰 상한(`output_tokens`), 답 자르기(`cut_reply`) |
 | 게임 기능 | `python/aipygame/manual.py` | 플레이어가 대화창에서 보는 글: 설명서(`manual`, `/help`의 `HELP`), 제한 글(`limits_text`), 대화 맨 위 알림(`memory_notice`) |
 | 게임 기능 | `python/aipygame/ai_chat.py` | AI와의 대화 하나(`AIChat`). 흐름은 하나이고, 회사마다 다른 부분은 `ai_formats.py`의 어댑터가 맡는다. `open_chat`이 고른 제공사의 어댑터로 대화를 연다 |
-| 게임 기능 | `python/aipygame/ai_formats.py` | AI 회사마다 다른 요청 형식, 답 읽기, 도구 결과를 맡는 어댑터 둘: `AnthropicWay`(Messages API, 모델 목록 `MODELS`, `effort`는 `low`, `FALLBACK_MODELS`이면 `fallbacks` beta)와 `OpenAIWay`(Chat Completions, 도구 인자를 읽지 못하면 `Error:`로 돌려준다). 제공사 이름(`PROVIDER`)도 여기 있다 |
+| 게임 기능 | `python/aipygame/ai_formats.py` | AI 회사마다 다른 요청 형식, 답 읽기, 도구 결과를 맡는 어댑터 둘: `AnthropicWay`(Messages API, 모델 이름은 무엇이든 받는다. 페이지가 넘긴 모델 정보 `facts`에 effort low가 있으면 `effort: "low"`, 대신 답할 모델이 있으면 `fallbacks: "default"`와 beta `FALLBACK_BETA`를 넣는다)와 `OpenAIWay`(Chat Completions, 도구 인자를 읽지 못하면 `Error:`로 돌려준다) |
 | 게임 기능 | `python/aipygame/rules.py` | 판정과 메시지 제한. 메모리에서 쓸 수 있는 명령(`commands_for`, `is_ready`), 화면에 보일 줄(`shown_line`), 로직 읽기(`parse_logic`), 실행(`run_logic`), 판정(`judge`), 메시지 수와 길이(`messages_left`, `check_message`) |
 | 게임 기능 | `python/aipygame/debugger.py` | 실행 기록의 재생만 한다(`Debugger`): 재생, 멈춤, 앞뒤 이동, 속도, 발자국. 게임, AI, 웹을 모르고 거절 글을 꺼내는 `lang`만 import한다 |
 | 게임 기능 | `python/aipygame/memories.py` | 메모리 파일을 모두 읽는다(`load_memories`, 빌드와 테스트가 쓴다). 메모리 번호는 차례대로 00부터 붙인다. 주소와 값이 범위를 벗어나면 메모리를 거절한다. 페이지에 내줄 메모리 파일은 웹 빌드(`tools/build_web.py`의 `page_memories`)가 만든다(`memo`, `solution`, `ranges`를 빼고 `number`와 `commands`를 더하고, `tests`를 `starts.page_tests`의 32벌로 바꾼다). `memo`와 `solution`은 AI와 화면에 가지 않는다 |
