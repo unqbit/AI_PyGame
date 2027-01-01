@@ -146,4 +146,5 @@ def test_a_clear_gives_the_expanded_record_and_the_real_code():
 def test_the_manual_and_the_ai_see_one_more_command():
     assert "- 복사 a b: a의 값을 b에 써요. 1-1을 깬 내 로직이에요" in manual.manual(OVERWRITE)
     assert "복사" not in manual.manual(MEMORIES[1])
-    assert '"copy address address" (the player sees "복사")' in system_prompt(OVERWRITE)
+    shown = '"copy address address" (the player sees "복사", a flash memory command)'
+    assert shown in system_prompt(OVERWRITE)

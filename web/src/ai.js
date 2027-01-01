@@ -112,7 +112,7 @@ function spendLimit(err) {
 }
 
 // 상태 번호. 닿지 못했으면 0, 상태가 없는 다른 오류면 null이다.
-function statusOf(err) {
+export function statusOf(err) {
   if (err instanceof Anthropic.APIConnectionError) return 0;
   if (err instanceof Anthropic.APIError || err instanceof RequestError) return err.status ?? 0;
   return null;

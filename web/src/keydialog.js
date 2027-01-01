@@ -2,24 +2,26 @@
 //
 // 설정 창의 AI 키 탭과 같은 카드를 등록한 순서대로 보인다(aicard.js). 지금 쓰는 AI의 카드에는
 // `선택됨`이, 나머지에는 `선택` 버튼이 있다. 지우기와 등록은 없고, 오른쪽 위의 X로 닫는다.
+// 창 아래의 `설정에서 AI 관리하기`는 이 창을 닫고 설정 창의 AI 키 탭을 연다.
 // 닫으면 아무것도 바뀌지 않는다. 고른 키는 그때 저장소에서 풀어서 메모리 페이지의 메모리에만 둔다.
-// 창을 열 때 키마다 그 AI의 모델 목록을 한 번 불러와 드롭다운으로 보인다. 첫 줄은 `모델 고르기`이고,
-// 모델을 골라야 `선택`이 켜진다. 저절로 고르지 않는다. 목록을 못 불러온 키만 모델 이름을 넣는
-// 칸이 된다. 선택할 때 Anthropic이면 그 모델이 받는 것(modelFacts)을 함께 넘긴다.
+// 창을 열 때 키마다 그 AI의 모델 목록을 한 번 불러와 드롭다운으로 보인다(modellist.js). 첫 줄은
+// `모델 고르기`이고, 모델을 골라야 `선택`이 켜진다. 저절로 고르지 않는다. 목록을 못 불러온 키만
+// 모델 이름을 넣는 칸이 된다. 선택할 때 Anthropic이면 그 모델이 받는 것(modelFacts)을 함께 넘긴다.
 
-import { describeError, listModels, modelFacts } from "./ai.js";
+import { modelFacts } from "./ai.js";
 import { aiCard, cardButton, cardMark, cardModel } from "./aicard.js";
 import { PROVIDER_NAMES, defaultChoice, openKey, savedKeys } from "./keys.js";
 import * as lang from "./lang.js";
+import { loadModels, modelsOf, problemOf } from "./modellist.js";
+import { openSettings } from "./settings/dialog.js";
 import { $ } from "./util.js";
 
 let now = null; // 지금 쓰는 키와 모델: {id, model}. 없으면 null
 let onPick = null; // 선택할 때 부른다: {id, key, provider, port, model, name, facts}
-// 불러온 모델 목록: {키 id: [모델]}. 못 불러온 키는 null이고, 아직 불러오는 키는 없다.
-const found = {};
 
 // 카드를 다시 그린다. 창을 열 때, 모델을 바꿀 때, 모델 목록이 왔을 때 부른다.
 // 목록이 오기 전에는 드롭다운에 `모델 고르기`(와 예전에 고른 모델)만 있다.
+// 목록을 못 불러온 키가 있으면 그 까닭을 창 아래에 보인다.
 async function drawCards() {
   let list = [];
   try {
@@ -27,10 +29,12 @@ async function drawCards() {
   } catch (err) {
     console.warn("reading saved keys failed:", err?.name ?? "");
   }
+  const problems = list.map((saved) => problemOf(saved.id)).filter(Boolean);
+  if (problems.length > 0) $("key-problem").textContent = problems[0];
   const cards = list.map((saved) => {
     const model = cardModel(saved);
     const chosen = now !== null && now.id === saved.id && now.model === model;
-    const models = saved.id in found ? found[saved.id] : [];
+    const models = modelsOf(saved.id);
     const label = lang.text("page.keydialog.pick_one", { name: saved.name });
     let top = cardMark(lang.text("page.keydialog.picked"));
     if (!chosen) {
@@ -43,24 +47,11 @@ async function drawCards() {
     return card;
   });
   $("pick-list").replaceChildren(...cards);
-  for (const saved of list) fillModels(saved);
-}
-
-// 그 AI의 모델 목록을 불러와 카드를 다시 그린다. 키마다 한 번만 불러온다.
-// 못 불러오면 까닭을 보이고, 그 카드는 모델 이름을 넣는 칸이 된다.
-async function fillModels(saved) {
-  if (saved.id in found) return;
-  found[saved.id] = [];
-  try {
-    const opened = await openKey(saved.id);
-    found[saved.id] = await listModels({ ...opened, provider: saved.provider });
-  } catch (err) {
-    console.warn("loading the model list failed:", err?.status ?? "", err?.name ?? "");
-    const error = describeError(err, saved);
-    $("key-problem").textContent = lang.text("page.keydialog.models_failed", { error });
-    found[saved.id] = null;
+  for (const saved of list) {
+    loadModels(saved, () => {
+      if ($("login").open) drawCards();
+    });
   }
-  if ($("login").open) await drawCards();
 }
 
 // 푼 키와 고른 것을 메모리 페이지에 넘길 모양으로 모은다. 그 모델이 받는 것도 이때 묻는다.
@@ -131,7 +122,11 @@ export async function openKeyDialog(using, picked) {
   if (!$("login").open) $("login").showModal();
 }
 
-// 창의 닫기 버튼을 단다. 창은 openKeyDialog가 연다.
+// 창의 닫기 버튼과 설정 버튼을 단다. 창은 openKeyDialog가 연다.
 export function setupKeyDialog() {
   $("close-pick").onclick = () => $("login").close();
+  $("pick-settings").onclick = () => {
+    $("login").close();
+    openSettings("keys");
+  };
 }

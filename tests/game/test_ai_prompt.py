@@ -33,7 +33,7 @@ def test_the_ai_has_one_tool_that_writes_the_logic():
 
 
 def test_the_prompt_tells_the_reply_byte_limit():
-    assert "at most 180 bytes of UTF-8" in system_prompt(COPY)
+    assert "Reply within 180 bytes of UTF-8" in system_prompt(COPY)
 
 
 def test_a_long_reply_is_cut_without_breaking_a_letter():
@@ -52,15 +52,16 @@ def test_the_logic_cannot_be_longer_than_the_line_limit():
 
 def test_the_prompt_carries_only_the_commands_and_one_register():
     prompt = system_prompt(COPY)
-    # 주소는 칸 수와 상관없이 00~FF로 쓴다. 모르는 것은 따로 적지 않는다.
-    assert "00 to FF" in prompt and "one register, r0" in prompt
-    assert "00 to 01" not in prompt and "You do not know" not in prompt
-    # 결과만 말하면 로직을 적지 않고 어떻게 할지 되묻는다.
-    assert "Ask the player how to do it." in prompt
+    # AI는 컴파일러다. 주소는 16진수로 쓰는 법과 예만 알고, 범위와 칸 수는 모른다.
+    assert "You are a compiler" in prompt and "one register, r0" in prompt
+    assert "Addresses are hexadecimal, like 00, 0A or 10." in prompt
+    assert "00 to FF" not in prompt and "00 to 01" not in prompt
+    # 한 칸의 크기, 값의 범위, 넘칠 때의 일은 AI에게 가지 않는다.
+    assert "255" not in prompt and "byte, 0" not in prompt and "wrap" not in prompt
+    assert "starts again from 0" not in prompt and "carry" not in prompt
     assert COPY["task"] not in prompt
     assert "빼기" not in prompt
     assert '- "move address" (the player sees "이동"): Put the cursor on that cell.' in prompt
-    assert "There is no cursor until move" in prompt
     # 기본 명령 일곱은 1-1부터 늘 모두 나온다.
     for command in COMMANDS:
         shown = lang.text("commands." + command["id"] + ".name")
@@ -70,6 +71,21 @@ def test_the_prompt_carries_only_the_commands_and_one_register():
     # 메모리 이름, 할 일, 읽기 전용 칸, 목적지, 값은 AI에게 가지 않는다.
     assert COPY["title"] not in prompt and "Read-only" not in prompt
     assert "expected" not in prompt and "start values" not in prompt
+
+
+def test_the_ai_writes_only_the_actions_the_player_said():
+    prompt = system_prompt(COPY)
+    # 플레이어가 말한 행동을 그 차례대로 명령으로 바꾼다.
+    assert "Turn the actions the player says into commands, in the order they said them." in prompt
+    # 말하지 않은 행동은 더하지 않는다. 주소가 있는 행동은 그곳으로 가는 것까지다.
+    assert "Do not add an action the player did not say." in prompt
+    assert '"read 05" is move 05, then read.' in prompt
+    # 쓸 수 있는 명령이 아닌 행동이 있으면 로직을 적지 않고, 어느 말인지만 알린다.
+    assert "If an action is not one of the commands you have, do not write logic." in prompt
+    assert "Say which words are not a command. Do not explain how to do it." in prompt
+    # 규칙의 예는 1-1의 주소와 답을 흘리지 않는다.
+    rules = prompt.split("Rules:")[1]
+    assert "00" not in rules and "01" not in rules and "copy" not in rules
 
 
 def test_set_logic_gives_the_new_logic():
@@ -132,5 +148,5 @@ def test_the_ai_never_sees_the_note_or_the_solution():
 
 def test_the_prompt_asks_for_one_reply_in_the_players_language():
     prompt = system_prompt(COPY)
-    assert "before or between tool calls" in prompt
-    assert "same language as the player's latest message" in prompt
+    assert "Write no text before or between tool calls." in prompt
+    assert "in the player's language." in prompt

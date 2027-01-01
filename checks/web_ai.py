@@ -103,10 +103,11 @@ async def check_openai(browser, base: str, failures: list[str]) -> None:
     await add_key(page, "오픈", FAKE_KEY, "openai")
     if await saved_names(page) != ["오픈/OpenAI"]:
         failures.append(f"the OpenAI key is not listed: {await saved_names(page)}")
-    # 카드의 모델 칸은 이름을 넣는 칸이다.
-    field = await page.eval_on_selector("#saved-list li:first-child .card-model", "f => f.tagName")
-    if field != "INPUT":
-        failures.append(f"the settings do not ask for the OpenAI model name: {field}")
+    # 등록하며 불러온 모델 목록이 설정 창 카드의 드롭다운이 된다. 저절로 고르지 않는다.
+    field = "#saved-list li:first-child .card-model"
+    shown = await page.eval_on_selector(field, "f => [f.tagName, [...f.options].map(o => o.value)]")
+    if shown != ["SELECT", ["", "gpt-a", "gpt-b"]]:
+        failures.append(f"the settings do not list the OpenAI models: {shown}")
     await close_settings(page)
     await page.wait_for_selector("#get-key:has-text('AI 고르기')")
     await page.click("#get-key")
@@ -144,23 +145,60 @@ async def check_openai(browser, base: str, failures: list[str]) -> None:
 
 
 async def check_no_list(browser, base: str, failures: list[str]) -> None:
-    """모델 목록을 못 불러오면 AI 바꾸기 창의 모델 칸은 이름을 넣는 칸이 되고 까닭이 보인다.
-    적은 이름으로 선택해 대화를 연다."""
+    """등록하기는 모델 목록으로 키를 확인한다. 거절된 키와 닿지 못한 것을 나눠 알리고 저장하지
+    않는다. 나중에 목록을 못 불러오면 설정 창과 AI 바꾸기 창의 모델 칸은 이름을 넣는 칸이 되고
+    까닭이 보인다. 적은 이름으로 선택해 대화를 연다."""
     context = await browser.new_context(viewport=PC)
     page = await context.new_page()
     page.on("pageerror", page_errors(failures, "no list"))
-    chat = fake_chat([], [])
+    chat = fake_chat([], ["gpt-a"])
+    models_answer = {"status": 200}  # 모델 목록에 줄 답. 0이면 닿지 못한 것으로 한다.
 
     async def answer(route):
-        if route.request.method != "OPTIONS" and route.request.url.endswith("/models"):
+        status = models_answer["status"]
+        is_list = route.request.method != "OPTIONS" and route.request.url.endswith("/models")
+        if is_list and status != 200:
+            if status == 0:
+                await route.abort()
+                return
             headers = {"access-control-allow-origin": route.request.headers.get("origin", "*")}
-            await route.fulfill(status=500, json={"error": "fake"}, headers=headers)
+            await route.fulfill(status=status, json={"error": "fake"}, headers=headers)
             return
         await chat(route)
 
     await page.route(OPENAI + "/**", answer)
     await page.goto(base + "memory.html?memory=00")
+    # 거절된 키와 닿지 못한 것은 다른 글로 알리고, 어느 쪽도 저장하지 않는다.
+    await page.click("#get-key")
+    await page.wait_for_selector("#new-key", state="visible")
+    await page.click("#provider [data-provider=openai]")
+    await page.fill("#key", FAKE_KEY)
+    told = []
+    for status in (401, 0):
+        models_answer["status"] = status
+        await page.click("#save-key")
+        await page.wait_for_selector("#add-problem:not(:empty)")
+        told.append(await page.inner_text("#add-problem"))
+        await page.evaluate("() => { document.getElementById('add-problem').textContent = ''; }")
+    if "거절" not in told[0] or "닿지 못해" not in told[1]:
+        failures.append(f"a refused key and no network are not told apart: {told}")
+    if await page.locator("#saved-list li").count():
+        failures.append("a key that did not pass the check was saved")
+    await page.click("#cancel-key")
+    models_answer["status"] = 200
     await add_key(page, "목록없음", FAKE_KEY, "openai")
+    await close_settings(page)
+    # 다시 열면 목록을 새로 부른다. 이번에는 못 불러온다.
+    models_answer["status"] = 500
+    await page.reload()
+    # 모델을 아직 고르지 않아 AI 바꾸기 창이 뜬다. 닫고 설정 창을 본다.
+    await page.wait_for_selector("#login[open]", timeout=60_000)
+    await page.click("#close-pick")
+    await open_key_tab(page)
+    await page.wait_for_selector("#saved-list li:first-child input.card-model")
+    note = await page.inner_text("#saved-list li:first-child .card-problem")
+    if "모델 목록을 불러오지 못했어요" not in note:
+        failures.append(f"the settings do not tell why the list failed: {note!r}")
     await close_settings(page)
     await page.wait_for_selector("#get-key:has-text('AI 고르기')")
     await page.click("#get-key")
@@ -174,6 +212,19 @@ async def check_no_list(browser, base: str, failures: list[str]) -> None:
     await go_in(page, "gpt-a")
     if await page.inner_text("#ai-name") != "목록없음 · gpt-a":
         failures.append(f"the typed model is not used: {await page.inner_text('#ai-name')!r}")
+    # 마지막 키를 지우고 새 키를 넣으면 새 키가 같은 id를 받는다.
+    # 새로고침 없이도 새 키의 목록이 보인다.
+    await open_key_tab(page)
+    await page.click("#saved-list li:first-child .card-bottom button")
+    await page.click("#forget-yes")
+    await page.wait_for_function("() => !document.querySelector('#saved-list li')")
+    models_answer["status"] = 200
+    await add_key(page, "새키", FAKE_KEY, "openai")
+    await close_settings(page)
+    await page.click("#change-ai")
+    await page.wait_for_selector("#login[open]")
+    if await listed_models(page) != ["gpt-a"]:
+        failures.append("the new key after deleting the last one has no model list")
     await context.close()
 
 
@@ -213,12 +264,12 @@ async def check_local(browser, base: str, failures: list[str]) -> None:
         failures.append("the local model was filled by itself")
     await page.click("#close-pick")
 
-    # 첫 키라 기본이 되었다. 모델 이름은 설정 창의 카드에서 적는다. 적으면 그 AI로 대화가 열린다.
+    # 첫 키라 기본이 되었다. 모델은 설정 창 카드의 드롭다운에서도 고른다.
+    # 고르면 그 AI로 대화가 열린다.
     await open_key_tab(page)
-    field = "#saved-list li:first-child .card-model"
+    field = "#saved-list li:first-child select.card-model"
     await page.wait_for_selector(f"{field}:visible")
-    await page.fill(field, "llama3.1")
-    await page.dispatch_event(field, "change")
+    await page.select_option(field, "llama3.1")
     kept = await page.evaluate("() => localStorage.getItem('aipygame-default')")
     if kept != json.dumps({"id": 1, "model": "llama3.1"}, separators=(",", ":")):
         failures.append(f"the local default was not kept: {kept}")

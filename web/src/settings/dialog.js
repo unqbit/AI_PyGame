@@ -58,8 +58,10 @@ export async function openSettings(want = null, addKey = false) {
 }
 
 // 창의 버튼을 단다. 페이지마다 한 번 부른다. 윗줄의 `설정`(#to-settings)이 창을 연다.
-export function setupSettings() {
-  setupKeys();
+// models는 AI 키 탭이 모델 목록을 부를 때 쓴다(modellist.js). AI에 연결할 수 있는 메모리 페이지만
+// 넘긴다. 다른 페이지가 넘기면 연결이 막혀 늘 닿지 못한 것으로 보인다.
+export function setupSettings(models = null) {
+  setupKeys(models);
   if (LOGIN_EDITION) {
     setupAccount();
     for (const button of $("settings-tabs").querySelectorAll("[role=tab]")) {

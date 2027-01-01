@@ -9,8 +9,6 @@
 #settings::backdrop { background: var(--shade); }
 .sheet-head { flex: none; display: flex; align-items: center; height: 56px; padding: 0 6px 0 20px; background: var(--white); border-bottom: 1px solid var(--line); }
 .sheet-head h2 { flex: 1; font-size: 17px; }
-#settings-close { width: 44px; height: 44px; border-radius: var(--corner); }
-#settings-close svg { width: 20px; height: 20px; fill: none; stroke: var(--text); stroke-width: 2; stroke-linecap: round; }
 
 /* 탭 줄. 고른 탭은 굵은 글과 초록 밑줄이다. */
 #settings-tabs { flex: none; display: flex; gap: 4px; padding: 0 10px; background: var(--white); border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }

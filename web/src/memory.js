@@ -27,6 +27,7 @@ import { defaultPick, haveKeys, openKeyDialog, setupKeyDialog } from "./keydialo
 import { startPing } from "./login/ping.js";
 import { findOwner } from "./login/owner.js";
 import { clearedRecord, startRecord } from "./login/record.js";
+import * as modelList from "./modellist.js";
 import { loadList, openNumbers } from "./progress.js";
 import { clearedIds, earnedBodies, keepRecord, readRecords } from "./records.js";
 import { startPython } from "./python.js";
@@ -566,7 +567,7 @@ async function prepare() {
 prepare();
 if (LOGIN_EDITION) startPing();
 setupKeyDialog();
-setupSettings();
+setupSettings(modelList);
 // 키 고르기 창을 띄우거나 기본 키로 들어간 뒤에 Python을 켠다. Python을 켜는 동안은 페이지가 바빠서,
 // 함께 시작하면 창이 Python보다 늦게 뜨고 그동안 화면이 비어 있을 수 있다.
 // 처음 안내가 뜨면 안내를 보는 동안 Python을 켜고, 안내가 닫힌 뒤에 키를 고른다. 두 창이 겹치지 않는다.

@@ -275,14 +275,26 @@ async def check_saved_keys(browser, base: str, failures: list[str]) -> None:
     await go_in(page)
     await talk()
     # AI 바꾸기 창은 고르기만 한다. 지금 쓰는 카드는 `선택됨`, 다른 카드는 `선택`이다.
-    # X로 닫으면 아무것도 바뀌지 않는다.
+    # 버튼은 X, 카드의 `선택`, 설정으로 가는 버튼뿐이다. X로 닫으면 아무것도 바뀌지 않는다.
     await open_game()
     await page.click("#change-ai")
     await page.wait_for_selector("#login[open]")
     buttons = await page.locator("#login button").count()
     tops = await card_tops(page, "#pick-list")
-    if buttons != 2 or tops != [["선택됨", ""], ["", "선택"]]:
+    if buttons != 3 or tops != [["선택됨", ""], ["", "선택"]]:
         failures.append(f"the AI dialog does more than pick: {buttons} {tops}")
+    # X는 선으로 그려 보여야 한다.
+    stroke = await page.eval_on_selector("#close-pick svg", "s => getComputedStyle(s).stroke")
+    if stroke in ("none", ""):
+        failures.append(f"the X of the AI dialog is not drawn: {stroke!r}")
+    # 설정 버튼은 이 창을 닫고 설정 창의 AI 키 탭을 연다.
+    await page.click("#pick-settings")
+    await page.wait_for_selector("#settings[open] #panel-keys:not([hidden])")
+    if await page.locator("#login[open]").count():
+        failures.append("the settings button left the AI dialog open")
+    await close_settings(page)
+    await page.click("#change-ai")
+    await page.wait_for_selector("#login[open]")
     if await page.locator("#login a, #login #new-key, #login #add-key").count():
         failures.append("the AI dialog can add a key")
     if await page.get_attribute("#close-pick", "aria-label") != "닫기":

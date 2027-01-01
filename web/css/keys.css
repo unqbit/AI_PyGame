@@ -6,9 +6,9 @@
 #setup { padding: 8px 16px 16px; display: grid; gap: 12px; }
 .pick-head { display: flex; align-items: center; gap: 8px; margin-right: -10px; }
 .pick-head h2 { flex: 1; font-size: 18px; margin: 0; color: var(--text); }
-.pick-head button.icon { width: 44px; height: 44px; }
 #setup #key-problem { margin: 0; color: var(--wrong); font-size: 13px; }
 #setup #key-problem:empty { display: none; }
+#pick-settings { justify-self: center; min-height: 44px; color: var(--accent-dark); }
 
 /* AI 카드. 등록한 순서대로 놓는다. 첫 줄은 이름, 제공사, 표시나 버튼이고 둘째 줄은 모델과 버튼이다. */
 .ai-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
@@ -22,6 +22,8 @@
 .card-mark { flex: none; padding: 3px 10px; border: 1.5px solid var(--accent); border-radius: 999px; color: var(--accent-dark); font-size: 12px; font-weight: 700; white-space: nowrap; }
 .ai-card button { flex: none; min-height: 44px; padding: 0 12px; white-space: nowrap; }
 .card-model { flex: 1; min-width: 0; }
+/* 모델 목록을 못 불러온 까닭(설정 창의 AI 키 탭). */
+.card-problem { margin: 0; color: var(--muted); font-size: 13px; word-break: keep-all; }
 
 /* 등록 버튼. 카드 아래의 점선 버튼이다. */
 #add-key { width: 100%; min-height: 48px; margin-top: 8px; background: transparent; color: var(--accent-dark); border: 1.5px dashed var(--strong); border-radius: var(--corner); font-weight: 600; }

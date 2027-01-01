@@ -11,7 +11,6 @@ AI는 로직을 영어 id로 적고, 플레이어에게 말할 때는 화면에 
 
 from aipygame import lang, rules
 from aipygame.memlang.language import COMMANDS, form_of
-from aipygame.memories import BIGGEST_VALUE
 from aipygame.rules import earned_for
 
 # AI가 한 차례에 도구를 끝없이 부르면 이만큼에서 멈춘다.
@@ -47,59 +46,48 @@ def cut_note_for_ai(memory: dict) -> str:
     return lang.text("game.ai.cut_note", most=memory["limits"]["reply_bytes"]) + "\n\n"
 
 
-def reply_rule(memory: dict) -> str:
-    """시스템 프롬프트의 답 길이 규칙."""
-    limits = memory["limits"]
-    return (
-        "When you are done, reply once, in one or two short sentences, "
-        f"at most {limits['reply_bytes']} bytes of UTF-8 (a Korean letter is 3 bytes). "
-        "The game cuts anything longer."
-    )
-
-
 def commands_for_ai(memory: dict) -> str:
     """시스템 프롬프트에 넣을 명령 목록: 기본 명령 일곱과 얻은 명령의 꼴, 플레이어가 보는 이름,
-    설명."""
+    설명. 얻은 명령은 플래시 메모리의 명령이라고 붙인다."""
     lines = []
-    for command in COMMANDS + earned_for(memory):
+    for command in COMMANDS:
         shown = lang.text(f"commands.{command['id']}.name")
         lines.append(f'- "{form_of(command)}" (the player sees "{shown}"): {command["tip"]}')
+    for command in earned_for(memory):
+        shown = lang.text(f"commands.{command['id']}.name")
+        lines.append(
+            f'- "{form_of(command)}" (the player sees "{shown}", a flash memory command): '
+            + command["tip"]
+        )
     return "\n".join(lines)
 
 
 def system_prompt(memory: dict) -> str:
     """AI가 이 메모리에서 대화할 때마다 먼저 읽는 지시문.
 
-    AI가 아는 것만 적는다: 주소를 00~FF로 쓴다는 것, 이 메모리에서 쓸 수 있는 명령과
-    플래시 메모리의 명령(얻은 명령), 명령이 하는 일. 칸 수는 넣지 않고, 모르는 것을
-    따로 적지도 않는다. 할 일과 푸는 방법은 플레이어가 대화로 말한다.
+    AI는 컴파일러다. 아는 것은 주소를 쓰는 법(16진수와 그 예), 쓸 수 있는 명령(기본 명령 일곱과
+    플래시 메모리의 명령), 이번 한 판의 대화뿐이다. 주소의 범위, 칸 수, 칸의 값과 그 범위,
+    넘칠 때의 일, 할 일은 넣지 않는다. 푸는 방법은 플레이어가 대화로 말한다.
     """
-    top = BIGGEST_VALUE
+    most = memory["limits"]["reply_bytes"]
     return f"""\
-You turn the player's words into logic for a tiny memory machine in a learning game,
-only by calling set_logic. The machine has a cursor and one register, r0.
-Addresses are 2-digit hexadecimal, 00 to FF. Each cell holds one byte, 0 to {top}.
+You are a compiler in a learning game. You turn the player's actions into logic
+for a tiny machine with a cursor and one register, r0, only by calling set_logic.
+Addresses are hexadecimal, like 00, 0A or 10.
 
-The logic is a list of commands, one per line. Write each command exactly like
-its form below, with a real 2-digit hex address in place of address
-and a decimal number in place of count:
+Commands. Write each like its form, with an address for address and a number for count:
 {commands_for_ai(memory)}
-There is no cursor until move puts it on a cell. read copies the cell under
-the cursor into r0, and write copies r0 into that cell.
-Values wrap like a real byte: above {top} they start again from 0.
-The player sees the commands by those names, like "이동 00" for move 00.
-The player presses 재생 to run the logic.
 
 Rules:
-- Write or change the logic only when the player asks for it. Otherwise just talk.
-- Write only what the player describes. Do not guess values or goals.
-- If the player only says what the result should be and not how to get it,
-  do not write logic. Ask the player how to do it.
-- set_logic replaces the whole logic. Only say it worked if its result says so.
-- Do not write any text before or between tool calls. Call the tools first.
-- When you talk to the player about a command, use the name the player sees, not its id.
-- {reply_rule(memory)}
-- Always reply in the same language as the player's latest message."""
+1. Turn the actions the player says into commands, in the order they said them.
+2. Do not add an action the player did not say. An action with an address includes
+   moving there: "read 05" is move 05, then read.
+3. If an action is not one of the commands you have, do not write logic.
+   Say which words are not a command. Do not explain how to do it.
+4. Reply within {most} bytes of UTF-8 (a Korean letter is 3 bytes), in the player's language.
+- set_logic replaces the whole logic. Say it worked only if its result says so.
+- Write no text before or between tool calls.
+- When you talk about a command, use the name the player sees, not its id."""
 
 
 # set_logic이 받는 줄 목록의 모양 (JSON Schema)

@@ -27,6 +27,9 @@ button.plain, a.button.plain { background: transparent; color: var(--text); bord
 button.plain:not(:disabled):hover, a.button.plain:hover { background: var(--bg); }
 button.icon { background: transparent; border: 0; width: 40px; height: 40px; padding: 0; display: grid; place-items: center; }
 button.icon svg { width: 18px; height: 18px; fill: var(--text); }
+/* 창을 닫는 X. 선으로만 그린 그림이라 선 색이 없으면 보이지 않는다. */
+button.close { width: 44px; height: 44px; border-radius: var(--corner); }
+button.close svg { width: 20px; height: 20px; fill: none; stroke: var(--text); stroke-width: 2; stroke-linecap: round; }
 /* 화면 읽기만 듣는 글. */
 .reader { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 h2 { font-size: 14px; font-weight: 700; margin: 0; }

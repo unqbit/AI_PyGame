@@ -175,6 +175,8 @@ export function setModel(id, model) {
 }
 
 // 키 하나를 지운다. 그 키가 기본이면 기본도 푼다. 남은 키가 없으면 암호화 키까지 지운다.
+// 지운 키의 id를 "key-deleted"로 알린다. 새 키가 같은 id를 다시 받을 수 있어서, 그 id로
+// 기억한 것(불러온 모델 목록)은 이때 잊어야 한다.
 export async function deleteKey(id) {
   const choice = await defaultChoice();
   if (choice?.id === id) clearDefault();
@@ -182,6 +184,7 @@ export async function deleteKey(id) {
   delete models[id];
   localStorage.setItem(MODELS_ITEM, JSON.stringify(models));
   await inStore("keys", "readwrite", (store) => store.delete(id));
+  window.dispatchEvent(new CustomEvent("key-deleted", { detail: id }));
   const left = await inStore("keys", "readonly", (store) => store.count());
   if (left === 0) await deleteAllKeys();
 }

@@ -6,7 +6,7 @@
   {"id": "write", "args": [], "cycles": 3, "needs": ["cursor", "register"], "flow": "write",
    "tip": "Copy the register into the cursor cell."},
   {"id": "add", "args": [], "cycles": 3, "needs": ["cursor", "register"], "flow": "read",
-   "tip": "Add the value of the cursor cell to the register. Above 255 it starts again from 0 and the carry turns on."},
+   "tip": "Add the value of the cursor cell to the register."},
   {"id": "skip", "args": ["count"], "cycles": 2, "needs": ["register"], "flow": null,
    "tip": "If the register is 0, skip that many next lines. Otherwise go on to the next line. A skip inside skipped lines must end inside them. Example: skip 4"},
   {"id": "back", "args": ["count"], "cycles": 2, "needs": [], "flow": null,
