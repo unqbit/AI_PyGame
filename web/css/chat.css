@@ -12,7 +12,7 @@
 #retry, #change-ai { flex: none; white-space: nowrap; padding: 4px 10px; }
 #retry svg { display: none; }
 #log { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 16px; display: grid; gap: 10px; align-content: start; }
-.msg { padding: 10px 14px; border-radius: 12px; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 85%; font-size: 14px; }
+.msg { padding: 10px 14px; border-radius: var(--corner); white-space: pre-wrap; overflow-wrap: anywhere; max-width: 85%; font-size: 14px; }
 .msg.player { background: var(--accent-soft); justify-self: end; }
 .msg.ai { background: var(--bg); }
 .msg.system, .msg.hint { color: var(--muted); font-size: 12px; max-width: none; padding: 0 4px; justify-self: center; }
@@ -50,6 +50,6 @@
     #retry span { display: none; }
     #retry svg { display: block; width: 20px; height: 20px; fill: none; stroke: var(--text); stroke-width: 2; }
     #chat .row { padding: 6px 12px max(8px, env(safe-area-inset-bottom)); }
-    #message { border-radius: 999px; padding: 10px 16px; }
-    #send { border-radius: 50%; height: 44px; }
+    #message { border-radius: var(--corner); padding: 10px 16px; }
+    #send { border-radius: var(--corner); height: 44px; }
 }

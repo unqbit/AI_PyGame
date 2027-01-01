@@ -84,7 +84,7 @@
 /* 겹친 1px만큼 첫 칸의 왼쪽 선이 잘리지 않게 한다. */
 .reg:first-child .box { margin-left: 0; }
 .reg .box.arriving { color: transparent; }
-#carry { flex: none; font-size: 12px; font-weight: 600; color: var(--accent-dark); background: var(--accent-soft); border-radius: 6px; padding: 2px 8px; }
+#carry { flex: none; font-size: 12px; font-weight: 600; color: var(--accent-dark); background: var(--accent-soft); border-radius: var(--corner); padding: 2px 8px; }
 #verdict { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 15px; }
 #verdict:empty { display: none; }
 #verdict b { font-weight: 700; }
@@ -104,11 +104,11 @@
 #new-values circle { fill: var(--text); stroke: none; }
 #answer .eye-off, #answer.on .eye { display: none; }
 #answer.on .eye-off { display: block; stroke: var(--goal); }
-#new-values:not(:disabled):hover, #answer:not(:disabled):hover { background: var(--bg); border-radius: 8px; }
+#new-values:not(:disabled):hover, #answer:not(:disabled):hover { background: var(--bg); border-radius: var(--corner); }
 /* 읽기와 쓰기 때 칸과 레지스터 사이를 날아가는 값. */
 .flying {
     position: fixed; z-index: 50; pointer-events: none; display: grid; place-items: center; transform-origin: center;
-    font: 700 20px var(--mono); color: var(--accent-dark); background: var(--accent-soft); border: 2px solid var(--accent); border-radius: 8px;
+    font: 700 20px var(--mono); color: var(--accent-dark); background: var(--accent-soft); border: 2px solid var(--accent); border-radius: var(--corner);
 }
 
 /* 재생 막대. 윗줄은 화면 폭을 다 쓰는 얇은 챕터 바, 아랫줄은 버튼과 스텝 글이다. */
@@ -144,7 +144,7 @@
 .seek:hover .dot, .seek.held .dot { transform: scale(1.25); }
 .chapter-tip {
     position: absolute; bottom: calc(100% + 2px); transform: translateX(-50%); z-index: 3; pointer-events: none;
-    background: var(--text); color: var(--white); border-radius: 6px; padding: 3px 8px; font: 13px var(--mono); white-space: nowrap;
+    background: var(--text); color: var(--white); border-radius: var(--corner); padding: 3px 8px; font: 13px var(--mono); white-space: nowrap;
 }
 
 /* 전체 화면. 메모리를 들어가는 만큼 크게 보이고, 그 아래 세 줄 로직, 레지스터 줄, 재생 막대가 온다.

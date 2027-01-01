@@ -9,7 +9,7 @@
 /* 로그인 판: 기록을 낸 결과와, 클리어한 로직을 실제 코드로 돌려 보는 줄과 그 코드.
    코드 칸은 옆으로 넘치면 스크롤되므로, min-height가 없으면 로직 칸의 격자가 코드를 한 줄로 누른다. */
 #record-note { margin: 8px 18px 0; font-size: 13px; color: var(--muted); word-break: keep-all; }
-#record-send { justify-self: start; margin: 6px 18px 0; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; color: var(--accent-dark); font-weight: 600; }
+#record-send { justify-self: start; margin: 6px 18px 0; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--corner); color: var(--accent-dark); font-weight: 600; }
 #real-run-part { display: flex; align-items: center; gap: 10px; margin: 8px 18px 12px; font-size: 13px; }
 #real-time { font-family: var(--mono); color: var(--muted); }
 /* 처음 통과한 순간의 도장(stamp.js). 화면 가득 찍히고, 누르는 것은 아래로 지나간다.
@@ -32,10 +32,10 @@
 #error-part { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 4px 18px 0; }
 #error-part[hidden] { display: none; }
 #error-text { margin: 0; color: var(--wrong); font-weight: 600; font-size: 14px; word-break: keep-all; }
-#error-retry { min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; }
+#error-retry { min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--corner); }
 
 /* 처음 안내(guide.js). 그림, 제목, 한 줄 설명, 버튼 셋. 좁은 화면에서는 그림이 창 너비로 줄어든다. */
-#guide { width: min(340px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 12px; padding: 20px; color: var(--text); }
+#guide { width: min(340px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: var(--corner); padding: 20px; color: var(--text); }
 #guide::backdrop { background: var(--shade); }
 #guide img { display: block; width: 100%; height: auto; margin-bottom: 14px; }
 #guide h2 { font-size: 17px; margin-bottom: 6px; }
@@ -45,5 +45,5 @@
 #guide .guide-buttons { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
 #guide button { min-height: 44px; }
 
-#real-code { min-height: max-content; margin: 0 18px 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px;
+#real-code { min-height: max-content; margin: 0 18px 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--corner);
     font-family: var(--mono); font-size: 12px; line-height: 1.5; overflow-x: auto; white-space: pre; }

@@ -1,7 +1,7 @@
 /* 키를 다루는 곳: 메모리 페이지의 AI 바꾸기 창과 설정 창의 AI 키 탭. */
 
 /* AI 바꾸기 창. 카드에서 하나를 고르기만 하고, 오른쪽 위의 X로 닫는다. */
-#login { width: min(420px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); border: 1px solid var(--line); border-radius: 12px; padding: 0; color: var(--text); background: var(--bg); }
+#login { width: min(420px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); border: 1px solid var(--line); border-radius: var(--corner); padding: 0; color: var(--text); background: var(--bg); }
 #login::backdrop { background: var(--shade); }
 #setup { padding: 8px 16px 16px; display: grid; gap: 12px; }
 .pick-head { display: flex; align-items: center; gap: 8px; margin-right: -10px; }
@@ -19,7 +19,7 @@
 .saved-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600; }
 .saved-provider { flex: none; margin-right: auto; color: var(--muted); font-size: 12px; }
 /* `기본`과 `선택됨`. 초록 테두리의 작은 글이다. */
-.card-mark { flex: none; padding: 3px 10px; border: 1.5px solid var(--accent); border-radius: 999px; color: var(--accent-dark); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.card-mark { flex: none; padding: 3px 10px; border: 1.5px solid var(--accent); border-radius: var(--corner); color: var(--accent-dark); font-size: 12px; font-weight: 700; white-space: nowrap; }
 .ai-card button { flex: none; min-height: 44px; padding: 0 12px; white-space: nowrap; }
 .card-model { flex: 1; min-width: 0; }
 /* 모델 목록을 못 불러온 까닭(설정 창의 AI 키 탭). */
