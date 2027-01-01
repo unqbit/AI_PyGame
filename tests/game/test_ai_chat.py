@@ -4,7 +4,7 @@ import pytest
 
 from aipygame.ai_chat import AIChat, open_chat
 from aipygame.ai_formats import AnthropicWay, OpenAIWay
-from aipygame.ai_prompt import MAX_TOOL_CALLS, TOOL_ROOM_TOKENS, output_tokens
+from aipygame.ai_prompt import MAX_TOOL_CALLS, OUTPUT_TOKENS
 from aipygame.memories import load_memories
 
 COPY = load_memories()[0]
@@ -34,7 +34,7 @@ def test_anthropic_runs_tools_and_shows_only_the_final_reply():
     session = anthropic()
     body = session.player_says("00을 01에 복사해 줘")
     assert [tool["name"] for tool in body["tools"]] == ["set_logic"]
-    assert body["max_tokens"] == 180 + TOOL_ROOM_TOKENS == output_tokens(COPY)
+    assert body["max_tokens"] == OUTPUT_TOKENS == 4096
     content = [
         {"type": "text", "text": "Working note."},
         {"type": "tool_use", "id": "t1", "name": "set_logic", "input": {"lines": ["move 00"]}},
@@ -106,16 +106,17 @@ def test_an_empty_anthropic_model_is_refused():
 def test_a_cut_reply_is_told_to_the_ai_with_the_next_message():
     session = anthropic()
     session.player_says("안녕")
-    long = {"stop_reason": "end_turn", "content": [{"type": "text", "text": "가" * 70}]}
+    long = {"stop_reason": "end_turn", "content": [{"type": "text", "text": "가" * 1100}]}
     step = session.on_response(long)
     assert step["say"] == [
-        ("ai", "가" * 60 + "…"),
-        ("system", "AI의 답이 180바이트를 넘어 잘렸어요."),
+        ("ai", "가" * 1000 + "…"),
+        ("system", "AI의 답이 3000바이트를 넘어 잘렸어요."),
     ]
     # 받은 답은 고치지 않고 그대로 둔다.
-    assert session.messages[-1]["content"][0]["text"] == "가" * 70
+    assert session.messages[-1]["content"][0]["text"] == "가" * 1100
     body = session.player_says("다시")
-    assert body["messages"][-1]["content"].startswith("[알림] 앞 답이 180바이트를 넘어 잘렸어요.")
+    note = "[알림] 앞 답이 3000바이트를 넘어 잘렸어요. 답은 500자 안으로 짧게 해 주세요."
+    assert body["messages"][-1]["content"].startswith(note)
     assert body["messages"][-1]["content"].endswith("\n\n다시")
     body = session.player_says("또")
     assert body["messages"][-1]["content"] == "또"
@@ -139,7 +140,7 @@ def reply(message, finish="stop"):
 
 def test_the_openai_request_has_the_system_prompt_and_the_tool():
     body = openai("llama3.1").player_says("안녕")
-    assert body["model"] == "llama3.1" and body["max_tokens"] == output_tokens(COPY)
+    assert body["model"] == "llama3.1" and body["max_tokens"] == OUTPUT_TOKENS
     assert body["messages"][0]["role"] == "system"
     assert body["messages"][1] == {"role": "user", "content": "안녕"}
     assert [tool["function"]["name"] for tool in body["tools"]] == ["set_logic"]
@@ -148,7 +149,7 @@ def test_the_openai_request_has_the_system_prompt_and_the_tool():
 
 def test_openai_gets_the_new_token_field():
     body = openai("gpt-x", "openai").player_says("안녕")
-    assert body["max_completion_tokens"] == output_tokens(COPY) and "max_tokens" not in body
+    assert body["max_completion_tokens"] == OUTPUT_TOKENS and "max_tokens" not in body
 
 
 def test_openai_tool_calls_change_the_logic_and_only_the_final_reply_shows():

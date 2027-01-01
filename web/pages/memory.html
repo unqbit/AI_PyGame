@@ -84,7 +84,7 @@
             <div class="row">
                 <input id="message" placeholder="{{page.chat.ready}}" maxlength="500" disabled>
                 <span id="bytes" hidden></span>
-                <button id="send" disabled>{{page.memory.send}}</button>
+                <button id="send" title="{{page.memory.send}}" aria-label="{{page.memory.send}}" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3L3 10.5l7 2.5 2.5 7L21 3z"/><path d="M10 13l11-10"/></svg></button>
             </div>
             <div id="need-key" hidden>
                 <button type="button" id="get-key"></button>

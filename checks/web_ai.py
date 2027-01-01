@@ -134,7 +134,7 @@ async def check_openai(browser, base: str, failures: list[str]) -> None:
         failures.append("the OpenAI key was not sent as Authorization")
     else:
         first, second = sent[1][2], sent[2][2]
-        if first["model"] != "gpt-a" or first.get("max_completion_tokens") != 692:
+        if first["model"] != "gpt-a" or first.get("max_completion_tokens") != 4096:
             failures.append(f"the OpenAI request is wrong: {first.get('model')}")
         if first["messages"][0]["role"] != "system" or first["tools"][0]["type"] != "function":
             failures.append("the OpenAI request has no system message or tools")

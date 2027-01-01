@@ -11,7 +11,8 @@ AI 제공사(Anthropic, OpenAI, 내 컴퓨터)로 가는 요청은 검사가 대
 - web_ai.py: OpenAI 호환 방식과 내 컴퓨터의 AI
 - web_phone.py: 휴대폰 화면
 - web_flash.py: 깨서 얻은 명령, 플래시 메모리
-- web_screen.py: 할 일 한 줄, [정답] 버튼, 휴대폰과 가로 전체 화면의 한 줄 16칸
+- web_screen.py: 정답 보기와 새 값 버튼, 휴대폰과 가로 전체 화면의 한 줄 16칸, 좁은 폭의 재생 막대,
+  긴 답의 스크롤, 답하지 않는 AI의 시간 제한
 - web_common.py: 위 파일들이 함께 쓰는 값과 함수
 
     python checks/check_web.py http://127.0.0.1:8090/ [screenshot.png]
@@ -34,7 +35,14 @@ from web_memory import (
 from web_pages import check_pages, check_python_start
 from web_phone import check_phone
 from web_play import check_loops, check_played, check_rows
-from web_screen import check_answer, check_phone_rows
+from web_screen import (
+    check_answer,
+    check_long_answer,
+    check_new_values,
+    check_phone_rows,
+    check_tight_rows,
+    check_timeout,
+)
 
 if __name__ == "__main__":
     main(
@@ -61,6 +69,10 @@ if __name__ == "__main__":
             check_earned,
             check_flash,
             check_answer,
+            check_new_values,
+            check_long_answer,
+            check_timeout,
             check_phone_rows,
+            check_tight_rows,
         ]
     )

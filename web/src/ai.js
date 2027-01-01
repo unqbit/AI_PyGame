@@ -10,7 +10,12 @@ import Anthropic from "@anthropic-ai/sdk";
 import PROVIDERS from "../../python/aipygame/providers.json";
 import * as lang from "./lang.js";
 
+// AI 요청 하나를 기다리는 가장 긴 시간(밀리초). 넘으면 요청을 멈추고 잠깐의 문제로 알린다.
+// 없으면 답하지 않는 AI를 끝없이 기다리고, 그동안 다시 하기도 시작되지 않는다.
+const AI_TIMEOUT_MS = 60_000;
+
 // OpenAI 호환 방식의 응답이 실패했다. status가 0이면 닿지 못했다(연결, CORS).
+// 시간이 다 되어 멈췄으면 code가 "timeout"이다.
 class RequestError extends Error {
   constructor(status, code) {
     super(`request failed: ${status}`);
@@ -37,7 +42,7 @@ async function fetchJSON(url, options) {
   try {
     answer = await fetch(url, options);
   } catch {
-    throw new RequestError(0, "network");
+    throw new RequestError(0, options.signal?.aborted ? "timeout" : "network");
   }
   const body = await answer.json().catch(() => null);
   if (!answer.ok) throw new RequestError(answer.status, body?.error?.code ?? null);
@@ -57,20 +62,33 @@ function anthropicClient(picked) {
   });
 }
 
-// 방식마다 보내는 함수가 하나씩 있다. 요청 본문을 받아 응답 객체를 돌려준다.
+// 방식마다 보내는 함수가 하나씩 있다. 요청 본문과 멈추는 신호를 받아 응답 객체를 돌려준다.
 const senders = {
-  anthropic: (body, picked) => anthropicClient(picked).beta.messages.create(body),
-  openai: (body, picked) =>
+  anthropic: (body, picked, signal) => anthropicClient(picked).beta.messages.create(body, { signal }),
+  openai: (body, picked, signal) =>
     fetchJSON(`${baseURL(picked)}/chat/completions`, {
       method: "POST",
       headers: headers(picked),
       body: JSON.stringify(body),
+      signal,
     }),
 };
 
-// 고른 키(picked: {key, provider, port})로 요청 하나를 보낸다.
-export function askAI(body, picked) {
-  return senders[PROVIDERS[picked.provider].api_format](body, picked);
+// 고른 키(picked: {key, provider, port})로 요청 하나를 보낸다. AI_TIMEOUT_MS 안에 답이 오지
+// 않으면 요청을 멈춘다. SDK가 다시 시도하는 시간도 이 안에 든다.
+export async function askAI(body, picked) {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), AI_TIMEOUT_MS);
+  try {
+    return await senders[PROVIDERS[picked.provider].api_format](body, picked, stop.signal);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// 시간이 다 되어 멈춘 요청인가. 이 파일만 요청을 멈추므로, 멈춘 요청은 모두 시간이 다 된 것이다.
+function timedOut(err) {
+  return err instanceof Anthropic.APIUserAbortError || (err instanceof RequestError && err.code === "timeout");
 }
 
 // 고른 제공사가 말하는 방식: "anthropic" 또는 "openai".
@@ -122,6 +140,7 @@ export function statusOf(err) {
 // "retry": 잠깐의 문제(연결, 요청 제한, 과부하, 서버 오류). 같은 요청을 다시 보내면 된다.
 // "change": 키나 요청의 문제(잘못된 키, 권한, 결제와 한도 등). 다른 AI를 골라야 한다.
 export function errorKind(err) {
+  if (timedOut(err)) return "retry";
   if (spendLimit(err)) return "change";
   const status = statusOf(err);
   if (status === 0 || status === 429 || status >= 500) return "retry";
@@ -129,6 +148,7 @@ export function errorKind(err) {
 }
 
 export function describeError(err, picked) {
+  if (timedOut(err)) return lang.text("page.ai.timeout");
   const status = statusOf(err);
   if (spendLimit(err) || status === 402) return lang.text("page.ai.spend");
   if (status === 0 && picked?.provider === "local") return lang.text("page.ai.local");

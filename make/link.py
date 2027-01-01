@@ -43,6 +43,7 @@ def addresses(memory: dict) -> dict:
         "readonly": readonly,
         "expected_addresses": expected,
         "expected_values": values,
+        "new_values": False,  # 이 책의 게임은 시작값을 하나만 쓰므로 새 값 버튼을 숨긴다
         "limits": memory["limits"],
     }
 

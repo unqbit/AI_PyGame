@@ -203,6 +203,8 @@ class Game:
             self.play.fill_logic(lines, expanded)
         elif do == "real_run":
             self.play.real_run()
+        elif do == "new_values":
+            self.play.new_values()
         elif do == "run":
             debugger.play()
         elif do == "stop":
@@ -266,12 +268,13 @@ class Game:
                 verdict = "mismatch"
         texts = [rules.shown_line(line) for line in play.logic]
         joined = [index for index, line in enumerate(play.logic) if "body" in line]
-        goals = sorted(play.test["expected"])
+        goals = sorted(play.shown["expected"])
         return {
             "readonly": play.memory["readonly"],
             "expected_addresses": goals,
-            # [정답]을 누르면 목적지 칸에 보일 값. 화면의 시작값의 기대값이다
-            "expected_values": [play.test["expected"][address] for address in goals],
+            # 정답 보기를 켜면 목적지 칸에 보일 값. 화면의 시작값의 기대값이다
+            "expected_values": [play.shown["expected"][address] for address in goals],
+            "new_values": play.can_change_values(),  # 새 값 버튼을 누를 수 있는가
             "limits": play.memory["limits"],
             "left": play.messages_left(),
             "used": play.messages_used,

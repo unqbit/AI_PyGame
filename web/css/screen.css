@@ -27,9 +27,6 @@
 
 #play { grid-area: play; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 #screen { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
-/* 할 일 한 줄. 제목줄 바로 아래, 메모리 위에 늘 있다. 전체 화면에서도 맨 위다. */
-#task { flex: none; margin: 0; padding: 10px 18px 0; font-size: 15px; font-weight: 600; line-height: 1.45; color: var(--text); }
-#task:empty { display: none; }
 #frame { position: relative; flex: 1; min-height: 0; display: flex; padding: 14px 18px 0; }
 /* 메모리는 보기 영역 안에서 움직인다. 마우스나 손가락으로 어디로든 끈다. */
 #view { flex: 1; min-width: 0; position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
@@ -46,19 +43,18 @@
 .board .box { fill: var(--white); stroke: var(--strong); stroke-width: 1; }
 /* 잠긴 칸: 줄마다 한 덩어리의 빗금. 칸 사이 선과 값은 없다. */
 .board .locked { stroke: var(--strong); stroke-width: 1; }
-.board .hatch-ground { fill: var(--bg); }
-.board .hatch-line { stroke: var(--line); stroke-width: 3; }
+.board .hatch-ground { fill: var(--hatch-ground); }
+.board .hatch-line { stroke: var(--hatch-line); stroke-width: 3; }
 /* 값이 날아가는 모습이 찾는 자리 표시. 보이지 않는다. */
 .board .spot .box { fill: none; stroke: none; }
 .board .pointed .value { font-weight: 700; }
 .board .pointed:not(.goal, .won) .box { fill: var(--accent-soft); }
-/* 목적지 칸은 파랑, 클리어하면 초록이다. */
+/* 목적지 칸은 파란 바탕에 파란 테두리다. 클리어하면 초록 바탕에 굵은 숫자만 남는다. */
 .board .goal .box { fill: var(--goal-soft); }
 .board .won .box { fill: var(--accent-soft); }
 .board .outline { fill: none; pointer-events: none; stroke: var(--goal); stroke-width: 2; }
-.board .outline.won { stroke: var(--accent); stroke-width: 3; }
 .board .won .value { fill: var(--accent-dark); font-weight: 700; }
-/* [정답]을 누른 동안 목적지 칸에 적힌 기대값. 글자색으로 원래 값과 가른다. */
+/* 정답 보기를 켠 동안 목적지 칸에 적힌 기대값. 글자색으로 원래 값과 가른다. */
 .board .answer .value { fill: var(--goal); font-weight: 700; }
 .board .arriving .value { opacity: 0; }
 /* 명령의 주소 사이클: 건드릴 칸의 테두리가 잠깐 굵어진다. */
@@ -70,15 +66,16 @@
 .board #cursor.broken { stroke: var(--wrong); }
 #lyrics, #screen-handle { display: none; }
 
-/* 레지스터 줄. 재생 막대 바로 위에 있다. 왼쪽부터 이름표, 레지스터 칸(칸 위에 한 자리 순번,
-   넘치면 옆으로 민다), 올림, 판정, 오른쪽 끝에 [정답]이 온다.
-   줄이 화면 폭을 넘으면 draw.js가 fold- 갈래를 차례로 붙인다. 스텝·메시지 글, `레지스터` 글자를
-   숨기고, 그래도 넘치면 판정 글을 두 줄로 접는다. r0 칸, 올림, [정답]은 늘 온전하다. */
+/* 레지스터 줄. 재생 막대 바로 위에 있다. 왼쪽부터 작은 칩 아이콘 하나, 레지스터 칸(칸 위에
+   한 자리 순번, 넘치면 옆으로 민다), 올림, 판정이 온다.
+   줄이 화면 폭을 넘으면 draw.js가 fold- 갈래를 차례로 붙인다. 스텝·메시지 글을 숨기고,
+   그래도 넘치면 판정 글을 두 줄로 접는다. 칩 아이콘, r0 칸, 올림은 늘 온전하다. */
 #regline { display: flex; align-items: center; gap: 10px; padding: 4px 14px 6px 8px; min-height: 40px; border-top: 1px solid var(--line); white-space: nowrap; }
-#reg-name { flex: none; font-size: 13px; color: var(--muted); padding: 4px 6px; }
+/* 양옆에 다리가 셋씩 있는 칩. 레지스터 칸의 이름표다. 칸 줄과 같은 높이에 온다. */
+#reg-icon { flex: none; width: 22px; height: 22px; margin: 14px 0 0 6px; fill: none; stroke: var(--muted); stroke-width: 1.6; stroke-linecap: round; }
 #registers { display: flex; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
 #regline > * { flex-shrink: 0; }
-#regline.fold-counts #verdict .counts, #regline.fold-name #reg-name { display: none; }
+#regline.fold-counts #verdict .counts { display: none; }
 #regline.fold-word #verdict b { white-space: normal; max-width: 5em; line-height: 1.2; }
 .reg { flex: none; display: grid; justify-items: center; gap: 1px; }
 .reg .idx { font: 12px/14px var(--mono); color: var(--muted); }
@@ -103,16 +100,13 @@
 #verdict .cross { width: 26px; height: 26px; flex: none; }
 #verdict .cross circle { fill: var(--wrong); }
 #verdict .cross path { fill: none; stroke: var(--white); stroke-width: 2.6; stroke-linecap: round; }
-/* [정답]. 목적지 칸과 같은 파랑이다. 평소에는 파란 테두리와 글자, 보는 중에는 옅은 파란 바탕이다.
-   판정이 없을 때도 오른쪽 끝에 있다. */
-#answer {
-    flex: none; min-height: 36px; padding: 0 12px; border: 1px solid var(--goal); border-radius: 8px;
-    color: var(--goal); font-weight: 600;
-}
-#verdict:empty + #answer { margin-left: auto; }
-#answer:not(:disabled):hover { background: var(--white); }
-#answer[aria-pressed="true"], #answer[aria-pressed="true"]:not(:disabled):hover { background: var(--goal-soft); }
-#answer:focus-visible { outline: 3px solid var(--goal); outline-offset: 2px; }
+/* 재생 막대의 새 값(주사위)과 정답 보기(눈). 선으로만 그린 아이콘이다. 정답 보기를 켜면
+   빗금 친 눈이 목적지 칸과 같은 파랑으로 보인다. */
+#new-values svg, #answer svg { fill: none; stroke: var(--text); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#new-values circle { fill: var(--text); stroke: none; }
+#answer .eye-off, #answer.on .eye { display: none; }
+#answer.on .eye-off { display: block; stroke: var(--goal); }
+#new-values:not(:disabled):hover, #answer:not(:disabled):hover { background: var(--bg); border-radius: 8px; }
 /* 읽기와 쓰기 때 칸과 레지스터 사이를 날아가는 값. */
 .flying {
     position: fixed; z-index: 50; pointer-events: none; display: grid; place-items: center; transform-origin: center;
@@ -122,6 +116,13 @@
 /* 재생 막대. 윗줄은 화면 폭을 다 쓰는 얇은 챕터 바, 아랫줄은 버튼과 스텝 글이다. */
 #player { padding: 0 12px 2px; background: var(--white); border-top: 1px solid var(--line); }
 #player .row { display: flex; align-items: center; gap: 2px; min-height: 40px; }
+/* 줄어들지 않게 두어, 넘치면 draw.js가 알아채고 fold- 갈래를 붙인다. 스텝 글을 숨기고(자리는
+   남겨 오른쪽 버튼들을 민다), 그래도 넘치면 아이콘 버튼을 좁힌다. */
+#player .row > * { flex-shrink: 0; }
+#player #to-cursor { white-space: nowrap; }
+#player .row.fold-count #count { width: 0; margin-left: 0; overflow: hidden; }
+#player .row.fold-small { gap: 0; }
+#player .row.fold-small button.icon, #player .row.fold-small #run { width: 38px; }
 #player button.icon { width: 36px; height: 36px; }
 #player button.icon svg { width: 20px; height: 20px; }
 #run svg { width: 26px; height: 26px; }
@@ -154,7 +155,6 @@
 #screen.full #frame { flex: 1; min-width: 0; min-height: 0; display: flex; padding: 0; }
 #screen.full #view { flex: 1; min-width: 0; }
 #screen.full #regline { padding: 4px 20px; }
-#screen.full #task { padding: 10px 20px 6px; }
 #screen.full #lyrics { display: block; --row: 34px; height: calc(3 * var(--row)); overflow: hidden; margin: 4px 0 12px; pointer-events: none; }
 /* --lead는 지금 줄 위에 보이는 줄 수다. 세 줄이면 지금 줄이 가운데 온다. */
 #lyrics-lines { transform: translateY(calc((var(--lead, 1) - var(--line, -1)) * var(--row))); transition: transform 0.25s ease-out; }
@@ -167,12 +167,11 @@
 #screen.full.show-bar #player { visibility: visible; }
 #screen.full.hide-pointer { cursor: none; }
 body.in-full { overflow: hidden; }
-/* 짧은 화면(가로로 든 휴대폰)의 전체 화면. 메모리가 남는 높이를 채우도록 할 일은 한 줄, 로직은
-   지금 줄 하나만 보이고, 재생 막대는 자리를 차지하지 않고 레지스터 줄 바로 위에 겹쳐 나온다.
-   레지스터 줄을 덮지 않아야 [정답]을 누를 수 있다. */
+/* 짧은 화면(가로로 든 휴대폰)의 전체 화면. 메모리가 남는 높이를 채우도록 로직은 지금 줄 하나만
+   보이고, 재생 막대는 자리를 차지하지 않고 레지스터 줄 바로 위에 겹쳐 나온다.
+   레지스터 줄을 덮지 않아야 판정이 가려지지 않는다. */
 @media (max-height: 520px) {
     #screen.full { --regline-height: 56px; }
-    #screen.full #task { padding: 6px 20px 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     #screen.full #lyrics { height: var(--row); --lead: 0; margin: 2px 0 4px; }
     #screen.full #regline { padding: 0 20px; height: var(--regline-height); box-sizing: border-box; }
     #screen.full #player {
@@ -227,8 +226,6 @@ body.in-full { overflow: hidden; }
     #frame { padding: 0; }
     #view { height: var(--screen-height, 200px); }
     #regline { padding: 2px 8px 4px 2px; }
-    #task { padding: 8px 14px 6px; font-size: 14px; }
-    #answer { min-height: 44px; }
     .reg .box { width: 40px; height: 40px; font-size: 18px; }
     #screen-handle { display: grid; place-items: center; height: 18px; touch-action: none; cursor: ns-resize; border-top: 1px solid var(--line); }
     #screen-handle::before { content: ""; width: 40px; height: 4px; border-radius: 2px; background: var(--line); }

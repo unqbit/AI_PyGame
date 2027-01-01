@@ -1,8 +1,8 @@
 {
   "id": 40,
-  "version": 3,
+  "version": 4,
   "size": 32,
-  "limits": {"messages": 8, "steps": 900, "lines": 60, "message_bytes": 400, "reply_bytes": 400},
+  "limits": {"messages": 8, "steps": 900, "lines": 60, "message_bytes": 400},
   "values": {
     "00": [17], "01": [8], "03": [1], "04": [255],
     "08": ["1~24"], "09": ["1~24"], "0A": ["1~24"], "0B": ["1~24"], "0C": ["1~24"], "0D": ["1~24"],

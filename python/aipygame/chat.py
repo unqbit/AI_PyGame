@@ -93,12 +93,12 @@ class Chat:
 
     def ask_why(self) -> None:
         """불일치나 오류인 결과를 AI에게 알려 이유를 묻는다. 플레이어의 메시지로 세지 않는다."""
-        if self.play.broke():
+        if self.play.first_broke():
             self.page.say("system", lang.text("game.chat.asking_why_error"))
             self.start_turn(result_notice(broke=True), counted=False)
             return
         self.page.say("system", lang.text("game.chat.asking_why"))
-        self.start_turn(result_notice(self.play.other_starts()), counted=False)
+        self.start_turn(result_notice(self.play.first_other_starts()), counted=False)
 
     def player_says(self, text: str) -> None:
         """플레이어의 메시지 하나를 AI에게 보낸다. 제한을 넘으면 입력 칸에 돌려놓는다."""

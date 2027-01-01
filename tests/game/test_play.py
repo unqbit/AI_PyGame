@@ -66,6 +66,49 @@ def test_the_screen_test_and_seven_others_are_checked():
     assert len(play.others) == OTHERS == 7 and play.test not in play.others
 
 
+def test_new_values_change_only_the_screen():
+    tests = [COPY["tests"][0], *[{"start": {0: n}, "expected": {1: n}} for n in range(10, 40)]]
+    play = Play({**COPY, "tests": tests}, random.Random(2))  # noqa: S311
+    play.set_logic(parse_logic(COPY, SOLUTION))
+    play.count_message()
+    run_to_the_end(play)
+    record = play.record()
+    play.new_values()
+    # 검증에 쓰는 테스트 가운데 화면과 다른 것 하나다.
+    assert play.shown is not tests[0] and play.shown in play.others
+    assert play.debugger.position == 0
+    assert play.debugger.frame()["cells"][0] == play.shown["start"][0]
+    # 로직, 메시지 수, 판정, 클리어, 기록, AI에게 알리는 기준은 그대로다.
+    assert play.test is tests[0] and play.messages_used == 1
+    assert play.matched and play.cleared() and play.record() == record
+    before = play.shown
+    play.new_values()
+    assert play.shown is not before
+    # 다시 하기는 첫 테스트로 돌아온다.
+    play.new_play()
+    assert play.shown is tests[0]
+
+
+def test_new_values_tell_the_ai_about_the_first_test():
+    # 복사하는 로직이 첫 테스트에서만 틀린다.
+    first = {"start": {0: 5}, "expected": {1: 6}}
+    other = {"start": {0: 120}, "expected": {1: 120}}
+    play = play_with(SOLUTION, {**COPY, "tests": [first, other]})
+    play.new_values()
+    assert play.shown is other
+    run_to_the_end(play)
+    # 화면은 새 값에서 맞았다고 보이고, AI에게는 첫 시작값이 틀렸다고 간다.
+    assert play.other_starts() and not play.first_other_starts() and not play.first_broke()
+    assert not play.matched and play.take_mismatch() is True
+
+
+def test_a_memory_with_one_test_cannot_change_values():
+    play = Play({**COPY, "tests": [COPY["tests"][0]]})
+    assert not play.can_change_values()
+    play.new_values()
+    assert play.shown is play.test
+
+
 def test_an_endless_run_is_an_error_without_a_line():
     memory = load_memories()[-1]
     play = play_with(["move 00", "back 1"], memory)

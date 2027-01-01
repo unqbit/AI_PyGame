@@ -27,7 +27,8 @@ class Play:
     def __init__(self, memory: dict, rng=None):
         self.memory = memory
         self.rng = rng or random.Random()  # noqa: S311 - 보안이 아니라 시작값을 고르는 데 쓴다
-        self.test = None  # 화면의 테스트(시작값과 기대값). 늘 메모리의 첫 테스트다
+        self.test = None  # 메모리의 첫 테스트(시작값과 기대값). 판정과 AI에게 알리는 것의 기준이다
+        self.shown = None  # 화면의 테스트. 처음과 다시 하기에는 첫 테스트이고, 새 값으로 바뀐다
         self.debugger = Debugger()
         self.new_play()
 
@@ -40,12 +41,37 @@ class Play:
         self.judge()
 
     def choose_tests(self) -> None:
-        """화면의 테스트와 검증에 더 쓸 다른 테스트를 고른다.
-        화면은 다시 하기를 눌러도 늘 메모리의 첫 테스트다. 다른 테스트는 통과 확인에만 쓴다."""
+        """첫 테스트와 검증에 더 쓸 다른 테스트를 고른다. 화면은 첫 테스트로 돌아온다."""
         tests = self.memory["tests"]
         self.test = tests[0]
+        self.shown = self.test
         rest = tests[1:]
         self.others = self.rng.sample(rest, min(OTHERS, len(rest)))
+
+    def can_change_values(self) -> bool:
+        """새 값으로 바꿀 다른 테스트가 있는가."""
+        return bool(self.others)
+
+    def new_values(self) -> None:
+        """화면의 시작값과 기대값을 검증에 쓰는 다른 테스트 하나로 바꾸고 그 값으로 다시 보인다.
+        로직, 메시지 수, 판정, 기록, AI에게 알리는 것은 그대로다. 검증에 쓰는 테스트에서만 고르므로
+        화면의 결과가 판정과 어긋나지 않는다."""
+        choices = [test for test in [self.test, *self.others] if test is not self.shown]
+        if not choices:
+            return
+        self.shown = self.rng.choice(choices)
+        self.result = self.run_shown()
+        ended = self.debugger.ended
+        self.debugger.load(self.result["frames"])
+        self.debugger.ended = ended  # 클리어는 새 값으로 바꿔도 그대로다
+        self.real_code = None
+        self.real_ns = None
+
+    def run_shown(self) -> dict:
+        """화면의 테스트로 돌린 실행."""
+        if self.shown is self.test:
+            return self.first
+        return rules.judge(self.memory, self.logic, self.shown)
 
     # ---- 로직과 판정 ----
 
@@ -72,11 +98,12 @@ class Play:
         self.set_logic(logic)
 
     def judge(self) -> None:
-        """지금 로직을 화면의 시작값과 다른 시작값으로 검증하고, 재생을 처음으로 돌린다."""
-        self.result = rules.judge(self.memory, self.logic, self.test)  # 화면에 보이는 실행
+        """지금 로직을 첫 시작값과 다른 시작값으로 검증하고, 재생을 처음으로 돌린다."""
+        self.first = rules.judge(self.memory, self.logic, self.test)  # 첫 테스트로 돌린 실행
         others = [rules.judge(self.memory, self.logic, test) for test in self.others]
         self.other_matched = all(result["matched"] for result in others)
-        self.matched = self.result["matched"] and self.other_matched  # 검증 결과
+        self.matched = self.first["matched"] and self.other_matched  # 검증 결과
+        self.result = self.run_shown()  # 화면에 보이는 실행
         self.debugger.load(self.result["frames"])
         self.reported = False  # 이 로직의 불일치를 AI에게 알렸는가
         self.real_code = None  # 로직의 파이썬 줄을 모은 코드. 실제 코드로 실행해 보기 전에는 None
@@ -110,11 +137,20 @@ class Play:
 
     def other_starts(self) -> bool:
         """화면의 시작값에서는 맞았고 다른 시작값에서만 틀렸는가."""
-        return self.result["matched"] and not self.other_matched
+        return self.result["matched"] and not self.matched
 
     def broke(self) -> bool:
         """화면의 실행이 끝까지 돌지 못하고 중간에 멈췄는가. 그러면 불일치가 아니라 오류다."""
         return self.result["frames"][-1]["error"]
+
+    def first_other_starts(self) -> bool:
+        """첫 시작값에서는 맞았고 다른 시작값에서만 틀렸는가. AI에게 알릴 때 쓴다.
+        화면이 새 값이어도 AI에게 가는 말이 바뀌지 않는다."""
+        return self.first["matched"] and not self.other_matched
+
+    def first_broke(self) -> bool:
+        """첫 시작값의 실행이 중간에 멈췄는가. AI에게 알릴 때 쓴다."""
+        return self.first["frames"][-1]["error"]
 
     def error(self) -> dict | None:
         """화면의 실행이 멈춘 줄(0부터)과 화면에 보일 까닭. 멈추지 않았으면 None이다.
@@ -140,7 +176,7 @@ class Play:
         expanded, owners = earned.expand(self.logic)
         notes = [rules.shown_line(self.logic[owner]) for owner in owners]
         code = mcu.python_code(expanded, notes)
-        cells = rules.start_cells(self.memory, self.test)
+        cells = rules.start_cells(self.memory, self.shown)
         if mcu.run_python(code, cells)["memory"] != self.result["frames"][-1]["cells"]:
             raise ValueError(lang.text("game.play.code_differs"))
         self.real_code = code

@@ -15,35 +15,36 @@ from aipygame.rules import earned_for
 
 # AI가 한 차례에 도구를 끝없이 부르면 이만큼에서 멈춘다.
 MAX_TOOL_CALLS = 16
-# AI 회사는 답을 토큰으로만 자른다. 요청마다 보이는 말의 바이트 상한에 이만큼을 더해
-# 토큰 상한으로 보낸다. 도구 호출과 생각에 쓰는 몫이다. 토큰 하나는 1바이트 이상이라
-# 보이는 말이 바이트 상한보다 먼저 잘리지 않는다.
-TOOL_ROOM_TOKENS = 512
+
+# 답의 길이. 두 수를 함께 본다.
+# REPLY_CHARS_ASKED는 시스템 프롬프트가 AI에게 지키라고 하는 글자 수다.
+# REPLY_BYTES는 게임이 실제로 자르는 UTF-8 바이트 수다(한글 약 1000자). 끝없이 되풀이하는
+# 답만 막는 안전 한도다. 일부러 요청한 길이의 두 배쯤으로 두어, AI가 조금 넘겨 써도
+# "…"로 잘리지 않는다.
+REPLY_CHARS_ASKED = 500
+REPLY_BYTES = 3000
+# AI 회사에 보내는 답 한 번의 토큰 상한. 생각, 도구 호출, 보이는 말을 모두 센다.
+# 작은 모델이 생각에만 1000토큰 넘게 써서, 넉넉하지 않으면 답이 중간에 잘린다.
+OUTPUT_TOKENS = 4096
 
 
-def output_tokens(memory: dict) -> int:
-    """AI 회사에 보낼 답 한 번의 토큰 상한."""
-    return memory["limits"]["reply_bytes"] + TOOL_ROOM_TOKENS
-
-
-def cut_reply(memory: dict, text: str) -> tuple[str, bool]:
-    """AI의 말이 바이트 상한을 넘으면 글자가 깨지지 않는 자리까지만 남기고 …을 붙인다.
+def cut_reply(text: str) -> tuple[str, bool]:
+    """AI의 말이 REPLY_BYTES를 넘으면 글자가 깨지지 않는 자리까지만 남기고 …을 붙인다.
     (남긴 글, 잘랐는가)를 돌려준다."""
-    limits = memory["limits"]
-    if rules.utf8_bytes(text) <= limits["reply_bytes"]:
+    if rules.utf8_bytes(text) <= REPLY_BYTES:
         return text, False
-    kept = text.encode("utf-8")[: limits["reply_bytes"]].decode("utf-8", errors="ignore")
+    kept = text.encode("utf-8")[:REPLY_BYTES].decode("utf-8", errors="ignore")
     return kept.rstrip() + "…", True
 
 
-def cut_notice(memory: dict) -> str:
+def cut_notice() -> str:
     """답을 잘랐을 때 플레이어에게 보이는 알림."""
-    return lang.text("game.ai.cut_notice", most=memory["limits"]["reply_bytes"])
+    return lang.text("game.ai.cut_notice", most=REPLY_BYTES)
 
 
-def cut_note_for_ai(memory: dict) -> str:
+def cut_note_for_ai() -> str:
     """답을 잘랐을 때 다음 플레이어 메시지 앞에 붙여 AI에게 알리는 글."""
-    return lang.text("game.ai.cut_note", most=memory["limits"]["reply_bytes"]) + "\n\n"
+    return lang.text("game.ai.cut_note", most=REPLY_BYTES, asked=REPLY_CHARS_ASKED) + "\n\n"
 
 
 def commands_for_ai(memory: dict) -> str:
@@ -69,7 +70,6 @@ def system_prompt(memory: dict) -> str:
     플래시 메모리의 명령), 이번 한 판의 대화뿐이다. 주소의 범위, 칸 수, 칸의 값과 그 범위,
     넘칠 때의 일, 할 일은 넣지 않는다. 푸는 방법은 플레이어가 대화로 말한다.
     """
-    most = memory["limits"]["reply_bytes"]
     return f"""\
 You are a compiler in a learning game. You turn the player's actions into logic
 for a tiny machine with a cursor and one register, r0, only by calling set_logic.
@@ -84,7 +84,10 @@ Rules:
    moving there: "read 05" is move 05, then read.
 3. If an action is not one of the commands you have, do not write logic.
    Say which words are not a command. Do not explain how to do it.
-4. Reply within {most} bytes of UTF-8 (a Korean letter is 3 bytes), in the player's language.
+4. Reply briefly, with only what is needed, in under {REPLY_CHARS_ASKED} characters.
+   Always reply in the language of the player's latest message, even if this prompt is English.
+   Write plain text only, with no Markdown such as ** or #: the chat shows every character as is.
+   Line breaks and numbered lines are fine.
 - set_logic replaces the whole logic. Say it worked only if its result says so.
 - Write no text before or between tool calls.
 - When you talk about a command, use the name the player sees, not its id."""

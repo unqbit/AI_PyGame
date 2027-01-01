@@ -85,14 +85,17 @@ async def check_played(browser, base: str, failures: list[str]) -> None:
         failures.append(f"memory 02 goals not painted before the run: {await judged(page)}")
     if await registers(page) != ["r0:"] or not await page.is_visible("#registers"):
         failures.append(f"memory 02 register line not open and empty: {await registers(page)}")
-    # 레지스터 줄은 늘 펴져 있다. "레지스터"는 누를 수 없는 이름표다.
+    # 레지스터 줄은 늘 펴져 있다. 이름표는 누를 수 없는 작은 칩 아이콘 하나이고, 화면 읽기는
+    # 칸 목록을 "레지스터"로 듣는다.
     name = await page.evaluate(
-        "() => { const n = document.querySelector('#reg-name');"
-        " return n ? [n.tagName, n.textContent] : null; }"
+        "() => [document.querySelectorAll('#regline svg#reg-icon').length,"
+        " document.querySelector('#reg-icon').getAttribute('aria-hidden'),"
+        " document.querySelector('#registers').getAttribute('aria-label'),"
+        " document.querySelector('#regline').innerText.includes('레지스터')]"
     )
-    toggles = await page.locator("#reg-toggle, #regline button:not(#answer)").count()
-    if name != ["SPAN", "레지스터"] or toggles:
-        failures.append(f"the register name is not a plain label: {name}")
+    toggles = await page.locator("#reg-toggle, #reg-name, #regline button").count()
+    if name != [1, "true", "레지스터", False] or toggles:
+        failures.append(f"the register label is not one chip icon: {name}")
     await page.click("#run")
     await page.wait_for_selector("#verdict.mismatch", timeout=15_000)
     # 판정 글이 마지막 칸 그림보다 먼저 올 수 있어, 커서가 01에 닿을 때까지 잠깐 기다린다.
@@ -138,6 +141,13 @@ async def check_played(browser, base: str, failures: list[str]) -> None:
     # (이동 2, 읽기 3, 이동 2, 더하기 3, 이동 2, 쓰기 3).
     page = await logic_memory(browser, base, "08", ADD_RIGHT, failures)
     await check_bar(page, failures, 6, "memory 08")
+    # 잠긴 칸의 빗금은 따로 이름 붙인 바탕색과 선색이다.
+    hatch = await page.evaluate(
+        """() => [getComputedStyle(document.querySelector('#memory .hatch-ground')).fill,
+            getComputedStyle(document.querySelector('#memory .hatch-line')).stroke]"""
+    )
+    if hatch != ["rgb(226, 226, 222)", "rgb(191, 192, 189)"]:
+        failures.append(f"the locked cells do not use the hatch colors: {hatch}")
     widths = await page.eval_on_selector_all(
         "#seek .chapters span", "ss => ss.map(s => s.getBoundingClientRect().width)"
     )

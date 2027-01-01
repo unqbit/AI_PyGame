@@ -120,7 +120,7 @@ def test_numbers_are_in_range(name):
     raw = raw_of(name)
     assert is_count(raw["size"], 1, 256)
     limits = raw["limits"]
-    assert set(limits) == {"messages", "steps", "lines", "message_bytes", "reply_bytes"}
+    assert set(limits) == {"messages", "steps", "lines", "message_bytes"}
     assert all(is_count(value, 1, 1000) for value in limits.values())
     # 줄마다 한 번씩만 실행하는 로직도 끝까지 돌 수 있어야 한다.
     assert limits["steps"] >= limits["lines"]

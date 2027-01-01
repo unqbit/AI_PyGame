@@ -12,6 +12,8 @@ let stuck = false; // AI에게 닿지 못해 다시 보내기나 AI 바꾸기를
 const READY = lang.text("page.chat.ready"); // 입력칸의 평소 안내
 const WAITING = lang.text("page.chat.waiting"); // AI의 답을 기다리는 동안의 안내
 
+let answer = null; // 플레이어가 마지막으로 말한 뒤 온 AI의 첫 답
+
 export function show(speaker, text) {
   const line = document.createElement("div");
   line.className = `msg ${speaker}`;
@@ -20,10 +22,27 @@ export function show(speaker, text) {
   const typing = $("typing");
   if (typing) typing.before(line);
   else $("log").append(line);
-  $("log").scrollTop = $("log").scrollHeight;
+  if (speaker === "player") answer = null;
+  else if (speaker === "ai" && !answer) answer = line;
+  scrollDown();
 }
 
-export const clearLog = () => $("log").replaceChildren();
+// 맨 아래로 내린다. 다만 AI의 답이 길면 그 첫 줄이 위로 밀려나지 않는 데서 멈춘다.
+// 없으면 긴 답은 끝부분만 보여, 플레이어가 위로 올려 처음을 찾아야 한다.
+function scrollDown() {
+  const log = $("log");
+  let top = log.scrollHeight - log.clientHeight;
+  if (answer?.isConnected) {
+    const start = answer.getBoundingClientRect().top - log.getBoundingClientRect().top;
+    top = Math.min(top, log.scrollTop + start - 8);
+  }
+  log.scrollTop = top;
+}
+
+export function clearLog() {
+  answer = null;
+  $("log").replaceChildren();
+}
 
 // 거절된 메시지는 입력칸으로 돌아간다.
 export function giveBack(text) {
@@ -46,7 +65,7 @@ function showTyping(on) {
   bubble.setAttribute("aria-label", WAITING);
   for (let i = 0; i < 3; i++) bubble.append(document.createElement("span"));
   $("log").append(bubble);
-  $("log").scrollTop = $("log").scrollHeight;
+  scrollDown();
 }
 
 export function setBusy(busy) {

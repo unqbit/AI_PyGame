@@ -21,7 +21,6 @@ def limits_text(memory: dict) -> str:
         "game.ai.limits",
         messages=limits["messages"],
         message_bytes=limits["message_bytes"],
-        reply_bytes=limits["reply_bytes"],
     )
 
 

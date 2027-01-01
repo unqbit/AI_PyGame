@@ -1,9 +1,9 @@
 {
   "id": 43,
-  "version": 3,
+  "version": 4,
   "size": 32,
   "readonly": ["18~1F"],
-  "limits": {"messages": 8, "steps": 900, "lines": 100, "message_bytes": 400, "reply_bytes": 400},
+  "limits": {"messages": 8, "steps": 900, "lines": 100, "message_bytes": 400},
   "values": {
     "00": [8], "01": [16], "02": [8], "03": [8], "04": [8],
     "05": [1], "06": [255]

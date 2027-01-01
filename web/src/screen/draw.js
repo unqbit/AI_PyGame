@@ -94,7 +94,7 @@ function drawLocked(state) {
   return parts;
 }
 
-// 커서를 그린다. 칸의 네 모서리에 꺾쇠만 그려서, 클리어한 칸의 테두리와
+// 커서를 그린다. 칸의 네 모서리에 꺾쇠만 그려서, 목적지 칸의 테두리와
 // 헷갈리지 않게 한다. 실행이 중간에 멈췄으면(broken) 빨갛다.
 function drawCursor(x, y, broken) {
   const right = x + CELL;
@@ -122,9 +122,9 @@ function drawMemory(state) {
   for (let row = 0; row < place.rows; row++) {
     parts.push(label(LABEL - 10, HEAD + row * CELL + CELL / 2, hex(row * PER_ROW), "head"));
   }
-  // 목적지 칸은 늘 색으로 칠하고, 클리어하면 초록이 된다. 틀린 칸은 보이지 않는다.
-  // [정답]을 누른 동안만 목적지 칸에 기대값을 다른 글자색으로 적는다.
-  // 목적지 칸의 굵은 테두리는 이웃 칸이 덮지 않게 모든 칸 뒤에 따로 그린다.
+  // 목적지 칸은 늘 색으로 칠하고, 클리어하면 초록 바탕에 굵은 숫자가 된다. 틀린 칸은 보이지 않는다.
+  // 정답 보기를 켠 동안만 목적지 칸에 기대값을 다른 글자색으로 적는다.
+  // 클리어 전 목적지 칸의 테두리는 이웃 칸이 덮지 않게 모든 칸 뒤에 따로 그린다.
   const footprints = state.footprints ?? [];
   const outlines = [];
   for (let address = 0; address < state.cells.length; address++) {
@@ -139,7 +139,7 @@ function drawMemory(state) {
     if (goal >= 0) {
       const kind = state.verdict === "match" ? "won" : "goal";
       kinds.push(kind);
-      outlines.push(svg("rect", { class: `outline ${kind}`, x, y, width: CELL, height: CELL }));
+      if (kind === "goal") outlines.push(svg("rect", { class: "outline", x, y, width: CELL, height: CELL }));
       if (now.answer) {
         value = state.expected_values[goal];
         kinds.push("answer");
@@ -215,26 +215,34 @@ function drawRegisters(state) {
 }
 
 // 레지스터 줄이 화면 폭을 넘으면 덜 중요한 것부터 접는다. 판정의 스텝·메시지 글을 숨기고,
-// 다음에 `레지스터` 글자를 숨기고, 그래도 넘치면 판정 글을 두 줄로 접는다.
-// 이것이 없으면 좁은 폰에서 r0 칸이나 [정답]이 화면 밖으로 밀린다.
-const FOLDS = ["fold-counts", "fold-name", "fold-word"];
+// 그래도 넘치면 판정 글을 두 줄로 접는다. 이것이 없으면 좁은 폰에서 판정이 화면 밖으로 밀린다.
+const FOLDS = ["fold-counts", "fold-word"];
+// 재생 막대 아랫줄도 같게 접는다. 스텝 글을 숨기고, 그래도 넘치면 아이콘 버튼을 조금 좁힌다.
+// 이것이 없으면 좁은 폰에서 [따라가기]가 나올 때 아이콘이 찌그러지거나 줄이 넘친다.
+const BAR_FOLDS = ["fold-count", "fold-small"];
 
-function fitRegline() {
-  const line = $("regline");
-  line.classList.remove(...FOLDS);
-  for (const fold of FOLDS) {
+function fit(line, folds) {
+  line.classList.remove(...folds);
+  for (const fold of folds) {
     if (line.scrollWidth <= line.clientWidth) return;
     line.classList.add(fold);
   }
 }
 
+const fitRegline = () => fit($("regline"), FOLDS);
+const fitBar = () => fit($("player").querySelector(".row"), BAR_FOLDS);
+
 // ---- 정답 ----
-// [정답]을 누르면 목적지 칸만 화면의 시작값의 기대값으로 바뀐다. 실행 기록, 로직, 판정은 그대로다.
-// 한 번 더 누르거나, 재생하거나, 스텝을 옮기면 원래 값으로 돌아온다. 화면 읽기에는 칸과 값을 글로 알린다.
+// 눈 버튼(이름 `정답`)을 누르면 목적지 칸만 화면의 시작값의 기대값으로 바뀐다. 실행 기록, 로직,
+// 판정은 그대로다. 켜진 동안 버튼은 빗금 친 눈이고 이름이 `문제`라, 다시 누르면 원래 값으로 돌아온다.
+// 재생하거나 스텝을 옮겨도 돌아온다. 화면 읽기에는 칸과 값을 글로 알린다.
 
 function markAnswer() {
   const state = now.board;
-  $("answer").setAttribute("aria-pressed", String(now.answer));
+  const name = now.answer ? lang.text("page.screen.problem") : lang.text("page.screen.answer");
+  $("answer").classList.toggle("on", now.answer);
+  $("answer").setAttribute("aria-label", name);
+  $("answer").title = name;
   const cells = state.expected_addresses.map((address, index) =>
     lang.text("page.screen.answer_cell", { address: hex(address), value: state.expected_values[index] }),
   );
@@ -258,7 +266,8 @@ function answerStillShown(before, state) {
 
 // ---- 값이 옮겨 가는 모습 ----
 // 한 사이클 앞으로 갔고 그 사이클이 명령의 메모리 사이클이면, 값 하나가 칸에서 레지스터로(읽기,
-// 더하기) 또는 레지스터에서 칸으로(쓰기) 날아간다. 도착한 쪽의 값은 날아가는 동안 숨는다.
+// 더하기) 또는 레지스터에서 칸으로(쓰기) 곧게 날아간다. 도착하면 같은 시간 안에서 한 번 살짝
+// 부풀었다 돌아와 "톡" 하고 닿는다. 도착한 쪽의 값은 날아가는 동안 숨는다.
 // 움직임을 줄이라고 한 기기에서는 하지 않는다.
 
 const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -291,9 +300,16 @@ function fly(move, state) {
   const dx = end.left + end.width / 2 - (start.left + start.width / 2);
   const dy = end.top + end.height / 2 - (start.top + start.height / 2);
   const scale = end.width / start.width;
+  const there = `translate(${dx}px, ${dy}px)`;
+  // 시간의 앞 78%에 곧게 날아가 닿고, 남은 시간에 조금 부풀었다 돌아온다.
   const motion = chip.animate(
-    [{ transform: "none" }, { transform: `translate(${dx}px, ${dy}px) scale(${scale})` }],
-    { duration: 280 / (state.speed ?? 1), easing: "ease-in-out" },
+    [
+      { transform: "none", easing: "ease-in-out" },
+      { transform: `${there} scale(${scale})`, offset: 0.78, easing: "ease-out" },
+      { transform: `${there} scale(${scale * 1.18})`, offset: 0.89, easing: "ease-in" },
+      { transform: `${there} scale(${scale})` },
+    ],
+    { duration: 280 / (state.speed ?? 1) },
   );
   motion.onfinish = () => {
     chip.remove();
@@ -332,6 +348,7 @@ export function setupScreen(given) {
   $("run").addEventListener("animationend", () => $("run").classList.remove("blink"));
   $("to-cursor").onclick = followAgain;
   $("answer").onclick = toggleAnswer;
+  $("new-values").onclick = () => given.newValues();
   // 화면 폭이 바뀌거나 전체 화면에 드나들면 레지스터 줄을 다시 맞춘다. 접어서 높이만 바뀐
   // 것은 넘긴다. 그러지 않으면 접기와 다시 맞추기가 끝없이 돈다.
   let width = 0;
@@ -340,10 +357,15 @@ export function setupScreen(given) {
     width = $("regline").clientWidth;
     fitRegline();
   }).observe($("regline"));
+  // 재생 막대는 폭이 바뀌거나 [따라가기]가 나오고 숨을 때 다시 맞춘다.
+  const bar = new ResizeObserver(fitBar);
+  bar.observe($("player").querySelector(".row"));
+  bar.observe($("to-cursor"));
   setupSeek();
 }
 
 // 화면 상태 하나를 그린다. 상태에 있는 것:
+//   new_values  — 새 값 버튼을 보일까
 //   cells, readonly, expected_addresses, expected_values(정답 보기), cursor, register, carry, footprints, logic, line, position, total,
 //   playing, verdict, notice  — 메모리와 레지스터와 목록과 재생
 //   error  — 실행이 중간에 멈췄으면 {line, text}: 멈춘 줄(빨갛다)과 까닭. 없거나 null이면 멈추지 않았다
@@ -363,12 +385,19 @@ export function drawScreen(state) {
   drawMemory(state);
   sizeBoard();
   drawRegisters(state);
-  $("answer").hidden = !state.expected_values?.length;
+  const hide = [!state.expected_values?.length, !state.new_values];
+  if ($("answer").hidden !== hide[0] || $("new-values").hidden !== hide[1]) {
+    [$("answer").hidden, $("new-values").hidden] = hide;
+    fitBar();
+  }
   markAnswer();
   fitRegline();
   $("logic").replaceChildren(...state.logic.map((line, index) => drawLine(line, index, state)));
   drawSeek(state);
-  $("count").textContent = state.count;
+  if ($("count").textContent !== state.count) {
+    $("count").textContent = state.count;
+    fitBar();
+  }
   $("speed").hidden = state.speed === undefined;
   $("speed").textContent = `${state.speed}×`;
   $("notice").textContent = state.notice;

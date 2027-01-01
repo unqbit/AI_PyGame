@@ -73,9 +73,9 @@ async function fetchMemory() {
     const answer = await fetch(`memories/${memoryNumber}.json`);
     if (!answer.ok) throw new Error(String(answer.status));
     const memory = await answer.json();
-    // 게임 직접 만들어보기의 메모리에는 번호, 이름, 할 일이 없을 수 있다. 없으면 비워 둔다.
+    // 게임 직접 만들어보기의 메모리에는 번호와 이름이 없을 수 있다. 없으면 비워 둔다.
+    // 할 일은 화면에 따로 두지 않고 대화의 첫 설명서에만 있다.
     $("memory-name").textContent = [memory.place, memory.title].filter(Boolean).join(" ");
-    $("task").textContent = memory.task ?? "";
     return memory;
   } catch (err) {
     console.warn("loading the memory failed:", err?.message ?? "");
@@ -412,6 +412,7 @@ setupScreen({
   stop: () => actions.push({ do: "stop" }),
   seek: (to) => actions.push({ do: "seek", to }),
   line: (index) => actions.push({ do: "line", index }),
+  newValues: () => actions.push({ do: "new_values" }),
   speed: () => {
     const next = latest.speeds[(latest.speeds.indexOf(latest.speed) + 1) % latest.speeds.length];
     actions.push({ do: "speed", value: next });

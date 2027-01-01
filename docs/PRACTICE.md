@@ -15,7 +15,7 @@
 | 화면 연결 | `python/aipygame/web.py` | 페이지가 보낸 메모리를 열고(불러오기, 플레이, 끝. `memory_from_page`가 페이지가 보낸 메모리 하나를 다시 검사해 읽는다, [D107](ARCHITECTURE.md#결정-기록)), 버튼 동작(`do_action`)을 `Play`, `Debugger`, `Chat`에 넘기고, 화면에 보일 값을 모아(`screen_values`) 바뀌었을 때만 보낸다. 페이지가 1초에 `UPDATES_PER_SECOND`번 `Game.update`를 부른다. `self_check`는 파이썬이 이 브라우저에서 제대로 도는지 보는 작은 로직이다 |
 | 게임 진행 | `python/aipygame/play.py` | 메모리 하나의 플레이(`Play`). 시작값 고르기, 판정, 클리어, 다시 하기(`new_play`), 클리어 후 코드 실행(`real_run`), 메시지 수(`messages_used`)를 맡는다. 메시지 수는 여기서만 센다 |
 | 게임 진행 | `python/aipygame/chat.py` | 메모리 하나의 AI 대화 진행(`Chat`). 설명서, `/help`, 메시지 제한, 결과 알림, AI 바꾸기, 실패한 요청 다시 보내기를 대화창과 AI 사이에서 다룬다 |
-| 게임 기능 | `python/aipygame/ai_prompt.py` | AI 안내문과 도구: AI 함수(`set_logic`, `use_tool`), 시스템 프롬프트, 결과 알림. 한 차례의 도구 호출 상한 `MAX_TOOL_CALLS`, 회사에 보내는 토큰 상한(`output_tokens`), 답 자르기(`cut_reply`) |
+| 게임 기능 | `python/aipygame/ai_prompt.py` | AI 안내문과 도구: AI 함수(`set_logic`, `use_tool`), 시스템 프롬프트, 결과 알림. 한 차례의 도구 호출 상한 `MAX_TOOL_CALLS`, 회사에 보내는 토큰 상한(`OUTPUT_TOKENS`), 답 길이(`REPLY_CHARS_ASKED`, `REPLY_BYTES`)와 답 자르기(`cut_reply`) |
 | 게임 기능 | `python/aipygame/manual.py` | 플레이어가 대화창에서 보는 글: 설명서(`manual`, `/help`의 `HELP`), 제한 글(`limits_text`), 대화 맨 위 알림(`memory_notice`) |
 | 게임 기능 | `python/aipygame/ai_chat.py` | AI와의 대화 하나(`AIChat`). 흐름은 하나이고, 회사마다 다른 부분은 `ai_formats.py`의 어댑터가 맡는다. `open_chat`이 고른 제공사의 어댑터로 대화를 연다 |
 | 게임 기능 | `python/aipygame/ai_formats.py` | AI 회사마다 다른 요청 형식, 답 읽기, 도구 결과를 맡는 어댑터 둘: `AnthropicWay`(Messages API, 모델 이름은 무엇이든 받는다. 페이지가 넘긴 모델 정보 `facts`에 effort low가 있으면 `effort: "low"`, 대신 답할 모델이 있으면 `fallbacks: "default"`와 beta `FALLBACK_BETA`를 넣는다)와 `OpenAIWay`(Chat Completions, 도구 인자를 읽지 못하면 `Error:`로 돌려준다) |
@@ -46,7 +46,7 @@
 | `size` | 메모리 칸 수. 16칸이 한 줄이다 |
 | `readonly` | 읽기 전용 칸의 목록. 항목은 주소 하나(`"03"`)나 `~`로 이은 범위(`"06~07"`)다: `["03", "06~07"]`. 어느 칸이든 될 수 있지만 목적지 칸은 안 되고, 거꾸로 된 범위와 메모리 밖의 주소는 거절한다. 정말 필요한 메모리만 쓰고, 없으면 적지 않는다(지금은 15개에 있다, [D128](ARCHITECTURE.md#결정-기록), [D248](ARCHITECTURE.md#결정-기록)). 코드는 읽을 때 칸 주소 목록으로 펼친다(`memories.readonly_cells`) |
 | `id`, `version` | 메모리 번호(바뀌지 않는 수, 기록과 순위가 붙는다)와 버전(1부터, 고칠 때마다 하나 올린다) |
-| `limits` | `{messages, steps, lines, message_bytes, reply_bytes}` — 권장 메시지 수, 한 번 돌릴 때의 스텝 상한, 로직 줄 상한, 메시지 하나와 AI 답 하나의 UTF-8 바이트 상한. 모든 메모리에 꼭 있다. 스텝 상한은 이 `steps` 하나뿐이라, 빠진 파일은 메모리 테스트(`test_every_memory_has_a_step_limit`)가 알린다 |
+| `limits` | `{messages, steps, lines, message_bytes}` — 권장 메시지 수, 한 번 돌릴 때의 스텝 상한, 로직 줄 상한, 메시지 하나의 UTF-8 바이트 상한. AI 답의 상한은 메모리마다 두지 않고 `ai_prompt.py`에 하나만 있다([D257](ARCHITECTURE.md#결정-기록)). 모든 메모리에 꼭 있다. 스텝 상한은 이 `steps` 하나뿐이라, 빠진 파일은 메모리 테스트(`test_every_memory_has_a_step_limit`)가 알린다 |
 | `tests` | `[{start, expected}]`. `start`는 처음 칸 값, `expected`는 끝났을 때 있어야 할 칸 값(기대값)이다. `start`에 없는 칸은 0이고, `expected`에 있는 칸만 판정한다. 첫 테스트가 화면의 시작값이다([D249](ARCHITECTURE.md#결정-기록)). 페이지가 받는 파일에서는 빌드가 32벌로 늘린다([D127](ARCHITECTURE.md#결정-기록)) |
 | `values` | `{주소: [값이나 범위, …]}`. 검증용 시작값으로 고를 값이다. 항목은 0~255의 수(`255`)나 `~`로 이은 범위(`"0~31"`)이고 섞어 쓴다: `{"00": ["0~31"], "02": [255], "04": [0, 5, 9]}`. 시작값 칸에만 적고, 적지 않은 시작값 칸은 0~255다(`memories.value_choices`). 필요 없으면 적지 않는다(임시, [D127](ARCHITECTURE.md#결정-기록), [D248](ARCHITECTURE.md#결정-기록)) |
 | `solution` | 메모리를 푸는 로직(영어 `id`로 쓴 명령 목록). 메모리 테스트와 검증용 시작값의 기대값 셈에 쓰고, 페이지에는 가지 않는다. 모든 메모리에 꼭 있다 |
@@ -62,7 +62,8 @@
 | `Play`의 값 | 뜻 |
 | :--- | :--- |
 | `memory` | 그 메모리 |
-| `test` | 화면의 테스트(시작값과 기대값). 처음에는 첫 테스트다 |
+| `test` | 첫 테스트(시작값과 기대값). AI에게 가는 결과 알림은 늘 이 테스트의 결과다 |
+| `shown` | 화면의 테스트. 처음과 `다시 하기`에서는 `test`이고, `new_values`가 `test`와 `others` 가운데 지금과 다른 하나로 바꾼다([D257](ARCHITECTURE.md#결정-기록)) |
 | `logic` | 로직. 읽은 명령의 목록이고 처음에는 비어 있다. AI가 적으면 `Chat`이 `set_logic`으로 넣는다 |
 | `messages_used` | AI에게 보낸 플레이어 메시지 수 |
 | `replayed` | 메시지를 다 쓴 뒤 재생을 처음부터 한 번 돌렸는가 |
@@ -128,7 +129,8 @@
 | `seek` | 그 사이클로 간다(챕터 바와 그 맨 앞·끝). ◀, ▶, 키보드 화살표는 화면이 `marks`에서 앞뒤 명령의 경계를 골라 이것으로 보낸다 |
 | `line` | 그 줄이 시작하기 바로 전으로 간다. 실행되지 않은 줄이면 `이 명령은 실행되지 않았어요.`를 `notice`로 보인다 |
 | `speed` | 속도 배율(0.5, 1, 2, 4) |
-| `retry` | 같은 메모리를 처음부터 다시 한다(`Play.new_play`와 `Chat.start_play`). 화면의 시작값은 첫 테스트 그대로이고 검증용 7벌을 새로 고른다. 대화창 머리의 `다시 하기`와 오류 아래의 `다시 하기`가 보낸다 |
+| `new_values` | 화면의 테스트만 다른 하나로 바꾸고(`Play.new_values`) 그 실행 기록을 `Debugger`에 다시 넣는다. 로직, 메시지 수, 판정(`matched`), 기록, AI에게 가는 것은 그대로다. 다른 테스트가 없으면(`can_change_values`가 거짓) 화면에 주사위가 없다 |
+| `retry` | 같은 메모리를 처음부터 다시 한다(`Play.new_play`와 `Chat.start_play`). 화면의 시작값은 첫 테스트로 돌아오고 검증용 7벌을 새로 고른다. 대화창 머리의 `다시 하기`와 오류 아래의 `다시 하기`가 보낸다 |
 | `record` | 받은 줄(`lines`, 이 브라우저에 남은 내 기록의 로직)을 로직이 비어 있을 때만 넣는다(`Play.fill_logic`). 그 로직을 지금 읽을 수 없으면(없어진 얻은 명령 등) 함께 받은 펼친 줄(`expanded`)을 `rules.parse_expanded`로 읽어 넣고, 그것도 안 되면 비워 둔다([D255](ARCHITECTURE.md#결정-기록)). 플래시 메모리의 카드와 다시 들어온 메모리가 쓴다 |
 | `real_run` | 클리어한 로직의 파이썬 줄을 `mcu.python_code`로 모아 `real_code`로, 그 코드를 화면의 시작값으로 0.2초나 1000번까지 돌려 한 번에 걸린 ns를 `real_ns`로 보인다([D173](ARCHITECTURE.md#결정-기록)). `skip`은 `if register != 0:` 블록이 되고, `back`은 돌아가는 줄부터 그 줄까지를 감싼 `while True:` 블록이 된다. `back` 줄은 `continue`이고 블록 끝은 `break`라, `back`을 건너뛰면 블록을 나온다. 모은 코드에는 스텝 상한이 없어, 상한 안에서 끝난 로직(클리어한 로직)만 돌린다. 줄 끝 주석에 줄 번호와 화면 이름을 적는다. 모아 돌린 결과가 한 줄씩 실행한 결과와 다르면 거절한다. 클리어 전이면 거절하고, 로직이 바뀌면 둘 다 `null`로 돌아간다 |
 | `change_ai` | `Chat.change_ai`가 페이지에서 새 키와 모델을 받고(`switchAI`) 대화를 버린 뒤, `retry`처럼 메모리를 처음부터 한다 |
@@ -151,13 +153,13 @@ AI에게 닿지 못하면 `Chat.failed`가 그 차례를 멈춘다. 페이지가
 
 `rules.judge(메모리, 로직, 테스트)`가 테스트 하나를 실행해 `{matched, mismatched, frames}`를 만든다. `mismatched`는 마지막 프레임의 결과값이 기대값과 다른 `expected` 주소다. 실행이 중단되면 일치하지 않는다. 화면 1벌의 마지막 프레임에 `error`가 있으면(`Play.broke`) 판정은 오류다.
 
-검증은 `Play.judge`가 로직이 바뀔 때마다 한다([D120](ARCHITECTURE.md#결정-기록), 임시 [D127](ARCHITECTURE.md#결정-기록)). `Play.new_play`(처음과 `다시 하기`)가 메모리의 테스트에서 화면의 1벌(`test`, 늘 첫 테스트, [D249](ARCHITECTURE.md#결정-기록))과 나머지에서 임의의 7벌(`others`, `OTHERS`)을 고르고, `judge`가 8벌 모두에 `rules.judge`를 실행한다. 모두 맞아야 `matched`이고, 화면에는 화면 1벌의 실행만 보인다. 고르는 것은 `Play`의 `random.Random`(테스트는 씨앗을 준다)이다.
+검증은 `Play.judge`가 로직이 바뀔 때마다 한다([D120](ARCHITECTURE.md#결정-기록), 임시 [D127](ARCHITECTURE.md#결정-기록)). `Play.new_play`(처음과 `다시 하기`)가 메모리의 테스트에서 화면의 1벌(`test`, 늘 첫 테스트, [D249](ARCHITECTURE.md#결정-기록))과 나머지에서 임의의 7벌(`others`, `OTHERS`)을 고르고, `judge`가 8벌 모두에 `rules.judge`를 실행한다. 모두 맞아야 `matched`이고, 화면에는 화면의 테스트(`shown`) 1벌의 실행(`result`)만 보인다. 화면의 판정 글(`other_starts`, `broke`, `error`)은 `result`로, AI에게 가는 알림(`first_other_starts`, `first_broke`)은 첫 테스트의 실행(`first`)으로 정한다. 고르는 것은 `Play`의 `random.Random`(테스트는 씨앗을 준다)이다.
 
-화면은 판정을 목적지 칸의 색과 레지스터 줄 오른쪽의 판정 글로 보인다([D55](ARCHITECTURE.md#결정-기록), [D114](ARCHITECTURE.md#결정-기록), [D120](ARCHITECTURE.md#결정-기록)). `Game.screen_values`가 목적지 칸의 주소(`expected_addresses`)와 같은 차례의 기대값(`expected_values`, 화면의 시작값 벌의 `expected`)을 보낸다. 화면은 주소로 그 칸을 늘 파랑으로 칠하고, 값은 플레이어가 [정답]을 누른 동안만 그 칸에 보인다([D245](ARCHITECTURE.md#결정-기록)). 재생이 마지막 사이클에 닿으면 `verdict`가 `match`, `mismatch`, `error` 가운데 하나가 된다. `match`면 목적지 칸이 초록이 되고 체크, `통과`, `스텝 N · 메시지 M`(N은 실행한 명령 수 `steps`, M은 `used`)이 보인다. `mismatch`(끝까지 돌고 값이 다름)면 `불일치`만 보이고(화면의 값은 맞고 다른 벌에서만 틀렸으면 `other`가 참이고 `다른 시작값에서 불일치`), 칸의 색은 그대로이며 기대값과 틀린 칸은 보이지 않는다([D67](ARCHITECTURE.md#결정-기록)). `error`(화면 1벌의 실행이 중간에 멈춤)면 `screen_values`의 `error`가 `{line, text}`다(`Play.error`). `line`은 멈춘 줄(0부터), `text`는 `3번째 줄에서 망가졌어요. 07은 없는 주소예요.`(`game.play.broke_at`)이고, 스텝 상한이면 `끝나지 않고 계속 돌아요.`만이다. 그 밖에는 `error`가 `null`이다. 화면은 X와 `오류`를 보이고, 멈춘 줄과 커서를 빨갛게 하며, 로직 아래에 `text`와 `다시 하기`를 보인다([D252](ARCHITECTURE.md#결정-기록)). 틀렸으면 `Chat`이 `result_notice`로 불일치만(다른 벌에서만 틀렸으면 그렇다는 한 줄만, 오류면 오류라는 것만 `result_error`) AI에게 알리고(틀린 칸, 기대값, 시작값, 멈춘 까닭은 넣지 않는다, [D122](ARCHITECTURE.md#결정-기록)), AI가 플레이어의 설명과 로직을 보고 까닭을 짐작해 답한다. 이 알림은 플레이어 메시지로 세지 않는다. 대화창에는 `불일치를 AI에게 알려 이유를 물어요.`나 `오류를 AI에게 알려 이유를 물어요.`가 보인다.
+화면은 판정을 목적지 칸의 색과 레지스터 줄 오른쪽의 판정 글로 보인다([D55](ARCHITECTURE.md#결정-기록), [D114](ARCHITECTURE.md#결정-기록), [D120](ARCHITECTURE.md#결정-기록)). `Game.screen_values`가 목적지 칸의 주소(`expected_addresses`)와 같은 차례의 기대값(`expected_values`, 화면의 시작값 벌의 `expected`)을 보낸다. 화면은 주소로 그 칸을 늘 파랑으로 칠하고, 값은 플레이어가 눈 아이콘(`정답`)을 켠 동안만 그 칸에 보인다([D245](ARCHITECTURE.md#결정-기록)). 재생이 마지막 사이클에 닿으면 `verdict`가 `match`, `mismatch`, `error` 가운데 하나가 된다. `match`면 목적지 칸이 초록 바탕에 굵은 숫자가 되고 체크, `통과`, `스텝 N · 메시지 M`(N은 실행한 명령 수 `steps`, M은 `used`)이 보인다. `mismatch`(끝까지 돌고 값이 다름)면 `불일치`만 보이고(화면의 값은 맞고 다른 벌에서만 틀렸으면 `other`가 참이고 `다른 시작값에서 불일치`), 칸의 색은 그대로이며 기대값과 틀린 칸은 보이지 않는다([D67](ARCHITECTURE.md#결정-기록)). `error`(화면 1벌의 실행이 중간에 멈춤)면 `screen_values`의 `error`가 `{line, text}`다(`Play.error`). `line`은 멈춘 줄(0부터), `text`는 `3번째 줄에서 망가졌어요. 07은 없는 주소예요.`(`game.play.broke_at`)이고, 스텝 상한이면 `끝나지 않고 계속 돌아요.`만이다. 그 밖에는 `error`가 `null`이다. 화면은 X와 `오류`를 보이고, 멈춘 줄과 커서를 빨갛게 하며, 로직 아래에 `text`와 `다시 하기`를 보인다([D252](ARCHITECTURE.md#결정-기록)). 틀렸으면 `Chat`이 `result_notice`로 불일치만(다른 벌에서만 틀렸으면 그렇다는 한 줄만, 오류면 오류라는 것만 `result_error`) AI에게 알리고(틀린 칸, 기대값, 시작값, 멈춘 까닭은 넣지 않는다, [D122](ARCHITECTURE.md#결정-기록)), AI가 플레이어의 설명과 로직을 보고 까닭을 짐작해 답한다. 이 알림은 플레이어 메시지로 세지 않는다. 대화창에는 `불일치를 AI에게 알려 이유를 물어요.`나 `오류를 AI에게 알려 이유를 물어요.`가 보인다.
 
 ## 제한
 
-`check_message`가 보내기 전에 막는다. 메시지 횟수를 다 썼거나 메시지의 UTF-8 바이트 수(`utf8_bytes`)가 `limits.message_bytes`를 넘으면 거절하고, 거절한 글은 입력 칸에 돌려준다. 남은 횟수는 대화창 머리에 `남은 메시지 2 / 3 · 한 번에 90바이트`처럼 보이고(PC와 폰이 같다), 입력 칸 옆에 쓴 양이 `87 / 90바이트`처럼 보인다(넘으면 붉다, `memory.js`의 `drawBytes`). 회사에 보내는 토큰 상한은 `output_tokens`(`reply_bytes + TOOL_ROOM_TOKENS`, 512)이고 요청의 `max_tokens`(OpenAI는 `max_completion_tokens`)로 간다. AI의 보이는 말이 `reply_bytes`를 넘으면 `cut_reply`가 글자가 깨지지 않는 자리까지 자르고 `…`을 붙여 보이며, 받은 답은 고치지 않고 다음 플레이어 메시지 앞에 `cut_note_for_ai`의 알림을 붙인다([D158](ARCHITECTURE.md#결정-기록)). 로직 줄이 `limits.lines`를 넘으면 `set_logic`이 거절하고, 한 번 돌릴 때 스텝 상한만큼 실행하고도 끝나지 않으면 `run`이 멈춘다([실행](#실행)).
+`check_message`가 보내기 전에 막는다. 메시지 횟수를 다 썼거나 메시지의 UTF-8 바이트 수(`utf8_bytes`)가 `limits.message_bytes`를 넘으면 거절하고, 거절한 글은 입력 칸에 돌려준다. 남은 횟수는 대화창 머리에 `남은 메시지 2 / 3 · 한 번에 90바이트`처럼 보이고(PC와 폰이 같다), 입력 칸 옆에 쓴 양이 `87 / 90바이트`처럼 보인다(넘으면 붉다, `memory.js`의 `drawBytes`). 회사에 보내는 토큰 상한은 `OUTPUT_TOKENS`(4096, 생각과 도구 호출과 보이는 말을 모두 센다)이고 요청의 `max_tokens`(OpenAI는 `max_completion_tokens`)로 간다. 시스템 프롬프트는 AI에게 답을 `REPLY_CHARS_ASKED`(500자) 안으로 쓰라고 하고, 게임이 실제로 자르는 곳은 그 두 배쯤인 `REPLY_BYTES`(3000바이트, 한글 약 1000자)다. 끝없이 되풀이하는 답만 막는 안전 한도라, AI가 조금 넘겨 써도 잘리지 않는다. AI의 보이는 말이 `REPLY_BYTES`를 넘으면 `cut_reply`가 글자가 깨지지 않는 자리까지 자르고 `…`을 붙여 보이며, 받은 답은 고치지 않고 다음 플레이어 메시지 앞에 `cut_note_for_ai`의 알림을 붙인다([D158](ARCHITECTURE.md#결정-기록)). 로직 줄이 `limits.lines`를 넘으면 `set_logic`이 거절하고, 한 번 돌릴 때 스텝 상한만큼 실행하고도 끝나지 않으면 `run`이 멈춘다([실행](#실행)).
 
 ## 설명서와 /help
 

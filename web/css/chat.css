@@ -18,6 +18,9 @@
 .msg.system, .msg.hint { color: var(--muted); font-size: 12px; max-width: none; padding: 0 4px; justify-self: center; }
 #chat .row { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); }
 #message { flex: 1; min-width: 0; }
+/* 보내기. 초록 바탕에 흰 종이비행기 아이콘 하나다. */
+#send { flex: none; width: 44px; min-height: 40px; padding: 0; display: grid; place-items: center; }
+#send svg { width: 20px; height: 20px; fill: none; stroke: var(--white); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 /* 키가 없을 때 입력칸 자리에 오는 버튼. 가로로 꽉 찬다. */
 #need-key { padding: 10px 12px; border-top: 1px solid var(--line); }
 #get-key { width: 100%; min-height: 48px; padding: 0 16px; }
@@ -48,4 +51,5 @@
     #retry svg { display: block; width: 20px; height: 20px; fill: none; stroke: var(--text); stroke-width: 2; }
     #chat .row { padding: 6px 12px max(8px, env(safe-area-inset-bottom)); }
     #message { border-radius: 999px; padding: 10px 16px; }
+    #send { border-radius: 50%; height: 44px; }
 }

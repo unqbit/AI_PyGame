@@ -5,6 +5,8 @@ import pytest
 
 from aipygame import lang
 from aipygame.ai_prompt import (
+    REPLY_BYTES,
+    REPLY_CHARS_ASKED,
     TOOLS,
     cut_reply,
     result_notice,
@@ -32,16 +34,20 @@ def test_the_ai_has_one_tool_that_writes_the_logic():
     assert [tool["name"] for tool in TOOLS] == ["set_logic"]
 
 
-def test_the_prompt_tells_the_reply_byte_limit():
-    assert "Reply within 180 bytes of UTF-8" in system_prompt(COPY)
+def test_the_prompt_asks_for_a_length_well_under_the_cut():
+    prompt = system_prompt(COPY)
+    assert f"in under {REPLY_CHARS_ASKED} characters" in prompt
+    assert "bytes" not in prompt
+    # 한글 한 글자는 3바이트다. 요청한 길이를 조금 넘겨도 잘리지 않는다.
+    assert REPLY_CHARS_ASKED * 3 * 2 == REPLY_BYTES
 
 
 def test_a_long_reply_is_cut_without_breaking_a_letter():
-    assert cut_reply(COPY, "가" * 60) == ("가" * 60, False)
-    shown, cut = cut_reply(COPY, "가" * 61)
-    assert cut and shown == "가" * 60 + "…"
-    shown, cut = cut_reply(COPY, "a" + "가" * 60)  # 181바이트: 180에서 자르면 글자가 깨진다
-    assert cut and shown == "a" + "가" * 59 + "…"
+    assert cut_reply("가" * 1000) == ("가" * 1000, False)
+    shown, cut = cut_reply("가" * 1001)
+    assert cut and shown == "가" * 1000 + "…"
+    shown, cut = cut_reply("a" + "가" * 1000)  # 3001바이트: 3000에서 자르면 글자가 깨진다
+    assert cut and shown == "a" + "가" * 999 + "…"
 
 
 def test_the_logic_cannot_be_longer_than_the_line_limit():
@@ -84,7 +90,7 @@ def test_the_ai_writes_only_the_actions_the_player_said():
     assert "If an action is not one of the commands you have, do not write logic." in prompt
     assert "Say which words are not a command. Do not explain how to do it." in prompt
     # 규칙의 예는 1-1의 주소와 답을 흘리지 않는다.
-    rules = prompt.split("Rules:")[1]
+    rules = prompt.split("Rules:")[1].replace(str(REPLY_CHARS_ASKED), "")  # 답 길이의 500은 뺀다
     assert "00" not in rules and "01" not in rules and "copy" not in rules
 
 
@@ -149,4 +155,6 @@ def test_the_ai_never_sees_the_note_or_the_solution():
 def test_the_prompt_asks_for_one_reply_in_the_players_language():
     prompt = system_prompt(COPY)
     assert "Write no text before or between tool calls." in prompt
-    assert "in the player's language." in prompt
+    assert "Always reply in the language of the player's latest message" in prompt
+    # 대화창은 글자를 그대로 보이므로 꾸밈 기호 없이 쓰게 한다.
+    assert "Write plain text only, with no Markdown" in prompt

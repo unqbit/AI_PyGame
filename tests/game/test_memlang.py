@@ -29,14 +29,8 @@ def test_the_first_memory_is_read_from_its_file():
     assert COPY["number"] == 0 and COPY["title"] == "복사하기"
     assert COPY["task"] == "00의 값을 01에 복사해요."
     assert COPY["size"] == 2 and COPY["readonly"] == []
-    assert COPY["id"] == 1 and COPY["version"] == 6
-    assert COPY["limits"] == {
-        "messages": 3,
-        "steps": 16,
-        "lines": 8,
-        "message_bytes": 120,
-        "reply_bytes": 180,
-    }
+    assert COPY["id"] == 1 and COPY["version"] == 7
+    assert COPY["limits"] == {"messages": 3, "steps": 16, "lines": 8, "message_bytes": 120}
     assert COPY["tests"] == [
         {"start": {0x00: 7}, "expected": {0x01: 7}},
         {"start": {0x00: 120}, "expected": {0x01: 120}},

@@ -1,20 +1,19 @@
 <!-- 메모리 화면. 메모리 페이지가 빌드 때 이 자리를 받는다.
-     위에서부터 할 일 한 줄, 칸, 레지스터 줄(오른쪽 끝에 [정답]), (폰만) 메모리 높이 손잡이, 두 줄 재생 막대다.
-     전체 화면에서도 할 일이 맨 위에 있고, 세 줄 로직이 칸과 레지스터 줄 사이에 온다.
+     위에서부터 칸, 레지스터 줄, (폰만) 메모리 높이 손잡이, 두 줄 재생 막대다. 할 일은 대화의 첫 설명서에 있다.
+     재생 막대 아랫줄에는 새 값(주사위)과 정답 보기(눈) 아이콘 버튼이 있다.
+     전체 화면에서는 세 줄 로직이 칸과 레지스터 줄 사이에 온다.
      넓은 화면에서는 이것이 왼쪽 열이고, 그 오른쪽의 세로 경계선을 끌어 너비를 바꾼다. -->
         <section id="play" aria-label="{{page.common.memory}}">
             <div id="screen">
-                <p id="task"></p>
                 <div id="frame">
                     <div id="view"><svg id="memory" class="board" role="img" aria-label="{{page.screen.memory_view}}"></svg></div>
                 </div>
                 <div id="lyrics" aria-hidden="true"><div id="lyrics-lines"></div></div>
                 <div id="regline">
-                    <span id="reg-name">{{page.screen.register}}</span>
+                    <svg id="reg-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"/><path d="M2 9h4M2 12h4M2 15h4M18 9h4M18 12h4M18 15h4"/></svg>
                     <div id="registers" role="list" aria-label="{{page.screen.register}}"></div>
                     <span id="carry" hidden>{{page.screen.carry}}</span>
                     <div id="verdict" aria-live="polite"></div>
-                    <button type="button" id="answer" class="plain" aria-pressed="false" hidden>{{page.screen.answer}}</button>
                     <span id="answer-said" class="reader" aria-live="polite"></span>
                 </div>
                 <div id="screen-handle" aria-hidden="true"></div>
@@ -30,6 +29,8 @@
                         <button type="button" id="forward" class="icon" aria-label="{{page.screen.forward}}"><svg viewBox="0 0 24 24"><path d="M7 5v14l11-7z"/></svg></button>
                         <span id="count"></span>
                         <button type="button" id="to-cursor" class="plain" hidden>{{page.screen.follow}}</button>
+                        <button type="button" id="new-values" class="icon" title="{{page.screen.new_values}}" aria-label="{{page.screen.new_values}}" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect class="die" x="3.5" y="3.5" width="17" height="17" rx="3.5"/><circle cx="8.5" cy="8.5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="15.5" cy="15.5" r="1.6"/></svg></button>
+                        <button type="button" id="answer" class="icon" title="{{page.screen.answer}}" aria-label="{{page.screen.answer}}" hidden><svg class="eye" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><svg class="eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 4l16 16"/></svg></button>
                         <button type="button" id="speed" class="plain" aria-label="{{page.screen.speed}}">1×</button>
                         <button type="button" id="full" class="icon" aria-label="{{page.screen.full}}"><svg class="enter" viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4zM14 4h6v6h-2V6h-4zM4 14h2v4h4v2H4zM18 14h2v6h-6v-2h4z"/></svg><svg class="exit" viewBox="0 0 24 24"><path d="M10 4v6H4V8h4V4zM14 4h2v4h4v2h-6zM4 14h6v6H8v-4H4zM14 14h6v2h-4v4h-2z"/></svg></button>
                     </div>

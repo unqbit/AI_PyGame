@@ -13,10 +13,10 @@ from aipygame import lang
 from aipygame.ai_formats import AnthropicWay, OpenAIWay
 from aipygame.ai_prompt import (
     MAX_TOOL_CALLS,
+    OUTPUT_TOKENS,
     cut_note_for_ai,
     cut_notice,
     cut_reply,
-    output_tokens,
     system_prompt,
     use_tool,
 )
@@ -45,7 +45,7 @@ class AIChat:
 
     def request(self) -> dict:
         """지금까지의 대화로 보낼 요청."""
-        return self.way.request(self.system, self.messages, output_tokens(self.memory))
+        return self.way.request(self.system, self.messages, OUTPUT_TOKENS)
 
     def player_says(self, text: str) -> dict:
         """플레이어의 메시지로 새 차례를 연다. 첫 요청을 돌려준다."""
@@ -53,7 +53,7 @@ class AIChat:
         self.turn_start = len(self.messages)
         if self.was_cut:
             # 지난 답을 고치지 않고, 다음 메시지 앞에 알림을 붙여 AI가 짧게 답하게 한다.
-            text = cut_note_for_ai(self.memory) + text
+            text = cut_note_for_ai() + text
             self.was_cut = False
         self.messages.append({"role": "user", "content": text})
         return self.request()
@@ -93,10 +93,10 @@ class AIChat:
         """AI의 말을 바이트 상한에 맞춰 대화창에 보일 줄로 만든다."""
         if not text:
             return []
-        shown, self.was_cut = cut_reply(self.memory, text)
+        shown, self.was_cut = cut_reply(text)
         say = [("ai", shown)]
         if self.was_cut:
-            say.append(("system", cut_notice(self.memory)))
+            say.append(("system", cut_notice()))
         return say
 
     def run_tools(self, calls: list[dict]) -> dict:

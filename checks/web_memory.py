@@ -328,9 +328,16 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
         failures.append(f"right logic not matched: {verdict!r}")
     if await judged(page) != ["01 cell pointed won"]:
         failures.append(f"right cell not green: {await judged(page)}")
-    green = await page.eval_on_selector("#memory .outline.won", "b => getComputedStyle(b).stroke")
-    if green != "rgb(31, 143, 90)":
-        failures.append(f"the cleared goal cell is not green: {green}")
+    # 통과한 칸은 초록 바탕과 굵은 숫자만 있고 테두리는 없다. 커서의 초록 꺾쇠는 그대로다.
+    won = await page.evaluate(
+        """() => { const g = document.querySelector('#memory g.won');
+            return [getComputedStyle(g.querySelector('.box')).fill,
+                getComputedStyle(g.querySelector('.value')).fontWeight,
+                document.querySelectorAll('#memory .outline').length,
+                getComputedStyle(document.querySelector('#cursor')).stroke]; }"""
+    )
+    if won != ["rgb(227, 242, 234)", "700", 0, "rgb(31, 143, 90)"]:
+        failures.append(f"the cleared goal cell is not green and bold without a border: {won}")
     # 로직이 바뀌면 발자국은 새로 시작한다.
     if await footprints(page) != {"00": "1", "01": "2"}:
         failures.append(f"footprints wrong after a clear: {await footprints(page)}")
@@ -454,7 +461,7 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
         first, second, third, _, _, sixth = bodies
         if first["messages"][0]["content"] != PLAYER_TEXT:
             failures.append(f"unexpected first message: {first['messages'][0]['content']!r}")
-        if [t["name"] for t in first["tools"]] != ["set_logic"] or first["max_tokens"] != 692:
+        if [t["name"] for t in first["tools"]] != ["set_logic"] or first["max_tokens"] != 4096:
             failures.append("tools or reply cap wrong")
         # 모델 목록이 effort low와 대신 답할 모델을 알려 준 모델이라 둘 다 넣는다.
         # 베타 이름은 SDK가 본문이 아니라 anthropic-beta 헤더로 보낸다.
