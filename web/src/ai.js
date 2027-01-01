@@ -12,7 +12,7 @@ import * as lang from "./lang.js";
 
 // AI 요청 하나를 기다리는 가장 긴 시간(밀리초). 넘으면 요청을 멈추고 잠깐의 문제로 알린다.
 // 없으면 답하지 않는 AI를 끝없이 기다리고, 그동안 다시 하기도 시작되지 않는다.
-const AI_TIMEOUT_MS = 60_000;
+const AI_TIMEOUT_MS = 180_000;
 
 // OpenAI 호환 방식의 응답이 실패했다. status가 0이면 닿지 못했다(연결, CORS).
 // 시간이 다 되어 멈췄으면 code가 "timeout"이다.

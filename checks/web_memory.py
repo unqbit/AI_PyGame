@@ -186,7 +186,7 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
         failures.append(f"the memory notice lacks how to play: {said[:1]!r}")
     # 설명서는 제목 바로 아래에 할 일을 한 줄로 적는다.
     manual = said[1] if len(said) > 1 else ""
-    if not manual.startswith(f"복사하기\n{TASK}\n") or "- 이동 주소\n" not in manual:
+    if not manual.startswith(f"복사하기\n{TASK}\n") or MOVE_LINE not in manual:
         failures.append(f"manual not shown after the notice: {manual!r}")
     if await cell_values(page) != ["7", "0"]:
         failures.append(f"memory not drawn from the first test: {await cell_values(page)}")
@@ -249,10 +249,10 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
     await page.wait_for_selector(".msg.ai >> nth=2", timeout=10_000)
     # 바이트 상한을 넘는 메시지는 보내기 전에 거절되고 입력 칸에 돌려준다.
     await say(page, LONG_TEXT)
-    await page.wait_for_selector(".msg.system:has-text('123바이트')", timeout=10_000)
+    await page.wait_for_selector(".msg.system:has-text('603 byte')", timeout=10_000)
     if await page.input_value("#message") != LONG_TEXT:
         failures.append("refused message was not given back")
-    if await page.inner_text("#bytes") != "123 / 120바이트":
+    if await page.inner_text("#bytes") != "603 / 600 byte":
         failures.append(f"byte count wrong: {await page.inner_text('#bytes')!r}")
     if bodies:
         failures.append("/help or a too long message reached the AI")
@@ -489,7 +489,8 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
 SAFER = "월 사용 한도를 건 키를 쓰면 더 안전해요"
 FIX_TEXT = "00이 아니라 01에 써 줘"
 LAST_TEXT = "고마워"
-LONG_TEXT = "가" * 41  # 123바이트. 메모리 00의 메시지 상한 120바이트를 넘는다
+MOVE_LINE = "- 이동 주소: 커서를 그 주소의 칸으로 옮겨요\n"  # 설명서의 기본 명령 한 줄
+LONG_TEXT = "가" * 201  # 603 byte. 메모리 00의 메시지 상한 600 byte를 넘는다
 EXPLAIN_TEXT = "00에 다시 써서 01이 그대로 0이에요."
 # AI가 도구 호출 옆에 쓰는 글이다. 대화창에 나오면 안 된다.
 WORKING_NOTE = "Copy 00 to 01. One call."
@@ -842,7 +843,7 @@ async def enter_memory(page, failures: list[str], where: str, memory: str = "00"
         "m => [m.getAttribute('role'), m.getAttribute('aria-label'), m.className,"
         " getComputedStyle(m).backgroundColor]",
     )
-    if mark[:3] != ["img", "아직 깨지 않았어요", "top-mark"] or mark[3] not in TRANSPARENT:
+    if mark[:3] != ["img", "아직 통과하지 않았어요", "top-mark"] or mark[3] not in TRANSPARENT:
         failures.append(f"the mark is not an empty square named for a reader ({where}): {mark}")
     head = await page.locator("#chat-head").bounding_box()
     change = await page.locator("#change-ai").bounding_box()
@@ -876,7 +877,10 @@ async def check_need_key(page, failures: list[str], where: str) -> None:
 GUIDE = [
     ("메모리", "칸마다 값이 하나씩 있어요. 위의 번호가 주소예요."),
     ("커서", "지금 보고 있는 칸이에요. 이동하면 다른 칸으로 가요."),
-    ("레지스터", "읽은 값이 여기에 담겨요. 값은 하나만 담을 수 있어요."),
+    (
+        "레지스터",
+        "읽은 값이 여기에 담겨요. 값은 하나만 담을 수 있어요. 주소 대신 r0라는 이름으로 불러요.",
+    ),
     (
         "AI에게 설명해요",
         "어떻게 풀지 하나씩 말하면 AI가 명령으로 바꿔 줘요. (예: 03으로 가서 그 칸의 값을 읽어 줘)",
@@ -978,9 +982,9 @@ async def check_order(browser, base: str, failures: list[str]) -> None:
     await page.goto(base + "board.html")
     await page.wait_for_selector(".chip.cleared")
     want = [
-        ["1-1", True, False, True, "클리어"],
+        ["1-1", True, False, True, "통과"],
         ["1-2", True, False, False, ""],
-        ["1-3", True, False, True, "클리어"],
+        ["1-3", True, False, True, "통과"],
         ["1-4", False, True, False, "잠김"],
     ]
     shown = await chip_states(page)

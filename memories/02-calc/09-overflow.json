@@ -3,7 +3,7 @@
   "version": 4,
   "size": 4,
   "readonly": ["03"],
-  "limits": {"messages": 3, "steps": 24, "lines": 16, "message_bytes": 150},
+  "limits": {"messages": 3, "steps": 24, "lines": 16, "message_bytes": 600},
   "values": {"00": ["128~255"], "01": ["128~255"]},
   "tests": [
     {"start": {"00": 250, "01": 10}, "expected": {"02": 4}},

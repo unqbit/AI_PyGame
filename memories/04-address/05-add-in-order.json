@@ -2,7 +2,7 @@
   "id": 34,
   "version": 4,
   "size": 16,
-  "limits": {"messages": 6, "steps": 300, "lines": 40, "message_bytes": 300},
+  "limits": {"messages": 6, "steps": 300, "lines": 40, "message_bytes": 600},
   "values": {
     "00": [8], "01": ["0~8"], "03": [1], "04": [255],
     "08": ["0~31"], "09": ["0~31"], "0A": ["0~31"], "0B": ["0~31"],

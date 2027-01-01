@@ -27,7 +27,7 @@
   먼저 남는다. 서버는 1-1부터 차례로 받으므로 앞이 비었으면 비어 있는 첫 메모리를 알리고,
   앞을 채우면 [서버에 기록하기]로 낸다. 다시 열면 내 최고 기록의 로직이 들어 있다. 서버에 닿지
   않아도 깬 표시가 그대로다. 게스트가 1-1에서 버튼을 누르면 로그인하고 돌아와 그것을 낸다.
-- 대시보드의 플래시 메모리 한 줄과 플래시 메모리 페이지.
+- 대시보드의 명령 페이지 한 줄과 명령 페이지(기본 명령, 플래시 메모리).
 - 우리 주소 밖으로 연결하지 않고, 옆으로 넘치는 화면이 없고, 버튼의 둥글기는 높이의 6/64다.
 
     python checks/check_login.py http://127.0.0.1:8091/ [화면을 저장할 폴더]
@@ -475,7 +475,7 @@ async def clear_memory_08(page, base: str, number: str = "08", fresh: bool = Tru
     await page.wait_for_selector(".msg.hint", state="attached", timeout=60_000)
     mark = page.locator("#memory-mark")
     if fresh:
-        await expect(mark).to_have_attribute("aria-label", "아직 깨지 않았어요")
+        await expect(mark).to_have_attribute("aria-label", "아직 통과하지 않았어요")
         green = await mark.evaluate("e => e.classList.contains('cleared')")
         need(not green, "the mark starts green")
     await page.fill("#message", fake_ai.ASK)
@@ -490,18 +490,18 @@ async def clear_memory_08(page, base: str, number: str = "08", fresh: bool = Tru
     await page.click("#run")
     await page.wait_for_selector("#verdict.match", timeout=15_000)
     await expect(mark).to_have_class(re.compile(r"\bcleared\b"), timeout=10_000)
-    await expect(mark).to_have_attribute("aria-label", "클리어")
+    await expect(mark).to_have_attribute("aria-label", "통과")
 
 
 async def cleared_lines(page, base: str) -> list[int]:
-    """보드에서 클리어 표시가 채워진 칩의 차례(0부터). 칩마다 화면 읽기용 `클리어`도 있다."""
+    """보드에서 통과 표시가 채워진 칩의 차례(0부터). 칩마다 화면 읽기용 `통과`도 있다."""
     await page.goto(base + "board.html")
     await expect(page.locator(".chip").first).to_be_visible()
     await page.wait_for_timeout(300)
     return await page.eval_on_selector_all(
         ".chip",
         "cs => cs.flatMap((c, i) => c.classList.contains('cleared')"
-        " && c.querySelector('.reader')?.textContent === '클리어' ? [i] : [])",
+        " && c.querySelector('.reader')?.textContent === '통과' ? [i] : [])",
     )
 
 
@@ -1128,7 +1128,8 @@ async def check_member_offline(page, server: FakeServer, base: str, shots: Path 
     """로그인한 사람의 기록은 이 브라우저에도 있어서, 서버가 기록을 잃거나 서버에 닿지 않아도
     보드의 깬 표시와 차례가 그대로다. 서버에 닿지 않을 때 깨면 이 브라우저에 기록했다고 알리고
     [서버에 기록하기]를 둔다. 다시 닿아도 버리지 않고 다시 깨라고 알리지 않는다. 대시보드에는
-    플래시 메모리로 가는 한 줄이 있다. 로그아웃하면 회원 번호만 지우고 기록은 둔다."""
+    명령 페이지로 가는 한 줄이 있고, 그 페이지에 기본 명령 일곱과 얻은 복사가 있으며 폭 320과
+    390에서 넘치지 않는다. 로그아웃하면 회원 번호만 지우고 기록은 둔다."""
     server.records = []
     every = list(range(9))
     need(await cleared_lines(page, base) == every, "the board drops the browser records")
@@ -1144,7 +1145,7 @@ async def check_member_offline(page, server: FakeServer, base: str, shots: Path 
     await look(page, "pc-offline-board", shots)
     await page.goto(base)
     flash = page.locator("#flash-link")
-    await expect(flash).to_have_text("플래시 메모리 · 얻은 명령 1개")
+    await expect(flash).to_have_text("명령 · 플래시 메모리 1개")
     tops = await page.evaluate(
         "['progress-card', 'flash-link', 'stat-cards'].map((id) =>"
         " document.getElementById(id).getBoundingClientRect().top)"
@@ -1153,13 +1154,24 @@ async def check_member_offline(page, server: FakeServer, base: str, shots: Path 
     await look(page, "pc-start-flash", shots)
     await flash.click()
     await page.wait_for_url("**/flash.html")
-    await expect(page.locator(".flash-card")).to_have_count(1)
-    await expect(page.locator(".flash-card")).to_contain_text("복사")
+    await expect(page.locator("#basic-cards .flash-card")).to_have_count(7)
+    await expect(page.locator("#flash-cards .flash-card")).to_have_count(1)
+    await expect(page.locator("#flash-cards .flash-card")).to_contain_text("복사")
     need(
         await page.get_attribute("#flash-back", "href") == "index.html",
         "the flash page does not go back to the dashboard",
     )
+    await page.click("#flash-cards .flash-card summary")
+    await expect(page.locator("#flash-cards .to-memory")).to_have_text("메모리 1-1 열기")
     await look(page, "pc-flash", shots)
+    size = page.viewport_size
+    for width in (320, 390):
+        await page.set_viewport_size({"width": width, "height": 700})
+        await page.wait_for_timeout(100)
+        wide = await page.evaluate("document.documentElement.scrollWidth > innerWidth")
+        need(not wide, f"the commands page is wider than {width}px")
+        await look(page, f"phone-{width}-flash", shots)
+    await page.set_viewport_size(size)
     await open_settings_from_board(page, base)
     await page.click("#logout")
     await page.wait_for_url("**/index.html")

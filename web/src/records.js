@@ -71,13 +71,16 @@ export function earnedBodies(list, records, number) {
   return bodies;
 }
 
-// 얻은 명령마다 { name, memory(board.json의 메모리), steps }. 깬 기록이 있는 것만 보드의 차례로 준다.
+// 얻은 명령마다 { name, meaning, memory(board.json의 메모리), steps, logic(로직 탭에 보인 줄) }.
+// 깬 기록이 있는 것만 보드의 차례로 준다.
 export function earnedCards(list, records) {
   const cards = [];
   for (const command of list.earned ?? []) {
     const memory = list.memories.find((item) => item.id === command.from);
     const record = records[command.from];
-    if (memory && record) cards.push({ name: command.name, memory, steps: record.steps });
+    if (memory && record) {
+      cards.push({ name: command.name, meaning: command.meaning, memory, steps: record.steps, logic: record.logic });
+    }
   }
   return cards;
 }

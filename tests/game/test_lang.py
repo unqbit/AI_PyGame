@@ -103,11 +103,13 @@ def test_html_texts_have_no_places():
 
 
 def test_every_command_has_its_words():
-    """명령마다 이름과 설명서의 한 줄이 있다."""
+    """명령마다 이름, 설명서의 꼴, 뜻이 있다. 얻은 명령은 어디서 얻었는지도 있다."""
     texts = lang.TEXTS["commands"]
     assert set(texts) == {command["id"] for command in COMMANDS + EARNED}
-    for command in COMMANDS + EARNED:
-        assert set(texts[command["id"]]) == {"name", "line"}
+    for command in COMMANDS:
+        assert set(texts[command["id"]]) == {"name", "line", "meaning"}
+    for command in EARNED:
+        assert set(texts[command["id"]]) == {"name", "line", "meaning", "from"}
 
 
 def test_a_text_or_a_list_of_texts_comes_out_as_a_list(monkeypatch):

@@ -2,7 +2,7 @@
   "id": 31,
   "version": 4,
   "size": 8,
-  "limits": {"messages": 3, "steps": 20, "lines": 12, "message_bytes": 150},
+  "limits": {"messages": 3, "steps": 20, "lines": 12, "message_bytes": 600},
   "values": {"00": ["2~7"]},
   "tests": [
     {

@@ -30,7 +30,7 @@ sys.path.insert(0, str(ROOT / "python"))
 from fetch_runtime import read_lock, runtime_dir  # noqa: E402 - 같은 tools/ 폴더의 파일
 
 from aipygame import ai_formats, lang  # noqa: E402 - 위의 경로를 더한 뒤에 읽는다
-from aipygame.memlang.language import EARNED  # noqa: E402
+from aipygame.memlang.language import COMMANDS, EARNED  # noqa: E402
 from aipygame.memlang.parse import hex_address  # noqa: E402
 from aipygame.memories import (  # noqa: E402
     BOARD_PLACES,
@@ -178,7 +178,8 @@ def page_memories() -> list[dict]:
 def write_memories() -> None:
     """보드 목록(board.json)과 메모리마다 파일(memories/NN.json)을 쓴다.
     board.json에는 판 한 장의 자리 수, 보드(이름, 자리에 놓인 메모리 번호)와 메모리(번호, id,
-    이름, 화면에 보이는 번호), 깨면 얻는 명령(id, 주는 메모리의 id, 화면 이름)이 있다.
+    이름, 화면에 보이는 번호), 기본 명령(id, 화면 이름, 꼴, 뜻), 통과하면 얻는 명령(id,
+    주는 메모리의 id, 화면 이름, 뜻)이 있다. 뜻은 설명서와 명령 페이지가 같은 글을 쓴다.
     메모리 파일의 테스트는 검증에 쓸 시작값 여러 벌로 늘린다. 저장소 파일의 해시를 함께 적어
     기록을 낼 때 서버가 같은 파일인지 본다."""
     (DIST / "memories").mkdir()
@@ -200,11 +201,32 @@ def write_memories() -> None:
     boards = [
         {"title": board_title(board), "memories": board["memories"]} for board in load_boards()
     ]
+    texts = lang.TEXTS["commands"]
+    commands = [
+        {
+            "id": each["id"],
+            "name": texts[each["id"]]["name"],
+            "line": texts[each["id"]]["line"],
+            "meaning": texts[each["id"]]["meaning"],
+        }
+        for each in COMMANDS
+    ]
     earned = [
-        {"id": each["id"], "from": each["from"], "name": lang.TEXTS["commands"][each["id"]]["name"]}
+        {
+            "id": each["id"],
+            "from": each["from"],
+            "name": texts[each["id"]]["name"],
+            "meaning": texts[each["id"]]["meaning"],
+        }
         for each in EARNED
     ]
-    shown = {"places": BOARD_PLACES, "boards": boards, "memories": memories, "earned": earned}
+    shown = {
+        "places": BOARD_PLACES,
+        "boards": boards,
+        "memories": memories,
+        "commands": commands,
+        "earned": earned,
+    }
     (DIST / "board.json").write_text(
         json.dumps(shown, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
     )

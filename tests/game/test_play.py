@@ -158,7 +158,7 @@ def test_the_fill_goes_only_into_an_empty_logic():
 
 def test_the_real_run_waits_for_a_clear():
     play = play_with(SOLUTION)
-    with pytest.raises(ValueError, match="클리어한 뒤에"):
+    with pytest.raises(ValueError, match="통과한 뒤에"):
         play.real_run()
     run_to_the_end(play)
     play.real_run()

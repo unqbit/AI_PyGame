@@ -24,6 +24,13 @@ def limits_text(memory: dict) -> str:
     )
 
 
+def command_line(command_id: str) -> str:
+    """설명서의 명령 한 줄: 꼴과 뜻("이동 주소: 커서를 그 주소의 칸으로 옮겨요")."""
+    form = lang.text(f"commands.{command_id}.line")
+    meaning = lang.text(f"commands.{command_id}.meaning")
+    return f"{form}: {meaning}"
+
+
 def manual(memory: dict) -> str:
     """설명서: 메모리 이름, 할 일, 쓸 수 있는 명령, 제한. 번호는 memory_notice에 있다."""
     lines = [
@@ -32,8 +39,12 @@ def manual(memory: dict) -> str:
         "",
         lang.text("game.ai.manual_commands"),
     ]
-    for command in COMMANDS + earned_for(memory):
-        lines.append("- " + lang.text(f"commands.{command['id']}.line"))
+    for command in COMMANDS:
+        lines.append("- " + command_line(command["id"]))
+    # 얻은 명령은 어느 메모리를 깨서 얻었는지도 붙인다.
+    for command in earned_for(memory):
+        got = lang.text(f"commands.{command['id']}.from")
+        lines.append(f"- {command_line(command['id'])}. {got}")
     lines.append("")
     lines.append(limits_text(memory))
     lines.append(lang.text("game.ai.manual_help", help=HELP))

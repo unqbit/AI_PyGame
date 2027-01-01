@@ -85,17 +85,20 @@ async def check_played(browser, base: str, failures: list[str]) -> None:
         failures.append(f"memory 02 goals not painted before the run: {await judged(page)}")
     if await registers(page) != ["r0:"] or not await page.is_visible("#registers"):
         failures.append(f"memory 02 register line not open and empty: {await registers(page)}")
-    # 레지스터 줄은 늘 펴져 있다. 이름표는 누를 수 없는 작은 칩 아이콘 하나이고, 화면 읽기는
-    # 칸 목록을 "레지스터"로 듣는다.
+    # 레지스터 줄은 늘 펴져 있다. 아이콘이나 이름표 없이 r0가 메모리 칸처럼 위에 이름을 단
+    # 칸 하나로 보이고, 화면 읽기는 칸 목록을 "레지스터"로 듣는다.
     name = await page.evaluate(
-        "() => [document.querySelectorAll('#regline svg#reg-icon').length,"
-        " document.querySelector('#reg-icon').getAttribute('aria-hidden'),"
-        " document.querySelector('#registers').getAttribute('aria-label'),"
-        " document.querySelector('#regline').innerText.includes('레지스터')]"
+        """() => { const idx = document.querySelector('#registers .reg .idx');
+            const box = document.querySelector('#registers .reg .box');
+            return [document.querySelectorAll('#regline svg').length, idx.textContent,
+                idx.getBoundingClientRect().bottom <= box.getBoundingClientRect().top + 1,
+                getComputedStyle(box).borderTopWidth,
+                document.querySelector('#registers').getAttribute('aria-label'),
+                document.querySelector('#regline').innerText.includes('레지스터')]; }"""
     )
-    toggles = await page.locator("#reg-toggle, #reg-name, #regline button").count()
-    if name != [1, "true", "레지스터", False] or toggles:
-        failures.append(f"the register label is not one chip icon: {name}")
+    toggles = await page.locator("#reg-toggle, #reg-name, #reg-icon, #regline button").count()
+    if name != [0, "r0", True, "1px", "레지스터", False] or toggles:
+        failures.append(f"the register is not one cell named r0: {name}")
     await page.click("#run")
     await page.wait_for_selector("#verdict.mismatch", timeout=15_000)
     # 판정 글이 마지막 칸 그림보다 먼저 올 수 있어, 커서가 01에 닿을 때까지 잠깐 기다린다.
@@ -263,7 +266,7 @@ async def check_played(browser, base: str, failures: list[str]) -> None:
     await page.goto(base + "memory.html?memory=12")
     await page.wait_for_selector(".msg.ai >> nth=1", timeout=60_000)
     manual = await page.inner_text(".msg.ai >> nth=1")
-    if "- 0이면 건너뛰기 수\n" not in manual or "- 더하기\n" not in manual:
+    if "- 0이면 건너뛰기 수: " not in manual or "- 더하기: " not in manual:
         failures.append(f"memory 12 does not offer 더하기 and 0이면 건너뛰기: {manual!r}")
     await page.close()
 
@@ -291,7 +294,7 @@ async def check_loops(browser, base: str, failures: list[str]) -> None:
 
     page = await logic_memory(browser, base, "12", COUNT_DOWN, failures, prepare)
     manual = await page.inner_text(".msg.ai >> nth=1")
-    if "- 돌아가기 수\n" not in manual or "- 따라가기\n" not in manual:
+    if "- 돌아가기 수: " not in manual or "- 따라가기: " not in manual:
         failures.append(f"the test memory does not offer 돌아가기 and 따라가기: {manual!r}")
     await set_speed(page, "4×")
     await page.click("#run")

@@ -110,7 +110,7 @@ def test_a_cut_reply_is_told_to_the_ai_with_the_next_message():
     step = session.on_response(long)
     assert step["say"] == [
         ("ai", "가" * 1000 + "…"),
-        ("system", "AI의 답이 3000바이트를 넘어 잘렸어요."),
+        ("system", "AI의 답이 3000 byte를 넘어 잘렸어요."),
     ]
     # 받은 답은 고치지 않고 그대로 둔다.
     assert session.messages[-1]["content"][0]["text"] == "가" * 1100

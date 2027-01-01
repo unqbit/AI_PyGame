@@ -30,7 +30,7 @@ def test_the_first_memory_is_read_from_its_file():
     assert COPY["task"] == "00의 값을 01에 복사해요."
     assert COPY["size"] == 2 and COPY["readonly"] == []
     assert COPY["id"] == 1 and COPY["version"] == 7
-    assert COPY["limits"] == {"messages": 3, "steps": 16, "lines": 8, "message_bytes": 120}
+    assert COPY["limits"] == {"messages": 3, "steps": 16, "lines": 8, "message_bytes": 600}
     assert COPY["tests"] == [
         {"start": {0x00: 7}, "expected": {0x01: 7}},
         {"start": {0x00: 120}, "expected": {0x01: 120}},
@@ -56,7 +56,7 @@ def test_every_command_has_its_keys_and_can_be_run():
     assert ids == ["move", "read", "write", "add", "skip", "back", "follow"]
     for command in COMMANDS:
         assert set(command) == {"id", "args", "cycles", "needs", "flow", "tip"}
-        assert set(KO[command["id"]]) == {"name", "line"}
+        assert set(KO[command["id"]]) == {"name", "line", "meaning"}
         assert command["cycles"] in (2, 3)
         assert KO[command["id"]]["line"].startswith(KO[command["id"]]["name"])
         # 주소와 수 자리에 1을 넣어 그 명령의 파이썬 줄을 실제로 실행한다.
@@ -185,7 +185,9 @@ def test_skip_jumps_over_lines_only_when_the_register_is_0():
 def test_crossing_skips_are_refused_with_the_line():
     # 3줄은 4~5줄을, 4줄은 5~6줄을 건너뛴다. 6줄이 바깥 구간 밖이다.
     crossing = ["move 00", "read", "skip 2", "skip 2", "write", "move 02"]
-    with pytest.raises(ValueError, match="^4줄: 이 skip이 건너뛰는 줄이 앞의 skip이"):
+    with pytest.raises(
+        ValueError, match="^4줄: 이 0이면 건너뛰기가 건너뛰는 줄이 앞의 0이면 건너뛰기가"
+    ):
         parse_logic(COUNT, crossing)
 
 
@@ -286,10 +288,10 @@ def test_messages_are_counted_in_utf8_bytes():
 def test_messages_are_limited_by_count_and_bytes():
     memory = MEMORIES[0]
     assert messages_left(memory, 0) == 3
-    check_message(memory, 0, "가" * 40)
-    with pytest.raises(ValueError, match="123바이트라 .* 120바이트를 넘어요. 3바이트 줄여"):
-        check_message(memory, 0, "가" * 41)
-    check_message(memory, 0, "a" * 120)
+    check_message(memory, 0, "가" * 200)
+    with pytest.raises(ValueError, match="603 byte라 .* 600 byte를 넘어요. 3 byte 줄여"):
+        check_message(memory, 0, "가" * 201)
+    check_message(memory, 0, "a" * 600)
     with pytest.raises(ValueError, match="메시지를 다 썼어요"):
         check_message(memory, 3, "안녕")
 
@@ -356,7 +358,9 @@ def test_back_takes_a_count_like_skip(count):
 def test_back_and_skip_must_not_cross():
     # 3줄 skip은 4~6줄을, 5줄 back은 3~5줄을 묶는다. 6줄이 back 구간 밖이다.
     crossing = ["move 00", "read", "skip 3", "move 01", "back 2", "move 02"]
-    with pytest.raises(ValueError, match="^5줄: back이 다시 하는 줄과 skip이 건너뛰는 줄이"):
+    with pytest.raises(
+        ValueError, match="^5줄: 돌아가기가 다시 하는 줄과 0이면 건너뛰기가 건너뛰는 줄이"
+    ):
         parse_logic(WIDE, crossing)
     # skip이 back을 감싸거나, back 구간 안에 skip이 다 들어가면 된다.
     assert len(parse_logic(WIDE, ["move 00", "read", "skip 2", "read", "back 1"])) == 5

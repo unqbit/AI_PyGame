@@ -14,9 +14,10 @@
     <link rel="stylesheet" href="css/flash.css">
     <script type="module" src="flash.js"></script>
 </head>
-<!-- 플래시 메모리 페이지. 깨서 얻은 명령마다 흰 카드 한 장(이름, 그 명령을 준 메모리의 번호, 스텝)이
-     세로로 놓인다. 카드를 누르면 그 메모리로 가고, 내 로직이 채워져 있다. 엔진은 없다.
-     윗줄의 화살표는 공개 판은 보드로, 로그인 판은 시작 화면으로 간다. -->
+<!-- 명령 페이지. 두 묶음에 같은 모양의 흰 카드가 세로로 놓인다. 기본 명령 일곱(설명서와 같은 꼴)과,
+     플래시 메모리인 깨서 얻은 명령(이름, 그 명령을 준 메모리의 번호, 스텝)이다. 카드를 누르면
+     그 자리에서 펼쳐져 뜻이 나오고, 얻은 명령은 저장된 내 로직과 그 메모리로 가는 링크도 나온다.
+     엔진은 없다. 윗줄의 화살표는 공개 판은 보드로, 로그인 판은 시작 화면으로 간다. -->
 <body data-page="flash">
     <header id="top">
         <!--PUBLIC-->
@@ -29,7 +30,15 @@
     </header>
     <main id="flash-page">
         <p id="notice" aria-live="polite"></p>
-        <ul id="flash-cards" aria-label="{{page.flash.list}}"></ul>
+        <section class="flash-group" aria-labelledby="basic-title">
+            <h2 id="basic-title">{{page.flash.basic}}</h2>
+            <ul id="basic-cards" class="flash-cards"></ul>
+        </section>
+        <section class="flash-group" aria-labelledby="earned-title">
+            <h2 id="earned-title">{{page.flash.earned}}</h2>
+            <p id="flash-none" hidden>{{page.flash.none}}</p>
+            <ul id="flash-cards" class="flash-cards"></ul>
+        </section>
     </main>
 </body>
 </html>

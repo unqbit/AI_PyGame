@@ -1,8 +1,12 @@
-// 플래시 메모리 페이지의 시작점이다. 엔진은 없다.
+// 명령 페이지(flash.html)의 시작점이다. 엔진은 없다.
 //
-// 보드 목록(board.json)과 이 브라우저의 기록(records.js)만 읽는다. 얻은 명령마다 카드 한 장을
-// 그린다: 명령의 이름, 그 명령을 준 메모리의 번호("1-1"), 그 메모리의 내 기록 스텝("5스텝").
-// 얻지 못한 명령은 그리지 않는다. 카드를 누르면 그 메모리로 간다.
+// 보드 목록(board.json)과 이 브라우저의 기록(records.js)만 읽는다. 명령마다 같은 모양의 카드 한
+// 장을 두 묶음으로 그린다.
+//   기본 명령: 처음부터 있는 일곱. 카드에는 설명서와 같은 꼴("이동 주소")이 있다.
+//   플래시 메모리: 깨서 얻은 명령. 카드에는 이름, 그 명령을 준 메모리의 번호("1-1"), 그 메모리의
+//     내 기록 스텝("5스텝")이 있다. 얻지 못한 명령은 그리지 않는다.
+// 카드를 누르면 그 자리에서 펼쳐져 뜻이 나온다(<details>). 얻은 명령은 저장된 내 로직과 그
+// 메모리로 가는 링크도 나오고, 저장된 로직이 없으면 뜻만 나온다. 뜻의 글은 설명서와 같다.
 // 로그인 판은 기록의 주인을 서버에 묻고(login/owner.js), 로그인했으면 열린 동안 접속 신호를 보낸다.
 
 import { findOwner } from "./login/owner.js";
@@ -12,22 +16,53 @@ import { earnedCards, readRecords } from "./records.js";
 import * as lang from "./lang.js";
 import { $ } from "./util.js";
 
-function drawCard(card) {
+function element(tag, className, text) {
+  const made = document.createElement(tag);
+  if (className) made.className = className;
+  if (text !== undefined) made.textContent = text;
+  return made;
+}
+
+// 카드 한 장. head는 접힌 줄에 보이는 것들, body는 펼치면 나오는 것들이다.
+function drawCard(head, body) {
   const item = document.createElement("li");
-  const link = document.createElement("a");
-  link.className = "flash-card";
-  link.href = `memory.html?memory=${card.memory.number}`;
-  const name = document.createElement("b");
-  name.textContent = card.name;
-  const place = document.createElement("span");
-  place.className = "place";
-  place.textContent = card.memory.place;
-  const steps = document.createElement("span");
-  steps.className = "steps";
-  steps.textContent = lang.text("page.flash.steps", { steps: card.steps });
-  link.append(name, place, steps);
-  item.append(link);
+  const card = element("details", "flash-card");
+  const summary = document.createElement("summary");
+  summary.append(...head);
+  const inside = element("div", "flash-more");
+  inside.append(...body);
+  card.append(summary, inside);
+  item.append(card);
   return item;
+}
+
+function basicCard(command) {
+  return drawCard([element("b", "", command.line)], [element("p", "meaning", command.meaning)]);
+}
+
+// 기록의 로직 줄은 영어 id로 적혀 있다("move 00"). 로직 탭처럼 화면 이름으로 바꿔 보인다("이동 00").
+// names는 {명령 id: 화면 이름}이다.
+function shownLine(line, names) {
+  const [id, ...rest] = line.split(" ");
+  return [names[id] ?? id, ...rest].join(" ");
+}
+
+function earnedCard(card, names) {
+  const head = [
+    element("b", "", card.name),
+    element("span", "place", card.memory.place),
+    element("span", "steps", lang.text("page.flash.steps", { steps: card.steps })),
+  ];
+  const body = [element("p", "meaning", card.meaning)];
+  if (card.logic.length) {
+    body.push(element("p", "logic-title", lang.text("page.flash.my_logic")));
+    const lines = element("ol", "logic");
+    lines.append(...card.logic.map((line) => element("li", "", shownLine(line, names))));
+    const link = element("a", "to-memory", lang.text("page.flash.to_memory", { place: card.memory.place }));
+    link.href = `memory.html?memory=${card.memory.number}`;
+    body.push(lines, link);
+  }
+  return drawCard(head, body);
 }
 
 async function draw() {
@@ -37,8 +72,12 @@ async function draw() {
     $("notice").textContent = lang.text("page.board.list_error");
     return;
   }
+  $("basic-cards").replaceChildren(...list.commands.map(basicCard));
+  const names = {};
+  for (const command of [...list.commands, ...list.earned]) names[command.id] = command.name;
   const cards = earnedCards(list, readRecords(found.owner));
-  $("flash-cards").replaceChildren(...cards.map(drawCard));
+  $("flash-cards").replaceChildren(...cards.map((card) => earnedCard(card, names)));
+  $("flash-none").hidden = cards.length > 0;
 }
 
 draw();

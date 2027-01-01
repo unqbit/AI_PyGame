@@ -12,7 +12,7 @@
   64칸(5-2)의 0~F와 네 줄이 한 번에 보인다.
 - 좁은 폰(320, 360, 390)에서 올림과 통과가 함께 떠도 r0 칸이 온전하고, [따라가기]가 나와도
   재생 막대가 넘치지 않는다.
-- AI의 긴 답은 첫 줄부터 보인다. AI가 1분 넘게 답하지 않으면 멈추고 [다시 보내기]를 보인다.
+- AI의 긴 답은 첫 줄부터 보인다. AI가 3분 넘게 답하지 않으면 멈추고 [다시 보내기]를 보인다.
 
     python checks/web_screen.py http://127.0.0.1:8090/
 """
@@ -179,7 +179,7 @@ async def check_new_values(browser, base: str, failures: list[str]) -> None:
     await page.click("#answer")
     if await page.inner_text("#limits") != left:
         failures.append(f"new values changed the messages left: {left}")
-    if await page.get_attribute("#memory-mark", "aria-label") == "아직 깨지 않았어요":
+    if await page.get_attribute("#memory-mark", "aria-label") == "아직 통과하지 않았어요":
         failures.append("new values took the clear away")
     if await page.is_visible("#verdict.match"):
         failures.append("the verdict did not wait for the replay of the new values")
@@ -227,8 +227,8 @@ async def check_long_answer(browser, base: str, failures: list[str]) -> None:
 
 
 async def check_timeout(browser, base: str, failures: list[str]) -> None:
-    """AI가 1분 넘게 답하지 않으면 요청을 멈추고, 까닭과 [다시 보내기]를 보이며 메시지 수를
-    돌려준다. 시계를 앞으로 돌려 1분을 기다리지 않는다."""
+    """AI가 3분 넘게 답하지 않으면 요청을 멈추고, 까닭과 [다시 보내기]를 보이며 메시지 수를
+    돌려준다. 1분 뒤에는 아직 기다린다. 시계를 앞으로 돌려 3분을 기다리지 않는다."""
     page = await browser.new_page(viewport=PC)
     page.on("pageerror", page_errors(failures, "timeout"))
     held = []
@@ -251,10 +251,14 @@ async def check_timeout(browser, base: str, failures: list[str]) -> None:
             break
         await page.wait_for_timeout(100)
     await page.clock.fast_forward("01:01")
+    await page.wait_for_timeout(300)
+    if await page.is_visible("#trouble"):
+        failures.append("the AI request stopped after one minute")
+    await page.clock.fast_forward("02:00")
     await page.wait_for_selector("#trouble:not([hidden])", timeout=10_000)
     said = await page.inner_text("#log")
-    if "AI가 1분 안에 답하지 않아 멈췄어요." not in said or not await page.is_visible("#resend"):
-        failures.append(f"a silent AI did not stop after a minute: {said[-200:]!r}")
+    if "AI가 3분 안에 답하지 않아 멈췄어요." not in said or not await page.is_visible("#resend"):
+        failures.append(f"a silent AI did not stop after three minutes: {said[-200:]!r}")
     now = await page.inner_text("#limits")
     if now != left:
         failures.append(f"the timed out message was still counted: {now}")
