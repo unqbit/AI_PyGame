@@ -15,12 +15,14 @@ HELP = "/help"  # 이 메시지는 AI에게 가지 않고 설명서를 다시 �
 
 
 def limits_text(memory: dict) -> str:
-    """설명서의 제한 한 줄."""
-    return lang.text(
-        "game.ai.limits",
-        messages=memory["limits"]["messages"],
-        message_bytes=MESSAGE_BYTES,
-    )
+    """설명서의 규칙: 제목 한 줄과 메시지 수, 메시지 길이, 로직 줄 수의 세 줄."""
+    limits = memory["limits"]
+    rules = [
+        lang.text("game.ai.rule_messages", messages=limits["messages"]),
+        lang.text("game.ai.rule_bytes", message_bytes=MESSAGE_BYTES),
+        lang.text("game.ai.rule_lines", lines=limits["lines"]),
+    ]
+    return "\n".join([lang.text("game.ai.rules")] + ["- " + rule for rule in rules])
 
 
 def command_line(command_id: str) -> str:
@@ -46,6 +48,7 @@ def manual(memory: dict) -> str:
         lines.append(f"- {command_line(command['id'])}. {got}")
     lines.append("")
     lines.append(limits_text(memory))
+    lines.append("")
     lines.append(lang.text("game.ai.manual_help", help=HELP))
     return "\n".join(lines)
 

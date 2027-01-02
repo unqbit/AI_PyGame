@@ -17,7 +17,9 @@
 .msg { padding: 10px 14px; border-radius: var(--corner); white-space: pre-wrap; overflow-wrap: anywhere; max-width: 85%; font-size: 14px; }
 .msg.player { background: var(--accent-soft); justify-self: end; }
 .msg.ai { background: var(--bg); }
-.msg.system, .msg.hint { color: var(--muted); font-size: 12px; max-width: none; padding: 0 4px; justify-self: center; }
+.msg.system, .msg.hint, .msg.warning { color: var(--muted); font-size: 12px; max-width: none; padding: 0 4px; justify-self: center; }
+/* 게임이 알리는 빨간 한 줄. 줄이 많아 로직을 넣지 못했을 때다. */
+.msg.warning { color: var(--wrong); font-weight: 600; }
 #chat .row { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); }
 #message { flex: 1; min-width: 0; }
 /* 보내기. 초록 바탕에 흰 종이비행기 아이콘 하나다. */

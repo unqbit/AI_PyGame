@@ -2,7 +2,8 @@
 
 - 1-1의 기록이 이 브라우저에 있으면 1-2의 설명서에 `복사 a b`가 있고, 가짜 AI가 적은
   `copy 01 00` 한 줄이 로직 탭에 한 줄로 보인다. 재생은 펼친 네 명령으로 4스텝이고, 챕터 바는
-  그 줄 하나가 한 구간이며, 실제 코드에 그 줄의 이름이 붙는다. 깨면 펼친 로직이 기록에 남는다.
+  그 줄 하나가 한 구간이며, 실제 컴퓨터로 실행하면 걸린 시간이 보인다. 깨면 펼친 로직이
+  기록에 남는다.
 - 보드: 얻은 명령이 없어도 보드 아래에 명령 페이지로 가는 한 줄이 있고, 얻은 수가 적혀 있다.
 - 명령 페이지: 기본 명령 일곱 카드와, 얻은 명령이 없다는 글. 카드를 누르면 펼쳐져 뜻이 나온다.
   얻으면 플래시 메모리에 카드 한 장(복사, 1-1, 4스텝)이 있고, 펼치면 뜻, 저장된 내 로직(화면
@@ -15,7 +16,7 @@
 import json
 from pathlib import Path
 
-from web_common import GUIDE_SEEN, PC, main, page_errors, wait_where
+from web_common import GUIDE_SEEN, PC, check_real_time, main, page_errors, wait_where
 from web_play import logic_memory, set_speed
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -43,11 +44,7 @@ async def check_earned(browser, base: str, failures: list[str]) -> None:
     parts = await page.locator("#seek .chapters span").count()
     if parts != 1:
         failures.append(f"the earned line is not one part of the play bar: {parts}")
-    await page.click("#real-run")
-    await page.wait_for_selector("#real-code:visible", timeout=10_000)
-    code = await page.inner_text("#real-code")
-    if "# 1 복사 01 00" not in code:
-        failures.append(f"the real code does not name the earned line: {code!r}")
+    await check_real_time(page, failures, "earned line")
     kept = json.loads(await page.evaluate("localStorage.getItem('records-guest')"))
     mine = kept.get("9", {})
     want = {"logic": ["copy 01 00"], "lines": ["move 01", "read", "move 00", "write"], "steps": 4}

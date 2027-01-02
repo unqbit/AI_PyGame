@@ -17,7 +17,7 @@ from aipygame import earned, lang, mcu, rules
 from aipygame.debugger import Debugger
 
 OTHERS = 7  # 화면의 시작값 말고 검증에 더 쓰는 시작값 수
-REAL_RUNS = 1000  # 실제 코드로 실행해 보기에서 많아야 이만큼 실행한다
+REAL_RUNS = 1000  # 실제 컴퓨터로 실행에서 많아야 이만큼 실행한다
 REAL_SECONDS = 0.2  # 이 시간이 지나면 그만 실행한다
 
 
@@ -106,7 +106,7 @@ class Play:
         self.result = self.run_shown()  # 화면에 보이는 실행
         self.debugger.load(self.result["frames"])
         self.reported = False  # 이 로직의 불일치를 AI에게 알렸는가
-        self.real_code = None  # 로직의 파이썬 줄을 모은 코드. 실제 코드로 실행해 보기 전에는 None
+        self.real_code = None  # 로직의 파이썬 줄을 모은 코드. 실제 컴퓨터로 실행하기 전에는 None
         self.real_ns = None  # 그 코드를 한 번 실행한 시간(ns)
         self.made = None  # 이 로직의 기록. 클리어한 뒤 처음 물을 때 만든다
 
@@ -152,6 +152,11 @@ class Play:
         """첫 시작값의 실행이 중간에 멈췄는가. AI에게 알릴 때 쓴다."""
         return self.first["frames"][-1]["error"]
 
+    def endless(self) -> bool:
+        """화면의 실행이 끝나지 않고 스텝 상한에 걸려 멈췄는가."""
+        last = self.result["frames"][-1]
+        return last["error"] and last["stop"] == lang.text("game.mcu.step_limit")
+
     def error(self) -> dict | None:
         """화면의 실행이 멈춘 줄(0부터)과 화면에 보일 까닭. 멈추지 않았으면 None이다.
         끝없이 돈 실행은 줄을 말하지 않는다. 어느 한 줄이 망가진 것이 아니기 때문이다."""
@@ -159,9 +164,18 @@ class Play:
         if not last["error"]:
             return None
         text = last["stop"]
-        if text != lang.text("game.mcu.step_limit"):
+        if not self.endless():
             text = lang.text("game.play.broke_at", number=last["line"] + 1, reason=text)
         return {"line": last["line"], "text": text}
+
+    def warning(self) -> str | None:
+        """재생이 닿기 전에 미리 보일 오류 한 줄. 어느 줄에서 멈추는지만 말하고 까닭은 말하지
+        않는다. 멈추지 않는 로직이면 None이다."""
+        if not self.broke():
+            return None
+        if self.endless():
+            return lang.text("game.play.no_end")
+        return lang.text("game.play.error_at", number=self.result["frames"][-1]["line"] + 1)
 
     def stop(self) -> None:
         """재생을 멈추고, 아직 알리지 않은 불일치도 버린다. 메모리를 나갈 때 쓴다."""

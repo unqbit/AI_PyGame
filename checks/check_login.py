@@ -23,10 +23,11 @@
   AI 키 탭만 본다. 바뀐 약관 동의.
 - 로그인한 사람의 페이지만 서버에 신호를 보내고, 신호에는 아무것도 담지 않는다.
 - 메모리 페이지: 키가 없으면 입력칸 자리의 `AI 등록하기`로 넣는다. 클리어하면 통과 도장
-  뒤에 윗줄의 네모가 초록으로 차고, 실제 코드로 돌려 볼 수 있다. 기록은 이 브라우저에 사람마다
-  먼저 남는다. 서버는 1-1부터 차례로 받으므로 앞이 비었으면 비어 있는 첫 메모리를 알리고,
-  앞을 채우면 [서버에 기록하기]로 낸다. 다시 열면 내 최고 기록의 로직이 들어 있다. 서버에 닿지
-  않아도 깬 표시가 그대로다. 게스트가 1-1에서 버튼을 누르면 로그인하고 돌아와 그것을 낸다.
+  뒤에 윗줄의 네모가 초록으로 차고, 실제 컴퓨터로 실행해 걸린 시간을 본다. 기록은 이
+  브라우저에 사람마다 먼저 남는다. 서버는 1-1부터 차례로 받으므로 앞이 비었으면 비어 있는
+  첫 메모리를 알리고, 앞을 채우면 [서버에 기록하기]로 낸다. 다시 열면 내 최고 기록의 로직이
+  들어 있다. 서버에 닿지 않아도 깬 표시가 그대로다. 게스트가 1-1에서 버튼을 누르면 로그인하고
+  돌아와 그것을 낸다.
 - 대시보드의 명령 페이지 한 줄과 명령 페이지(기본 명령, 플래시 메모리).
 - 우리 주소 밖으로 연결하지 않고, 옆으로 넘치는 화면이 없고, 버튼의 둥글기는 높이의 6/64다.
 
@@ -45,7 +46,7 @@ from urllib.parse import urlsplit
 import fake_ai
 from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import async_playwright, expect
-from web_common import any_order
+from web_common import any_order, check_real_time
 
 ROOT = Path(__file__).resolve().parent.parent
 SIZES = {"pc": (1280, 800), "phone": (390, 844), "small": (320, 568)}
@@ -990,20 +991,10 @@ async def check_record(page, server: FakeServer, base: str, shots: Path | None) 
     need(not server.records, f"a record went to the server out of order: {server.records}")
     stored = json.loads(await page.evaluate("localStorage.getItem('records-1')"))
     need(list(stored) == ["5"], f"the member records are {stored}")
-    await page.click("#real-run")
-    real_time = re.compile(r"^\d+\.\d{5}ms \((\d+)ns\)$")
-    await expect(page.locator("#real-time")).to_have_text(real_time)
-    ns = real_time.match(await page.inner_text("#real-time")).group(1)
-    need(int(ns) > 0, "the real run time is zero")
-    code = await page.inner_text("#real-code")
-    need("cursor = 0x00  # 1 이동 00" in code, "the real code does not show the logic")
-    need("register = memory[cursor]" in code, "the real code has no read line")
-    need(await page.is_visible("#real-code"), "the real code is not shown")
-    await page.wait_for_timeout(800)
-    squashed = await page.eval_on_selector(
-        "#real-code", "e => e.getBoundingClientRect().height + 1 < e.scrollHeight"
-    )
-    need(not squashed, "the real code box is squashed")
+    failures: list[str] = []
+    await check_real_time(page, failures, "login")
+    for problem in failures:
+        need(False, problem)
     # 대화창 머리의 제목은 `AI 바꾸기`와 함께 있어도 한 줄이다.
     height = await page.eval_on_selector("#chat-head .panel-title", "e => e.offsetHeight")
     need(height < 30, f"the chat title wraps: {height}px")

@@ -24,7 +24,6 @@
 import asyncio
 import contextlib
 import json
-import re
 from urllib.parse import urlsplit
 
 from web_common import (
@@ -44,9 +43,11 @@ from web_common import (
     add_key,
     board_place,
     call,
+    cell_texts,
     check_bar,
     check_followed,
     check_full_button,
+    check_real_time,
     check_stack,
     check_tab,
     check_text_buttons,
@@ -56,7 +57,6 @@ from web_common import (
     done,
     drag,
     fake_reply,
-    footprints,
     go_in,
     heads,
     judged,
@@ -281,6 +281,10 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
         failures.append(f"limits not counted: {await page.inner_text('#limits')}")
     if await where(page) != "스텝 0 / 4 · ":
         failures.append(f"playback not at the start: {await where(page)}")
+    # 재생 막대에는 1배속의 시간이 보이고, 화면 읽기도 같은 시간을 읽는다. 4스텝 10사이클은 3초다.
+    clock = [await page.inner_text("#count"), await page.get_attribute("#seek", "aria-valuetext")]
+    if clock != ["0:00 / 0:03", "0:00 / 0:03"]:
+        failures.append(f"the play bar does not show the time: {clock}")
 
     # 재생을 누르면 로직 탭이 열리고, 실행은 명령마다 돈다. 지금 줄은 굵다.
     # 끝에서 01이 기대값과 달라 `불일치`만 보이고, 대화 탭으로 돌아간다.
@@ -305,8 +309,8 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
         failures.append(f"wrong logic not failed: {await page.inner_text('#verdict')!r}")
     if await judged(page) != ["01 cell goal zero"]:
         failures.append(f"goal cell wrong after a mismatch: {await judged(page)}")
-    if await footprints(page) != {"00": "1"}:
-        failures.append(f"footprints wrong after a mismatch: {await footprints(page)}")
+    if await cell_texts(page):
+        failures.append("a cell shows more than its value after a mismatch")
     await check_tab(page, failures, "chat", "after a mismatch")
     await page.wait_for_selector(f".msg.ai:has-text('{EXPLAIN_TEXT}')", timeout=30_000)
     if shot:
@@ -340,9 +344,6 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
     )
     if won != ["rgb(227, 242, 234)", "700", 0, "rgb(31, 143, 90)"]:
         failures.append(f"the cleared goal cell is not green and bold without a border: {won}")
-    # 로직이 바뀌면 발자국은 새로 시작한다.
-    if await footprints(page) != {"00": "1", "01": "2"}:
-        failures.append(f"footprints wrong after a clear: {await footprints(page)}")
     await check_real_run(page, failures)
     # 일치하면 로직 탭에 남는다. 대화는 탭으로 오가도 그대로다.
     await check_tab(page, failures, "logic", "after a match")
@@ -381,11 +382,9 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
     await page.evaluate(
         """() => {
             window.seenSteps = [];
-            new MutationObserver((records) => {
-                for (const r of records) {
-                    for (const n of r.addedNodes) window.seenSteps.push(n.textContent);
-                }
-            }).observe(document.querySelector('#count'), {childList: true});
+            const count = document.querySelector('#count');
+            new MutationObserver(() => window.seenSteps.push(count.dataset.step))
+                .observe(count, {attributes: true, attributeFilter: ['data-step']});
         }"""
     )
     await pick_tab(page, "chat")
@@ -781,25 +780,12 @@ async def check_keyboard(page, failures: list[str], where: str) -> None:
 
 
 async def check_real_run(page, failures: list[str]) -> None:
-    """클리어하면 실제 코드로 실행해 보기가 보이고, 누르면 Python 코드와 실행 시간이 보인다.
-    브라우저 안에서만 돌므로 서버에 아무것도 묻지 않는다."""
+    """클리어하면 `실제 컴퓨터로 실행`이 보이고, 누르면 걸린 시간만 보인다. 브라우저 안에서만
+    돌므로 서버에 아무것도 묻지 않는다."""
     if not await page.is_visible("#real-run"):
         failures.append("the real run is not shown after a clear")
         return
-    await page.click("#real-run")
-    await page.wait_for_function(
-        "() => /^\\d+\\.\\d{5}ms \\((\\d+)ns\\)$/.test("
-        "document.querySelector('#real-time').textContent)",
-        timeout=10_000,
-    )
-    ns = re.search(r"\((\d+)ns\)", await page.inner_text("#real-time")).group(1)
-    if int(ns) <= 0:
-        failures.append("the real run time is zero")
-    code = await page.inner_text("#real-code")
-    if "cursor = 0x00  # 1 이동 00" not in code or "register = memory[cursor]" not in code:
-        failures.append(f"the real code does not show the logic: {code!r}")
-    if not await page.is_visible("#real-code"):
-        failures.append("the real code is not shown")
+    await check_real_time(page, failures, "memory 1-1")
     if await page.locator("#record-note").count():
         failures.append("the public edition has the record note")
 
@@ -1065,8 +1051,8 @@ async def check_without_key(browser, base: str, failures: list[str]) -> None:
     await page.wait_for_timeout(1000)
     if await page.locator("#verdict.match, #verdict.mismatch").count():
         failures.append("running the empty logic gave a verdict")
-    if await page.inner_text("#notice") or await footprints(page):
-        failures.append("running the empty logic was judged or left footprints")
+    if await page.inner_text("#notice"):
+        failures.append("running the empty logic was judged")
     if asked_ai:
         failures.append("no-key mode sent a request to the AI")
     await page.close()

@@ -1,6 +1,6 @@
 // 메모리 페이지의 화면을 그린다.
 //
-// 그리는 것: SVG 메모리, 커서, 목적지 칸의 색, 발자국, 레지스터 줄(판정), 목록(줄 번호와
+// 그리는 것: SVG 메모리, 커서, 목적지 칸의 색, 레지스터 줄(판정), 목록(줄 번호와
 // 명령), 전체 화면 아래의 세 줄 로직. 읽기, 쓰기, 더하기 때는 건드릴 칸이 잠깐 드러나고,
 // 값이 칸과 레지스터 사이를 옮겨 가는 모습을 보인다.
 //
@@ -45,17 +45,14 @@ function layout(state) {
   return { columns, rows, width: LABEL + columns * CELL + GAP, height: HEAD + rows * CELL + GAP };
 }
 
-// 가운데에 값이 있는 칸을 그린다. `foot`이 있으면 왼쪽 위 모서리에 작게 발자국 번호를 적는다.
-function drawBox(x, y, value, kinds, foot) {
+// 가운데에 값이 있는 칸을 그린다. 칸에는 값만 보인다.
+function drawBox(x, y, value, kinds) {
   const group = svg("g", { class: ["cell", ...kinds].join(" ") });
   if (value === 0) group.classList.add("zero");
   group.append(svg("rect", { class: "box", x, y, width: CELL, height: CELL }));
   group.append(
     svg("text", { class: "value", x: x + CELL / 2, y: y + CELL / 2, "text-anchor": "middle", "dominant-baseline": "central" }, String(value)),
   );
-  if (foot !== undefined) {
-    group.append(svg("text", { class: "foot", x: x + 7, y: y + 13, "dominant-baseline": "central" }, String(foot)));
-  }
   return group;
 }
 
@@ -130,7 +127,6 @@ function drawMemory(state) {
   // 목적지 칸은 늘 색으로 칠하고, 클리어하면 초록 바탕에 굵은 숫자가 된다. 틀린 칸은 보이지 않는다.
   // 정답 보기를 켠 동안만 목적지 칸에 기대값을 다른 글자색으로 적는다.
   // 클리어 전 목적지 칸의 테두리는 이웃 칸이 덮지 않게 모든 칸 뒤에 따로 그린다.
-  const footprints = state.footprints ?? [];
   const outlines = [];
   for (let address = 0; address < state.cells.length; address++) {
     if (state.readonly.includes(address)) continue;
@@ -150,8 +146,7 @@ function drawMemory(state) {
         kinds.push("answer");
       }
     }
-    const step = footprints.indexOf(address);
-    const cell = drawBox(x, y, value, kinds, step >= 0 ? step + 1 : undefined);
+    const cell = drawBox(x, y, value, kinds);
     cell.dataset.address = hex(address);
     parts.push(cell);
   }
@@ -344,12 +339,14 @@ export function setupScreen(given) {
 
 // 화면 상태 하나를 그린다. 상태에 있는 것:
 //   new_values  — 새 값 버튼을 보일까
-//   cells, readonly, expected_addresses, expected_values(정답 보기), cursor, register, carry, footprints, logic, line, position, total,
+//   cells, readonly, expected_addresses, expected_values(정답 보기), cursor, register, carry, logic, line, position, total,
 //   playing, verdict, notice  — 메모리와 레지스터와 목록과 재생
 //   error  — 실행이 중간에 멈췄으면 {line, text}: 멈춘 줄(빨갛다)과 까닭. 없거나 null이면 멈추지 않았다
 //   aim, move  — 지금 사이클에 명령이 건드리는 칸, 값이 옮겨 가는 쪽("read", "write")
 //   marks  — 명령의 경계(스텝마다 끝나는 자리). 없으면 한 칸씩이다
-//   count  — 재생 막대에 보일 진행 글("스텝 1 / 8")
+//   count  — 재생 막대에 보일 진행 글("0:12 / 1:26"). 화면 읽기도 이 글을 읽는다
+//   stepText  — 스텝 글("스텝 1 / 8"). 보이지 않고 검사가 읽는다. 없으면 count다
+//   warning  — 오류가 나는 로직이면 재생이 닿기 전부터 보일 한 줄. 막대 끝에 빨간 X도 둔다
 //   chapters  — 챕터 바의 구간 [{name, from, to}]. 없으면 로직 줄로 만든다
 //   first, limit  — 갈 수 있는 첫 스텝과 마지막 스텝. 없으면 0과 total
 //   cleared  — 클리어했는가. false면 챕터 바가 회색으로 찬다(없으면 초록)
@@ -378,6 +375,8 @@ export function drawScreen(state) {
     $("count").textContent = state.count;
     fitBar();
   }
+  // 시간 글 뒤의 스텝 글. 화면에는 보이지 않고, 브라우저 검사가 몇 번째 스텝인지 읽는다.
+  $("count").dataset.step = state.stepText ?? state.count;
   $("speed").hidden = state.speed === undefined;
   $("speed").textContent = `${state.speed}×`;
   $("notice").textContent = state.notice;

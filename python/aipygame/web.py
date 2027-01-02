@@ -14,7 +14,7 @@
 
 import json
 
-from aipygame import demos, earned, rules
+from aipygame import demos, earned, lang, rules
 from aipygame.chat import Chat
 from aipygame.debugger import SPEEDS, Debugger
 from aipygame.memories import memory_from_raw
@@ -26,6 +26,21 @@ UPDATES_PER_SECOND = 30  # 페이지가 1초에 Game.update를 부르는 횟수
 def cycle_ms(debugger: Debugger) -> int:
     """재생기의 지금 속도에서 한 사이클의 길이(ms). 화면과 설명의 움직임은 이것의 80%다."""
     return round(debugger.cycle_length() * 1000 / UPDATES_PER_SECOND)
+
+
+def play_clock(cycles: int) -> str:
+    """1배속으로 그 사이클까지 재생하는 데 드는 시간. 동영상처럼 "1:26" 꼴이다.
+    속도를 바꿔도 같다. 재생 막대의 시간 글이 쓴다."""
+    seconds = cycles * Debugger().cycle_length() // UPDATES_PER_SECOND
+    return f"{seconds // 60}:{seconds % 60:02d}"
+
+
+def play_time(play: Play) -> str:
+    """재생 막대의 시간 글: 지금 자리와 전체("0:12 / 1:26").
+    끝나지 않는 로직은 전체가 "끝 없음"이다."""
+    debugger = play.debugger
+    whole = lang.text("game.play.endless_time") if play.endless() else play_clock(debugger.last())
+    return f"{play_clock(debugger.position)} / {whole}"
 
 
 def memory_from_page(raw: dict) -> dict:
@@ -299,6 +314,9 @@ class Game:
             "marks": debugger.marks,
             "step": debugger.step_at(debugger.position),
             "steps": debugger.steps(),
+            "time": play_time(play),  # 재생 막대의 시간 글
+            # 오류가 나는 로직이면 재생이 닿기 전부터 판정 자리에 보일 한 줄. 닿은 뒤와 아니면 None
+            "warning": play.warning() if verdict != "error" else None,
             "cells": frame["cells"],
             "cursor": frame["cursor"],
             "register": frame["register"],
@@ -306,7 +324,6 @@ class Game:
             "aim": frame["aim"],
             "move": frame["move"],
             "line": frame["line"],
-            "footprints": debugger.footprints(),
             "limit": play.limit(),
             "cleared": play.cleared(),
             "playing": debugger.playing,
@@ -319,7 +336,6 @@ class Game:
             # 오류면 멈춘 줄과 그 까닭({line, text}). 아니면 None
             "error": play.error() if verdict == "error" else None,
             "notice": self.notice,
-            "real_code": play.real_code,
             "real_ns": play.real_ns,
             "record": play.record(),
         }

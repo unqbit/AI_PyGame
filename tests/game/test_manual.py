@@ -20,7 +20,11 @@ def test_the_manual_lists_every_command_and_the_limits():
         meaning = lang.text(f"commands.{command['id']}.meaning")
         assert f"- {form}: {meaning}\n" in text
     assert "팁" not in text
-    assert "제한: 메시지 6번, 메시지 하나 600 byte\n" in text
+    rules = (
+        "규칙\n- 메시지는 6번까지 보낼 수 있어요\n"
+        "- 메시지 하나는 600 byte까지예요\n- 로직은 8줄까지 쓸 수 있어요\n"
+    )
+    assert rules in text
     assert "AI 답" not in text
     assert "/help" in text
 
@@ -41,3 +45,10 @@ def test_an_intro_list_gives_one_bubble_for_each_text():
     assert bubbles[0] == "메모리 1-1\n\n더하기를 처음 써 봐요."
     assert bubbles[1] == "가운데 말이에요."
     assert bubbles[2] == "커서 칸의 값을 더해요.\n\n" + lang.text("game.ai.how_to")
+
+
+def test_the_rules_take_their_numbers_from_the_memory_file():
+    # 4-5는 메시지 8번, 로직 36줄이다. 숫자는 메모리 파일의 limits에서 온다.
+    memory = next(one for one in load_memories() if one["id"] == 34)
+    assert "- 메시지는 8번까지 보낼 수 있어요\n" in manual(memory)
+    assert "- 로직은 36줄까지 쓸 수 있어요\n" in manual(memory)

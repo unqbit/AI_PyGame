@@ -1,6 +1,7 @@
 <!-- 메모리 화면. 메모리 페이지가 빌드 때 이 자리를 받는다.
      위에서부터 칸, 레지스터 줄, (폰만) 메모리 높이 손잡이, 두 줄 재생 막대다. 할 일은 대화의 첫 설명서에 있다.
      재생 막대 아랫줄에는 새 값(주사위)과 정답 보기(눈) 아이콘 버튼이 있다.
+     오류가 나는 로직이면 재생 막대 끝에 작은 빨간 X(end-cross)가 보인다.
      전체 화면에서는 세 줄 로직이 칸과 레지스터 줄 사이에 온다.
      넓은 화면에서는 이것이 왼쪽 열이고, 그 오른쪽의 세로 경계선을 끌어 너비를 바꾼다. -->
         <section id="play" aria-label="{{page.common.memory}}">
@@ -20,6 +21,7 @@
                     <div id="seek" class="seek" role="slider" tabindex="0" aria-label="{{page.screen.seek}}" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0">
                         <div class="chapters"></div>
                         <span class="dot"></span>
+                        <svg class="end-cross" viewBox="0 0 24 24" aria-hidden="true" hidden><circle cx="12" cy="12" r="12"/><path d="M8 8l8 8M16 8l-8 8"/></svg>
                         <span class="chapter-tip" hidden></span>
                     </div>
                     <div class="row">

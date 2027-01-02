@@ -63,10 +63,9 @@
             <button type="button" id="record-send" class="plain" hidden>{{page.memory.record_send}}</button>
             <!--/LOGIN-->
             <div id="real-run-part" hidden>
-                <button type="button" id="real-run" class="plain">{{page.memory.real_run}}</button>
-                <span id="real-time" aria-live="polite"></span>
+                <button type="button" id="real-run">{{page.memory.real_run}}</button>
+                <p id="real-time" aria-live="polite" hidden>{{page.memory.real_time}} <b></b></p>
             </div>
-            <pre id="real-code" hidden></pre>
             <button type="button" id="to-latest" class="jump" hidden>{{page.memory.to_latest}}</button>
         </section>
 

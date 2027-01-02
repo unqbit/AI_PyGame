@@ -109,9 +109,8 @@ def test_the_speed_stays_with_a_new_run():
     assert debugger.speed == 2 and debugger.position == 0
 
 
-def test_footprints_follow_the_cursor_up_to_the_furthest_cycle():
+def test_the_furthest_cycle_reached_stays_when_going_back():
     debugger = loaded(["move 00", "read", "move 02", "move 01", "write"])
     debugger.seek(7)
-    assert debugger.footprints() == [0, 2]
     debugger.seek(1)
-    assert debugger.footprints() == [0, 2]
+    assert debugger.reached == 7 and debugger.limit(False) == 7

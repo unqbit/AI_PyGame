@@ -37,8 +37,6 @@
 .board text { font-family: var(--mono); }
 .board .head { fill: var(--muted); font-size: 12px; }
 .board .value { fill: var(--text); font-size: 20px; }
-/* 발자국: 커서가 처음 거친 차례. 칸의 왼쪽 위 모서리에 작게 적는다. */
-.board .foot { fill: var(--muted); font-size: 10px; font-weight: 600; }
 .board .zero .value { fill: var(--strong); }
 .board .box { fill: var(--white); stroke: var(--strong); stroke-width: 1; }
 /* 잠긴 칸: 줄마다 한 덩어리의 빗금. 칸 사이 선과 값은 없다. */
@@ -75,6 +73,7 @@
 #regline > * { flex-shrink: 0; }
 #regline.fold-counts #verdict .counts { display: none; }
 #regline.fold-word #verdict b { white-space: normal; max-width: 5em; line-height: 1.2; }
+#regline.fold-word #verdict.warning span { max-width: 7em; }
 .reg { flex: none; display: grid; justify-items: center; gap: 1px; }
 .reg .idx { font: 12px/14px var(--mono); color: var(--muted); }
 .reg .box {
@@ -95,6 +94,8 @@
 #verdict .check path { fill: none; stroke: var(--white); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 /* 오류: 빨간 동그라미 안의 흰 X와 `오류`. */
 #verdict.error b { color: var(--wrong); }
+/* 재생이 닿기 전의 오류 미리 알림. 좁으면 두 줄로 접힌다. */
+#verdict.warning span { color: var(--wrong); font-size: 13px; font-weight: 600; white-space: normal; text-align: right; line-height: 1.25; }
 #verdict .cross { width: 26px; height: 26px; flex: none; }
 #verdict .cross circle { fill: var(--wrong); }
 #verdict .cross path { fill: none; stroke: var(--white); stroke-width: 2.6; stroke-linecap: round; }
@@ -137,6 +138,10 @@
 .seek:hover .chapters, .seek.held .chapters { height: 5px; }
 .seek.pending .chapters i, .seek.pending .dot { background: var(--strong); }
 .seek:hover .dot, .seek.held .dot { transform: scale(1.25); }
+/* 오류가 나는 로직의 바 끝. 판정의 X를 작게 줄인 빨간 동그라미다. */
+.seek .end-cross { position: absolute; right: -6px; top: 50%; width: 12px; height: 12px; margin-top: -6px; pointer-events: none; }
+.seek .end-cross circle { fill: var(--wrong); }
+.seek .end-cross path { fill: none; stroke: var(--white); stroke-width: 3.2; stroke-linecap: round; }
 .chapter-tip {
     position: absolute; bottom: calc(100% + 2px); transform: translateX(-50%); z-index: 3; pointer-events: none;
     background: var(--text); color: var(--white); border-radius: var(--corner); padding: 3px 8px; font: 13px var(--mono); white-space: nowrap;

@@ -1,9 +1,11 @@
 """가짜 AI가 적은 로직의 재생과 메모리 그림을 검사한다.
 
-- 재생: 레지스터 칸과 발자국, 판정, 클리어가 보인다. ◀, ▶를 빨리 여러 번 눌러도 누른
+- 재생: 레지스터 칸과 판정, 클리어가 보이고 칸에는 값만 있다. ◀, ▶를 빨리 여러 번 눌러도 누른
   만큼 간다. 더하기와 0이면 건너뛰기를 쓰는 메모리도 열린다.
-- 돌아가기: 시험용 메모리에서 도는 로직의 재생, 챕터 바, 실제 코드.
+- 돌아가기: 시험용 메모리에서 도는 로직의 재생, 챕터 바, 실제 컴퓨터로 실행.
 - 칸이 많은 메모리: 넓은 화면과 좁은 화면에서 한 줄의 칸 수와 줄 앞 주소.
+- 긴 로직과 오류: 1,001스텝 로직의 챕터 바와 끝으로 끌기, ▶ 전의 오류 알림(320, 390, PC 폭),
+  줄이 많아 넣지 못한 로직의 빨간 한 줄.
 
     python checks/web_play.py http://127.0.0.1:8090/
 """
@@ -18,9 +20,10 @@ from web_common import (
     RIGHT,
     add_key,
     board_place,
+    cell_texts,
     check_bar,
+    check_real_time,
     click_seek,
-    footprints,
     go_in,
     heads,
     hover_seek,
@@ -30,6 +33,7 @@ from web_common import (
     pick_tab,
     route_api,
     say,
+    seek_point,
     wait_where,
     wide,
 )
@@ -75,7 +79,7 @@ async def logic_memory(browser, base: str, number: str, lines: list[str], failur
 
 
 async def check_played(browser, base: str, failures: list[str]) -> None:
-    """가짜 AI가 적은 로직을 재생한다. 레지스터 칸이 바뀌고, 발자국과 판정이 보인다. 목적지 칸은
+    """가짜 AI가 적은 로직을 재생한다. 레지스터 칸이 바뀌고, 판정이 보인다. 목적지 칸은
     늘 칠해져 있고 기대값과 틀린 칸은 보이지 않는다. 진행바는 명령마다 한 구간이고,
     구간에 마우스를 올리면 그 명령이 보인다."""
     # 02(1-3 여러 칸에 복사하기)에서 02와 03을 빠뜨린 로직은 불일치한다.
@@ -110,8 +114,8 @@ async def check_played(browser, base: str, failures: list[str]) -> None:
         failures.append(f"memory 02 cells wrong: {await judged(page)}")
     if await registers(page) != ["r0:5"] or await page.is_visible("#carry"):
         failures.append(f"memory 02 register wrong: {await registers(page)}")
-    if await footprints(page) != {"00": "1", "01": "2"}:
-        failures.append(f"memory 02 footprints wrong: {await footprints(page)}")
+    if await cell_texts(page):
+        failures.append("memory 02 cells show more than their values")
     marks = await page.locator("#memory .wish, #memory .mismatch, #memory .stopped").count()
     if marks or await page.locator("#verdict .check").count():
         failures.append("a mismatch showed an expected value, a red cell or the clear check")
@@ -211,15 +215,13 @@ async def check_played(browser, base: str, failures: list[str]) -> None:
         failures.append(f"memory 08 cells wrong: {await judged(page)}")
     if await page.locator("#seek.pending").count() or await page.is_enabled("#forward"):
         failures.append("after the clear the bar is not green or ▶ is on at the end")
-    # 클리어: 체크, 통과, 쓴 스텝 수와 메시지 수. 발자국은 거쳐 간 차례대로 남는다.
+    # 클리어: 체크, 통과, 쓴 스텝 수와 메시지 수.
     verdict = " ".join((await page.inner_text("#verdict")).split())
     if verdict != "통과 스텝 6 · 메시지 1" or not await page.is_visible("#verdict .check"):
         failures.append(f"memory 08 clear display wrong: {verdict!r}")
     check = await page.locator("#verdict .check").bounding_box()
     if check["height"] < 28:
         failures.append(f"the clear check is not big: {check}")
-    if await footprints(page) != {"00": "1", "01": "2", "02": "3"}:
-        failures.append(f"memory 08 footprints wrong: {await footprints(page)}")
     # 챕터 바는 사이클 단위로 간다. 읽기와 더하기의 주소 사이클에는 건드릴 칸이 드러난다.
     for ratio, address in [(3.5 / 15, "00"), (8.5 / 15, "01")]:
         await click_seek(page, ratio)
@@ -279,7 +281,7 @@ COUNT_DOWN += ["move 02", "read", "move 03", "add", "move 02", "write", "back 13
 async def check_loops(browser, base: str, failures: list[str]) -> None:
     """돌아가기를 쓰는 시험용 메모리. 페이지가 받는 메모리 12를 네 칸 메모리로 바꾸고, 줄
     상한을 넉넉히 늘린다. 설명서에 일곱 명령이 다 보이고, 두 번 도는 로직이 31스텝으로
-    재생되며, 챕터 바는 실행한 명령마다 한 구간이고, 실제 코드는 while 블록이다."""
+    재생되며, 챕터 바는 실행한 명령마다 한 구간이고, 실제 컴퓨터로 실행하면 걸린 시간이 보인다."""
 
     async def test_memory(route):
         answer = await route.fetch()
@@ -303,11 +305,7 @@ async def check_loops(browser, base: str, failures: list[str]) -> None:
     parts = await page.locator("#seek .chapters span").count()
     if parts != 31:
         failures.append(f"the play bar is not one part per run command: {parts}")
-    await page.click("#real-run")
-    await page.wait_for_selector("#real-code:visible", timeout=10_000)
-    code = await page.inner_text("#real-code")
-    if "while True:" not in code or "continue  # 14 돌아가기 13" not in code:
-        failures.append(f"the real code does not loop: {code!r}")
+    await check_real_time(page, failures, "loop")
     await page.close()
 
 
@@ -357,6 +355,138 @@ async def check_rows(browser, base: str, failures: list[str]) -> None:
         await page.close()
 
 
+# 00으로 가고 한 줄 위로 돌아가기를 끝없이 한다. 스텝 상한에 걸려 1,001스텝 뒤에 멈춘다.
+ENDLESS = ["move 00", "back 1"]
+# 08은 1-1에 없는 주소다. 3번째 줄에서 멈춘다.
+BROKEN = ["move 00", "read", "move 08", "write"]
+
+
+async def seek_state(page) -> list:
+    """[시간 글, 스텝 글, 판정 글, 판정 갈래, 바 끝 X가 보이는가, 챕터 바 조각 수]."""
+    return await page.evaluate(
+        """() => [document.querySelector('#count').textContent,
+            document.querySelector('#count').dataset.step,
+            document.querySelector('#verdict').innerText.trim(),
+            document.querySelector('#verdict').className,
+            document.querySelector('#seek .end-cross').getBoundingClientRect().width > 0,
+            document.querySelectorAll('#seek .chapters span').length]"""
+    )
+
+
+async def check_fits(page, failures: list[str], where: str) -> None:
+    """페이지, 레지스터 줄, 재생 막대가 화면 폭을 넘지 않고, 판정 글이 화면 안에 있다.
+    넘치는 줄은 다음 그림에서 접히므로 잠깐 기다린 뒤에 잰다."""
+    await page.wait_for_timeout(300)
+    sizes = await page.evaluate(
+        """() => {
+            const over = (e) => e.scrollWidth > e.clientWidth + 1;
+            const verdict = document.querySelector('#verdict').getBoundingClientRect();
+            const cross = document.querySelector('#seek .end-cross').getBoundingClientRect();
+            return [over(document.documentElement), over(document.querySelector('#regline')),
+                over(document.querySelector('#player .row')),
+                verdict.right <= innerWidth && verdict.left >= 0,
+                cross.right <= innerWidth];
+        }"""
+    )
+    if sizes != [False, False, False, True, True]:
+        failures.append(f"the error line or the play bar does not fit ({where}): {sizes}")
+
+
+async def check_long_runs(browser, base: str, failures: list[str]) -> None:
+    """스텝이 많은 로직, 오류가 나는 로직, 줄이 많아 넣지 못한 로직.
+
+    끝나지 않는 로직은 1,001스텝이라 PC에서도 챕터 바가 틈 없는 선 하나이고, 시간의 전체 자리는
+    "끝 없음"이며, ▶ 전부터 바 끝에 빨간 X와 판정 자리에 빨간 한 줄이 보인다. 시계를 빨리 돌려
+    끝까지 재생한 뒤에는 바를 끝으로 끌어 마지막 스텝에 닿는다."""
+    page = await browser.new_page(viewport=PC)
+    page.on("pageerror", page_errors(failures, "endless logic"))
+    await page.clock.install()
+    await route_api(page, lambda route: answer_logic(route, ENDLESS))
+    await page.goto(base + "memory.html?memory=00")
+    await add_key(page, "검사")
+    await go_in(page)
+    await say(page, fake_ai.ASK)
+    await page.wait_for_selector(f".msg.ai:has-text('{fake_ai.WROTE}')", timeout=20_000)
+    await wait_where(page, "스텝 0 / 1001")
+    shown = await seek_state(page)
+    if shown != ["0:00 / 끝 없음", "스텝 0 / 1001", "로직이 끝나지 않아요", "warning", True, 1]:
+        failures.append(f"the endless logic is not told before the run: {shown}")
+    await set_speed(page, "4×")
+    await page.click("#run")
+    await page.clock.run_for(600_000)
+    await page.wait_for_selector("#verdict.error", timeout=60_000)
+    shown = await seek_state(page)
+    if shown[2] != "오류" or shown[4] or shown[5] != 1:
+        failures.append(f"the endless logic after the run is wrong: {shown}")
+    # 끝까지 간 뒤에는 바를 처음에서 끝까지 끌면 마지막 스텝에 닿는다.
+    x, y = await seek_point(page, 0)
+    end, _ = await seek_point(page, 1)
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(end, y, steps=12)
+    await page.mouse.up()
+    await page.clock.run_for(1_000)
+    await wait_where(page, "스텝 1001 / 1001")
+    await click_seek(page, 0.5)
+    await page.clock.run_for(1_000)
+    step = await page.get_attribute("#count", "data-step")
+    if step in ["스텝 0 / 1001", "스텝 1001 / 1001"]:
+        failures.append(f"the middle of a dense bar did not go to the middle: {step}")
+    await page.close()
+
+    # 오류가 나는 로직: ▶ 전부터 어느 줄인지만 빨갛게 알린다. 까닭과 AI에게 가는 결과는 닿은 뒤다.
+    for viewport in [{"width": 320, "height": 640}, PHONE, PC]:
+        where = f"{viewport['width']}px"
+        page = await browser.new_page(viewport=viewport)
+        page.on("pageerror", page_errors(failures, f"broken logic {where}"))
+        await route_api(page, lambda route: answer_logic(route, BROKEN))
+        await page.goto(base + "memory.html?memory=00")
+        await add_key(page, "검사")
+        await go_in(page)
+        await say(page, fake_ai.ASK)
+        await page.wait_for_selector(f".msg.ai:has-text('{fake_ai.WROTE}')", timeout=20_000)
+        await wait_where(page, "스텝 0 / 3")
+        if not wide(page):
+            await pick_tab(page, "logic")  # 좁은 화면은 탭을 바꿔야 재생 막대가 보인다
+        shown = await seek_state(page)
+        if shown[2:5] != ["3번째 줄에서 오류", "warning", True]:
+            failures.append(f"the error is not told before the run ({where}): {shown}")
+        if await page.is_visible("#error-part") or await page.locator(".msg.system").count():
+            failures.append(f"the reason or the AI notice came before the run ({where})")
+        await check_fits(page, failures, where)
+        await page.click("#run")
+        await page.wait_for_selector("#verdict.error", timeout=15_000)
+        await page.wait_for_selector("#error-part:not([hidden])", state="attached")
+        shown = await seek_state(page)
+        if shown[4]:
+            failures.append(f"the small X stayed after the run reached the error ({where})")
+        await page.close()
+
+    # 줄이 많은 로직: 답이 끝나면 대화에 빨간 한 줄이 보이고 로직은 비어 있다.
+    page = await browser.new_page(viewport=PHONE)
+    page.on("pageerror", page_errors(failures, "too many lines"))
+    await route_api(page, lambda route: answer_logic(route, ["read"] * 9))
+    await page.goto(base + "memory.html?memory=00")
+    await add_key(page, "검사")
+    await go_in(page)
+    await say(page, fake_ai.ASK)
+    await page.wait_for_selector(f".msg.ai:has-text('{fake_ai.WROTE}')", timeout=20_000)
+    red = page.locator(".msg.warning")
+    await red.wait_for(state="attached", timeout=10_000)
+    text = await red.inner_text()
+    color = await red.evaluate("m => getComputedStyle(m).color")
+    told = "로직이 9줄이라 넣지 못했어요. 이 메모리는 8줄까지예요."
+    if text != told or color != "rgb(192, 57, 43)":
+        failures.append(f"the logic too long to set is not told in red: {text!r} {color}")
+    if await page.locator("#logic li").count():
+        failures.append("a logic over the line limit was set")
+    manual = await page.inner_text(".msg.ai >> nth=1")
+    rules = "규칙\n- 메시지는 6번까지 보낼 수 있어요\n"
+    if rules not in manual or "- 로직은 8줄까지" not in manual:
+        failures.append(f"the manual does not list the rules: {manual!r}")
+    await page.close()
+
+
 async def set_speed(page, speed: str) -> None:
     """속도 버튼을 그 배율이 될 때까지 누른다. 한 번 누를 때마다 답을 기다린다."""
     for _ in range(4):
@@ -370,4 +500,4 @@ async def set_speed(page, speed: str) -> None:
 
 
 if __name__ == "__main__":
-    main([check_played, check_loops, check_rows])
+    main([check_played, check_loops, check_rows, check_long_runs])

@@ -265,11 +265,21 @@ function markSeen(tab) {
 // (화면의 값은 맞았는데 다른 시작값에서 틀렸으면 `다른 시작값에서 불일치`), 어디서 엇나갔는지는 보이지 않는다.
 // 실행이 중간에 멈췄으면 작은 X와 `오류`다. 멈춘 줄과 까닭은 로직 쪽에 보인다(drawError).
 // 클리어하면 작은 체크, `통과`, 쓴 스텝 수와 메시지 수다. 도장이 오는 동안 체크와 X는 비워 둔다.
+// 재생이 닿기 전에는 오류가 날 로직만 미리 알린다. 불일치는 미리 알리지 않는다.
 function drawVerdict(state) {
   const verdict = $("verdict");
   verdict.className = state.verdict ?? "";
   verdict.classList.toggle("stamping", stamping);
   verdict.replaceChildren();
+  // 오류가 나는 로직이면 재생이 닿기 전부터 빨간 글 한 줄("13번째 줄에서 오류")을 둔다.
+  // 자세한 까닭과 도장은 재생이 거기 닿은 뒤다.
+  if (!state.verdict && state.warning) {
+    verdict.className = "warning";
+    const warning = document.createElement("span");
+    warning.textContent = state.warning;
+    verdict.append(warning);
+    return;
+  }
   if (!state.verdict) return;
   const word = document.createElement("b");
   if (state.verdict === "error") {
@@ -346,8 +356,9 @@ function drawMemory(state) {
   if (reachedError && state.position > before.position) startErrorStamp();
   drawVerdict(state);
   drawError(state);
-  const count = lang.text("page.memory.step", { step: state.step, steps: state.steps });
-  drawScreen({ ...state, count, canRun: true });
+  // 재생 막대에는 시간 글("0:12 / 1:26")이 보인다. 게임 직접 만들어보기의 단계처럼 시간이 없으면 스텝 글이다.
+  const stepText = lang.text("page.memory.step", { step: state.step, steps: state.steps });
+  drawScreen({ ...state, count: state.time ?? stepText, stepText, canRun: true });
   const wasPlaying = before?.playing ?? false;
   if (state.playing && !wasPlaying) showTab("logic");
   if (wasPlaying && !state.playing && state.verdict === "mismatch") showTab("chat");
@@ -405,21 +416,21 @@ function startErrorStamp() {
   });
 }
 
-// 실제 코드로 한 번 돌린 시간. 0.00005ms (50ns) 꼴이다.
+// 실제 컴퓨터로 한 번 돌린 시간. 유효 숫자 두 자리의 ms다(0.0058ms 꼴).
 function realTime(ns) {
-  return `${(ns / 1e6).toFixed(5)}ms (${Math.round(ns)}ns)`;
+  return `${Number((ns / 1e6).toPrecision(2))}ms`;
 }
 
-// 클리어하면 실제 코드로 돌려 보기를 보인다. 누르면 Python 코드와 한 번 돌린 시간이 보인다.
+// 클리어하면 `실제 컴퓨터로 실행`을 보인다. 누르면 그 아래에 한 번 돌린 시간만 보인다.
+// 코드는 Python이 돌려 결과를 견주는 데만 쓰고 화면에는 보이지 않는다.
 function drawRealRun(state) {
   $("real-run-part").hidden = !state.cleared;
-  $("real-time").textContent = state.real_ns === null ? "" : realTime(state.real_ns);
-  const code = state.real_code === null ? "" : state.real_code.join("\n");
-  const shownNow = code !== "" && $("real-code").textContent !== code;
-  $("real-code").hidden = code === "";
-  $("real-code").textContent = code;
-  // 코드가 로직 아래에 새로 나오면 코드의 첫 줄까지 내려 보인다. 없으면 로직이 길 때 코드가 가려진다.
-  if (shownNow) $("real-code").scrollIntoView({ block: "start" });
+  const time = state.real_ns === null ? "" : realTime(state.real_ns);
+  const shownNow = time !== "" && $("real-time").hidden;
+  $("real-time").hidden = time === "";
+  $("real-time").querySelector("b").textContent = time;
+  // 시간이 로직 아래에 새로 나오면 보이는 자리로 내린다. 없으면 로직이 길 때 시간이 가려진다.
+  if (shownNow) $("real-time").scrollIntoView({ block: "nearest" });
 }
 
 setupScreen({
@@ -505,7 +516,7 @@ const page = {
   say(json) {
     const { speaker, text } = JSON.parse(json);
     show(speaker, text);
-    if (speaker === "ai" || speaker === "system") markNew("tab-chat");
+    if (speaker === "ai" || speaker === "system" || speaker === "warning") markNew("tab-chat");
   },
   // 설명서의 명령 이름을 누르면 뜰 움직임. 얻은 명령의 것은 명령 페이지가 보이도록 남긴다.
   demos(json) {

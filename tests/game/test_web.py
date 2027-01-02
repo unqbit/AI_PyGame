@@ -7,7 +7,7 @@ from build_web import page_memories
 from aipygame.debugger import FRAMES_PER_CYCLE
 from aipygame.memories import load_memories
 from aipygame.rules import parse_logic
-from aipygame.web import Game, self_check
+from aipygame.web import Game, play_clock, self_check
 
 PACKAGE = Path(__file__).resolve().parents[2] / "python" / "aipygame"
 SOLUTION = ["move 00", "read", "move 01", "write"]
@@ -277,6 +277,41 @@ def test_a_full_run_with_a_wrong_answer_is_a_mismatch():
     assert shown(game)["verdict"] == "mismatch" and shown(game)["error"] is None
 
 
+def test_the_play_clock_counts_a_third_of_a_second_for_each_cycle():
+    assert play_clock(0) == "0:00"
+    assert play_clock(36) == "0:12"
+    assert play_clock(258) == "1:26"
+    assert play_clock(3000) == "16:40"
+
+
+def test_the_play_bar_shows_the_time_and_keeps_it_at_any_speed():
+    # 10사이클은 1배속으로 3.3초다.
+    game = game_after(SOLUTION)
+    assert shown(game)["time"] == "0:00 / 0:03"
+    game.handle({"do": "speed", "value": 4})
+    assert shown(game)["time"] == "0:00 / 0:03"
+    game.handle({"do": "run"})
+    play_to_the_end(game)
+    assert shown(game)["time"] == "0:03 / 0:03"
+
+
+def test_an_error_is_told_before_the_play_reaches_it():
+    broken = ["move 00", "read", "move 08", "write"]
+    game = game_after(broken)
+    assert shown(game)["warning"] == "3번째 줄에서 오류" and shown(game)["verdict"] is None
+    # 재생이 닿으면 판정과 자세한 까닭이 보이고, 미리 알림은 사라진다.
+    game = played_to(broken, 10)
+    assert shown(game)["verdict"] == "error" and shown(game)["warning"] is None
+    # 불일치는 미리 알리지 않는다.
+    assert shown(game_after(WRONG))["warning"] is None
+
+
+def test_a_logic_that_never_ends_has_no_end_time():
+    game = game_after(["move 00", "back 1"])
+    assert shown(game)["warning"] == "로직이 끝나지 않아요"
+    assert shown(game)["time"] == "0:00 / 끝 없음"
+
+
 def test_replay_plays_the_run_from_the_first_step():
     game = played_to(SOLUTION, 6)
     game.play.debugger.replay()
@@ -317,37 +352,11 @@ def test_the_logic_is_shown_by_its_korean_names():
     assert shown(game)["lines"] == SOLUTION
 
 
-def test_footprints_stay_up_to_the_furthest_cycle_reached():
-    # 00, 01, 02로 가는 로직: 커서 00 → 읽기 → 이동 02 → 이동 01 → 쓰기.
-    # 이동 02는 사이클 7에 끝난다. 칸이 넷인 메모리(1-3)에서 돌린다.
-    footsteps = ["move 00", "read", "move 02", "move 01", "write"]
-    fresh = game_after(footsteps, number=2)
-    assert shown(fresh)["footprints"] == []
-    game = game_after(footsteps, {"do": "run"}, number=2)
-    while shown(game)["position"] < 7 and shown(game)["playing"]:
-        game.update()
-    game.handle({"do": "stop"})
-    assert shown(game)["footprints"] == [0, 2]
-    # 뒤로 가도 진행한 곳까지의 발자국은 남는다.
-    game.handle({"do": "seek", "to": 1})
-    assert shown(game)["footprints"] == [0, 2]
-    game.handle({"do": "run"})
-    play_to_the_end(game)
-    assert shown(game)["footprints"] == [0, 2, 1]
-
-
-def test_retry_and_new_logic_clear_the_footprints():
+def test_the_cells_show_only_their_values():
+    # 칸에는 값만 보인다. 커서가 거쳐 간 차례(발자국)는 화면 값에 없다.
     game = played_to(SOLUTION, 10)
-    assert shown(game)["footprints"] == [0, 1]
-    game.handle({"do": "retry"})
-    assert shown(game)["footprints"] == []
-    game.play.set_logic(parse_logic(COPY, WRONG))
-    game.handle({"do": "run"})
-    play_to_the_end(game)
-    assert shown(game)["footprints"] == [0]
-    game.play.set_logic(parse_logic(COPY, SOLUTION))
-    game.handle({"do": "stop"})
-    assert shown(game)["footprints"] == []
+    assert "footprints" not in shown(game)
+    assert shown(game)["cells"] == [7, 7]
 
 
 def test_the_screen_shows_how_many_messages_were_used():
@@ -367,14 +376,14 @@ def test_the_best_record_fills_only_an_empty_logic():
 def test_the_real_run_is_timed_only_after_a_clear():
     game = game_after(SOLUTION, {"do": "real_run"})
     assert shown(game)["real_ns"] is None
-    assert shown(game)["real_code"] is None
+    assert "real_code" not in shown(game)  # 코드는 화면에 보내지 않는다
     assert shown(game)["notice"]
     game.handle({"do": "run"})
     play_to_the_end(game)
     assert shown(game)["cleared"]
     game.handle({"do": "real_run"})
     assert shown(game)["real_ns"] > 0
-    assert shown(game)["real_code"][-1].endswith("# 4 쓰기")
+    assert game.play.real_code[-1].endswith("# 4 쓰기")
     assert shown(game)["notice"] == ""
 
 
@@ -384,7 +393,7 @@ def test_new_logic_forgets_the_real_run_time():
     game.handle({"do": "real_run"})
     game.handle({"do": "retry"})
     assert shown(game)["real_ns"] is None
-    assert shown(game)["real_code"] is None
+    assert game.play.real_code is None
 
 
 def test_the_small_check_passes():

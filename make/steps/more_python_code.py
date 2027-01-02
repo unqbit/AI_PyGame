@@ -248,6 +248,5 @@ def screen(memory):
         "verdict": verdict,
         "cleared": PLAYER["cleared"],
         "notice": notice,
-        "real_code": PLAYER["code"],
         "real_ns": PLAYER["ns"],
     }

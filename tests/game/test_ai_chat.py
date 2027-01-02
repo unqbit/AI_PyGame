@@ -70,6 +70,45 @@ def test_anthropic_marks_a_refused_call_as_an_error():
     assert step["logic"] is None
 
 
+def set_logic(count: int, id_: str = "t1") -> dict:
+    """그 줄 수만큼 'read'를 적는 set_logic 답."""
+    lines = ["read"] * count
+    call = {"type": "tool_use", "id": id_, "name": "set_logic", "input": {"lines": lines}}
+    return {"stop_reason": "tool_use", "content": [call]}
+
+
+DONE = {"stop_reason": "end_turn", "content": [{"type": "text", "text": "적었어요."}]}
+TOO_MANY = ("warning", "로직이 9줄이라 넣지 못했어요. 이 메모리는 8줄까지예요.")
+
+
+def test_a_logic_too_long_to_set_is_told_in_red_when_the_answer_ends():
+    session = anthropic()
+    session.player_says("적어 줘")
+    step = session.on_response(set_logic(9))
+    assert step["logic"] is None and step["say"] == []
+    assert session.on_response(DONE)["say"] == [("ai", "적었어요."), TOO_MANY]
+    # 다음 차례에는 다시 알리지 않는다.
+    session.player_says("고마워")
+    assert session.on_response(DONE)["say"] == [("ai", "적었어요.")]
+
+
+def test_a_logic_shortened_in_the_same_answer_is_not_told():
+    session = anthropic()
+    session.player_says("적어 줘")
+    session.on_response(set_logic(9))
+    step = session.on_response(set_logic(8, "t2"))
+    assert len(step["logic"]) == 8
+    assert session.on_response(DONE)["say"] == [("ai", "적었어요.")]
+
+
+def test_other_refused_logic_is_not_told_as_too_long():
+    session = anthropic()
+    session.player_says("적어 줘")
+    call = {"type": "tool_use", "id": "t1", "name": "set_logic", "input": {"lines": ["날기"]}}
+    session.on_response({"stop_reason": "tool_use", "content": [call]})
+    assert session.on_response(DONE)["say"] == [("ai", "적었어요.")]
+
+
 def test_a_refusal_drops_the_whole_turn():
     session = anthropic()
     session.player_says("적어 줘")

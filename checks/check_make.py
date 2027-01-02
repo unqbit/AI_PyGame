@@ -178,8 +178,8 @@ def check(page, base: str, name: str, failures: list[str]) -> None:
         if page.is_visible("#tab-logic"):
             page.click("#tab-logic")
         page.click("#real-run")
-        wait_text(page, "#real-code", "memory[cursor] = register  # write")
-        wait_text(page, "#real-time", "ns")
+        wait_text(page, "#real-time", "ms")
+        expect(failures, name, not page.locator("#real-code").count(), "real code shown")
 
 
 def main(args: list[str]) -> int:

@@ -1,9 +1,9 @@
-"""실행 기록을 사이클마다 다시 보여 주는 재생기: 재생, 멈춤, 앞뒤 이동, 속도, 발자국.
+"""실행 기록을 사이클마다 다시 보여 주는 재생기: 재생, 멈춤, 앞뒤 이동, 속도.
 
 실행 기록은 mcu.run이 만든 프레임 목록이다(명령마다 하나). 명령 하나는 몇 사이클로
 나뉘어 보인다: 가져오기(그 줄이 지금 줄), 주소(건드릴 칸이 드러난다, 칸을 건드리는 명령만),
 마지막에 그 명령 뒤의 모습. 재생은 사이클마다 같은 시간이 흐르고, 위치도 사이클로 센다.
-진행한 곳까지 커서가 거쳐 간 칸에 발자국(처음 거친 차례)이 남는다.
+진행한 곳(가장 멀리 간 사이클)을 기억해, 클리어 전에는 그 안에서만 앞뒤로 간다.
 
 이 파일은 게임, AI, 웹을 모른다. 무엇이 클리어인지는 부르는 쪽이 정한다.
 """
@@ -47,12 +47,12 @@ class Debugger:
         self.speed = 1
 
     def load(self, frames: list[dict]) -> None:
-        """새 실행 기록을 처음부터 보여 준다. 진행과 발자국도 지운다."""
+        """새 실행 기록을 처음부터 보여 준다. 진행도 지운다."""
         self.frames = frames
         self.shown = cycle_frames(frames)  # 사이클마다 보일 모습
         self.marks = step_marks(frames)
         self.position = 0  # 보이는 사이클 번호
-        self.reached = 0  # 지금까지 진행한 가장 먼 사이클. 발자국이 여기까지 남는다
+        self.reached = 0  # 지금까지 진행한 가장 먼 사이클
         self.playing = False  # 재생 중인가
         self.wait = 0  # 다음 사이클까지 남은 프레임 수
         self.ended = False  # 재생이 마지막 사이클에 한 번 닿았는가
@@ -178,12 +178,3 @@ class Debugger:
             name = f"{line + 1} {texts[line]}"
             shown.append({"name": name, "from": self.marks[step - 1] + 1, "to": self.marks[step]})
         return shown
-
-    def footprints(self) -> list[int]:
-        """진행한 곳까지 커서가 거쳐 간 칸의 주소. 처음 거친 차례대로다."""
-        visited = []
-        for frame in self.shown[1 : self.reached + 1]:
-            cursor = frame["cursor"]
-            if cursor is not None and cursor not in visited:
-                visited.append(cursor)
-        return visited

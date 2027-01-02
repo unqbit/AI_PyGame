@@ -41,6 +41,8 @@ class AIChat:
         self.messages = []  # 지금까지 주고받은 메시지 전부. 시스템 프롬프트는 뺀다
         self.turn_start = 0  # 이번 차례가 시작된 메시지 번호
         self.tool_calls = 0  # 이번 차례에 도구를 부른 횟수
+        # 이번 차례에 줄이 많아 넣지 못한 로직의 줄 수. 뒤에 로직을 넣었으면 None이다
+        self.too_many = None
         self.was_cut = False  # 앞 답을 바이트 상한에서 잘랐는가. 다음 메시지에 AI에게 알린다
 
     def request(self) -> dict:
@@ -50,6 +52,7 @@ class AIChat:
     def player_says(self, text: str) -> dict:
         """플레이어의 메시지로 새 차례를 연다. 첫 요청을 돌려준다."""
         self.tool_calls = 0
+        self.too_many = None
         self.turn_start = len(self.messages)
         if self.was_cut:
             # 지난 답을 고치지 않고, 다음 메시지 앞에 알림을 붙여 AI가 짧게 답하게 한다.
@@ -69,13 +72,12 @@ class AIChat:
         reply = self.way.read(response)
         if reply["end"] == "unreadable":
             self.forget_turn()
-            unreadable = [("system", lang.text("game.ai.unreadable"))]
-            return {"say": unreadable, "request": None, "logic": None}
+            return self.end_turn([("system", lang.text("game.ai.unreadable"))], None)
         if reply["end"] == "refused":
             # 거절된 차례는 다시 보내면 안 된다. 차례를 통째로 지워 플레이어가 이어 갈 수 있게 한다.
             self.forget_turn()
             say = self.shown_text(reply["text"]) + [("system", lang.text("game.ai.refused"))]
-            return {"say": say, "request": None, "logic": None}
+            return self.end_turn(say, None)
         self.messages.append(reply["kept"])
         if reply["calls"]:
             # 도구와 함께 온 글은 AI의 작업 메모라서 보여 주지 않는다.
@@ -83,7 +85,26 @@ class AIChat:
         say = self.shown_text(reply["text"])
         if reply["end"] == "cut":
             say.append(("system", lang.text("game.ai.cut_by_company")))
-        return {"say": say, "request": None, "logic": None}
+        return self.end_turn(say, None)
+
+    def end_turn(self, say: list[tuple], logic) -> dict:
+        """차례를 끝낸다. 줄이 많아 넣지 못한 로직이 끝까지 남았으면 대화에 빨간 한 줄로 알린다.
+        이것이 없으면 플레이어는 AI가 로직을 적었는데 왜 로직이 비어 있는지 모른다."""
+        if self.too_many is not None:
+            most = self.memory["limits"]["lines"]
+            text = lang.text("game.ai.lines_not_set", count=self.too_many, most=most)
+            say = say + [("warning", text)]
+        return {"say": say, "request": None, "logic": logic}
+
+    def lines_asked(self, call: dict) -> int | None:
+        """set_logic이 줄 상한보다 많은 줄을 적었으면 그 줄 수다. 아니면 None이다."""
+        arguments = call.get("arguments")
+        if call.get("name") != "set_logic" or not isinstance(arguments, dict):
+            return None
+        lines = arguments.get("lines")
+        if isinstance(lines, list) and len(lines) > self.memory["limits"]["lines"]:
+            return len(lines)
+        return None
 
     def forget_turn(self) -> None:
         """이번 차례의 메시지를 모두 지운다."""
@@ -109,14 +130,16 @@ class AIChat:
                 if "error" in call:
                     raise ValueError(call["error"])
                 logic, text = use_tool(self.memory, call["name"], call["arguments"])
+                self.too_many = None
                 ok = True
             except ValueError as err:
                 # 규칙에 어긋난 부탁은 이유를 AI에게 알려 고치게 한다.
                 text = str(err)
                 ok = False
+                if self.lines_asked(call) is not None:
+                    self.too_many = self.lines_asked(call)
             results.append({"id": call["id"], "text": text, "ok": ok})
         self.messages.extend(self.way.tool_results(results))
         if self.tool_calls >= MAX_TOOL_CALLS:
-            stopped = [("system", lang.text("game.ai.too_many_tools"))]
-            return {"say": stopped, "request": None, "logic": logic}
+            return self.end_turn([("system", lang.text("game.ai.too_many_tools"))], logic)
         return {"say": [], "request": self.request(), "logic": logic}

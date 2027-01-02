@@ -81,13 +81,40 @@ async def judged(page) -> list[str]:
     )
 
 
-async def footprints(page) -> dict[str, str]:
-    """발자국이 있는 칸의 주소와 번호."""
-    return await page.eval_on_selector_all(
-        "#memory g[data-address]",
-        """gs => Object.fromEntries(gs.filter(g => g.querySelector('.foot'))
-            .map(g => [g.dataset.address, g.querySelector('.foot').textContent]))""",
+REAL_TIME = r"^걸린 시간 \d+(\.\d+)?ms$"  # 실제 컴퓨터로 실행한 시간 글
+
+
+async def check_real_time(page, failures: list[str], where: str) -> None:
+    """통과 뒤 `실제 컴퓨터로 실행`은 한 줄을 다 쓰는 흰 바탕, 초록 테두리 버튼이다. 누르면 그 아래
+    가운데에 `걸린 시간 0.0058ms`만 보이고, 시간만 진한 초록 굵은 글씨이며, 코드는 보이지 않는다.
+    시간은 화면 안에 보인다."""
+    await page.click("#real-run")
+    await page.wait_for_selector("#real-time:not([hidden])", timeout=10_000)
+    text = " ".join((await page.inner_text("#real-time")).split())
+    if not re.match(REAL_TIME, text):
+        failures.append(f"the real run time is not '걸린 시간 …ms' ({where}): {text!r}")
+    look = await page.evaluate(
+        """() => {
+            const button = document.querySelector('#real-run');
+            const part = document.querySelector('#real-run-part');
+            const time = document.querySelector('#real-time');
+            const b = getComputedStyle(time.querySelector('b'));
+            const s = getComputedStyle(button);
+            const box = time.getBoundingClientRect();
+            return [Math.abs(button.offsetWidth - part.clientWidth) <= 1, s.backgroundColor,
+                s.borderTopColor, s.fontWeight, b.color, b.fontWeight,
+                getComputedStyle(time).textAlign, box.top >= 0 && box.bottom <= innerHeight,
+                document.querySelectorAll('#real-code').length];
+        }"""
     )
+    right = [True, "rgb(255, 255, 255)", "rgb(31, 143, 90)", "700", "rgb(21, 100, 62)", "700"]
+    if look != [*right, "center", True, 0]:
+        failures.append(f"the real run button or time looks wrong ({where}): {look}")
+
+
+async def cell_texts(page) -> int:
+    """값 말고 칸 안에 적힌 글의 수. 칸에는 값만 있어 늘 0이다."""
+    return await page.locator("#memory g.cell text:not(.value)").count()
 
 
 async def now_line(page) -> str:
@@ -122,15 +149,16 @@ async def check_tab(page, failures: list[str], name: str, where: str) -> None:
 
 
 async def where(page) -> str:
-    """스텝 수와 실행 중인 줄을 "스텝 2 / 4 · 2 읽기" 꼴로 돌려준다."""
-    step = await page.inner_text("#count")
+    """스텝 수와 실행 중인 줄을 "스텝 2 / 4 · 2 읽기" 꼴로 돌려준다.
+    재생 막대에는 시간 글이 보이고, 스텝 글은 #count의 data-step에 있다."""
+    step = await page.get_attribute("#count", "data-step")
     return f"{step} · {await now_line(page)}"
 
 
 async def wait_where(page, text: str) -> None:
     """스텝 수가 `text`("스텝 2 / 4" 꼴)가 될 때까지 기다린다."""
     await page.wait_for_function(
-        "t => document.querySelector('#count').textContent === t", arg=text
+        "t => document.querySelector('#count').dataset.step === t", arg=text
     )
 
 

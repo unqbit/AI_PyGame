@@ -305,7 +305,10 @@ def test_the_python_code_runs_the_cleared_logic(monkeypatch):
     module = sys.modules["game"]
     monkeypatch.setattr(module, "LOGIC", ["move 00", "read", "move 01", "write"])
     shown = press(page, game, {"do": "real_run"})
-    assert shown["real_code"] == [
+    # 코드는 화면에 가지 않고, 걸린 시간만 간다.
+    assert "real_code" not in shown
+    code = module.PLAYER["code"]
+    assert code == [
         "cursor = None",
         "register = None",
         "carry = False",
@@ -316,7 +319,7 @@ def test_the_python_code_runs_the_cleared_logic(monkeypatch):
     ]
     assert shown["real_ns"] > 0
     space = {"memory": [3, 0]}
-    exec("\n".join(shown["real_code"]), space)  # noqa: S102 - 시험에서 만든 코드만
+    exec("\n".join(code), space)  # noqa: S102 - 시험에서 만든 코드만
     assert space["memory"] == [3, 3]
 
 

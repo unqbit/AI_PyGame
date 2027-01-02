@@ -2,13 +2,14 @@
 //
 // 챕터 바는 재생 막대의 윗줄이다. 화면 폭을 다 쓰는 얇은 바를 구간으로 나눈다. 실행한 명령
 // 하나가 한 구간이다(돌아가기로 다시 한 줄은 다시 한 구간). 구간의 너비는 그 구간의 사이클 수에
-// 비례하고, 구간 사이에 작은 틈이 있으며, 지나간 만큼 초록으로 찬다(클리어 전에는 회색). 지금 위치에 작은 점이 있다. 누르거나 끌면 그 자리로 가고(맨 앞은 처음, 맨 끝은 끝),
+// 비례하고, 구간 사이에 작은 틈이 있으며, 지나간 만큼 초록으로 찬다(클리어 전에는 회색). 구간이 너무
+// 촘촘하면 틈 없는 선 하나로 그린다. 지금 위치에 작은 점이 있다. 누르거나 끌면 그 자리로 가고(맨 앞은 처음, 맨 끝은 끝),
 // 마우스를 올리거나 누르면 그 구간의 이름이 바 위에 뜬다. 실행되지 않은 줄(건너뛴 줄)은 구간이 없다.
 
 import { $, clamp } from "../util.js";
 import { now } from "./state.js";
 
-const EDGE = 6; // 바 맨 앞에서 이만큼 안을 누르면 처음(0)으로 간다
+const EDGE = 6; // 바 맨 앞(맨 끝)에서 이만큼 안을 누르면 처음(끝)으로 간다
 
 // 로직 한 줄을 적힌 그대로 돌려준다("4 쓰기" 꼴). 페이지는 줄이 무엇을
 // 하는지 풀어 주지 않는다. 로직을 읽는 것은 플레이어와 AI의 몫이다.
@@ -26,25 +27,35 @@ function chapters(state) {
     .filter((line) => line.from !== null && line.from !== undefined);
 }
 
+// 구간 하나의 너비가 평균 이만큼(px)보다 좁으면 틈 없이 한 줄 선으로 그린다.
+// 그러지 않으면 스텝이 많을 때 틈이 바를 다 차지해 선이 사라진다.
+const NARROWEST = 6;
+
+// 구간 한 조각. steps는 그 조각의 사이클 수이고, filled는 그 가운데 지나간 몫(0~1)이다.
+function drawPart(steps, filled) {
+  const part = document.createElement("span");
+  part.style.flexGrow = String(steps);
+  const fill = document.createElement("i");
+  fill.style.width = `${clamp(filled, 0, 1) * 100}%`;
+  part.append(fill);
+  return part;
+}
+
 export function drawSeek(state) {
   const seek = $("seek");
-  const parts = chapters(state).map((chapter) => {
-    const steps = chapter.to - chapter.from + 1;
-    const part = document.createElement("span");
-    part.style.flexGrow = String(steps);
-    const fill = document.createElement("i");
-    fill.style.width = `${clamp((state.position - chapter.from + 1) / steps, 0, 1) * 100}%`;
-    part.append(fill);
-    return part;
-  });
-  // 구간이 없으면(빈 로직) 빈 바 하나를 그린다.
-  if (parts.length === 0) {
-    const empty = document.createElement("span");
-    empty.style.flexGrow = "1";
-    parts.push(empty);
-  }
-  seek.querySelector(".chapters").replaceChildren(...parts);
+  const all = chapters(state);
   const at = state.total > 0 ? state.position / state.total : 0;
+  const dense = all.length > 1 && seek.clientWidth / all.length < NARROWEST;
+  let parts = all.map((chapter) => {
+    const steps = chapter.to - chapter.from + 1;
+    return drawPart(steps, (state.position - chapter.from + 1) / steps);
+  });
+  // 구간이 없으면(빈 로직) 빈 바 하나를, 너무 촘촘하면 지나간 만큼 찬 선 하나를 그린다.
+  if (parts.length === 0 || dense) parts = [drawPart(1, dense ? at : 0)];
+  seek.querySelector(".chapters").replaceChildren(...parts);
+  // 오류가 나는 로직이면 재생이 닿기 전부터 바 끝에 작은 빨간 X를 둔다.
+  // SVG에는 hidden 속성값이 없어 속성 자체를 붙이고 뗀다.
+  seek.querySelector(".end-cross").toggleAttribute("hidden", !state.warning);
   seek.style.setProperty("--at", `${at * 100}%`);
   seek.setAttribute("aria-valuemax", String(state.total));
   // 클리어 전 메모리 페이지에서는 지나간 만큼이 초록이 아니라 회색으로 찬다.
@@ -53,10 +64,12 @@ export function drawSeek(state) {
   seek.setAttribute("aria-valuetext", state.count);
 }
 
-// 바 위의 x 자리가 가리키는 사이클. 끌면 한 사이클씩 간다.
+// 바 위의 x 자리가 가리키는 사이클. 끌면 한 사이클씩 간다. 맨 끝 EDGE 안은 마지막 사이클이다.
+// 그러지 않으면 스텝이 많아 1px에 여러 사이클이 들 때 끝까지 끌어도 마지막에 닿지 않는다.
 function stepAt(x) {
   const rect = $("seek").getBoundingClientRect();
   if (!now.board || x - rect.left <= EDGE) return 0;
+  if (rect.right - x <= EDGE) return now.board.total;
   const ratio = clamp((x - rect.left) / rect.width, 0, 1);
   return Math.ceil(ratio * now.board.total - 1e-9);
 }
@@ -133,6 +146,13 @@ export function setupSeek() {
   const seek = $("seek");
   const tip = seek.querySelector(".chapter-tip");
   let hideTimer = null;
+  // 바의 폭이 바뀌면 틈을 둘지 다시 정한다. 폰을 돌리거나 전체 화면에 드나들 때다.
+  let width = 0;
+  new ResizeObserver(() => {
+    if (seek.clientWidth === width) return;
+    width = seek.clientWidth;
+    if (now.board) drawSeek(now.board);
+  }).observe(seek);
   seek.addEventListener("pointerdown", (event) => {
     if (event.button !== 0) return;
     clearTimeout(hideTimer);

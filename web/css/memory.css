@@ -6,12 +6,16 @@
     #chat { flex: 1 1 0; min-height: 0; }
 }
 
-/* 로그인 판: 기록을 낸 결과와, 클리어한 로직을 실제 코드로 돌려 보는 줄과 그 코드.
-   코드 칸은 옆으로 넘치면 스크롤되므로, min-height가 없으면 로직 칸의 격자가 코드를 한 줄로 누른다. */
+/* 로그인 판: 기록을 낸 결과. */
 #record-note { margin: 8px 18px 0; font-size: 13px; color: var(--muted); word-break: keep-all; }
 #record-send { justify-self: start; margin: 6px 18px 0; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--corner); color: var(--accent-dark); font-weight: 600; }
-#real-run-part { display: flex; align-items: center; gap: 10px; margin: 8px 18px 12px; font-size: 13px; }
-#real-time { font-family: var(--mono); color: var(--muted); }
+/* 통과 뒤 로직 아래의 `실제 컴퓨터로 실행`. 한 줄을 다 쓰는 흰 버튼이고, 누르면 그 아래 가운데에
+   걸린 시간이 나온다. 시간만 진한 초록 굵은 글씨다. */
+#real-run-part { display: grid; gap: 8px; margin: 10px 18px 14px; }
+#real-run-part[hidden] { display: none; }
+#real-run { width: 100%; min-height: 44px; padding: 0 14px; background: var(--white); border: 1px solid var(--accent); border-radius: var(--corner); color: var(--accent-dark); font-weight: 700; }
+#real-time { margin: 0; text-align: center; font-size: 14px; color: var(--text); }
+#real-time b { color: var(--accent-dark); font-weight: 700; font-variant-numeric: tabular-nums; }
 /* 처음 통과한 순간의 도장(stamp.js). 화면 가득 찍히고, 누르는 것은 아래로 지나간다.
    움직임은 스크립트가 붙이고, 여기서는 모양만 정한다. */
 #stamp { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; pointer-events: none; }
@@ -58,6 +62,3 @@
 #demo-window h2 { font: 700 16px var(--mono); }
 #demo-window .row { display: grid; margin-top: 16px; }
 #demo-window button { min-height: 44px; }
-
-#real-code { min-height: max-content; margin: 0 18px 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--corner);
-    font-family: var(--mono); font-size: 12px; line-height: 1.5; overflow-x: auto; white-space: pre; }

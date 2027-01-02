@@ -86,6 +86,8 @@ def filled(values: dict, memory: dict, used: int = 0) -> dict:
         "marks": [0],
         "step": 0,
         "steps": 0,
+        "time": None,  # 재생 막대의 시간 글. 없으면 화면이 스텝 글("스텝 0 / 4")을 보인다
+        "warning": None,  # 재생이 닿기 전에 미리 보일 오류 한 줄
         "cells": [],
         "cursor": None,
         "register": None,
@@ -93,7 +95,6 @@ def filled(values: dict, memory: dict, used: int = 0) -> dict:
         "aim": None,
         "move": None,
         "line": None,
-        "footprints": [],
         "limit": 0,
         "cleared": False,
         "playing": False,
@@ -104,7 +105,6 @@ def filled(values: dict, memory: dict, used: int = 0) -> dict:
         "other": False,
         "error": None,
         "notice": "",
-        "real_code": None,
         "real_ns": None,
         "record": None,
         **addresses(memory),
