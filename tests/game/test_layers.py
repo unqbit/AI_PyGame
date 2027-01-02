@@ -20,6 +20,7 @@ LAYERS = {
     "starts": 2,
     "play": 3,  # 게임 진행
     "chat": 3,
+    "demos": 3,  # 명령마다의 작은 움직임
     "web": 4,  # 화면 연결
 }
 

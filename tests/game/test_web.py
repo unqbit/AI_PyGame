@@ -51,6 +51,9 @@ class FakeBrowserPage:
     def say(self, text):
         pass
 
+    def demos(self, text):
+        self.demo_shown = json.loads(text)
+
     def clearLog(self):
         pass
 
@@ -106,6 +109,14 @@ def test_the_screen_starts_with_the_first_test_and_no_logic():
     assert state["expected_values"] == [7]
     assert state["logic"] == [] and state["total"] == 0 and state["verdict"] is None
     assert state["left"] == 3 and state["speed"] == 1
+
+
+def test_opening_a_memory_sends_the_command_demos_of_its_manual():
+    # 설명서의 명령 이름을 누르면 뜰 움직임. 한 사이클은 재생기의 1배와 같다.
+    game = game_after([])
+    sent = game.page.page.demo_shown
+    assert sent["cycle_ms"] == 333
+    assert set(sent["commands"]) == {"move", "read", "write", "add", "skip", "back", "follow"}
 
 
 def test_empty_logic_plays_nothing_and_is_not_judged():

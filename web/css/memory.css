@@ -37,13 +37,27 @@
 /* 처음 안내(guide.js). 그림, 제목, 한 줄 설명, 버튼 셋. 좁은 화면에서는 그림이 창 너비로 줄어든다. */
 #guide { width: min(340px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: var(--corner); padding: 20px; color: var(--text); }
 #guide::backdrop { background: var(--shade); }
-#guide img { display: block; width: 100%; height: auto; margin-bottom: 14px; }
+/* 그림 자리는 그림을 받기 전에도 같은 높이다. 없으면 그림이 들어올 때 글과 버튼이 밀린다. */
+#guide-picture { aspect-ratio: 280 / 160; margin-bottom: 14px; }
+#guide-picture svg { display: block; width: 100%; height: auto; overflow: visible; }
+#guide-picture .arriving text { opacity: 0; }
 #guide h2 { font-size: 17px; margin-bottom: 6px; }
 #guide p { word-break: keep-all; overflow-wrap: anywhere; line-height: 1.5; }
 #guide .guide-count { font-family: var(--mono); font-size: 12px; color: var(--muted); text-align: right; margin-bottom: 8px; }
 #guide-text { min-height: 3em; margin-bottom: 16px; }
 #guide .guide-buttons { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
 #guide button { min-height: 44px; }
+
+/* 설명서의 명령 이름(demo-window.js). 글 속의 밑줄 친 초록 글씨이고, 누르면 움직임 창이 뜬다. */
+.msg .demo-link {
+    display: inline; padding: 0; border: 0; background: none; font: inherit; font-weight: 600;
+    color: var(--accent-dark); text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
+#demo-window { width: min(340px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: var(--corner); padding: 20px; color: var(--text); }
+#demo-window::backdrop { background: var(--shade); }
+#demo-window h2 { font: 700 16px var(--mono); }
+#demo-window .row { display: grid; margin-top: 16px; }
+#demo-window button { min-height: 44px; }
 
 #real-code { min-height: max-content; margin: 0 18px 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--corner);
     font-family: var(--mono); font-size: 12px; line-height: 1.5; overflow-x: auto; white-space: pre; }

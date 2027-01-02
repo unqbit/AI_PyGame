@@ -4,6 +4,7 @@
 // 로직과 탭을 나눠 쓰고, 둘 중 하나만 보인다. 키가 없으면 입력칸 대신 AI를 등록하는 버튼이 있다.
 
 import * as lang from "./lang.js";
+import { linkCommands } from "./demo-window.js";
 import { follower } from "./follow.js";
 import { $, phone } from "./util.js";
 
@@ -19,6 +20,8 @@ export function show(speaker, text) {
   const line = document.createElement("div");
   line.className = `msg ${speaker}`;
   line.textContent = text;
+  // 설명서의 명령 이름은 누르면 그 명령의 움직임이 뜬다.
+  if (speaker === "ai") linkCommands(line, text);
   // 기다림 말풍선이 있으면 늘 마지막에 있도록 그 앞에 넣는다.
   const typing = $("typing");
   if (typing) typing.before(line);

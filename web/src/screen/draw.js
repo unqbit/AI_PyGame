@@ -17,7 +17,7 @@
 // import는 한 방향으로만 간다: draw.js가 나머지를 쓰고, 나머지는 draw.js를 쓰지 않는다.
 
 import * as lang from "../lang.js";
-import { calm, fly, glide, moveMs } from "../motion.js";
+import { calm, carryValue, moveMs, slideCursor } from "../motion.js";
 import { $, hex } from "../util.js";
 import { lineName, setupSeek, drawSeek, previousMark, nextMark, stepBack, stepForward } from "./player.js";
 import { CELL, HEAD, LABEL, PER_ROW, corner, now } from "./state.js";
@@ -250,37 +250,29 @@ function moving(before, state) {
   return state.playing || now.stepped;
 }
 
-// 커서가 앞 칸에서 새 칸으로 미끄러진다.
-function slideCursor(before, state) {
-  if (before.cursor === null || state.cursor === null || before.cursor === state.cursor) return;
-  const from = corner(before.cursor);
-  const to = corner(state.cursor);
-  glide($("cursor"), `translate(${from.x - to.x}px, ${from.y - to.y}px)`, "none", moveMs(state.cycle_ms));
+// 값은 한 사이클 앞으로 갔을 때만 날아간다. 같은 로직에서 한 스텝 안쪽으로 갔을 때다.
+function oneCycleOn(before, state) {
+  if (state.position <= before.position) return false;
+  return before.logic.length === state.logic.length && state.step - before.step <= 1;
 }
 
-// 지금 사이클이 무엇을 옮기는가: "read", "write" 또는 null. 한 사이클 앞으로 갔을 때만 날아간다.
-function moveOf(before, state) {
-  if (!state.move || state.position <= before.position) return null;
-  if (before.logic.length !== state.logic.length || state.step - before.step > 1) return null;
-  return state.move;
-}
-
-function flyValue(move, state) {
-  const cell = $("memory").querySelector(`g[data-address="${hex(state.aim)}"]`);
-  const register = $("registers").querySelector(".box");
-  if (!cell || !register) return;
-  // 날아가는 것은 늘 그 칸의 값이다(더하기는 그 값이 레지스터에 더해진다).
-  const text = String(state.cells[state.aim]);
-  const ms = moveMs(state.cycle_ms);
-  if (move === "read") fly(cell, register, register, text, ms);
-  else fly(register, cell.querySelector(".box"), cell, text, ms);
-}
+// 이 화면의 칸, 커서, 레지스터 자리. 움직임(motion.js)이 찾아 쓴다.
+const spots = {
+  get cursor() {
+    return $("cursor");
+  },
+  corner,
+  cell: (address) => $("memory").querySelector(`g[data-address="${hex(address)}"]`),
+  get register() {
+    return $("registers").querySelector(".box");
+  },
+};
 
 function showMove(before, state) {
   if (!moving(before, state) || calm.matches) return;
-  slideCursor(before, state);
-  const move = moveOf(before, state);
-  if (move) flyValue(move, state);
+  const ms = moveMs(state.cycle_ms);
+  slideCursor(before, state, spots, ms);
+  if (oneCycleOn(before, state)) carryValue(state, spots, ms);
 }
 
 // ---- 새 값 굴리기 ----

@@ -432,7 +432,7 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
         failures.append(f"the memory pages loaded other memories: {memories_loaded}")
 
     # 브라우저 저장소에는 기본 키의 id와 모델 이름, 키마다 고른 모델 이름, 처음 안내를 본 표시,
-    # 깬 메모리의 기록(로직과 스텝)만 있다. 키 값은 없다.
+    # 깬 메모리의 기록(로직과 스텝), 그 기록으로 만든 얻은 명령의 움직임만 있다. 키 값은 없다.
     stored = await page.evaluate(
         "() => [Object.keys(localStorage).sort(), localStorage.getItem('aipygame-default'),"
         " JSON.stringify(sessionStorage) + document.cookie,"
@@ -440,7 +440,8 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
     )
     kept = json.loads(stored[1] or "{}")
     models = json.loads(stored[3])
-    names = ["aipygame-default", "aipygame-guide", "aipygame-models", "records-guest"]
+    names = ["aipygame-default", "aipygame-demos", "aipygame-guide", "aipygame-models"]
+    names.append("records-guest")
     if not set(stored[0]) <= set(names) or sorted(kept) != ["id", "model"] or stored[2] != "{}":
         failures.append(f"something else was kept in browser storage: {stored!r}")
     if not all(isinstance(model, str) and FAKE_KEY not in model for model in models.values()):
@@ -892,7 +893,7 @@ async def guide_page(page) -> list:
     """처음 안내의 지금 쪽: 쪽 번호, 그림, 제목, 설명, 이전을 누를 수 있는지, 다음 버튼의 글."""
     return await page.evaluate(
         """() => [document.getElementById('guide-count').textContent,
-            document.getElementById('guide-picture').getAttribute('src'),
+            document.getElementById('guide-picture').dataset.src,
             document.getElementById('guide-title').textContent,
             document.getElementById('guide-text').textContent,
             !document.getElementById('guide-before').disabled,

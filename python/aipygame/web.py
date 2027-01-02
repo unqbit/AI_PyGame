@@ -14,13 +14,18 @@
 
 import json
 
-from aipygame import earned, rules
+from aipygame import demos, earned, rules
 from aipygame.chat import Chat
-from aipygame.debugger import SPEEDS
+from aipygame.debugger import SPEEDS, Debugger
 from aipygame.memories import memory_from_raw
 from aipygame.play import Play
 
 UPDATES_PER_SECOND = 30  # 페이지가 1초에 Game.update를 부르는 횟수
+
+
+def cycle_ms(debugger: Debugger) -> int:
+    """재생기의 지금 속도에서 한 사이클의 길이(ms). 화면과 설명의 움직임은 이것의 80%다."""
+    return round(debugger.cycle_length() * 1000 / UPDATES_PER_SECOND)
 
 
 def memory_from_page(raw: dict) -> dict:
@@ -96,6 +101,10 @@ class Page:
     def say(self, speaker: str, text: str) -> None:
         self.page.say(to_page({"speaker": speaker, "text": text}))
 
+    def demos(self, shown: dict) -> None:
+        """설명서의 명령 이름을 누르면 뜰 움직임: {"cycle_ms", "commands": {명령 id: 데모}}."""
+        self.page.demos(to_page(shown))
+
     def clear(self) -> None:
         self.page.clearLog()
 
@@ -155,6 +164,9 @@ class Game:
             self.screen = "done"
             return
         self.play = Play(memory)
+        # 설명서보다 먼저 보낸다. 페이지가 설명서의 명령 이름을 누를 수 있게 그린다.
+        shown = {"cycle_ms": cycle_ms(Debugger()), "commands": demos.memory_demos(memory)}
+        self.page.demos(shown)
         self.chat = Chat(self.page, self.play)
         self.screen = "state"
         self.show()
@@ -300,7 +312,7 @@ class Game:
             "speed": debugger.speed,
             "speeds": list(SPEEDS),
             # 지금 속도의 한 사이클 길이(ms). 화면의 움직임은 이것의 80%다
-            "cycle_ms": round(debugger.cycle_length() * 1000 / UPDATES_PER_SECOND),
+            "cycle_ms": cycle_ms(debugger),
             "verdict": verdict,
             "other": verdict == "mismatch" and play.other_starts(),
             # 오류면 멈춘 줄과 그 까닭({line, text}). 아니면 None

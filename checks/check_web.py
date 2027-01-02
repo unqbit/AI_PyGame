@@ -15,6 +15,7 @@ AI 제공사(Anthropic, OpenAI, 내 컴퓨터)로 가는 요청은 검사가 대
   긴 답의 스크롤, 답하지 않는 AI의 시간 제한
 - web_motion.py: 지금 줄 표시, 로직이 적힐 때, 보고 있는 자리, 탭의 새 내용 표시, 새 값 굴리기,
   움직임을 줄인 기기
+- web_demo.py: 명령 페이지와 설명서 창과 처음 안내 그림의 명령 움직임, 움직임을 줄인 기기
 - web_common.py: 위 파일들이 함께 쓰는 값과 함수
 
     python checks/check_web.py http://127.0.0.1:8090/ [screenshot.png]
@@ -24,6 +25,13 @@ Playwright와 Chromium이 있어야 한다(requirements-check.txt).
 
 from web_ai import check_local, check_local_key, check_no_list, check_openai
 from web_common import main
+from web_demo import (
+    check_earned_demo,
+    check_flash_demos,
+    check_guide_motion,
+    check_manual_demo,
+    check_reduced_demo,
+)
 from web_flash import check_earned, check_flash
 from web_keys import check_default_and_change, check_key, check_old_key_store, check_saved_keys
 from web_memory import (
@@ -91,5 +99,10 @@ if __name__ == "__main__":
             check_tab_dots,
             check_roll,
             check_reduced_motion,
+            check_flash_demos,
+            check_earned_demo,
+            check_manual_demo,
+            check_guide_motion,
+            check_reduced_demo,
         ]
     )

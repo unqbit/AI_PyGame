@@ -105,11 +105,6 @@
 #answer .eye-off, #answer.on .eye { display: none; }
 #answer.on .eye-off { display: block; stroke: var(--goal); }
 #new-values:not(:disabled):hover, #answer:not(:disabled):hover { background: var(--bg); border-radius: var(--corner); }
-/* 읽기와 쓰기 때 칸과 레지스터 사이를 날아가는 값. */
-.flying {
-    position: fixed; z-index: 50; pointer-events: none; display: grid; place-items: center; transform-origin: center;
-    font: 700 20px var(--mono); color: var(--accent-dark); background: var(--accent-soft); border: 2px solid var(--accent); border-radius: var(--corner);
-}
 
 /* 재생 막대. 윗줄은 화면 폭을 다 쓰는 얇은 챕터 바, 아랫줄은 버튼과 스텝 글이다. */
 #player { padding: 0 12px 2px; background: var(--white); border-top: 1px solid var(--line); }

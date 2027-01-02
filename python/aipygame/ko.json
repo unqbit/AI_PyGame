@@ -241,6 +241,7 @@
     },
     "chat": {
       "ready": "AI에게 어떻게 풀지 말해 주세요",
+      "demo_title": "{command} 움직임 보기",
       "waiting": "AI가 답하고 있어요",
       "add_key": "AI 등록하기",
       "pick_ai": "AI 고르기"

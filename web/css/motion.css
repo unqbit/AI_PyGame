@@ -1,0 +1,33 @@
+/* 움직임(motion.js)과 명령의 작은 움직임(demo.js). 메모리 페이지와 명령 페이지가 함께 읽는다. */
+
+/* 읽기와 쓰기 때 칸과 레지스터 사이를 날아가는 값. */
+.flying {
+    position: fixed; z-index: 50; pointer-events: none; display: grid; place-items: center; transform-origin: center;
+    font: 700 20px var(--mono); color: var(--accent-dark); background: var(--accent-soft); border: 2px solid var(--accent); border-radius: var(--corner);
+}
+
+/* 데모: 위에 칸 넷과 r0, 아래에 로직 몇 줄. 칸과 커서의 모양은 메모리 화면과 같다. */
+.demo { margin-top: 12px; padding: 12px; background: var(--bg); border-radius: var(--corner); }
+.demo-title { margin: 0 0 8px; font: 700 14px var(--mono); color: var(--text); }
+.demo-board { display: block; width: 100%; max-width: 280px; height: auto; overflow: visible; }
+.demo-board text { font-family: var(--mono); text-anchor: middle; dominant-baseline: central; }
+.demo-board .head { fill: var(--muted); font-size: 11px; }
+.demo-board .value { fill: var(--text); font-size: 18px; }
+.demo-board .box { fill: var(--white); stroke: var(--strong); stroke-width: 1; }
+.demo-board .pointed .box { fill: var(--accent-soft); }
+.demo-board .pointed .value { font-weight: 700; }
+.demo-board .aimed .box { stroke: var(--accent); stroke-width: 3; animation: demo-aim 0.25s ease-out; }
+@keyframes demo-aim { from { stroke-width: 7; } }
+.demo-board .arriving .value { opacity: 0; }
+.demo-board .cursor { fill: none; stroke: var(--accent); stroke-width: 4; stroke-linecap: square; }
+.demo-logic { position: relative; margin-top: 10px; }
+.demo-lines { margin: 0; padding-left: 3.4em; font: 13px/1.7 var(--mono); color: var(--muted); }
+.demo-lines .current { color: var(--text); font-weight: 700; }
+/* 지금 줄 표시: 메모리 화면의 초록 네모와 같다. 위치는 demo.js가 transform으로 준다. */
+.demo-mark {
+    position: absolute; left: 4px; top: 0; width: 10px; height: 10px;
+    background: var(--accent); border-radius: calc(10px * var(--round));
+}
+@media (prefers-reduced-motion: reduce) {
+    .demo-board .aimed .box { animation: none; }
+}
