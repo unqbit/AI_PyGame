@@ -7,7 +7,7 @@
 //
 // "기본"으로 고른 키는 그 키의 id와 모델 이름만 localStorage에 둔다. 키마다 고른 모델 이름도
 // localStorage에 둔다. 키 값은 두지 않는다.
-// 내 컴퓨터의 AI는 키가 없다. 이름표, 제공사, 포트만 같은 목록에 둔다.
+// 내 컴퓨터의 AI는 이름표, 제공사, 포트를 같은 목록에 두고, 키는 넣었을 때만 잠가 둔다.
 
 import PROVIDERS from "../../python/aipygame/providers.json";
 import * as lang from "./lang.js";
@@ -85,18 +85,32 @@ async function nameFor(name, provider) {
   return `${stem} ${number}`;
 }
 
-// 키를 잠가 저장하고 새 키의 id를 돌려준다.
-export async function saveKey(name, provider, key) {
+// 키를 잠근다: {iv, data}.
+async function lock(key) {
   const aes = await cryptoKey();
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, aes, new TextEncoder().encode(key));
-  const record = { name: await nameFor(name, provider), provider, iv, data };
+  return { iv, data };
+}
+
+// 잠근 키를 푼다.
+async function unlock(record) {
+  const aes = await cryptoKey();
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: record.iv }, aes, record.data);
+  return new TextDecoder().decode(plain);
+}
+
+// 키를 잠가 저장하고 새 키의 id를 돌려준다.
+export async function saveKey(name, provider, key) {
+  const record = { name: await nameFor(name, provider), provider, ...(await lock(key)) };
   return inStore("keys", "readwrite", (store) => store.add(record));
 }
 
-// 내 컴퓨터의 AI를 이름표로 기억한다. 키가 없으므로 잠그지 않는다. 새 줄의 id를 돌려준다.
-export async function saveLocal(name, port) {
+// 내 컴퓨터의 AI를 이름표와 포트로 기억한다. 키는 없어도 되고, 있으면 다른 키처럼 잠근다.
+// 새 줄의 id를 돌려준다.
+export async function saveLocal(name, port, key = "") {
   const record = { name: await nameFor(name, "local"), provider: "local", port };
+  if (key) Object.assign(record, await lock(key));
   return inStore("keys", "readwrite", (store) => store.add(record));
 }
 
@@ -109,13 +123,14 @@ export async function savedKeys() {
   return all.map(({ id, name, provider, port }) => ({ id, name, provider, port }));
 }
 
-// 저장한 키 하나를 풀어서 돌려준다. 내 컴퓨터의 AI는 키 없이 포트를 돌려준다.
+// 저장한 키 하나를 풀어서 돌려준다. 내 컴퓨터의 AI는 포트도 돌려주고, 키를 넣지 않았으면 키가 빈 글이다.
 export async function openKey(id) {
   const record = await inStore("keys", "readonly", (store) => store.get(id));
-  if (record.provider === "local") return { key: "", provider: "local", port: record.port };
-  const aes = await cryptoKey();
-  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: record.iv }, aes, record.data);
-  return { key: new TextDecoder().decode(plain), provider: record.provider };
+  if (record.provider === "local") {
+    const key = record.data ? await unlock(record) : "";
+    return { key, provider: "local", port: record.port };
+  }
+  return { key: await unlock(record), provider: record.provider };
 }
 
 // 기본 키: {id, model}. 없거나 그 키가 지워졌으면 null이고, 지워진 기본은 함께 푼다.

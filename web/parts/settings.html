@@ -54,19 +54,19 @@
                 <button type="button" id="add-key">{{page.keydialog.add}}</button>
                 <form id="new-key" autocomplete="off" hidden>
                     <div id="provider" role="radiogroup" aria-label="{{page.keydialog.provider}}"></div>
-                    <div id="key-part">
-                        <label for="key">{{page.keydialog.api_key}}</label>
-                        <div id="key-row">
-                            <input id="key" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
-                            <button type="button" id="paste-key" class="plain">{{page.keydialog.paste}}</button>
-                        </div>
-                    </div>
                     <div id="port-part" hidden>
                         <label for="port">{{page.keydialog.port}}</label>
                         <input id="port" type="text" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="{{page.keydialog.port_hint}}">
                         <div id="local-advice">
                             <p>{{page.keydialog.local_cors}}</p>
                             <p class="warn">{{page.keydialog.local_warn}}</p>
+                        </div>
+                    </div>
+                    <div id="key-part">
+                        <label for="key">{{page.keydialog.api_key}}</label>
+                        <div id="key-row">
+                            <input id="key" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+                            <button type="button" id="paste-key" class="plain">{{page.keydialog.paste}}</button>
                         </div>
                     </div>
                     <label for="key-name">{{page.keydialog.name}}</label>

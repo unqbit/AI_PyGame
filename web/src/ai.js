@@ -29,7 +29,7 @@ function baseURL(picked) {
   return PROVIDERS[picked.provider].url.replace("{port}", String(picked.port));
 }
 
-// 키가 있으면 Authorization 헤더에 넣는다. 내 컴퓨터의 AI는 키가 없다.
+// 키가 있으면 Authorization 헤더에 넣는다. 내 컴퓨터의 AI는 키를 넣지 않았으면 보내지 않는다.
 function headers(picked) {
   const sent = { "content-type": "application/json" };
   if (picked.key) sent.authorization = `Bearer ${picked.key}`;
@@ -147,11 +147,18 @@ export function errorKind(err) {
   return "change";
 }
 
+// 내 컴퓨터의 AI가 거절했을 때(401, 403) 할 일. 키를 넣지 않았으면 키를 만들어 넣으라고,
+// 넣었으면 그 키를 다시 보라고 한다.
+export function localRefused(picked) {
+  return picked?.key ? lang.text("page.ai.local_key_refused") : lang.text("page.ai.local_blocked");
+}
+
 export function describeError(err, picked) {
   if (timedOut(err)) return lang.text("page.ai.timeout");
   const status = statusOf(err);
   if (spendLimit(err) || status === 402) return lang.text("page.ai.spend");
   if (status === 0 && picked?.provider === "local") return lang.text("page.ai.local");
+  if ((status === 401 || status === 403) && picked?.provider === "local") return localRefused(picked);
   if (status === 0) return lang.text("page.ai.unreachable");
   if (status === 401) return lang.text("page.ai.key_refused");
   if (status === 403) return lang.text("page.ai.no_access");

@@ -83,7 +83,7 @@ AI 연결 설계([D16](docs/ARCHITECTURE.md), [D97](docs/ARCHITECTURE.md), [D99]
 | :--- | :--- | :--- |
 | 2 | `내 컴퓨터`가 되지 않는 브라우저를 어떻게 하는가 | Safari는 HTTPS 페이지에서 `http://localhost`로 가는 요청을 막는 것으로 보이고, Chrome은 142부터 허락을 묻는다. 실제 브라우저로 확인하지 않았다 |
 | 4 | 로직을 받는 글 형식의 꼴, 형식이 어긋났을 때 다시 묻는 횟수. 지금은 도구 호출로 받아, 도구를 부르지 못하는 로컬 모델은 로직을 적지 못한다 | 다시 물을 때마다 플레이어의 비용이 든다. 지금 한 차례 상한은 16번이다 |
-| 6 | 맨 위 안내([D94](docs/ARCHITECTURE.md))를 AI마다 다르게 적는가 | "워크스페이스"는 Anthropic의 말이다. `내 컴퓨터`에는 키가 없고, 지금은 새 키 칸에서 내 컴퓨터를 고를 때만 따로 안내가 나온다 |
+| 6 | 맨 위 안내([D94](docs/ARCHITECTURE.md))를 AI마다 다르게 적는가 | "워크스페이스"는 Anthropic의 말이다. `내 컴퓨터`는 키가 없거나 그 프로그램이 만든 키라 사용 한도가 없고([D260](docs/ARCHITECTURE.md)), 지금은 새 키 칸에서 내 컴퓨터를 고를 때만 따로 안내가 나온다 |
 
 - **영향**: `web/pages/memory.html`, `web/src/`, `python/aipygame/providers.json`, `tools/build_web.py`, `checks/check_web.py`, `python/aipygame/`, [WEB](docs/WEB.md), [PLAY](docs/PLAY.md).
 

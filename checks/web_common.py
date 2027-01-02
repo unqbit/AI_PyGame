@@ -195,12 +195,14 @@ async def close_settings(page) -> None:
     await page.wait_for_selector("#settings", state="hidden")
 
 
-async def add_key(page, name: str, key: str = FAKE_KEY, provider: str = "anthropic") -> None:
+async def add_key(
+    page, name: str, key: str = FAKE_KEY, provider: str = "anthropic", local_key: str = ""
+) -> None:
     """설정 창의 AI 키 탭에서 새 키를 넣어 저장한다. 입력칸 자리에 `AI 등록하기`가 있으면
     그것으로 창을 연다. 처음 저장한 키는 기본이 되고, 키 없이 있던 메모리 페이지는 그 키로
     대화를 열며 창을 닫는다. 다른 때는 창이 열린 채로 남는다.
 
-    provider가 local이면 key 대신 포트를 넣는다."""
+    provider가 local이면 key 대신 포트를 넣고, local_key가 있으면 그것을 키 칸에 넣는다."""
     button = page.locator("#get-key")
     by_button = await button.is_visible() and not await page.is_visible("#settings")
     if by_button and await button.inner_text() == ADD_KEY_TEXT:
@@ -212,6 +214,8 @@ async def add_key(page, name: str, key: str = FAKE_KEY, provider: str = "anthrop
     rows = await page.locator("#saved-list li").count()
     await page.click(f"#provider [data-provider={provider}]")
     await page.fill("#port" if provider == "local" else "#key", key)
+    if provider == "local":
+        await page.fill("#key", local_key)
     await page.fill("#key-name", name)
     await page.click("#save-key")
     await page.wait_for_selector("#new-key", state="hidden", timeout=10_000)

@@ -4,7 +4,7 @@
 // 마지막 키를 지운 뒤 새로 넣은 키가 같은 id를 받아, 지운 키의 예전 결과(못 불러옴)를 그대로 쓴다.
 // 등록하기를 누를 때 새 키로 목록을 불러 키를 확인하고, 받은 목록은 그 키의 목록으로 둔다.
 
-import { describeError, listModels, statusOf } from "./ai.js";
+import { describeError, listModels, localRefused, statusOf } from "./ai.js";
 import { openKey } from "./keys.js";
 import * as lang from "./lang.js";
 
@@ -33,12 +33,13 @@ export async function loadModels(saved, then) {
   const waiting = { models: [], problem: "" };
   found[saved.id] = waiting;
   let result;
+  let picked = saved;
   try {
-    const opened = await openKey(saved.id);
-    result = { models: await listModels({ ...opened, provider: saved.provider }), problem: "" };
+    picked = { ...(await openKey(saved.id)), provider: saved.provider };
+    result = { models: await listModels(picked), problem: "" };
   } catch (err) {
     console.warn("loading the model list failed:", err?.status ?? "", err?.name ?? "");
-    const problem = lang.text("page.keydialog.models_failed", { error: describeError(err, saved) });
+    const problem = lang.text("page.keydialog.models_failed", { error: describeError(err, picked) });
     result = { models: null, problem };
   }
   if (found[saved.id] !== waiting) return;
@@ -54,7 +55,9 @@ export async function checkKey(picked) {
   } catch (err) {
     console.warn("checking the key failed:", err?.status ?? "", err?.name ?? "");
     const status = statusOf(err);
-    if (status === 0 && picked.provider === "local") return { problem: lang.text("page.ai.local") };
+    const local = picked.provider === "local";
+    if (status === 0 && local) return { problem: lang.text("page.ai.local") };
+    if ((status === 401 || status === 403) && local) return { problem: localRefused(picked) };
     if (status === 0) return { problem: lang.text("page.keydialog.check_unreachable") };
     if (status === 401) return { problem: lang.text("page.keydialog.check_refused") };
     return { problem: lang.text("page.keydialog.check_failed", { error: describeError(err, picked) }) };

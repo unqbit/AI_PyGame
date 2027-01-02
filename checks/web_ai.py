@@ -4,10 +4,13 @@
   로직을 적는다. 모델 목록을 못 불러오면 모델 이름을 직접 넣는다.
 - 내 컴퓨터의 AI: 키 없이 포트로 저장하고, 모델을 불러오고, 기본으로 정할 수 있다.
   게임을 싣고 난 뒤에는 우리 서버에 아무것도 묻지 않고 메모리를 깬다.
+- 키를 요구하는 내 컴퓨터의 AI: 거절(401, 403)을 키가 있을 때와 없을 때로 나눠 알리고,
+  넣은 키는 잠가 두고 그 포트의 주소에만 보낸다.
 
     python checks/web_ai.py http://127.0.0.1:8090/
 """
 
+import asyncio
 import json
 from urllib.parse import urlsplit
 
@@ -32,6 +35,10 @@ from web_common import (
 
 LOCAL_PORT = 11434
 LOCAL = PROVIDERS["local"]["url"].replace("{port}", str(LOCAL_PORT))
+# 키를 요구하는 내 컴퓨터의 AI(Strata처럼 키가 없으면 다른 사이트를 막는 것).
+STRATA_PORT = 47831
+STRATA = PROVIDERS["local"]["url"].replace("{port}", str(STRATA_PORT))
+STRATA_KEY = "strata-local-key"
 RIGHT_SHOWN = ["이동 00", "읽기", "이동 01", "쓰기"]
 
 
@@ -240,8 +247,14 @@ async def check_local(browser, base: str, failures: list[str]) -> None:
     await page.click("#get-key")
     await page.wait_for_selector("#new-key", state="visible")
     await page.click("#provider [data-provider=local]")
-    if await page.is_visible("#key") or not await page.is_visible("#port"):
-        failures.append("내 컴퓨터 asks for a key instead of a port")
+    # 포트 아래에 비워도 되는 키 칸과 붙여 넣기가 있다.
+    port_box = await page.locator("#port").bounding_box()
+    key_box = await page.locator("#key").bounding_box()
+    hint = await page.get_attribute("#key", "placeholder")
+    if not port_box or not key_box or key_box["y"] <= port_box["y"]:
+        failures.append("내 컴퓨터 has no key field under the port")
+    elif hint != "없으면 비워 두세요" or not await page.is_visible("#paste-key"):
+        failures.append(f"the local key field is not optional or has no paste: {hint!r}")
     advice = await page.inner_text("#local-advice")
     origin = "{0.scheme}://{0.netloc}".format(urlsplit(base))
     if f"OLLAMA_ORIGINS={origin}" not in advice or "*" not in advice:
@@ -305,5 +318,97 @@ async def check_local(browser, base: str, failures: list[str]) -> None:
     await context.close()
 
 
+async def check_local_key(browser, base: str, failures: list[str]) -> None:
+    """키를 요구하는 내 컴퓨터의 AI. 키 없이 거절되면(403, 401) 키를 만들어 넣으라고 하고,
+    넣은 키가 거절되면 키를 다시 보라고 하며, 어느 쪽도 저장하지 않는다. 확인하는 동안의 버튼 글은
+    `연결을 확인하는 중`이다. 맞는 키는 잠가 저장하고, 목록과 대화에 Authorization으로 보내며,
+    그 포트의 내 컴퓨터 주소 말고는 보내지 않는다."""
+    context = await browser.new_context(viewport=PC)
+    page = await context.new_page()
+    page.on("pageerror", page_errors(failures, "local key"))
+    sent = []
+    asked = []  # 키 칸의 값이 실렸는지 보려고, 모든 요청의 (주소, Authorization)을 쌓는다.
+    chat = fake_chat(sent, ["strata-model"])
+    refusal = {"status": 403}  # 키가 없거나 틀리면 줄 답
+
+    async def answer(route):
+        request = route.request
+        if request.method != "OPTIONS":
+            auth = (await request.all_headers()).get("authorization")
+            if auth != f"Bearer {STRATA_KEY}":
+                await asyncio.sleep(0.4)
+                origin = request.headers.get("origin", "*")
+                headers = {"access-control-allow-origin": origin}
+                await route.fulfill(status=refusal["status"], json={"error": "no"}, headers=headers)
+                return
+        await chat(route)
+
+    async def everywhere(route):
+        asked.append((route.request.url, route.request.headers.get("authorization")))
+        await route.fallback()
+
+    await page.route("**/*", everywhere)
+    await page.route(STRATA + "/**", answer)
+    await page.goto(base + "memory.html?memory=00")
+    await page.click("#get-key")
+    await page.wait_for_selector("#new-key", state="visible")
+    await page.click("#provider [data-provider=local]")
+    await page.fill("#port", str(STRATA_PORT))
+    told = {}
+    for status, key in ((403, ""), (401, ""), (403, "wrong-key"), (401, "wrong-key")):
+        refusal["status"] = status
+        await page.fill("#key", key)
+        await page.click("#save-key")
+        if key == "" and status == 403:
+            await page.wait_for_selector("#save-key:has-text('연결을 확인하는 중')", timeout=5_000)
+        await page.wait_for_selector("#add-problem:not(:empty)")
+        told[(status, key)] = await page.inner_text("#add-problem")
+        await page.evaluate("() => { document.getElementById('add-problem').textContent = ''; }")
+    blocked = "내 컴퓨터의 AI가 막았어요. 그 프로그램에서 API 키를 만들어 넣어 주세요."
+    for status in (403, 401):
+        if told[(status, "")] != blocked:
+            failures.append(f"a local {status} without a key is not told: {told[(status, '')]!r}")
+        refused = told[(status, "wrong-key")]
+        if "다시 확인" not in refused:
+            failures.append(f"a refused local key ({status}) is not told: {refused!r}")
+    if await page.locator("#saved-list li").count():
+        failures.append("a local AI that refused was saved")
+    await page.click("#cancel-key")
+    await add_key(page, "스트라타", str(STRATA_PORT), "local", STRATA_KEY)
+    # 키는 잠근 채로만 있다. 이름표에도 저장소의 글에도 키가 없다.
+    stored = await page.evaluate(
+        """() => new Promise(done => {
+            const open = indexedDB.open('aipygame-keys');
+            open.onsuccess = () => {
+                const all = open.result.transaction('keys').objectStore('keys').getAll();
+                all.onsuccess = () =>
+                    done(all.result.map(r => [r.port, 'data' in r, JSON.stringify(r)]));
+            };
+        })"""
+    )
+    if stored != [[STRATA_PORT, True, stored[0][2]]] or STRATA_KEY in stored[0][2]:
+        failures.append(f"the local key was not locked: {[row[:2] for row in stored]}")
+    if STRATA_KEY in json.dumps(await page.evaluate("() => ({...localStorage})")):
+        failures.append("the local key is in localStorage")
+    await close_settings(page)
+    await page.click("#get-key")
+    await page.wait_for_selector("#login[open]")
+    if await listed_models(page) != ["strata-model"]:
+        failures.append("the local models were not loaded with the key")
+    await go_in(page, "strata-model")
+    await say(page, PLAYER_TEXT)
+    await page.wait_for_selector(".msg.ai:has-text('적었어요.')", timeout=20_000)
+    chats = [url for url, _, body in sent if body]
+    if chats != [STRATA + "/chat/completions"] * 2:
+        failures.append(f"the local chat went wrong: {chats}")
+    bearer = f"Bearer {STRATA_KEY}"
+    if any(auth != bearer for _, auth, _ in sent):
+        failures.append("the local key was not sent as Authorization")
+    elsewhere = [url for url, auth in asked if auth == bearer and not url.startswith(STRATA + "/")]
+    if elsewhere or any(STRATA_KEY in url for url, _ in asked):
+        failures.append(f"the local key went somewhere else: {elsewhere}")
+    await context.close()
+
+
 if __name__ == "__main__":
-    main([check_openai, check_no_list, check_local])
+    main([check_openai, check_no_list, check_local, check_local_key])

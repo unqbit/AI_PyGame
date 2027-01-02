@@ -5,7 +5,7 @@
 // 모델은 AI 바꾸기 창처럼 그 키로 불러온 목록의 드롭다운이다(modellist.js). 목록을 못 불러온 키만
 // 모델 이름을 넣는 칸이고, 카드 아래에 까닭이 보인다.
 // 기본은 키 id와 모델 이름만 저장한다(keys.js). 처음 등록한 키는 저절로 기본이 된다.
-// `+ AI 등록하기`로 제공사, 키(내 컴퓨터는 포트), 이름을 넣고 등록하기를 누르면 먼저 그 키로 모델
+// `+ AI 등록하기`로 제공사, 키(내 컴퓨터는 포트와, 있으면 키), 이름을 넣고 등록하기를 누르면 먼저 그 키로 모델
 // 목록을 불러 키를 확인한다. 거절되거나 닿지 못하면 까닭을 보이고 저장하지 않는다. 확인되면 잠가
 // 저장하고 칸을 비운다. 이름이 키처럼 보이면 저장하지 않는다. 키 값은 화면에 다시 보이지 않는다.
 // AI에 연결할 수 없는 페이지(메모리 페이지가 아닌 곳)에서는 목록을 부르지 않는다. 키는 확인 없이
@@ -100,14 +100,14 @@ function askToForget(question, then) {
 
 // ---- 등록 ----
 
-// 제공사 버튼을 고른 제공사에 맞춘다. 내 컴퓨터는 키 대신 포트를 받는다.
+// 제공사 버튼을 고른 제공사에 맞춘다. 내 컴퓨터는 포트를 받고, 그 아래의 키 칸은 비워도 된다.
 function showProvider() {
   for (const button of $("provider").children) {
     button.setAttribute("aria-checked", String(button.dataset.provider === provider));
   }
   const local = provider === "local";
-  $("key-part").hidden = local;
   $("port-part").hidden = !local;
+  $("key").placeholder = local ? lang.text("page.keydialog.local_key_hint") : "";
   $("key-name").placeholder = local
     ? lang.text("page.keydialog.name_hint_local")
     : lang.text("page.keydialog.name_hint_key");
@@ -165,8 +165,8 @@ async function checked(local, key, port) {
   if (!modelList) return [];
   const button = $("save-key");
   button.disabled = true;
-  button.textContent = lang.text("page.keydialog.checking");
-  const answer = await modelList.checkKey({ provider, key: local ? "" : key, port });
+  button.textContent = local ? lang.text("page.keydialog.checking_local") : lang.text("page.keydialog.checking");
+  const answer = await modelList.checkKey({ provider, key, port });
   button.disabled = false;
   button.textContent = lang.text("page.keydialog.save");
   if (answer.problem) {
@@ -200,7 +200,7 @@ async function saveNewKey(event) {
   const models = await checked(local, key, port);
   if (models === null) return;
   try {
-    const id = local ? await saveLocal(name, port) : await saveKey(name, provider, key);
+    const id = local ? await saveLocal(name, port, key) : await saveKey(name, provider, key);
     if (modelList) modelList.keepModels(id, models);
     if ((await defaultChoice()) === null) setDefault(id, cardModel({ id, provider }));
   } catch (err) {
