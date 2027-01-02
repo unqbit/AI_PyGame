@@ -96,7 +96,6 @@ def test_ids_are_different():
     ids = [raw["id"] for raw in RAWS]
     assert all(is_count(number, 1, 10**6) for number in ids)
     assert len(set(ids)) == len(ids)
-    assert not set(ids) & memories.REMOVED_IDS  # 뺀 메모리의 id는 다시 쓰지 않는다
 
 
 def test_versions_count_from_1():

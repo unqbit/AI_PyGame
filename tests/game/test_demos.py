@@ -20,7 +20,6 @@ def test_each_basic_demo_uses_its_own_command_and_runs_to_the_end():
     names |= {"skip": "0이면 건너뛰기", "back": "돌아가기", "follow": "따라가기"}
     for command_id, demo in demos.basic_demos().items():
         assert any(line.startswith(names[command_id]) for line in demo["lines"]), command_id
-        assert demo["line"].startswith(names[command_id])
         frames = demo["frames"]
         # 네 칸과 r0만 그린다. 첫 모습은 아무것도 하지 않은 모습이다.
         assert all(len(frame["cells"]) == 4 for frame in frames)
@@ -54,13 +53,13 @@ def test_an_earned_demo_follows_the_players_own_body_with_its_addresses():
 
 def test_the_memory_demos_have_only_the_earned_commands_of_that_memory():
     memory = {"earned": {"copy": body(COPY)}}
-    shown = demos.memory_demos(memory)
-    assert set(shown) == {command["id"] for command in COMMANDS} | {"copy"}
+    shown = demos.earned_demos(memory)
+    assert set(shown) == {"copy"}
     assert shown["copy"]["frames"][-1]["cells"] == [7, 7, 3, 5]
-    assert demos.memory_demos({"earned": {}}).keys() == demos.basic_demos().keys()
+    assert demos.earned_demos({"earned": {}}) == {}
 
 
 def test_a_body_that_stops_in_the_small_memory_gets_no_demo():
-    # 네 칸 밖을 쓰는 몸통은 데모 메모리에서 멈춘다. 그 명령은 설명서에 글만 남는다.
+    # 네 칸 밖을 쓰는 몸통은 데모 메모리에서 멈춘다. 그 명령의 카드에는 뜻만 남는다.
     memory = {"earned": {"copy": body(["move 00", "read", "move 09", "write", "move 01", "write"])}}
-    assert "copy" not in demos.memory_demos(memory)
+    assert "copy" not in demos.earned_demos(memory)

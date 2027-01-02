@@ -117,7 +117,7 @@ class Page:
         self.page.say(to_page({"speaker": speaker, "text": text}))
 
     def demos(self, shown: dict) -> None:
-        """설명서의 명령 이름을 누르면 뜰 움직임: {"cycle_ms", "commands": {명령 id: 데모}}."""
+        """얻은 명령의 움직임: {명령 id: 데모}. 페이지가 명령 페이지를 위해 남긴다."""
         self.page.demos(to_page(shown))
 
     def clear(self) -> None:
@@ -184,9 +184,7 @@ class Game:
             self.screen = "done"
             return
         self.play = Play(memory)
-        # 설명서보다 먼저 보낸다. 페이지가 설명서의 명령 이름을 누를 수 있게 그린다.
-        shown = {"cycle_ms": cycle_ms(Debugger()), "commands": demos.memory_demos(memory)}
-        self.page.demos(shown)
+        self.page.demos(demos.earned_demos(memory))
         self.chat = Chat(self.page, self.play)
         self.screen = "state"
         self.show()

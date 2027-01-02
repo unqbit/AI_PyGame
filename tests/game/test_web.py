@@ -115,12 +115,10 @@ def test_the_screen_starts_with_the_first_test_and_no_logic():
     assert state["message_bytes"] == 600
 
 
-def test_opening_a_memory_sends_the_command_demos_of_its_manual():
-    # 설명서의 명령 이름을 누르면 뜰 움직임. 한 사이클은 재생기의 1배와 같다.
+def test_opening_a_memory_sends_only_the_earned_command_demos():
+    # 명령 페이지가 보일 얻은 명령의 움직임만 보낸다. 기본 명령의 움직임은 빌드가 만든다.
     game = game_after([])
-    sent = game.page.page.demo_shown
-    assert sent["cycle_ms"] == 333
-    assert set(sent["commands"]) == {"move", "read", "write", "add", "skip", "back", "follow"}
+    assert game.page.page.demo_shown == {}
 
 
 def test_empty_logic_plays_nothing_and_is_not_judged():

@@ -994,12 +994,11 @@ async def check_order(browser, base: str, failures: list[str]) -> None:
     await page.wait_for_timeout(500)
     if "memory.html?memory=02" not in page.url:
         failures.append("a cleared memory sent the player back to the board")
-    # 뺀 메모리(id 6, 18, 46)를 깬 표시가 남아 있어도 오류 없이 지나가고, 2-3까지 깼으면
-    # 2-4(다섯 배)가 다음으로 열린다.
+    # 저장소에 없는 id(뺀 메모리)를 깬 표시가 남아 있어도 오류 없이 지나가고, 2-3까지 깼으면
+    # 2-4가 다음으로 열린다.
     ids = [json.loads(path.read_text(encoding="utf-8"))["id"] for path in MEMORY_FILES]
-    await page.evaluate(
-        f"localStorage.setItem('guest-cleared', '{json.dumps(ids[:11] + [6, 18, 46])}')"
-    )
+    gone = max(ids) + 1000
+    await page.evaluate(f"localStorage.setItem('guest-cleared', '{json.dumps(ids[:11] + [gone])}')")
     await page.goto(base + "board.html")
     await page.wait_for_selector(".chip.cleared")
     shown = await page.eval_on_selector_all(

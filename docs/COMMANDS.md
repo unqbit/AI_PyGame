@@ -338,10 +338,10 @@ sudo -u postgres /opt/aipygame/venv/bin/python /opt/aipygame/online/admin/seed.p
 sudo -u postgres psql -X -d aipygame -c "INSERT INTO reserved_names (name_key) VALUES ('운영자'), ('관리자'), ('admin'), ('administrator'), ('unqbit') ON CONFLICT DO NOTHING"
 ```
 
-`seed.py memories`가 `memory N is no longer in the repository: retire it by hand`를 찍으면 저장소에서 뺀 메모리다. 그 번호를 모두 모아 한 번에 쉬게 한다. 지금 뺀 것은 6, 18, 46이다([D266](ARCHITECTURE.md#결정-기록)). 옛 기록은 지우지 않는다.
+`seed.py memories`가 `memory N is no longer in the repository: retire it by hand`를 찍으면 저장소에서 뺀 메모리다([D234](ARCHITECTURE.md#결정-기록)). 찍힌 번호를 모두 모아 `<번호들>` 자리에 쉼표로 적고 쉬게 한다. 옛 기록은 지우지 않는다.
 
 ```bash
-sudo -u postgres psql -X -d aipygame -c "UPDATE memories SET retired_at = now() WHERE id IN (6, 18, 46) AND retired_at IS NULL"
+sudo -u postgres psql -X -d aipygame -c "UPDATE memories SET retired_at = now() WHERE id IN (<번호들>) AND retired_at IS NULL"
 ```
 
 약관은 공개 전의 시험이냐 공개냐에 따라 다르다. **시험**(로그인 시험을 하는 동안)에는 처리방침과 이용약관 초안을 오늘 날짜로 넣는다. 이용약관 초안은 `--draft`가 있어야 들어간다. 시험이 끝나면 9번으로 모두 지운다.

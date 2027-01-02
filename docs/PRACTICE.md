@@ -17,7 +17,7 @@
 | 게임 진행 | `python/aipygame/chat.py` | 메모리 하나의 AI 대화 진행(`Chat`). 설명서, `/help`, 메시지 제한, 결과 알림, AI 바꾸기, 실패한 요청 다시 보내기를 대화창과 AI 사이에서 다룬다 |
 | 게임 기능 | `python/aipygame/ai_prompt.py` | AI 안내문과 도구: AI 함수(`set_logic`, `use_tool`), 시스템 프롬프트, 결과 알림. 한 차례의 도구 호출 상한 `MAX_TOOL_CALLS`, 회사에 보내는 토큰 상한(`OUTPUT_TOKENS`), 답 길이(`REPLY_CHARS_ASKED`, `REPLY_BYTES`)와 답 자르기(`cut_reply`) |
 | 게임 기능 | `python/aipygame/manual.py` | 플레이어가 대화창에서 보는 글: 설명서(`manual`, `/help`의 `HELP`), 규칙 글(`limits_text`), 대화 맨 위 알림(`memory_notice`) |
-| 게임 기능 | `python/aipygame/demos.py` | 명령 설명의 움직임. 작은 메모리(네 칸과 r0)에서 명령 몇 줄을 실행한 사이클 그림(`basic_demos`, 얻은 명령은 플레이어가 쓴 몸통으로 `earned_demo`)과 메모리 하나의 설명서에 나오는 명령의 움직임(`memory_demos`)을 만든다 |
+| 게임 기능 | `python/aipygame/demos.py` | 명령 설명의 움직임. 작은 메모리(네 칸과 r0)에서 명령 몇 줄을 실행한 사이클 그림(`basic_demos`, 얻은 명령은 플레이어가 쓴 몸통으로 `earned_demo`)과 메모리 하나에서 쓸 수 있는 얻은 명령의 움직임(`earned_demos`)을 만든다 |
 | 게임 기능 | `python/aipygame/ai_chat.py` | AI와의 대화 하나(`AIChat`). 흐름은 하나이고, 회사마다 다른 부분은 `ai_formats.py`의 어댑터가 맡는다. `open_chat`이 고른 제공사의 어댑터로 대화를 연다 |
 | 게임 기능 | `python/aipygame/ai_formats.py` | AI 회사마다 다른 요청 형식, 답 읽기, 도구 결과를 맡는 어댑터 둘: `AnthropicWay`(Messages API, 모델 이름은 무엇이든 받는다. 페이지가 넘긴 모델 정보 `facts`에 effort low가 있으면 `effort: "low"`, 대신 답할 모델이 있으면 `fallbacks: "default"`와 beta `FALLBACK_BETA`를 넣는다)와 `OpenAIWay`(Chat Completions, 도구 인자를 읽지 못하면 `Error:`로 돌려준다) |
 | 게임 기능 | `python/aipygame/rules.py` | 판정과 메시지 제한. 메모리에서 쓸 수 있는 얻은 명령(`earned_for`), 화면에 보일 줄(`shown_line`), 로직 읽기(`parse_logic`), 실행(`run_logic`), 판정(`judge`), 메시지 수와 길이(`messages_left`, `check_message`) |

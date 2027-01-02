@@ -1,4 +1,4 @@
-"""명령 페이지와 설명서가 보여 줄 명령마다의 작은 움직임(데모)을 만든다.
+"""명령 페이지가 보여 줄 명령마다의 작은 움직임(데모)을 만든다.
 
 데모는 네 칸짜리 메모리와 r0에서 로직 몇 줄을 실행한 것이다. 실행은 게임과 같은 mcu.run으로
 하고, 재생기와 같은 cycle_frames로 사이클마다 한 모습씩 늘린다. 그래서 페이지는 받은 모습을
@@ -6,9 +6,10 @@
 
 얻는 명령의 데모는 플레이어가 그 명령을 얻은 로직(몸통)을 명령에 쓴 주소로 바꿔 펼친 줄을
 따라간다. 몸통은 메모리 페이지가 이 브라우저의 기록에서 준 것(memory["earned"])만 쓴다.
+엔진이 없는 명령 페이지가 보이도록, 메모리 페이지가 만든 것을 이 브라우저에 남긴다.
 """
 
-from aipygame import earned, manual, mcu, rules
+from aipygame import earned, mcu, rules
 from aipygame.debugger import cycle_frames
 from aipygame.memlang import parse
 from aipygame.memlang.language import COMMANDS
@@ -49,12 +50,10 @@ def shown_frames(logic: list[dict], cells: list[int]) -> list[dict]:
 
 
 def basic_demo(command_id: str) -> dict:
-    """기본 명령 하나의 데모.
-    "line"은 설명서의 그 명령 줄, "lines"는 화면에 보일 로직, "frames"는 사이클마다의 모습이다."""
+    """기본 명령 하나의 데모. "lines"는 화면에 보일 로직, "frames"는 사이클마다의 모습이다."""
     demo = BASIC[command_id]
     logic = parse.parse_logic(demo["lines"], earned.BASE_IDS)
     return {
-        "line": manual.command_line(command_id),
         "lines": [rules.shown_line(line) for line in logic],
         "frames": shown_frames(logic, demo["cells"]),
     }
@@ -67,7 +66,6 @@ def earned_demo(command_id: str, body: list[dict]) -> dict:
     line = {"id": command_id, "address": None, "count": None, "addresses": demo["addresses"]}
     logic = earned.body_for({"earned": {command_id: body}}, line)
     return {
-        "line": manual.command_line(command_id),
         "title": rules.shown_line(line),
         "lines": [rules.shown_line(one) for one in logic],
         "frames": shown_frames(logic, demo["cells"]),
@@ -79,10 +77,10 @@ def basic_demos() -> dict:
     return {command["id"]: basic_demo(command["id"]) for command in COMMANDS}
 
 
-def memory_demos(memory: dict) -> dict:
-    """이 메모리의 설명서에 나오는 명령의 데모: 기본 명령 일곱과 얻은 명령.
-    몸통이 데모 메모리에서 멈추는 얻은 명령은 뺀다. 그 명령은 설명서에 글만 남는다."""
-    shown = basic_demos()
+def earned_demos(memory: dict) -> dict:
+    """이 메모리에서 쓸 수 있는 얻은 명령의 데모: {명령 id: 데모}.
+    몸통이 데모 메모리에서 멈추는 명령은 뺀다. 그 명령의 카드에는 뜻만 남는다."""
+    shown = {}
     for command in rules.earned_for(memory):
         try:
             shown[command["id"]] = earned_demo(command["id"], memory["earned"][command["id"]])

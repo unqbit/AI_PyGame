@@ -24,7 +24,6 @@ import { apiFormatOf, askAI, describeError, errorKind } from "./ai.js";
 import { openGuide } from "./guide.js";
 import { clearLog, giveBack, lockChat, openChat, playerMessages, setBusy, show, showTrouble } from "./chat.js";
 import { saveDemos } from "./demo-saved.js";
-import { setDemos } from "./demo-window.js";
 import { defaultPick, haveKeys, openKeyDialog, setupKeyDialog } from "./keydialog.js";
 import { startPing } from "./login/ping.js";
 import { findOwner } from "./login/owner.js";
@@ -525,11 +524,9 @@ const page = {
     show(speaker, text);
     if (speaker === "ai" || speaker === "system" || speaker === "warning") markNew("tab-chat");
   },
-  // 설명서의 명령 이름을 누르면 뜰 움직임. 얻은 명령의 것은 명령 페이지가 보이도록 남긴다.
+  // 얻은 명령의 움직임({명령 id: 데모}). 명령 페이지가 보이도록 이 브라우저에 남긴다.
   demos(json) {
-    const given = JSON.parse(json);
-    setDemos(given);
-    saveDemos(memoryInfo?.earned ?? {}, given.commands);
+    saveDemos(memoryInfo?.earned ?? {}, JSON.parse(json));
   },
   clearLog,
   giveBack: (json) => giveBack(JSON.parse(json)),
