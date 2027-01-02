@@ -66,6 +66,9 @@ class FakeBrowserPage:
     def show(self, text):
         self.shown.append(json.loads(text))
 
+    def runChip(self, text):
+        self.chip = json.loads(text)
+
 
 def game_after(logic, *actions, number=0):
     """메모리를 열고, AI가 방금 로직을 적고, 페이지가 이 동작들을 보낸 뒤의 게임."""
@@ -373,27 +376,40 @@ def test_the_best_record_fills_only_an_empty_logic():
     assert shown(kept)["lines"] == WRONG
 
 
-def test_the_real_run_is_timed_only_after_a_clear():
+def test_the_chip_run_is_timed_only_after_a_clear():
     game = game_after(SOLUTION, {"do": "real_run"})
     assert shown(game)["real_ns"] is None
-    assert "real_code" not in shown(game)  # 코드는 화면에 보내지 않는다
+    assert not hasattr(game.page.page, "chip")
     assert shown(game)["notice"]
     game.handle({"do": "run"})
     play_to_the_end(game)
     assert shown(game)["cleared"]
     game.handle({"do": "real_run"})
-    assert shown(game)["real_ns"] > 0
-    assert game.play.real_code[-1].endswith("# 4 쓰기")
+    chip = game.page.page.chip
+    assert "code" not in shown(game)  # 바이트는 칩에만 보내고 화면 값에는 넣지 않는다
+    cells = game.play.result["frames"][-1]["cells"]
+    game.handle({"do": "chip_done", "number": chip["number"], "ns": 5.5, "cells": cells})
+    assert shown(game)["real_ns"] == 5.5
     assert shown(game)["notice"] == ""
 
 
-def test_new_logic_forgets_the_real_run_time():
+def test_a_chip_with_other_cells_shows_no_time():
+    game = game_after(SOLUTION, {"do": "run"})
+    play_to_the_end(game)
+    game.handle({"do": "real_run"})
+    chip = game.page.page.chip
+    game.handle({"do": "chip_done", "number": chip["number"], "ns": 0, "cells": []})
+    assert shown(game)["real_ns"] is None
+    assert shown(game)["notice"]
+
+
+def test_new_logic_forgets_the_chip_run_time():
     game = game_after(SOLUTION, {"do": "run"})
     play_to_the_end(game)
     game.handle({"do": "real_run"})
     game.handle({"do": "retry"})
     assert shown(game)["real_ns"] is None
-    assert game.play.real_code is None
+    assert game.play.chip is None
 
 
 def test_the_small_check_passes():

@@ -780,7 +780,7 @@ async def check_keyboard(page, failures: list[str], where: str) -> None:
 
 
 async def check_real_run(page, failures: list[str]) -> None:
-    """클리어하면 `실제 컴퓨터로 실행`이 보이고, 누르면 걸린 시간만 보인다. 브라우저 안에서만
+    """클리어하면 `칩에서 실행`이 보이고, 누르면 걸린 시간만 보인다. 브라우저 안에서만
     돌므로 서버에 아무것도 묻지 않는다."""
     if not await page.is_visible("#real-run"):
         failures.append("the real run is not shown after a clear")

@@ -1,9 +1,9 @@
 """칸, 커서, 레지스터, 올림을 들고 로직을 한 줄씩 실행하며, 명령마다 기계의 모습을 기록한다.
 
 명령마다 파이썬 한 줄이 짝지어져 있다(PYTHON). 로직을 실행할 때는 그 줄을 한 줄씩 실제로
-실행하고, 실행할 때마다 커서, 레지스터, 칸을 기록한다. 실제 컴퓨터로 실행은 같은 줄들을
-모아(python_code) 한 번에 돌리고 시간을 잰다. 명령을 다른 말이나 기계어로 옮기려면 이 파일만
-고치면 된다. 명령의 이름과 뜻, 읽기와 검사는 메모리 언어(memlang)에 있다.
+실행하고, 실행할 때마다 커서, 레지스터, 칸을 기록한다. 명령을 다른 말로 옮기려면 이 파일만
+고치면 된다. `칩에서 실행`이 쓰는 웹어셈블리는 wasm.py가 옮긴다. 명령의 이름과 뜻, 읽기와
+검사는 메모리 언어(memlang)에 있다.
 
 기계는 파이썬 줄이 읽고 쓰는 이름들의 딕셔너리다.
 
@@ -20,8 +20,6 @@
 파이썬 줄은 parse_command를 지난 명령으로만 만든다. 그래서 줄에 들어가는 글은 정해진 꼴과
 주소, 수뿐이고, 플레이어나 AI가 적은 글이 그대로 들어가지 않는다.
 """
-
-import time
 
 from aipygame import lang
 from aipygame.memlang.language import command_of
@@ -167,67 +165,3 @@ def run(logic: list[dict], cells: list[int], readonly: list[int], most_steps: in
         frames.append(frame(machine, index, line))
         index += moved
     return frames
-
-
-# ---- 실제 컴퓨터로 실행 ----
-
-
-def python_code(logic: list[dict], notes: list[str]) -> list[str]:
-    """로직의 파이썬 줄을 모아 한 번에 돌릴 코드로 만든다.
-
-    앞에 쓰는 함수와 처음 값이 오고, 그 뒤로 명령마다 한 줄이다. 줄 끝의 주석에 그 명령의
-    줄 번호와 notes의 같은 자리 글(화면 글)을 적는다. skip은 `if 조건:` 블록이 되고,
-    건너뛰는 줄은 그 블록 안으로 들어간다. back은 돌아가는 줄부터 그 back 줄까지를 감싼
-    `while True` 블록이 되고, back 줄은 `continue`, 블록 끝은 `break`다. 그래서 back을
-    건너뛰면 블록을 나온다. 스텝 상한이 없으므로 끝나는 로직(클리어한 로직)만 돌린다.
-    구간이 엇갈리는 로직은 parse_logic이 먼저 거절하므로 늘 블록으로 바꿀 수 있다.
-    """
-    code = []
-    if any(line["id"] == "add" for line in logic):
-        code += ADD + [""]
-    code += START
-    opened = []  # 아직 열려 있는 블록: {"kind", "last"}. 안쪽 블록이 뒤에 온다
-    for index, line in enumerate(logic):
-        # 이 줄로 돌아오는 back마다 while 블록을 연다. 긴 구간(바깥 블록)이 먼저다.
-        lasts = []
-        for later_index in range(index, len(logic)):
-            later = logic[later_index]
-            if later["id"] == "back" and later_index - later["count"] == index:
-                lasts.append(later_index)
-        for last in sorted(lasts, reverse=True):
-            code.append("    " * len(opened) + "while True:")
-            opened.append({"kind": "while", "last": last})
-        indent = "    " * len(opened)
-        text = python_line(line)
-        if line["id"] in CONDITIONS:
-            if index == len(logic) - 1 or line["count"] == 0:
-                text = "pass"  # 건너뛸 줄이 없다
-            else:
-                text = f"if {text}:"
-                opened.append({"kind": "if", "last": min(index + line["count"], len(logic) - 1)})
-        code.append(f"{indent}{text}  # {index + 1} {notes[index]}")
-        # 이 줄에서 끝나는 블록을 닫는다. while 블록은 back을 하지 않았으면 나온다.
-        while opened and opened[-1]["last"] == index:
-            block = opened.pop()
-            if block["kind"] == "while":
-                code.append("    " * (len(opened) + 1) + "break")
-    return code
-
-
-def run_python(code: list[str], cells: list[int]) -> dict:
-    """코드를 시작값 칸의 복사본으로 돌리고 끝난 뒤의 memory, cursor, register, carry를 돌려준다."""
-    space = {"memory": list(cells)}
-    exec(compile("\n".join(code), "<logic>", "exec"), space)  # noqa: S102 - 정해진 꼴로 만든 코드만
-    return {name: space[name] for name in ("memory", "cursor", "register", "carry")}
-
-
-def time_python(code: list[str], cells: list[int], most_runs: int, most_seconds: float) -> float:
-    """코드를 여러 번 돌려 한 번에 걸린 시간(ns)을 돌려준다. 브라우저의 시계는 거칠어서
-    한 번만 재면 0이 나오므로, most_runs번이나 most_seconds초까지 되풀이해 나눈다."""
-    program = compile("\n".join(code), "<logic>", "exec")
-    runs = 0
-    began = time.perf_counter_ns()
-    while runs < most_runs and time.perf_counter_ns() - began < most_seconds * 1e9:
-        exec(program, {"memory": list(cells)})  # noqa: S102 - 정해진 꼴로 만든 코드만
-        runs += 1
-    return (time.perf_counter_ns() - began) / runs

@@ -156,10 +156,32 @@ def test_the_fill_goes_only_into_an_empty_logic():
     assert [line["text"] for line in play.logic] == WRONG
 
 
-def test_the_real_run_waits_for_a_clear():
+def test_the_chip_run_waits_for_a_clear():
     play = play_with(SOLUTION)
     with pytest.raises(ValueError, match="통과한 뒤에"):
         play.real_run()
     run_to_the_end(play)
+    chip = play.real_run()
+    assert bytes(chip["code"][:4]) == b"\0asm"
+    assert chip["size"] == len(play.result["frames"][-1]["cells"])
+    assert play.real_ns is None
+
+
+def test_the_chip_time_is_kept_only_when_the_cells_match():
+    play = play_with(SOLUTION)
+    run_to_the_end(play)
+    last = play.result["frames"][-1]["cells"]
+    with pytest.raises(ValueError):
+        play.chip_done(play.real_run()["number"], 5.5, [*last[:-1], (last[-1] + 1) % 256])
+    assert play.real_ns is None
+    play.chip_done(play.real_run()["number"], 5.5, last)
+    assert play.real_ns == 5.5
+
+
+def test_a_chip_result_from_an_older_press_is_dropped():
+    play = play_with(SOLUTION)
+    run_to_the_end(play)
+    old = play.real_run()["number"]
     play.real_run()
-    assert play.real_code[-1] == "memory[cursor] = register  # 4 쓰기" and play.real_ns > 0
+    play.chip_done(old, 5.5, play.result["frames"][-1]["cells"])
+    assert play.real_ns is None and play.chip is not None

@@ -2,13 +2,13 @@
 
 import pytest
 
-from aipygame import earned, manual
+from aipygame import earned, manual, wasm
 from aipygame.ai_prompt import system_prompt
 from aipygame.debugger import FRAMES_PER_CYCLE
 from aipygame.memlang.language import EARNED
 from aipygame.memories import load_memories
 from aipygame.play import Play
-from aipygame.rules import expanded_lines, judge, parse_logic, run_logic, shown_line
+from aipygame.rules import expanded_lines, judge, parse_logic, run_logic, shown_line, start_cells
 
 MEMORIES = load_memories()
 BY_ID = {memory["id"]: memory for memory in MEMORIES}
@@ -131,16 +131,19 @@ def test_the_chapter_bar_has_one_part_for_an_earned_line():
     assert play.debugger.steps() == 4
 
 
-def test_a_clear_gives_the_expanded_record_and_the_real_code():
+def test_a_clear_gives_the_expanded_record_and_the_chip():
     play = Play(OVERWRITE)
     play.set_logic(parse_logic(OVERWRITE, ["copy 01 00"]))
     assert play.record() is None
     play.debugger.play()
     for _ in range(FRAMES_PER_CYCLE * 60):
         play.debugger.tick()
-    assert play.record() == {"lines": ["move 01", "read", "move 00", "write"], "steps": 4}
-    play.real_run()
-    assert "cursor = 0x01  # 1 복사 01 00" in play.real_code
+    expanded = ["move 01", "read", "move 00", "write"]
+    assert play.record() == {"lines": expanded, "steps": 4}
+    # 칩은 내 명령을 풀어 쓴 기본 명령으로 만든다.
+    cells = start_cells(play.memory, play.shown)
+    code = wasm.module(parse_logic(OVERWRITE, expanded), cells)
+    assert play.real_run()["code"] == list(code)
 
 
 def test_the_manual_and_the_ai_see_one_more_command():

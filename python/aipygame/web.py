@@ -146,6 +146,11 @@ class Page:
     def show(self, state: dict) -> None:
         self.page.show(to_page(state))
 
+    def run_chip(self, chip: dict) -> None:
+        """웹어셈블리 모듈을 페이지에 넘긴다: {"number", "code", "size"}. 페이지는 그것을 켜서
+        돌리고, 걸린 시간과 끝난 칸을 {"do": "chip_done", "number", "ns", "cells"}로 돌려준다."""
+        self.page.runChip(to_page(chip))
+
 
 class Game:
     """메모리 페이지의 화면을 정하고, 그 화면이 할 일을 부를 때마다 한 번 한다."""
@@ -229,7 +234,10 @@ class Game:
             expanded = [str(line) for line in action.get("expanded") or []]
             self.play.fill_logic(lines, expanded)
         elif do == "real_run":
-            self.play.real_run()
+            self.page.run_chip(self.play.real_run())
+        elif do == "chip_done":
+            cells = [int(value) for value in action["cells"]]
+            self.play.chip_done(int(action["number"]), float(action["ns"]), cells)
         elif do == "new_values":
             self.play.new_values()
         elif do == "run":

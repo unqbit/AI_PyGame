@@ -9,7 +9,7 @@
 /* 로그인 판: 기록을 낸 결과. */
 #record-note { margin: 8px 18px 0; font-size: 13px; color: var(--muted); word-break: keep-all; }
 #record-send { justify-self: start; margin: 6px 18px 0; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--corner); color: var(--accent-dark); font-weight: 600; }
-/* 통과 뒤 로직 아래의 `실제 컴퓨터로 실행`. 한 줄을 다 쓰는 흰 버튼이고, 누르면 그 아래 가운데에
+/* 통과 뒤 로직 아래의 `칩에서 실행`. 한 줄을 다 쓰는 흰 버튼이고, 누르면 그 아래 가운데에
    걸린 시간이 나온다. 시간만 진한 초록 굵은 글씨다. */
 #real-run-part { display: grid; gap: 8px; margin: 10px 18px 14px; }
 #real-run-part[hidden] { display: none; }

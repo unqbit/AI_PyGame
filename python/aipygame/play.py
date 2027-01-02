@@ -1,4 +1,4 @@
-"""메모리 하나의 플레이: 시작값 고르기, 판정, 클리어, 다시 하기, 클리어 후 코드 실행, 메시지 수.
+"""메모리 하나의 플레이: 시작값 고르기, 판정, 클리어, 다시 하기, 클리어 후 칩에서 실행, 메시지 수.
 
 로직은 AI만 대화로 적는다(chat.py). 로그인 판에서 기록이 있으면 내 최고 기록의
 로직을 비어 있을 때만 미리 넣는다.
@@ -11,14 +11,13 @@
 로그인 판은 서버에도 낸다.
 """
 
+import math
 import random
 
-from aipygame import earned, lang, mcu, rules
+from aipygame import earned, lang, rules, wasm
 from aipygame.debugger import Debugger
 
 OTHERS = 7  # 화면의 시작값 말고 검증에 더 쓰는 시작값 수
-REAL_RUNS = 1000  # 실제 컴퓨터로 실행에서 많아야 이만큼 실행한다
-REAL_SECONDS = 0.2  # 이 시간이 지나면 그만 실행한다
 
 
 class Play:
@@ -30,6 +29,7 @@ class Play:
         self.test = None  # 메모리의 첫 테스트(시작값과 기대값). 판정과 AI에게 알리는 것의 기준이다
         self.shown = None  # 화면의 테스트. 처음과 다시 하기에는 첫 테스트이고, 새 값으로 바뀐다
         self.debugger = Debugger()
+        self.chips = 0  # 칩에서 실행을 누른 수. 늦게 온 결과를 가르는 번호로 쓴다
         self.new_play()
 
     def new_play(self) -> None:
@@ -64,7 +64,7 @@ class Play:
         ended = self.debugger.ended
         self.debugger.load(self.result["frames"])
         self.debugger.ended = ended  # 클리어는 새 값으로 바꿔도 그대로다
-        self.real_code = None
+        self.chip = None
         self.real_ns = None
 
     def run_shown(self) -> dict:
@@ -106,8 +106,8 @@ class Play:
         self.result = self.run_shown()  # 화면에 보이는 실행
         self.debugger.load(self.result["frames"])
         self.reported = False  # 이 로직의 불일치를 AI에게 알렸는가
-        self.real_code = None  # 로직의 파이썬 줄을 모은 코드. 실제 컴퓨터로 실행하기 전에는 None
-        self.real_ns = None  # 그 코드를 한 번 실행한 시간(ns)
+        self.chip = None  # 페이지에 보내고 결과를 기다리는 웹어셈블리 모듈. 없으면 None
+        self.real_ns = None  # 칩에서 한 번 실행한 시간(ns)
         self.made = None  # 이 로직의 기록. 클리어한 뒤 처음 물을 때 만든다
 
     def cleared(self) -> bool:
@@ -182,19 +182,30 @@ class Play:
         self.debugger.pause()
         self.reported = True
 
-    def real_run(self) -> None:
-        """클리어한 로직의 파이썬 줄을 모아 화면의 시작값으로 한 번에 실행하고 걸린 시간을 잰다.
-        한 줄씩 실행한 결과와 같아야 한다."""
+    def real_run(self) -> dict:
+        """클리어한 로직을 화면의 시작값으로 도는 웹어셈블리 모듈로 옮기고, 페이지에 보낼 것을
+        돌려준다: 번호, 모듈의 바이트, 칸 수. 누를 때마다 새로 만들고 남기지 않는다."""
         if not self.cleared():
             raise ValueError(lang.text("game.play.clear_first"))
-        expanded, owners = earned.expand(self.logic)
-        notes = [rules.shown_line(self.logic[owner]) for owner in owners]
-        code = mcu.python_code(expanded, notes)
+        expanded, _ = earned.expand(self.logic)
         cells = rules.start_cells(self.memory, self.shown)
-        if mcu.run_python(code, cells)["memory"] != self.result["frames"][-1]["cells"]:
+        self.chips += 1
+        code = wasm.module(expanded, cells)
+        self.chip = {"number": self.chips, "code": list(code), "size": len(cells)}
+        self.real_ns = None
+        return self.chip
+
+    def chip_done(self, number: int, ns: float, cells: list[int]) -> None:
+        """페이지가 모듈을 돌린 결과를 받는다. 끝난 칸이 재생의 마지막 칸과 같아야 시간을 보인다.
+        기다리는 모듈의 번호가 아니면(로직이나 값이 그새 바뀌었으면) 버린다."""
+        if self.chip is None or number != self.chip["number"]:
+            return
+        self.chip = None
+        if cells != self.result["frames"][-1]["cells"]:
             raise ValueError(lang.text("game.play.code_differs"))
-        self.real_code = code
-        self.real_ns = mcu.time_python(code, cells, REAL_RUNS, REAL_SECONDS)
+        if not math.isfinite(ns) or ns <= 0:
+            raise ValueError(lang.text("game.play.code_differs"))
+        self.real_ns = ns
 
     # ---- 메시지 수 ----
 

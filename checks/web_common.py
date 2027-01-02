@@ -81,18 +81,21 @@ async def judged(page) -> list[str]:
     )
 
 
-REAL_TIME = r"^걸린 시간 \d+(\.\d+)?ms$"  # 실제 컴퓨터로 실행한 시간 글
+# 칩에서 실행한 시간 글: 5.5ns, 1,234ns, 1.2ms, 35ms 꼴
+REAL_TIME = r"^걸린 시간 (\d\.\dns|[1-9]\d{0,2}(,\d{3})*ns|\d\.\dms|[1-9]\d{0,2}(,\d{3})*ms)$"
 
 
 async def check_real_time(page, failures: list[str], where: str) -> None:
-    """통과 뒤 `실제 컴퓨터로 실행`은 한 줄을 다 쓰는 흰 바탕, 초록 테두리 버튼이다. 누르면 그 아래
-    가운데에 `걸린 시간 0.0058ms`만 보이고, 시간만 진한 초록 굵은 글씨이며, 코드는 보이지 않는다.
-    시간은 화면 안에 보인다."""
+    """통과 뒤 `칩에서 실행`은 한 줄을 다 쓰는 흰 바탕, 초록 테두리 버튼이다. 누르면 그 아래
+    가운데에 `걸린 시간 5.5ns` 꼴의 글만 보이고, 시간만 진한 초록 굵은 글씨이며, 코드는 보이지
+    않는다. 시간은 화면 안에 보인다."""
+    if await page.inner_text("#real-run") != "칩에서 실행":
+        failures.append(f"the chip button says {await page.inner_text('#real-run')!r} ({where})")
     await page.click("#real-run")
     await page.wait_for_selector("#real-time:not([hidden])", timeout=10_000)
     text = " ".join((await page.inner_text("#real-time")).split())
     if not re.match(REAL_TIME, text):
-        failures.append(f"the real run time is not '걸린 시간 …ms' ({where}): {text!r}")
+        failures.append(f"the chip time is not '걸린 시간 …ns' ({where}): {text!r}")
     look = await page.evaluate(
         """() => {
             const button = document.querySelector('#real-run');

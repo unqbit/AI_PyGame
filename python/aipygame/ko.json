@@ -68,7 +68,7 @@
       "error_at": "{number}번째 줄에서 오류",
       "no_end": "로직이 끝나지 않아요",
       "endless_time": "끝 없음",
-      "clear_first": "통과한 뒤에 실제 컴퓨터로 실행할 수 있어요.",
+      "clear_first": "통과한 뒤에 칩에서 실행할 수 있어요.",
       "code_differs": "코드로 실행한 결과가 규칙과 달라요."
     },
     "rules": {
@@ -203,7 +203,7 @@
       "new_answer": "AI 대화 탭에 새 답변이 있어요",
       "to_latest": "↓ 최신 줄",
       "to_new": "↓ 새 답변",
-      "real_run": "실제 컴퓨터로 실행",
+      "real_run": "칩에서 실행",
       "real_time": "걸린 시간",
       "logic_height": "로직 높이",
       "retry": "다시 하기",

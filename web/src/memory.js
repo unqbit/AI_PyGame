@@ -32,6 +32,7 @@ import { clearedRecord, startRecord } from "./login/record.js";
 import * as modelList from "./modellist.js";
 import { loadList, openNumbers } from "./progress.js";
 import { clearedIds, earnedBodies, keepRecord, readRecords } from "./records.js";
+import { runChip } from "./chip.js";
 import { startPython } from "./python.js";
 import { stamp } from "./stamp.js";
 import { drawScreen, setupScreen } from "./screen/draw.js";
@@ -416,13 +417,19 @@ function startErrorStamp() {
   });
 }
 
-// 실제 컴퓨터로 한 번 돌린 시간. 유효 숫자 두 자리의 ms다(0.0058ms 꼴).
-function realTime(ns) {
-  return `${Number((ns / 1e6).toPrecision(2))}ms`;
+// 수 하나를 10 미만이면 소수 한 자리로, 그 위면 쉼표를 찍은 정수로 적는다.
+function amount(value) {
+  if (Math.round(value * 10) < 100) return value.toFixed(1);
+  return Math.round(value).toLocaleString("en-US");
 }
 
-// 클리어하면 `실제 컴퓨터로 실행`을 보인다. 누르면 그 아래에 한 번 돌린 시간만 보인다.
-// 코드는 Python이 돌려 결과를 견주는 데만 쓰고 화면에는 보이지 않는다.
+// 칩에서 한 번 돌린 시간. 5.5ns, 1,234ns 꼴이고 1,000,000ns부터는 ms다(1.2ms, 35ms).
+function realTime(ns) {
+  if (Math.round(ns) < 1e6) return `${amount(ns)}ns`;
+  return `${amount(ns / 1e6)}ms`;
+}
+
+// 클리어하면 `칩에서 실행`을 보인다. 누르면 그 아래에 한 번 돌린 시간만 보인다.
 function drawRealRun(state) {
   $("real-run-part").hidden = !state.cleared;
   const time = state.real_ns === null ? "" : realTime(state.real_ns);
@@ -556,6 +563,14 @@ const page = {
   // 화면에 보일 상태다. 키 목록은 Game.screen_values(python/aipygame/web.py)에 있다.
   show(json) {
     drawMemory(JSON.parse(json));
+  },
+  // 칩에서 실행: 받은 모듈을 돌려 시간과 끝난 칸을 동작으로 돌려준다. 켜지 못하면 시간을
+  // 0으로 보내 Python이 거절하게 한다.
+  runChip(json) {
+    const { number, code, size } = JSON.parse(json);
+    runChip(code, size)
+      .then(({ ns, cells }) => actions.push({ do: "chip_done", number, ns, cells }))
+      .catch(() => actions.push({ do: "chip_done", number, ns: 0, cells: [] }));
   },
 };
 

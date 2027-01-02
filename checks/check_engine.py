@@ -1,19 +1,21 @@
 """메모리 페이지의 Python이 고른 브라우저에서 켜지고 도는지 본다. 진짜 AI에는 보내지 않는다.
 
 PC 크기와 폰 크기에서 보드 1을 깬 것으로 두고 메모리 08(2-1 더하기)을 가짜 키로 열어,
-가짜 AI가 적은 로직을 끝까지 재생하고 통과가 나오는지 본다.
-check_web.py는 Chromium으로 화면 전체를 보고, 이 파일은 다른 브라우저(WebKit 등)에서
-Python이 도는지만 본다.
+가짜 AI가 적은 로직을 끝까지 재생하고 통과가 나오는지, `칩에서 실행`의 웹어셈블리가 돌아
+걸린 시간이 보이는지 본다. check_web.py는 Chromium으로 화면 전체를 보고, 이 파일은 다른
+브라우저(WebKit 등)에서 Python과 칩이 도는지만 본다.
 
     python checks/check_engine.py http://127.0.0.1:8090/ webkit
 """
 
 import json
+import re
 import sys
 from pathlib import Path
 
 import fake_ai
 from playwright.sync_api import sync_playwright
+from web_common import REAL_TIME
 
 ROOT = Path(__file__).resolve().parent.parent
 PROVIDERS = json.loads(
@@ -78,6 +80,15 @@ def check(browser, base: str, size: str) -> list[str]:
         failures.append(f"{size}: a note is shown: {page.inner_text('#python-text')!r}")
     page.click("#run")
     page.wait_for_selector("#verdict.match", timeout=30_000)
+    # 통과하면 `칩에서 실행`이 나온다. 누르면 이 엔진에서 웹어셈블리 칩이 돌고, Python이 칸 값을
+    # 재생과 맞춰 본 뒤에만 걸린 시간이 보인다.
+    if page.is_visible("#tab-logic"):  # 폰에서는 버튼이 로직 탭에 있다
+        page.click("#tab-logic")
+    page.click("#real-run", timeout=30_000)
+    page.wait_for_selector("#real-time:not([hidden])", timeout=30_000)
+    text = " ".join(page.inner_text("#real-time").split())
+    if not re.match(REAL_TIME, text):
+        failures.append(f"{size}: the chip time reads {text!r}")
     page.close()
     return failures
 

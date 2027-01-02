@@ -9,6 +9,7 @@ LAYERS = {
     "memlang": 0,  # 메모리 언어
     "mcu": 1,  # 언어를 실행하는 쪽
     "earned": 1,  # 얻은 명령을 기본 명령으로 펼치는 쪽
+    "wasm": 1,  # 로직을 웹어셈블리 바이트로 옮기는 쪽
     "rules": 2,  # 게임 기능
     "memories": 2,
     "memory_hash": 2,
