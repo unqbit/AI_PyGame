@@ -277,15 +277,15 @@ COUNT_DOWN += ["move 02", "read", "move 03", "add", "move 02", "write", "back 13
 
 
 async def check_loops(browser, base: str, failures: list[str]) -> None:
-    """돌아가기를 쓰는 시험용 메모리. 페이지가 받는 메모리 12를 네 칸 메모리로 바꾸고, 스텝과
-    줄 상한을 넉넉히 늘린다. 설명서에 일곱 명령이 다 보이고, 두 번 도는 로직이 31스텝으로
+    """돌아가기를 쓰는 시험용 메모리. 페이지가 받는 메모리 12를 네 칸 메모리로 바꾸고, 줄
+    상한을 넉넉히 늘린다. 설명서에 일곱 명령이 다 보이고, 두 번 도는 로직이 31스텝으로
     재생되며, 챕터 바는 실행한 명령마다 한 구간이고, 실제 코드는 while 블록이다."""
 
     async def test_memory(route):
         answer = await route.fetch()
         memory = await answer.json()
         memory["size"] = 4
-        memory["limits"] = {**memory["limits"], "steps": 64, "lines": 16}
+        memory["limits"] = {**memory["limits"], "lines": 16}
         memory["tests"] = [{"start": {"00": 2, "01": 255, "03": 1}, "expected": {"02": 2}}]
         await route.fulfill(response=answer, body=json.dumps(memory))
 

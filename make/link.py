@@ -20,6 +20,7 @@ import json
 import traceback
 
 UPDATES_PER_SECOND = 30  # 웹 화면이 1초에 update를 부르는 횟수
+MESSAGE_BYTES = 600  # 메시지 하나의 바이트 상한. 입력 칸 옆에 보인다. 게임의 rules와 같은 값이다
 
 
 def self_check() -> bool:
@@ -45,6 +46,7 @@ def addresses(memory: dict) -> dict:
         "expected_values": values,
         "new_values": False,  # 이 책의 게임은 시작값을 하나만 쓰므로 새 값 버튼을 숨긴다
         "limits": memory["limits"],
+        "message_bytes": MESSAGE_BYTES,
     }
 
 

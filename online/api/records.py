@@ -3,6 +3,7 @@
 from fastapi import APIRouter, Body, HTTPException, Request
 from psycopg.types.json import Jsonb
 
+from aipygame import rules
 from api import counts, db, members, ratelimit, recheck, settings
 
 router = APIRouter()
@@ -79,8 +80,7 @@ def official_memory(request, memory_id, logic):
     if memory_id not in official_memories:
         raise HTTPException(503, "server_memory")  # 서버의 파일과 DB가 어긋났다
     here = official_memories[memory_id]
-    limits = here["memory"]["limits"]
-    if len(logic) > limits["lines"] + limits["steps"]:
+    if len(logic) > here["memory"]["limits"]["lines"] + rules.MOST_STEPS:
         raise HTTPException(400, "logic")
     return here
 

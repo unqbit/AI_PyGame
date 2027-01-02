@@ -425,7 +425,7 @@ async def check_phone(browser, base: str, failures: list[str]) -> None:
     await page.evaluate("document.activeElement.blur()")
     if not await page.is_visible("#chat-head #retry"):
         failures.append("phone chat head wrong")
-    if await page.inner_text("#limits") != "남은 메시지 3 / 3":
+    if await page.inner_text("#limits") != "남은 메시지 6 / 6":
         failures.append(f"phone message count wrong: {await page.inner_text('#limits')!r}")
     if TASK not in await page.inner_text("#log"):
         failures.append("the task is not in the manual on the phone screen")

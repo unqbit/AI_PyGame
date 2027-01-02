@@ -205,7 +205,7 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
         failures.append("cells judged before any run")
     if await page.is_visible("#real-run"):
         failures.append("the real run shows before a clear")
-    if await page.inner_text("#limits") != "남은 메시지 3 / 3":
+    if await page.inner_text("#limits") != "남은 메시지 6 / 6":
         failures.append(f"limits wrong: {await page.inner_text('#limits')}")
     # 판정 줄은 아직 없다. 대화 탭이 열려 있다.
     # 넓은 화면은 두 열이다. 왼쪽은 칸, 레지스터 줄, 재생 막대이고, 오른쪽은 위에 로직,
@@ -277,7 +277,7 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
     await page.wait_for_function("window.blinks >= 1", timeout=5_000)
     if await page.evaluate("window.blinks") != 1:
         failures.append(f"▶ did not blink once: {await page.evaluate('window.blinks')}")
-    if await page.inner_text("#limits") != "남은 메시지 2 / 3":
+    if await page.inner_text("#limits") != "남은 메시지 5 / 6":
         failures.append(f"limits not counted: {await page.inner_text('#limits')}")
     if await where(page) != "스텝 0 / 4 · ":
         failures.append(f"playback not at the start: {await where(page)}")
@@ -372,7 +372,12 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
     await wait_where(page, "스텝 4 / 4")
     await check_view(page, failures)
 
-    # 세 번째 메시지가 마지막이다. 그 답이 오면 실행을 처음부터 다시 돌린다.
+    # 메시지 세 번을 더 보낸다. 로직은 그대로다.
+    await pick_tab(page, "chat")
+    for answer in MORE_ANSWERS:
+        await say(page, MORE_TEXT)
+        await page.wait_for_selector(f".msg.ai:has-text('{answer}')", timeout=30_000)
+    # 여섯 번째 메시지가 마지막이다. 그 답이 오면 실행을 처음부터 다시 돌린다.
     await page.evaluate(
         """() => {
             window.seenSteps = [];
@@ -389,7 +394,7 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
     await page.wait_for_function("() => window.seenSteps.includes('스텝 4 / 4')")
     if "스텝 0 / 4" not in await page.evaluate("window.seenSteps"):
         failures.append("the last message did not replay the run from the start")
-    # 네 번째 메시지는 거절된다.
+    # 일곱 번째 메시지는 거절된다.
     await pick_tab(page, "chat")
     await say(page, "하나 더")
     await page.wait_for_selector(".msg.system:has-text('메시지를 다 썼어요')", timeout=10_000)
@@ -408,9 +413,9 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
     values = await cell_values(page)
     if values != ["7", "0"]:
         failures.append(f"retry changed the start value: {values}")
-    if await page.inner_text("#limits") != "남은 메시지 3 / 3":
+    if await page.inner_text("#limits") != "남은 메시지 6 / 6":
         failures.append("retry did not give the messages back")
-    head = "AI 대화\n연습용 · claude-opus-5-5\n남은 메시지 3 / 3"
+    head = "AI 대화\n연습용 · claude-opus-5-5\n남은 메시지 6 / 6"
     head += "\nAI 바꾸기\n다시 하기"
     if await page.inner_text("#chat-head") != head:
         failures.append(f"chat head wrong: {await page.inner_text('#chat-head')!r}")
@@ -458,10 +463,10 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
         failures.append("start hint still shown after the first message")
     if WORKING_NOTE in log:
         failures.append("text beside a tool call was shown in the chat")
-    if len(bodies) != 6:
-        failures.append(f"expected 6 API requests, got {len(bodies)}")
+    if len(bodies) != len(REPLIES):
+        failures.append(f"expected {len(REPLIES)} API requests, got {len(bodies)}")
     else:
-        first, second, third, _, _, sixth = bodies
+        first, second, third, *_, last = bodies
         if first["messages"][0]["content"] != PLAYER_TEXT:
             failures.append(f"unexpected first message: {first['messages'][0]['content']!r}")
         if [t["name"] for t in first["tools"]] != ["set_logic"] or first["max_tokens"] != 4096:
@@ -483,8 +488,8 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
         report = third["messages"][-1]["content"]
         if not report.startswith("[결과] 불일치") or "칸이" in report or "기대값" in report:
             failures.append(f"the mismatch notice to the AI is wrong or names cells: {report!r}")
-        if sixth["messages"][-1]["content"] != LAST_TEXT:
-            failures.append("third player message not sent")
+        if last["messages"][-1]["content"] != LAST_TEXT:
+            failures.append("the last player message not sent")
     if foreign:
         failures.append(f"requests to other sites: {sorted(set(foreign))}")
 
@@ -492,6 +497,8 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
 SAFER = "월 사용 한도를 건 키를 쓰면 더 안전해요"
 FIX_TEXT = "00이 아니라 01에 써 줘"
 LAST_TEXT = "고마워"
+MORE_TEXT = "잘 봤어"  # 마지막 메시지 전에 세 번 더 보낸다
+MORE_ANSWERS = ["네, 하나.", "네, 둘.", "네, 셋."]
 MOVE_LINE = "- 이동 주소: 커서를 그 주소의 칸으로 옮겨요\n"  # 설명서의 기본 명령 한 줄
 LONG_TEXT = "가" * 201  # 603 byte. 메모리 00의 메시지 상한 600 byte를 넘는다
 EXPLAIN_TEXT = "00에 다시 써서 01이 그대로 0이에요."
@@ -512,6 +519,7 @@ REPLIES = [
     done(EXPLAIN_TEXT),
     {"stop_reason": "tool_use", "content": [call(2, "set_logic", lines=RIGHT)]},
     done("고쳤어요."),
+    *[done(answer) for answer in MORE_ANSWERS],
     done("천만에요."),
 ]
 # 키 고르기 창이 처음 열린 그때의 대화 수와 Python을 켜는 중인지를 적어 둔다.

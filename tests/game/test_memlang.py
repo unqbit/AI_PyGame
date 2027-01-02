@@ -7,6 +7,7 @@ from aipygame.memlang import parse
 from aipygame.memlang.language import COMMANDS, EARNED_IDS, form_of
 from aipygame.memories import load_memories, memory_files, read_memory
 from aipygame.rules import (
+    MOST_STEPS,
     check_message,
     judge,
     messages_left,
@@ -29,8 +30,8 @@ def test_the_first_memory_is_read_from_its_file():
     assert COPY["number"] == 0 and COPY["title"] == "복사하기"
     assert COPY["task"] == "00의 값을 01에 복사해요."
     assert COPY["size"] == 2 and COPY["readonly"] == []
-    assert COPY["id"] == 1 and COPY["version"] == 7
-    assert COPY["limits"] == {"messages": 3, "steps": 16, "lines": 8, "message_bytes": 600}
+    assert COPY["id"] == 1 and COPY["version"] == 8
+    assert COPY["limits"] == {"messages": 6, "lines": 8}
     assert COPY["tests"] == [
         {"start": {0x00: 7}, "expected": {0x01: 7}},
         {"start": {0x00: 120}, "expected": {0x01: 120}},
@@ -287,24 +288,23 @@ def test_messages_are_counted_in_utf8_bytes():
 
 def test_messages_are_limited_by_count_and_bytes():
     memory = MEMORIES[0]
-    assert messages_left(memory, 0) == 3
+    assert messages_left(memory, 0) == 6
     check_message(memory, 0, "가" * 200)
     with pytest.raises(ValueError, match="603 byte라 .* 600 byte를 넘어요. 3 byte 줄여"):
         check_message(memory, 0, "가" * 201)
     check_message(memory, 0, "a" * 600)
     with pytest.raises(ValueError, match="메시지를 다 썼어요"):
-        check_message(memory, 3, "안녕")
+        check_message(memory, 6, "안녕")
 
 
 def test_a_run_stops_at_the_step_limit():
-    memory = {**COPY, "limits": {**COPY["limits"], "steps": 2}}
-    frames = run(memory, parse_logic(memory, SOLUTION), [3, 0, 0, 0, 0, 0, 0, 0])
+    frames = mcu.run(parse_logic(COPY, SOLUTION), [3, 0], [], 2)
     assert len(frames) == 4  # 처음, 두 스텝, 멈춘 프레임
     assert frames[-1]["error"] and frames[-1]["stop"] == "끝나지 않고 계속 돌아요."
 
 
-# 시험용 메모리: 스텝 상한이 100이다.
-WIDE = {**COUNT, "limits": {**COUNT["limits"], "steps": 100}}
+# 시험용 메모리: 칸이 넉넉하다.
+WIDE = COUNT
 # 00의 수만큼 02에 1을 더한다. 01은 255(1 빼기), 03은 1이다.
 COUNT_DOWN = [
     "move 00",
@@ -369,14 +369,15 @@ def test_back_and_skip_must_not_cross():
 
 def test_a_loop_without_an_end_stops_at_the_step_limit():
     frames = run(WIDE, parse_logic(WIDE, ["move 00", "back 1"]), [0] * 8)
-    assert len(frames) == 100 + 2  # 처음, 상한까지의 스텝, 멈춘 프레임
+    assert len(frames) == MOST_STEPS + 2  # 처음, 상한까지의 스텝, 멈춘 프레임
     assert frames[-1]["stop"] == "끝나지 않고 계속 돌아요."
 
 
-def test_only_the_memory_file_sets_the_step_limit():
-    memory = {**WIDE, "limits": {**COUNT["limits"], "steps": 5000}}
-    frames = run(memory, parse_logic(memory, ["move 00", "back 1"]), [0] * 8)
-    assert len(frames) == 5000 + 2
+def test_every_memory_has_the_same_step_limit():
+    # 메모리 파일에 스텝 상한을 적어도 쓰지 않는다. 상한은 게임 코드의 상수 하나다.
+    memory = {**COPY, "limits": {**COPY["limits"], "steps": 5}}
+    frames = run(memory, parse_logic(memory, ["move 00", "back 1"]), [0, 0])
+    assert MOST_STEPS == 1000 and len(frames) == MOST_STEPS + 2
 
 
 def test_follow_moves_the_cursor_to_the_address_in_the_cell():

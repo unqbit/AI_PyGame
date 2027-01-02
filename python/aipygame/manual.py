@@ -9,18 +9,17 @@ AI가 읽는 같은 명령 목록은 ai_prompt.py가 만든다.
 
 from aipygame import lang
 from aipygame.memlang.language import COMMANDS
-from aipygame.rules import earned_for
+from aipygame.rules import MESSAGE_BYTES, earned_for
 
 HELP = "/help"  # 이 메시지는 AI에게 가지 않고 설명서를 다시 보여 준다
 
 
 def limits_text(memory: dict) -> str:
     """설명서의 제한 한 줄."""
-    limits = memory["limits"]
     return lang.text(
         "game.ai.limits",
-        messages=limits["messages"],
-        message_bytes=limits["message_bytes"],
+        messages=memory["limits"]["messages"],
+        message_bytes=MESSAGE_BYTES,
     )
 
 

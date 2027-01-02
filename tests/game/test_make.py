@@ -12,6 +12,7 @@ import pytest
 from build_web import page_memories
 from test_web import FakeBrowserPage
 
+from aipygame import rules
 from aipygame.web import Game
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -133,6 +134,12 @@ def test_the_link_fills_every_value_the_game_shows():
     game = Game(FakeBrowserPage(page_memories()[0]))
     game.update()
     assert set(link.filled({}, MEMORY_00)) == set(game.screen_values())
+
+
+def test_the_link_shows_the_same_message_limit_as_the_game():
+    # 입력 칸 옆의 바이트 상한은 게임과 같아야 한다.
+    assert link.filled({}, MEMORY_00)["message_bytes"] == rules.MESSAGE_BYTES
+    assert link.filled({}, MEMORY_00)["limits"] == MEMORY_00["limits"]
 
 
 def test_step0_draws_nothing(monkeypatch):
@@ -266,7 +273,7 @@ def test_step8_asks_the_ai_and_plays_its_logic(monkeypatch):
     body = page.requests[-1]
     assert body["model"] == "claude-opus-5-5" and "00 to 01" in body["system"]
     assert body["messages"] == [{"role": "user", "content": "00을 01에 옮겨 줘"}]
-    assert page.busy == [True] and page.shown[-1]["used"] == 1 and page.shown[-1]["left"] == 2
+    assert page.busy == [True] and page.shown[-1]["used"] == 1 and page.shown[-1]["left"] == 5
     page.response = anthropic_answer("move 00\nread\nmove 01\nwrite")
     game.update()
     assert page.busy == [True, False]

@@ -288,6 +288,7 @@ class Game:
             "expected_values": [play.shown["expected"][address] for address in goals],
             "new_values": play.can_change_values(),  # 새 값 버튼을 누를 수 있는가
             "limits": play.memory["limits"],
+            "message_bytes": rules.MESSAGE_BYTES,  # 메시지 하나의 바이트 상한
             "left": play.messages_left(),
             "used": play.messages_used,
             "logic": debugger.line_cycles(texts),
@@ -329,11 +330,7 @@ def self_check() -> bool:
 
     00 칸의 3을 읽어 01 칸에 쓰고, 01 칸의 값을 더해 02 칸에 쓴다. 결과가 맞으면 True다.
     """
-    memory = {
-        "size": 4,
-        "readonly": [],
-        "limits": {"steps": 16},
-    }
+    memory = {"size": 4, "readonly": []}
     lines = ["move 00", "read", "move 01", "write", "add", "move 02", "write"]
     test = {"start": {0: 3}, "expected": {1: 3, 2: 6}}
     return rules.judge(memory, rules.parse_logic(memory, lines), test)["matched"]

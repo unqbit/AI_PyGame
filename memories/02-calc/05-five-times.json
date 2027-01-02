@@ -1,8 +1,8 @@
 {
   "id": 16,
-  "version": 4,
+  "version": 5,
   "size": 2,
-  "limits": {"messages": 3, "steps": 24, "lines": 16, "message_bytes": 600},
+  "limits": {"messages": 6, "lines": 16},
   "values": {"00": ["0~51"]},
   "tests": [
     {"start": {"00": 7}, "expected": {"01": 35}},

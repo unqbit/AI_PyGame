@@ -13,6 +13,13 @@ from aipygame import earned, lang, mcu
 from aipygame.memlang import parse
 from aipygame.memlang.language import EARNED
 
+# 한 번 돌릴 때 실행하는 스텝의 상한. 모든 메모리가 같다. 넘으면 멈춘다.
+# 이 값이 없으면 끝없이 도는 로직이 게임과 서버의 기록 확인에서 멈추지 않는다.
+MOST_STEPS = 1000
+
+# 플레이어 메시지 하나의 UTF-8 바이트 상한. 모든 메모리가 같다. 넘으면 보내지 않는다.
+MESSAGE_BYTES = 600
+
 # ---- 명령 목록 ----
 
 
@@ -72,11 +79,11 @@ def start_cells(memory: dict, test: dict) -> list[int]:
 
 
 def run_logic(memory: dict, logic: list[dict], cells: list[int]) -> list[dict]:
-    """이 메모리의 읽기 전용 칸과 스텝 상한(limits.steps)으로 로직을 실행해
+    """이 메모리의 읽기 전용 칸과 스텝 상한(MOST_STEPS)으로 로직을 실행해
     실행 기록(프레임 목록)을 돌려준다. 얻은 명령은 펼쳐서 실행하고, 프레임의 줄 번호는
     바깥 로직의 줄이다."""
     expanded, owners = earned.expand(logic)
-    frames = mcu.run(expanded, cells, memory["readonly"], memory["limits"]["steps"])
+    frames = mcu.run(expanded, cells, memory["readonly"], MOST_STEPS)
     for frame in frames:
         if frame["line"] is not None:
             frame["line"] = owners[frame["line"]]
@@ -114,10 +121,9 @@ def messages_left(memory: dict, used: int):
 
 def check_message(memory: dict, used: int, text: str) -> None:
     """제한을 넘는 메시지를 보내기 전에 거절한다."""
-    limits = memory["limits"]
     if messages_left(memory, used) <= 0:
         raise ValueError(lang.text("game.rules.messages_used"))
     size = utf8_bytes(text)
-    most = limits["message_bytes"]
+    most = MESSAGE_BYTES
     if size > most:
         raise ValueError(lang.text("game.rules.too_long", size=size, most=most, over=size - most))

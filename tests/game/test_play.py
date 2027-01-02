@@ -132,16 +132,16 @@ def test_a_new_play_keeps_the_first_test_and_counts_from_zero():
 
 def test_messages_are_counted_only_here():
     play = Play(COPY)
-    assert play.messages_left() == 3
+    assert play.messages_left() == 6
     play.count_message()
     play.count_message()
     play.uncount_message()
-    assert play.messages_left() == 2
+    assert play.messages_left() == 5
 
 
 def test_the_last_message_replays_the_run_once():
     play = play_with(SOLUTION)
-    play.messages_used = 3
+    play.messages_used = 6
     play.replay_after_last_message()
     assert play.debugger.playing and play.replayed
     play.debugger.pause()

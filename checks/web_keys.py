@@ -530,7 +530,7 @@ async def check_default_and_change(browser, base: str, failures: list[str]) -> N
     if not kept or await read_left(page) != left:
         failures.append("취소 on changing the AI changed it")
 
-    # 메시지를 다 썼으니 다시 하기로 처음부터 한다. 다시 하기는 AI를 바꾸지 않는다.
+    # 다시 하기로 처음부터 한다. 다시 하기는 AI를 바꾸지 않는다.
     await pick_tab(page, "chat")
     await page.click("#chat-head #retry")
     await page.wait_for_function("() => !document.querySelector('.msg.player')")

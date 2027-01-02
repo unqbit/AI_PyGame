@@ -20,10 +20,9 @@ memory_from_raw로 읽는다.
                  정말 필요한 메모리만 쓰고, 없으면 뺀다
     limits       제한. 모든 메모리에 꼭 있다
                    messages       권장 메시지 수
-                   steps          한 번 돌릴 때 실행하는 스텝의 상한. 넘으면 멈춘다.
-                                  이 값만이 스텝 상한이라, 없으면 끝없이 도는 로직이 멈추지 않는다
                    lines          로직 줄 수의 상한
-                   message_bytes  플레이어 메시지 하나의 UTF-8 바이트 상한. 넘으면 보내지 않는다
+                 스텝 상한과 메시지 하나의 바이트 상한은 모든 메모리가 같아
+                 rules.py의 MOST_STEPS, MESSAGE_BYTES에 있다
     tests        [{"start": {주소: 시작값}, "expected": {주소: 기대값}}, ...]
                  "start"에 없는 칸은 0이다. "expected"의 칸만 맞춰 본다
     solution     메모리를 푸는 로직. 메모리 테스트와, 빌드가 검증용 시작값의 기대값을 셈하는 데

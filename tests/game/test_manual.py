@@ -20,7 +20,7 @@ def test_the_manual_lists_every_command_and_the_limits():
         meaning = lang.text(f"commands.{command['id']}.meaning")
         assert f"- {form}: {meaning}\n" in text
     assert "팁" not in text
-    assert "제한: 메시지 3번, 메시지 하나 600 byte\n" in text
+    assert "제한: 메시지 6번, 메시지 하나 600 byte\n" in text
     assert "AI 답" not in text
     assert "/help" in text
 

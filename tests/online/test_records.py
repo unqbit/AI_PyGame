@@ -88,7 +88,7 @@ def test_record_checks(client, database):
         (record(memory, logic, memory=9999), 404, "memory"),
         (record(memory, logic, memory_version=99), 404, "memory"),
         (record(memory, "move 00"), 400, "logic"),
-        (record(memory, logic * 50), 400, "logic"),
+        (record(memory, logic * 300), 400, "logic"),  # 줄 상한과 스텝 상한을 더한 것보다 길다
         (record(memory, logic, questions=-1), 400, "questions"),
         (record(memory, logic, questions="3"), 400, "questions"),
         (record(memory, logic, game_version="0.0.1"), 409, "old_version"),

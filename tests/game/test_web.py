@@ -108,7 +108,8 @@ def test_the_screen_starts_with_the_first_test_and_no_logic():
     # [정답]에 보일 값은 화면의 시작값의 기대값이다. 00의 7을 01에 복사한다.
     assert state["expected_values"] == [7]
     assert state["logic"] == [] and state["total"] == 0 and state["verdict"] is None
-    assert state["left"] == 3 and state["speed"] == 1
+    assert state["left"] == 6 and state["speed"] == 1
+    assert state["message_bytes"] == 600
 
 
 def test_opening_a_memory_sends_the_command_demos_of_its_manual():
@@ -252,9 +253,9 @@ def test_a_failed_run_is_judged_and_reported_once():
 
 def test_retry_keeps_the_first_start_and_empties_the_logic():
     game = played_to(SOLUTION, 10)
-    game.play.messages_used = 3
+    game.play.messages_used = 6
     game.handle({"do": "retry"})
-    assert shown(game)["logic"] == [] and shown(game)["left"] == 3
+    assert shown(game)["logic"] == [] and shown(game)["left"] == 6
     # 화면의 시작값은 다시 해도 메모리의 첫 테스트(00=7)다.
     assert shown(game)["cells"][:2] == [7, 0] and shown(game)["verdict"] is None
     assert shown(game)["limit"] == 0 and not shown(game)["cleared"]

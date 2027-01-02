@@ -23,7 +23,7 @@ from aipygame.memories import (
     memory_from_raw,
     value_choices,
 )
-from aipygame.rules import judge, parse_logic
+from aipygame.rules import MOST_STEPS, judge, parse_logic
 from aipygame.starts import POOL, page_tests, start_addresses
 from aipygame.web import memory_from_page
 
@@ -38,6 +38,14 @@ SOMETIMES = {"values", "readonly"}
 # 답 로직의 스텝 수는 앞 메모리들 가운데 가장 긴 답의 이 배수를 넘지 않는다.
 BIGGEST_JUMP = 2
 
+# 메시지를 가장 넉넉히(10번) 주는 메모리: 3-7, 3-8, 5-3, 5-6.
+HARDEST = {
+    "03-flow/07-equal",
+    "03-flow/08-bigger",
+    "05-structure/03-find",
+    "05-structure/06-stack-reverse",
+}
+
 every_memory = pytest.mark.parametrize("name", NAMES)
 
 
@@ -47,6 +55,16 @@ def raw_of(name):
 
 def memory_of(name):
     return MEMORIES[NAMES.index(name)]
+
+
+def page_memory_tests(name):
+    """페이지가 받는 32벌을 게임의 꼴(주소가 정수)로."""
+    tests = []
+    for test in page_tests(memory_of(name), raw_of(name)):
+        start = {int(address, 16): value for address, value in test["start"].items()}
+        expected = {int(address, 16): value for address, value in test["expected"].items()}
+        tests.append({"start": start, "expected": expected})
+    return tests
 
 
 def is_count(value, low, high):
@@ -108,24 +126,41 @@ def test_texts_are_filled_in(name):
 
 
 @every_memory
-def test_every_memory_has_a_step_limit(name):
-    # 스텝 상한은 메모리 파일만 정한다. 없으면 서버가 기록을 확인하다 끝없이 돌 수 있다.
-    limits = raw_of(name).get("limits")
-    assert isinstance(limits, dict), f"{name}: limits가 없어요"
-    assert is_count(limits.get("steps"), 1, 1000), f"{name}: limits.steps가 없어요"
-
-
-@every_memory
 def test_numbers_are_in_range(name):
     raw = raw_of(name)
     assert is_count(raw["size"], 1, 256)
     limits = raw["limits"]
-    assert set(limits) == {"messages", "steps", "lines", "message_bytes"}
+    # 스텝 상한과 메시지 길이 상한은 모든 메모리가 같아 게임 코드(rules)에 있다.
+    assert set(limits) == {"messages", "lines"}
     assert all(is_count(value, 1, 1000) for value in limits.values())
     # 줄마다 한 번씩만 실행하는 로직도 끝까지 돌 수 있어야 한다.
-    assert limits["steps"] >= limits["lines"]
+    assert MOST_STEPS >= limits["lines"]
     if "solution" in raw:
         assert len(raw["solution"]) <= limits["lines"]
+
+
+@every_memory
+def test_the_message_count_follows_how_many_loops_the_answer_has(name):
+    # 작은 모델은 로직을 글로만 적거나 거절해 한두 번을 더 쓰므로 여유를 둔다.
+    raw = raw_of(name)
+    loops = sum(1 for line in raw["solution"] if line.startswith("back"))
+    if name in HARDEST:
+        most = 10
+    elif loops == 0:
+        most = 6
+    else:
+        most = 8
+    assert raw["limits"]["messages"] == most
+
+
+@every_memory
+def test_the_answer_stays_under_the_step_limit(name):
+    # 스텝 상한에 닿으면 실행이 멈춘다. 페이지가 받는 32벌 모두에서 정답이 상한에 닿지 않는다.
+    memory = memory_of(name)
+    solution = parse_logic(memory, raw_of(name)["solution"])
+    for test in page_memory_tests(name):
+        steps = len(judge(memory, solution, test)["frames"]) - 1
+        assert steps < MOST_STEPS, f"{name}: {steps} steps"
 
 
 @every_memory
@@ -216,6 +251,38 @@ def test_the_solution_makes_the_expected_in_every_test(name):
     for test in memory_of(name)["tests"]:
         result = judge(memory_of(name), logic, test)
         assert result["matched"], f"{result['mismatched']} {result['frames'][-1]['stop']}"
+
+
+def passes_every_page_test(name, lines):
+    """로직이 페이지가 받는 32벌을 모두 통과하는가."""
+    memory = memory_of(name)
+    logic = parse_logic(memory, lines)
+    return all(judge(memory, logic, test)["matched"] for test in page_memory_tests(name))
+
+
+def test_the_changed_solutions_pass_every_page_test():
+    for name in ["04-address/07-block-copy", "05-structure/08-linked-list"]:
+        assert passes_every_page_test(name, raw_of(name)["solution"]), name
+
+
+def test_block_copy_cannot_pass_by_copying_eight_cells():
+    # 복사할 개수는 02에 있다. 반복 없이 늘 여덟 칸을 복사하면 남는 칸이 0이 아니게 된다.
+    copy_eight = []
+    for offset in range(8):
+        copy_eight += [f"move {8 + offset:02X}", "read", f"move {16 + offset:02X}", "write"]
+    assert not passes_every_page_test("04-address/07-block-copy", copy_eight)
+
+
+def test_linked_list_cannot_pass_by_adding_remembered_addresses():
+    # 시작하는 묶음이 00의 값마다 달라, 주소를 외워 더하면 맞지 않는다.
+    remembered = ["move 0C", "read", "move 1A", "add", "move 08", "add", "move 14", "add"]
+    remembered += ["move 01", "write"]
+    assert not passes_every_page_test("05-structure/08-linked-list", remembered)
+
+
+def test_add_in_order_leaves_fewer_lines_than_adding_without_a_loop():
+    # 반복 없이 여덟 칸을 차례로 더하면 40줄이 든다. 상한은 그보다 적다.
+    assert raw_of("04-address/05-add-in-order")["limits"]["lines"] == 36
 
 
 @every_memory

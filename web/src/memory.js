@@ -316,12 +316,12 @@ function drawError(state) {
 // 입력 칸 옆에 지금 쓴 메시지의 UTF-8 바이트 수와 상한을 보인다. 넘으면 붉게 보인다.
 // 보내기 전에 막는 것은 Python(check_message)이고, 이것은 보여 주기만 한다.
 function drawBytes() {
-  const limits = latest?.limits;
-  $("bytes").hidden = !limits;
-  if (!limits) return;
+  const most = latest?.message_bytes;
+  $("bytes").hidden = !most;
+  if (!most) return;
   const used = new TextEncoder().encode($("message").value.trim()).length;
-  $("bytes").textContent = lang.text("page.memory.bytes", { used, most: limits.message_bytes });
-  $("bytes").classList.toggle("over", used > limits.message_bytes);
+  $("bytes").textContent = lang.text("page.memory.bytes", { used, most });
+  $("bytes").classList.toggle("over", used > most);
 }
 $("message").addEventListener("input", drawBytes);
 
