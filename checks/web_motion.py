@@ -87,7 +87,7 @@ def moves_of(moves: list, name: str) -> list:
 async def check_line_mark(browser, base: str, failures: list[str]) -> None:
     """3-7의 풀이(건너뛰기와 돌아가기가 있다)를 속도마다 재생한다. 커서, 지금 줄 네모, 날아가는
     값은 곧게 움직이고(키프레임 둘), 시간은 한 사이클의 80%이며, 커서와 네모는 크기가 그대로다."""
-    page = await logic_memory(browser, base, "18", EQUAL, failures)
+    page = await logic_memory(browser, base, "16", EQUAL, failures)
     await page.evaluate(WATCH_MOVES)
     if not await page.evaluate("document.getElementById('line-mark').hidden"):
         failures.append("the line mark shows before the run")
@@ -166,7 +166,7 @@ async def check_lines_appear(browser, base: str, failures: list[str]) -> None:
         failures.append(f"the changed line is not marked: {changed}")
     await page.close()
     # 줄이 많아도 2초 안에 다 나타나고, 나타나는 중에 ▶를 누르면 바로 다 보인다.
-    page = await logic_memory(browser, base, "18", EQUAL, failures)
+    page = await logic_memory(browser, base, "16", EQUAL, failures)
     marks = await page.evaluate(LINE_MARKS)
     last = max(one[1] for one in marks)
     if not all(one[0] for one in marks) or last + 200 > 2000:
@@ -198,7 +198,7 @@ async def check_follow(browser, base: str, failures: list[str]) -> None:
     page = await browser.new_page(viewport={"width": 1280, "height": 640})
     page.on("pageerror", page_errors(failures, "follow"))
     await route_api(page, chat_route(lines, wait))
-    await page.goto(base + "memory.html?memory=18")
+    await page.goto(base + "memory.html?memory=16")
     await add_key(page, "검사")
     await go_in(page)
     await say(page, LONG_ASK)

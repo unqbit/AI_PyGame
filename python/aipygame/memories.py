@@ -59,6 +59,9 @@ MEMORIES_DIR = HERE.parent.parent / "memories"  # 저장소의 memories/. 검사
 BIGGEST_VALUE = 255  # 한 칸에 들어가는 가장 큰 값
 BOARD_PLACES = 16  # 판 한 장의 자리 수(가로 4, 세로 4)
 RANGE_MARK = "~"  # 파일에서 범위의 두 끝을 잇는 표("06~07", "0~31")
+# 뺀 메모리의 id. 브라우저와 서버에 그 id의 기록이 남아 있을 수 있어, 새 메모리에 다시 쓰면
+# 옛 기록이 새 메모리의 것으로 보인다.
+REMOVED_IDS = {2, 6, 7, 8, 18, 46}
 
 
 def read_json(path: Path):
@@ -147,6 +150,8 @@ def memory_from_raw(raw: dict, where: str) -> dict:
     for test in tests:
         if set(test["expected"]) & set(readonly):
             raise ValueError(f"{where}: an expected cell is read-only")
+    if raw["id"] in REMOVED_IDS:
+        raise ValueError(f"{where}: id {raw['id']} belonged to a removed memory")
     return {
         "id": raw["id"],
         "version": raw["version"],

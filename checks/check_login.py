@@ -571,9 +571,18 @@ async def check_guest_progress(page, base: str) -> None:
     squares = ["done"] * 3 + ["next"] + [""] * 4
     await check_progress_card(page, "보드 1. 메모리", "3 / 8", squares, "다음 1-4 비우기")
     every = [json.loads(path.read_text(encoding="utf-8"))["id"] for path in MEMORY_FILES]
+    # 뺀 메모리(id 6, 18, 46)를 깬 표시가 남아 있어도 다음 메모리가 잠기지 않고 오류도 없다.
+    removed = [6, 18, 46]
+    await page.evaluate(
+        f"localStorage.setItem('guest-cleared', '{json.dumps(every[:11] + removed)}')"
+    )
+    await page.reload()
+    squares = ["done"] * 3 + ["next"] + [""] * 4
+    await check_progress_card(page, "보드 2. 계산", "3 / 8", squares, "다음 2-4 다섯 배")
+    every += removed
     await page.evaluate(f"localStorage.setItem('guest-cleared', '{json.dumps(every)}')")
     await page.reload()
-    await check_progress_card(page, "보드 5. 자료 구조", "9 / 9", ["done"] * 9, None)
+    await check_progress_card(page, "보드 5. 자료 구조", "8 / 8", ["done"] * 8, None)
     await page.evaluate("localStorage.removeItem('guest-cleared')")
     await page.reload()
 

@@ -96,6 +96,7 @@ def test_ids_are_different():
     ids = [raw["id"] for raw in RAWS]
     assert all(is_count(number, 1, 10**6) for number in ids)
     assert len(set(ids)) == len(ids)
+    assert not set(ids) & memories.REMOVED_IDS  # 뺀 메모리의 id는 다시 쓰지 않는다
 
 
 def test_versions_count_from_1():
@@ -358,7 +359,7 @@ def test_a_board_has_a_name_and_memories():
 
 def test_the_shown_number_is_board_dash_place_in_decimal():
     shown = []
-    for board, count in enumerate([8, 10, 8, 8, 9], start=1):
+    for board, count in enumerate([8, 8, 8, 8, 8], start=1):
         shown += [f"{board}-{n}" for n in range(1, count + 1)]
     assert [memory["place"] for memory in MEMORIES] == shown
 

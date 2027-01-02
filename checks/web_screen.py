@@ -36,7 +36,7 @@ from web_play import RIGHT, logic_memory, set_speed
 
 LONG = "\n".join(f"{n}. 긴 답의 {n}번째 줄이에요." for n in range(1, 60))  # 대화창보다 긴 답
 
-# 3-7(같은지 보기, 메모리 18)의 풀이. 255를 더해 빼므로 올림이 뜬 채 통과한다.
+# 3-7(같은지 보기, 메모리 16)의 풀이. 255를 더해 빼므로 올림이 뜬 채 통과한다.
 EQUAL = [
     "move 01", "read", "skip 12",
     "move 04", "add", "move 01", "write",
@@ -269,7 +269,7 @@ async def check_timeout(browser, base: str, failures: list[str]) -> None:
 
 
 async def place_of(page, place: str) -> str:
-    """보드 목록에서 화면 번호("5-2")의 메모리 번호("26")를 찾는다."""
+    """보드 목록에서 화면 번호("5-2")의 메모리 번호("21")를 찾는다."""
     return await page.evaluate(
         """async (place) => { const list = await (await fetch('board.json')).json();
             return list.memories.find((m) => m.place === place).number; }""",
@@ -345,7 +345,7 @@ async def check_tight_rows(browser, base: str, failures: list[str]) -> None:
     """3-7을 풀어 올림과 통과가 함께 뜨게 하고, 좁은 폭에서 r0 칸과 올림이 다 보이는지,
     [따라가기]가 나와도 재생 막대가 넘치지 않고 아이콘 버튼이 온전한지 본다."""
 
-    page = await logic_memory(browser, base, "18", EQUAL, failures)
+    page = await logic_memory(browser, base, "16", EQUAL, failures)
     await set_speed(page, "4×")
     await page.click("#run")
     await page.wait_for_selector("#verdict.match", timeout=120_000)

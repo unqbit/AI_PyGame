@@ -24,6 +24,7 @@
 import asyncio
 import contextlib
 import json
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from web_common import (
@@ -625,7 +626,8 @@ async def check_back(page, failures: list[str], memory: str) -> None:
         failures.append(f"back from {memory}, its board is not shown: {chip}")
 
 
-COUNTS = [8, 10, 8, 8, 9]  # 보드마다의 메모리 수
+COUNTS = [8, 8, 8, 8, 8]  # 보드마다의 메모리 수
+MEMORY_FILES = sorted((Path(__file__).parent.parent / "memories").glob("*/*.json"))  # 번호 차례
 PLACES = [f"{b}-{n}" for b, count in enumerate(COUNTS, 1) for n in range(1, count + 1)]
 TITLES = ["보드 1. 메모리", "보드 2. 계산", "보드 3. 흐름", "보드 4. 주소", "보드 5. 자료 구조"]
 
@@ -992,6 +994,28 @@ async def check_order(browser, base: str, failures: list[str]) -> None:
     await page.wait_for_timeout(500)
     if "memory.html?memory=02" not in page.url:
         failures.append("a cleared memory sent the player back to the board")
+    # 뺀 메모리(id 6, 18, 46)를 깬 표시가 남아 있어도 오류 없이 지나가고, 2-3까지 깼으면
+    # 2-4(다섯 배)가 다음으로 열린다.
+    ids = [json.loads(path.read_text(encoding="utf-8"))["id"] for path in MEMORY_FILES]
+    await page.evaluate(
+        f"localStorage.setItem('guest-cleared', '{json.dumps(ids[:11] + [6, 18, 46])}')"
+    )
+    await page.goto(base + "board.html")
+    await page.wait_for_selector(".chip.cleared")
+    shown = await page.eval_on_selector_all(
+        ".chip",
+        """chips => chips.slice(8, 13).map(c => [c.querySelector('.art').textContent,
+            c.hasAttribute('href'), c.classList.contains('cleared'), c.dataset.memory])""",
+    )
+    want = [
+        ["2-1", True, True, "08"],
+        ["2-2", True, True, "09"],
+        ["2-3", True, True, "0A"],
+        ["2-4", True, False, "0B"],
+        ["2-5", False, False, "0C"],
+    ]
+    if shown != want:
+        failures.append(f"a removed memory changes the order: {shown}")
     await context.close()
 
 

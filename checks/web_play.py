@@ -262,14 +262,14 @@ async def check_played(browser, base: str, failures: list[str]) -> None:
     await wait_where(page, "스텝 6 / 6")
     await page.close()
 
-    # 12(3-1 있을 때만 쓰기)는 0이면 건너뛰기를 쓰는 메모리다. 열려서 플레이할 수 있다.
+    # 10(3-1 있을 때만 쓰기)은 0이면 건너뛰기를 쓰는 메모리다. 열려서 플레이할 수 있다.
     page = await browser.new_page(viewport=PC)
-    page.on("pageerror", lambda e: failures.append(f"page error (memory 12): {e}"))
-    await page.goto(base + "memory.html?memory=12")
+    page.on("pageerror", lambda e: failures.append(f"page error (memory 10): {e}"))
+    await page.goto(base + "memory.html?memory=10")
     await page.wait_for_selector(".msg.ai >> nth=1", timeout=60_000)
     manual = await page.inner_text(".msg.ai >> nth=1")
     if "- 0이면 건너뛰기 수: " not in manual or "- 더하기: " not in manual:
-        failures.append(f"memory 12 does not offer 더하기 and 0이면 건너뛰기: {manual!r}")
+        failures.append(f"memory 10 does not offer 더하기 and 0이면 건너뛰기: {manual!r}")
     await page.close()
 
 
@@ -279,7 +279,7 @@ COUNT_DOWN += ["move 02", "read", "move 03", "add", "move 02", "write", "back 13
 
 
 async def check_loops(browser, base: str, failures: list[str]) -> None:
-    """돌아가기를 쓰는 시험용 메모리. 페이지가 받는 메모리 12를 네 칸 메모리로 바꾸고, 줄
+    """돌아가기를 쓰는 시험용 메모리. 페이지가 받는 메모리 10(3-1)을 네 칸 메모리로 바꾸고, 줄
     상한을 넉넉히 늘린다. 설명서에 일곱 명령이 다 보이고, 두 번 도는 로직이 31스텝으로
     재생되며, 챕터 바는 실행한 명령마다 한 구간이고, 칩에서 실행하면 걸린 시간이 보인다."""
 
@@ -292,9 +292,9 @@ async def check_loops(browser, base: str, failures: list[str]) -> None:
         await route.fulfill(response=answer, body=json.dumps(memory))
 
     async def prepare(page):
-        await page.route("**/memories/12.json", test_memory)
+        await page.route("**/memories/10.json", test_memory)
 
-    page = await logic_memory(browser, base, "12", COUNT_DOWN, failures, prepare)
+    page = await logic_memory(browser, base, "10", COUNT_DOWN, failures, prepare)
     manual = await page.inner_text(".msg.ai >> nth=1")
     if "- 돌아가기 수: " not in manual or "- 따라가기: " not in manual:
         failures.append(f"the test memory does not offer 돌아가기 and 따라가기: {manual!r}")
