@@ -10,6 +10,11 @@ export const now = {
   actions: null,
   screenHeight: null, // 플레이어가 손잡이를 끈 뒤의 휴대폰 메모리 높이
   answer: false, // [정답]을 눌러 목적지 칸에 기대값을 보이는 중인가
+  // 다음 화면이 어떻게 온 것인가. 손으로 고른 자리(재생 막대, 로직 줄)는 움직임 없이 바로 바뀌고,
+  // ◀, ▶로 간 한 스텝은 재생처럼 움직인다. 그린 뒤 지운다.
+  byHand: false,
+  stepped: false,
+  rollNext: false, // [새 값]을 눌렀다. 다음 화면에서 바뀐 시작값을 굴린다
 };
 
 export const CELL = 52; // 배율 1에서 칸 하나의 너비와 높이

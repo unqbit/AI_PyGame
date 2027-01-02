@@ -4,6 +4,7 @@
 // 로직과 탭을 나눠 쓰고, 둘 중 하나만 보인다. 키가 없으면 입력칸 대신 AI를 등록하는 버튼이 있다.
 
 import * as lang from "./lang.js";
+import { follower } from "./follow.js";
 import { $, phone } from "./util.js";
 
 export const playerMessages = []; // Python이 아직 가져가지 않은 플레이어 메시지
@@ -24,7 +25,11 @@ export function show(speaker, text) {
   else $("log").append(line);
   if (speaker === "player") answer = null;
   else if (speaker === "ai" && !answer) answer = line;
-  scrollDown();
+  // 플레이어가 보낸 말이면 늘 맨 아래로 간다. 다른 말은 플레이어가 위로 올려 보고 있으면
+  // 그 자리에 두고 `↓ 새 답변`을 보인다.
+  if (speaker === "player") follow.release();
+  if (follow.held()) follow.tell();
+  else scrollDown();
 }
 
 // 맨 아래로 내린다. 다만 AI의 답이 길면 그 첫 줄이 위로 밀려나지 않는 데서 멈춘다.
@@ -36,11 +41,15 @@ function scrollDown() {
     const start = answer.getBoundingClientRect().top - log.getBoundingClientRect().top;
     top = Math.min(top, log.scrollTop + start - 8);
   }
-  log.scrollTop = top;
+  follow.move(top);
 }
+
+// 대화 칸이 새 말을 따라갈지 정한다. `↓ 새 답변`을 누르면 다시 따라간다.
+const follow = follower($("log"), $("to-new"), scrollDown);
 
 export function clearLog() {
   answer = null;
+  follow.release();
   $("log").replaceChildren();
 }
 
@@ -65,7 +74,7 @@ function showTyping(on) {
   bubble.setAttribute("aria-label", WAITING);
   for (let i = 0; i < 3; i++) bubble.append(document.createElement("span"));
   $("log").append(bubble);
-  scrollDown();
+  if (!follow.held()) scrollDown();
 }
 
 export function setBusy(busy) {

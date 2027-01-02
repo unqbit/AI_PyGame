@@ -111,6 +111,11 @@ class Debugger:
         if speed in SPEEDS:
             self.speed = speed
 
+    def cycle_length(self) -> int:
+        """지금 속도에서 한 사이클이 화면에 머무는 프레임 수. 옮겨 가는 프레임 하나를 더한다.
+        화면의 움직임도 이 길이에서 시간을 센다."""
+        return round(FRAMES_PER_CYCLE / self.speed) + 1
+
     def seek(self, position: int) -> None:
         """그 사이클로 건너뛴다. 범위 밖이면 처음이나 끝으로 맞춘다."""
         self.position = max(0, min(position, self.last()))
@@ -131,7 +136,7 @@ class Debugger:
             return
         if self.position < self.last():
             self.position += 1
-        self.wait = round(FRAMES_PER_CYCLE / self.speed)
+        self.wait = self.cycle_length() - 1
         if self.position >= self.last():
             self.playing = False
         self.reach()

@@ -143,7 +143,7 @@ AI에게 닿지 못하면 `Chat.failed`가 그 차례를 멈춘다. 페이지가
 
 메시지를 다 쓰면 `Chat`이 마지막 AI 차례가 끝날 때 `Play.replay_after_last_message`를 불러 재생을 처음부터 한 번 돌린다(`replayed`가 한 번만 하게 한다).
 
-1배속은 한 사이클이 9프레임(`FRAMES_PER_CYCLE`, 30프레임/초라 0.3초)이다. `Debugger.chapters`는 실행한 명령마다 그 명령이 차지한 사이클 번호의 처음과 끝(`from`, `to`)과 이름(`3 0이면 건너뛰기 2` 꼴)을 `chapters`로 보내고, 화면은 이것으로 챕터 바의 구간을 나눈다. `back`으로 다시 한 줄은 다시 구간이 생긴다. `Debugger.line_cycles`는 줄마다 마지막으로 실행한 사이클 범위를 `logic`으로 보낸다. 로직 목록에는 모든 줄이 줄 번호와 명령으로 보이고, 지금 줄만 굵다.
+1배속은 한 사이클이 10프레임(`Debugger.cycle_length`: 머무는 `FRAMES_PER_CYCLE` 9프레임과 옮겨 가는 1프레임, 30프레임/초라 약 0.33초)이다. 화면은 이 길이를 `cycle_ms`로 받아 움직임의 시간을 센다. `Debugger.chapters`는 실행한 명령마다 그 명령이 차지한 사이클 번호의 처음과 끝(`from`, `to`)과 이름(`3 0이면 건너뛰기 2` 꼴)을 `chapters`로 보내고, 화면은 이것으로 챕터 바의 구간을 나눈다. `back`으로 다시 한 줄은 다시 구간이 생긴다. `Debugger.line_cycles`는 줄마다 마지막으로 실행한 사이클 범위를 `logic`으로 보낸다. 로직 목록에는 모든 줄이 줄 번호와 명령으로 보이고, 지금 줄만 굵다.
 
 `Debugger.reached`는 지금까지 진행한 가장 먼 사이클 번호다. `Debugger.footprints`는 사이클 1부터 그 번호까지 커서가 간 칸을 처음 간 차례대로 모아 `footprints`로 보내고, 화면은 그 칸의 왼쪽 위에 차례 번호를 적는다. 로직이 바뀌거나 `다시 하기`를 누르면 `Debugger.load`가 `reached`를 0으로 돌려 발자국과 진행이 지워진다. `used`는 쓴 메시지 수(`messages_used`)이고 클리어 표시에 쓴다.
 

@@ -5,21 +5,26 @@
 // 값이 칸과 레지스터 사이를 옮겨 가는 모습을 보인다.
 //
 // 페이지는 setupScreen으로 버튼이 할 일을 한 번 주고, 그릴 것이 바뀔 때마다
-// drawScreen에 화면 상태를 넘긴다. 메모리 화면의 코드는 여섯 파일이다:
+// drawScreen에 화면 상태를 넘긴다. 메모리 화면의 코드는 여덟 파일이다:
 //   draw.js    그리기
 //   state.js   화면 상태(now)와 칸의 자리. 다른 파일이 모두 읽는다
 //   view.js    보기 조절: 크기, 끌기, 커서 따라가기
 //   full.js    전체 화면
 //   player.js  재생 막대: 챕터 바, ◀ ▶, 재생 버튼
 //   split.js   화면 나누기: 넓은 화면의 경계선, 휴대폰 화면 맞추기
+//   lines.js   로직 목록: 지금 줄 표시, 나타나는 줄, 고친 줄, 보고 있는 자리
+//   roll.js    새 값 버튼을 누른 뒤 시작값이 주사위처럼 구르기
 // import는 한 방향으로만 간다: draw.js가 나머지를 쓰고, 나머지는 draw.js를 쓰지 않는다.
 
 import * as lang from "../lang.js";
+import { calm, fly, glide, moveMs } from "../motion.js";
 import { $, hex } from "../util.js";
 import { lineName, setupSeek, drawSeek, previousMark, nextMark, stepBack, stepForward } from "./player.js";
 import { CELL, HEAD, LABEL, PER_ROW, corner, now } from "./state.js";
 import { followAgain, followCursor, inFull, sizeBoard } from "./view.js";
 import { enterFull, leaveFull } from "./full.js";
+import { drawLines, setupLines, showAllLines } from "./lines.js";
+import { startRoll, stopRoll } from "./roll.js";
 import "./split.js";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -160,37 +165,6 @@ function drawMemory(state) {
   $("memory").replaceChildren(...parts);
 }
 
-// 목록 한 줄. 번호와 글을 보여 준다.
-// 누르면 그 줄 바로 앞으로 간다.
-function drawLine(line, index, state) {
-  const item = document.createElement("li");
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "line";
-  const number = document.createElement("span");
-  number.className = "num";
-  number.textContent = line.number ?? index + 1;
-  button.append(number, line.text);
-  button.onclick = () => now.actions.line(index);
-  // 지금 줄만 굵게 보인다. 지나간 줄과 남은 줄, 실행되지 않은 줄은 따로 표시하지 않는다.
-  // 실행이 중간에 멈췄으면 멈춘 줄이 빨갛다.
-  if (index === state.line) item.classList.add("current");
-  if (state.error && index === state.error.line) item.classList.add("broken");
-  item.append(button);
-  return item;
-}
-
-// 로직 목록 안에서 실행 중인 줄이 보이게 스크롤한다.
-function showCurrentLine() {
-  const item = $("logic").querySelector("li.current");
-  if (!item) return;
-  const list = $("logic-card");
-  const top = item.offsetTop - list.offsetTop;
-  if (top < list.scrollTop || top + item.offsetHeight > list.scrollTop + list.clientHeight) {
-    list.scrollTop = top - (list.clientHeight - item.offsetHeight) / 2;
-  }
-}
-
 // ---- 레지스터 줄 ----
 // 재생 막대 바로 위. 레지스터마다 칸 하나이고 칸 위에 이름(r0, r1, …)이 있다. 넘치면 옆으로 민다.
 // 올림은 생긴 때만 보인다. 오른쪽에는 판정이 온다.
@@ -265,62 +239,70 @@ function answerStillShown(before, state) {
 }
 
 // ---- 값이 옮겨 가는 모습 ----
-// 한 사이클 앞으로 갔고 그 사이클이 명령의 메모리 사이클이면, 값 하나가 칸에서 레지스터로(읽기,
-// 더하기) 또는 레지스터에서 칸으로(쓰기) 곧게 날아간다. 도착하면 같은 시간 안에서 한 번 살짝
-// 부풀었다 돌아와 "톡" 하고 닿는다. 도착한 쪽의 값은 날아가는 동안 숨는다.
-// 움직임을 줄이라고 한 기기에서는 하지 않는다.
+// 재생할 때와 ◀, ▶로 한 스텝 갈 때만 움직인다. 재생 막대를 끌거나 로직 줄을 눌러 가면 바로 바뀐다.
+// 커서는 새 칸까지 곧게(대각선도 그대로) 미끄러진다. 한 사이클 앞으로 갔고 그 사이클이 명령의
+// 메모리 사이클이면, 값 하나가 칸에서 레지스터로(읽기, 더하기) 또는 레지스터에서 칸으로(쓰기)
+// 곧게 날아간다. 도착한 쪽의 값은 날아가는 동안 숨는다. 시간은 모두 한 사이클의 80%다.
 
-const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+// 지금 그리는 화면이 움직여도 되는가. 재생 중이거나 ◀, ▶로 갔고, 손으로 고른 자리가 아니다.
+function moving(before, state) {
+  if (!before || now.byHand) return false;
+  return state.playing || now.stepped;
+}
 
-// 지금 사이클이 무엇을 옮기는가: "read", "write" 또는 null.
-// 한 사이클 앞으로 갔거나 ▶로 다음 명령의 끝에 닿았을 때만 날아간다. 멀리 건너뛰면 날지 않는다.
+// 커서가 앞 칸에서 새 칸으로 미끄러진다.
+function slideCursor(before, state) {
+  if (before.cursor === null || state.cursor === null || before.cursor === state.cursor) return;
+  const from = corner(before.cursor);
+  const to = corner(state.cursor);
+  glide($("cursor"), `translate(${from.x - to.x}px, ${from.y - to.y}px)`, "none", moveMs(state.cycle_ms));
+}
+
+// 지금 사이클이 무엇을 옮기는가: "read", "write" 또는 null. 한 사이클 앞으로 갔을 때만 날아간다.
 function moveOf(before, state) {
-  if (!before || !state.move || state.position <= before.position) return null;
+  if (!state.move || state.position <= before.position) return null;
   if (before.logic.length !== state.logic.length || state.step - before.step > 1) return null;
   return state.move;
 }
 
-function fly(move, state) {
+function flyValue(move, state) {
   const cell = $("memory").querySelector(`g[data-address="${hex(state.aim)}"]`);
   const register = $("registers").querySelector(".box");
   if (!cell || !register) return;
-  const [from, to] = move === "read" ? [cell, register] : [register, cell];
-  const start = from.getBoundingClientRect();
-  const end = (move === "read" ? to : to.querySelector(".box")).getBoundingClientRect();
-  const chip = document.createElement("div");
-  chip.className = "flying";
   // 날아가는 것은 늘 그 칸의 값이다(더하기는 그 값이 레지스터에 더해진다).
-  chip.textContent = String(state.cells[state.aim]);
-  chip.style.left = `${start.left}px`;
-  chip.style.top = `${start.top}px`;
-  chip.style.width = `${start.width}px`;
-  chip.style.height = `${start.height}px`;
-  document.body.append(chip);
-  to.classList.add("arriving");
-  const dx = end.left + end.width / 2 - (start.left + start.width / 2);
-  const dy = end.top + end.height / 2 - (start.top + start.height / 2);
-  const scale = end.width / start.width;
-  const there = `translate(${dx}px, ${dy}px)`;
-  // 시간의 앞 78%에 곧게 날아가 닿고, 남은 시간에 조금 부풀었다 돌아온다.
-  const motion = chip.animate(
-    [
-      { transform: "none", easing: "ease-in-out" },
-      { transform: `${there} scale(${scale})`, offset: 0.78, easing: "ease-out" },
-      { transform: `${there} scale(${scale * 1.18})`, offset: 0.89, easing: "ease-in" },
-      { transform: `${there} scale(${scale})` },
-    ],
-    { duration: 280 / (state.speed ?? 1) },
-  );
-  motion.onfinish = () => {
-    chip.remove();
-    to.classList.remove("arriving");
-  };
+  const text = String(state.cells[state.aim]);
+  const ms = moveMs(state.cycle_ms);
+  if (move === "read") fly(cell, register, register, text, ms);
+  else fly(register, cell.querySelector(".box"), cell, text, ms);
 }
 
 function showMove(before, state) {
-  if (calm.matches) return;
+  if (!moving(before, state) || calm.matches) return;
+  slideCursor(before, state);
   const move = moveOf(before, state);
-  if (move) fly(move, state);
+  if (move) flyValue(move, state);
+}
+
+// ---- 새 값 굴리기 ----
+// 새 값 버튼을 누른 뒤 처음 그린 화면에서, 값이 바뀐 칸만 굴린다.
+function rollNewValues(before, state) {
+  const asked = now.rollNext;
+  now.rollNext = false;
+  if (!asked || !before || state.playing || calm.matches) return;
+  const changed = [];
+  for (let address = 0; address < state.cells.length; address++) {
+    if (state.cells[address] !== before.cells[address]) changed.push(address);
+  }
+  if (changed.length === 0) return;
+  const finals = changed.map(address => state.cells[address]);
+  startRoll(changed.map(hex), finals, () => drawMemory(now.board));
+}
+
+// ▶를 눌렀다. 나타나는 중인 줄과 구르는 값을 바로 끝내고 재생한다.
+function run(given) {
+  stopRoll();
+  showAllLines();
+  given.run();
 }
 
 // 전체 화면의 세 줄 로직. 앞 줄, 지금 줄(굵게), 다음 줄이 보이고, 지금 줄이 바뀌면
@@ -340,7 +322,7 @@ function drawLyrics(state) {
 export function setupScreen(given) {
   now.actions = given;
   $("run").setAttribute("aria-label", given.runLabel);
-  $("run").onclick = () => (now.board && now.board.playing ? given.stop() : given.run());
+  $("run").onclick = () => (now.board && now.board.playing ? given.stop() : run(given));
   $("back").onclick = stepBack;
   $("forward").onclick = stepForward;
   $("speed").onclick = () => given.speed();
@@ -348,7 +330,10 @@ export function setupScreen(given) {
   $("run").addEventListener("animationend", () => $("run").classList.remove("blink"));
   $("to-cursor").onclick = followAgain;
   $("answer").onclick = toggleAnswer;
-  $("new-values").onclick = () => given.newValues();
+  $("new-values").onclick = () => {
+    now.rollNext = true;
+    given.newValues();
+  };
   // 화면 폭이 바뀌거나 전체 화면에 드나들면 레지스터 줄을 다시 맞춘다. 접어서 높이만 바뀐
   // 것은 넘긴다. 그러지 않으면 접기와 다시 맞추기가 끝없이 돈다.
   let width = 0;
@@ -362,6 +347,7 @@ export function setupScreen(given) {
   bar.observe($("player").querySelector(".row"));
   bar.observe($("to-cursor"));
   setupSeek();
+  setupLines();
 }
 
 // 화면 상태 하나를 그린다. 상태에 있는 것:
@@ -382,7 +368,9 @@ export function drawScreen(state) {
   now.board = state;
   now.sent = null; // Python이 보낸 동작을 모두 가져가고 그린 화면이다
   now.answer = answerStillShown(before, state);
+  if (state.playing) stopRoll();
   drawMemory(state);
+  rollNewValues(before, state);
   sizeBoard();
   drawRegisters(state);
   const hide = [!state.expected_values?.length, !state.new_values];
@@ -392,7 +380,7 @@ export function drawScreen(state) {
   }
   markAnswer();
   fitRegline();
-  $("logic").replaceChildren(...state.logic.map((line, index) => drawLine(line, index, state)));
+  drawLines(state, moving(before, state));
   drawSeek(state);
   if ($("count").textContent !== state.count) {
     $("count").textContent = state.count;
@@ -410,6 +398,7 @@ export function drawScreen(state) {
   $("forward").disabled = nextMark() === null;
   drawLyrics(state);
   followCursor(state.playing);
-  showCurrentLine();
   showMove(before, state);
+  now.byHand = false;
+  now.stepped = false;
 }

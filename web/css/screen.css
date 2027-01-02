@@ -209,6 +209,39 @@ body.in-full { overflow: hidden; }
 #notice { margin: 0 18px; font-weight: 600; color: var(--wrong); font-size: 13px; }
 #notice:empty { display: none; }
 
+/* 지금 줄 왼쪽의 작은 초록 네모. 자리(translateY)는 lines.js가 정한다. */
+#logic-card { position: relative; }
+#line-mark {
+    position: absolute; top: 0; left: 4px; width: 10px; height: 10px; z-index: 1; pointer-events: none;
+    border-radius: calc(10px * var(--round)); background: var(--accent);
+}
+/* 새 로직은 한 줄씩 나타난다. 줄마다 늦추는 시간(animation-delay)은 lines.js가 정한다. */
+@keyframes line-appear { from { opacity: 0; transform: translateY(6px); } }
+#logic li.appear { animation: line-appear 0.2s ease-out backwards; }
+/* 고친 로직에서 바뀌거나 더해진 줄은 잠깐 옅은 초록이 됐다 돌아온다. */
+@keyframes line-changed { from, 60% { background: var(--accent-soft); } to { background: transparent; } }
+#logic li.changed .line { animation: line-changed 2s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+    #logic li.appear { animation: none; }
+    /* 움직임 없이 옅은 초록이 머물다 한 번에 사라진다. */
+    #logic li.changed .line { animation-timing-function: steps(1, end); }
+}
+
+/* 위로 올려 보는 동안 새 내용이 오면 칸 오른쪽 아래에 뜨는 버튼(`↓ 최신 줄`, `↓ 새 답변`). */
+.jump {
+    font-size: 13px; font-weight: 600; padding: 6px 12px; min-height: 32px; border-radius: var(--corner);
+}
+#to-latest { position: sticky; bottom: 8px; justify-self: end; margin-right: 12px; z-index: 2; }
+
+/* 좁은 화면에서 안 보고 있는 탭에 새 내용이 왔다는 작은 초록 네모. */
+.tab-dot {
+    display: inline-block; width: 8px; height: 8px; margin-left: 6px; vertical-align: middle;
+    border-radius: calc(8px * var(--round)); background: var(--accent);
+}
+/* 새 값을 누른 뒤 구르는 시작값. */
+@keyframes roll { 50% { transform: rotate(-8deg) scale(1.08); } }
+.board .rolling .value { transform-box: fill-box; transform-origin: center; animation: roll 0.14s linear infinite; }
+
 /* 좁은 화면(휴대폰, 세로로 든 태블릿, 좁은 창). 같은 틀을 한 열로 쌓고, 탭 내용이 화면 끝까지 온다.
    탭으로 로직과 AI 대화 가운데 하나만 보인다. */
 @media (max-width: 900px) {
@@ -240,6 +273,7 @@ body.in-full { overflow: hidden; }
     #logic-card { flex: 1 1 0; min-height: 0; padding: 4px 0; gap: 4px; }
     #logic { padding-bottom: 6px; }
     #logic .line { min-height: 40px; align-items: center; padding: 6px 14px; }
+    #line-mark { left: 2px; }
     /* 입력 중. 키보드가 아래를 차지하므로 재생 막대와 손잡이를 숨긴다. */
     #app.typing #screen-handle, #app.typing #player { display: none; }
 

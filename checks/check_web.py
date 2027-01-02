@@ -13,6 +13,8 @@ AI 제공사(Anthropic, OpenAI, 내 컴퓨터)로 가는 요청은 검사가 대
 - web_flash.py: 깨서 얻은 명령, 명령 페이지(기본 명령, 플래시 메모리)
 - web_screen.py: 정답 보기와 새 값 버튼, 휴대폰과 가로 전체 화면의 한 줄 16칸, 좁은 폭의 재생 막대,
   긴 답의 스크롤, 답하지 않는 AI의 시간 제한
+- web_motion.py: 지금 줄 표시, 로직이 적힐 때, 보고 있는 자리, 탭의 새 내용 표시, 새 값 굴리기,
+  움직임을 줄인 기기
 - web_common.py: 위 파일들이 함께 쓰는 값과 함수
 
     python checks/check_web.py http://127.0.0.1:8090/ [screenshot.png]
@@ -31,6 +33,14 @@ from web_memory import (
     check_memory,
     check_order,
     check_without_key,
+)
+from web_motion import (
+    check_follow,
+    check_line_mark,
+    check_lines_appear,
+    check_reduced_motion,
+    check_roll,
+    check_tab_dots,
 )
 from web_pages import check_pages, check_python_start
 from web_phone import check_phone
@@ -75,5 +85,11 @@ if __name__ == "__main__":
             check_timeout,
             check_phone_rows,
             check_tight_rows,
+            check_line_mark,
+            check_lines_appear,
+            check_follow,
+            check_tab_dots,
+            check_roll,
+            check_reduced_motion,
         ]
     )

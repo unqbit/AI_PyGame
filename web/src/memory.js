@@ -38,7 +38,7 @@ import { leaveFull } from "./screen/full.js";
 import { startFollowing } from "./screen/view.js";
 import { openSettings, setupSettings } from "./settings/dialog.js";
 import * as lang from "./lang.js";
-import { $ } from "./util.js";
+import { $, phone } from "./util.js";
 
 const asked = new URLSearchParams(location.search).get("memory") ?? "";
 const memoryNumber = /^[0-9A-F]{2}$/.test(asked) ? asked : null;
@@ -243,6 +243,20 @@ function showTab(name) {
   $("chat").hidden = logic;
   $("tab-logic").setAttribute("aria-selected", String(logic));
   $("tab-chat").setAttribute("aria-selected", String(!logic));
+  markSeen(logic ? "tab-logic" : "tab-chat");
+}
+
+// 좁은 화면에서 안 보고 있는 탭에 새 내용이 왔다. 탭 이름 옆에 작은 초록 표시를 두고, 화면 읽기에도
+// 알린다. 탭을 열면 사라진다(markSeen). 넓은 화면은 두 칸이 다 보이니 하지 않는다.
+function markNew(tab) {
+  const panel = tab === "tab-logic" ? $("logic-card") : $("chat");
+  if (!phone.matches || !panel.hidden) return;
+  for (const part of $(tab).querySelectorAll(".tab-dot, .reader")) part.hidden = false;
+  $("tab-said").textContent = tab === "tab-logic" ? lang.text("page.memory.new_logic") : lang.text("page.memory.new_answer");
+}
+
+function markSeen(tab) {
+  for (const part of $(tab).querySelectorAll(".tab-dot, .reader")) part.hidden = true;
 }
 
 // 판정. 재생이 끝에 닿으면 레지스터 줄 오른쪽에 생긴다. 끝까지 돌고 답이 다르면 `불일치` 한 줄뿐이고
@@ -335,7 +349,10 @@ function drawMemory(state) {
   const wasPlaying = before?.playing ?? false;
   if (state.playing && !wasPlaying) showTab("logic");
   if (wasPlaying && !state.playing && state.verdict === "mismatch") showTab("chat");
-  if (state.logic.length > 0 && logicText(state) !== logicText(before)) blinkRun();
+  if (state.logic.length > 0 && logicText(state) !== logicText(before)) {
+    blinkRun();
+    markNew("tab-logic");
+  }
   drawRealRun(state);
   // 도장이 오는 동안에는 제목 앞 네모를 그대로 두고, 도장이 작은 체크가 될 때 채운다.
   if (state.cleared && !stamping) markCleared();
@@ -486,6 +503,7 @@ const page = {
   say(json) {
     const { speaker, text } = JSON.parse(json);
     show(speaker, text);
+    if (speaker === "ai" || speaker === "system") markNew("tab-chat");
   },
   clearLog,
   giveBack: (json) => giveBack(JSON.parse(json)),

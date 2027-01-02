@@ -85,7 +85,9 @@ const lastStep = () => now.board?.limit ?? now.board?.total ?? 0;
 function seekTo(step) {
   if (!now.board) return;
   const to = clamp(step, firstStep(), Math.max(lastStep(), now.board.position));
-  if (to !== now.board.position) now.actions.seek(to);
+  if (to === now.board.position) return;
+  now.byHand = true; // 끌어서 간 자리는 움직임 없이 바로 바뀐다
+  now.actions.seek(to);
 }
 
 // 명령의 경계. 메모리 페이지는 Python이 준 marks(스텝마다 끝나는 사이클)이고, 보드는 한 칸씩이다.
@@ -123,6 +125,7 @@ export function stepForward() {
 
 function seekBy(to) {
   now.sent = to;
+  now.stepped = true; // ◀, ▶로 한 스텝 가면 커서, 값, 지금 줄 표시가 움직여 간다
   now.actions.seek(to);
 }
 

@@ -299,6 +299,8 @@ class Game:
             "playing": debugger.playing,
             "speed": debugger.speed,
             "speeds": list(SPEEDS),
+            # 지금 속도의 한 사이클 길이(ms). 화면의 움직임은 이것의 80%다
+            "cycle_ms": round(debugger.cycle_length() * 1000 / UPDATES_PER_SECOND),
             "verdict": verdict,
             "other": verdict == "mismatch" and play.other_starts(),
             # 오류면 멈춘 줄과 그 까닭({line, text}). 아니면 None

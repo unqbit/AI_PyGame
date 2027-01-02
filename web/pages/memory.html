@@ -43,12 +43,14 @@
         <!--SCREEN-->
 
         <div id="tabs" role="tablist" aria-label="{{page.memory.tabs}}">
-            <button type="button" id="tab-logic" role="tab" aria-controls="logic-card" aria-selected="false">{{page.memory.logic}}</button>
-            <button type="button" id="tab-chat" role="tab" aria-controls="chat" aria-selected="true">{{page.memory.chat}}</button>
+            <button type="button" id="tab-logic" role="tab" aria-controls="logic-card" aria-selected="false">{{page.memory.logic}}<span class="tab-dot" aria-hidden="true" hidden></span><span class="reader" hidden>{{page.memory.tab_new}}</span></button>
+            <button type="button" id="tab-chat" role="tab" aria-controls="chat" aria-selected="true">{{page.memory.chat}}<span class="tab-dot" aria-hidden="true" hidden></span><span class="reader" hidden>{{page.memory.tab_new}}</span></button>
         </div>
+        <p id="tab-said" class="reader" aria-live="polite"></p>
 
         <section id="logic-card" role="tabpanel" aria-labelledby="tab-logic" hidden>
             <h2 class="panel-title">{{page.memory.logic}}</h2>
+            <span id="line-mark" aria-hidden="true" hidden></span>
             <ol id="logic"></ol>
             <div id="error-part" hidden>
                 <p id="error-text" aria-live="polite"></p>
@@ -64,6 +66,7 @@
                 <span id="real-time" aria-live="polite"></span>
             </div>
             <pre id="real-code" hidden></pre>
+            <button type="button" id="to-latest" class="jump" hidden>{{page.memory.to_latest}}</button>
         </section>
 
         <div id="split-y" class="split" role="separator" aria-orientation="horizontal" aria-label="{{page.memory.logic_height}}" tabindex="0"></div>
@@ -77,6 +80,7 @@
                 <button type="button" id="retry" class="plain" disabled aria-label="{{page.memory.retry}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v5h5"/></svg><span>{{page.memory.retry}}</span></button>
             </div>
             <div id="log" aria-live="polite"></div>
+            <button type="button" id="to-new" class="jump" hidden>{{page.memory.to_new}}</button>
             <div id="trouble" hidden>
                 <button type="button" id="resend">{{page.memory.resend}}</button>
                 <button type="button" id="trouble-change" class="plain">{{page.common.change_ai}}</button>

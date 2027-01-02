@@ -97,6 +97,7 @@ def filled(values: dict, memory: dict, used: int = 0) -> dict:
         "playing": False,
         "speed": 1,
         "speeds": [0.5, 1, 2, 4],
+        "cycle_ms": 333,  # 한 사이클의 길이(ms). 화면의 움직임이 이것에 맞춘다
         "verdict": None,
         "other": False,
         "error": None,

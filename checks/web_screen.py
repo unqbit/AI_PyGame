@@ -171,6 +171,8 @@ async def check_new_values(browser, base: str, failures: list[str]) -> None:
     left = await page.inner_text("#limits")
     await page.click("#new-values")
     await page.wait_for_function(START_CHANGED, arg=first)
+    # 시작값이 구르는 동안 보이는 숫자는 아무 값이다. 멈춘 뒤의 값을 읽는다.
+    await page.wait_for_function("!document.querySelector('#memory .rolling')")
     start = await start_value(page)
     await page.click("#answer")
     shown = await goal_values(page)

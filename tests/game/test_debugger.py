@@ -41,6 +41,20 @@ def test_play_moves_one_cycle_when_the_time_comes():
     assert debugger.position == 2
 
 
+def test_a_cycle_lasts_as_long_as_the_debugger_says():
+    # 화면의 움직임이 이 길이에서 시간을 세므로, 재생이 실제로 옮겨 가는 간격과 같아야 한다.
+    for speed, frames in [(0.5, 19), (1, 10), (2, 5), (4, 3)]:
+        debugger = loaded(SOLUTION)
+        debugger.set_speed(speed)
+        debugger.play()
+        debugger.tick()
+        ticks = 0
+        while debugger.position == 1:
+            debugger.tick()
+            ticks += 1
+        assert debugger.cycle_length() == frames == ticks
+
+
 def test_playing_to_the_end_stops_and_is_remembered():
     debugger = loaded(SOLUTION)
     debugger.play()
