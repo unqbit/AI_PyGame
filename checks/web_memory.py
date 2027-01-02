@@ -273,6 +273,8 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
     # 로직 줄에는 줄 번호와 명령만 있고 스텝 범위는 없다.
     if lines != [f"{n}{text}" for n, text in enumerate(WRONG_SHOWN, 1)]:
         failures.append(f"logic lines wrong: {lines}")
+    # 로직 줄이 차례로 나타난 뒤에 반짝이므로, 검사가 바쁜 때는 조금 늦게 시작할 수 있다.
+    await page.wait_for_function("window.blinks >= 1", timeout=5_000)
     if await page.evaluate("window.blinks") != 1:
         failures.append(f"▶ did not blink once: {await page.evaluate('window.blinks')}")
     if await page.inner_text("#limits") != "남은 메시지 2 / 3":
