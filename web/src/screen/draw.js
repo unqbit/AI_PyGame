@@ -186,9 +186,10 @@ function drawRegisters(state) {
 // 레지스터 줄이 화면 폭을 넘으면 덜 중요한 것부터 접는다. 판정의 스텝·메시지 글을 숨기고,
 // 그래도 넘치면 판정 글을 두 줄로 접는다. 이것이 없으면 좁은 폰에서 판정이 화면 밖으로 밀린다.
 const FOLDS = ["fold-counts", "fold-word"];
-// 재생 막대 아랫줄도 같게 접는다. 스텝 글을 숨기고, 그래도 넘치면 아이콘 버튼을 조금 좁힌다.
+// 재생 막대 아랫줄도 같게 접는다. 스텝 글을 숨기고, 그래도 넘치면 아이콘 버튼을 조금 좁히고,
+// 폰에서 그래도 넘치면 한 번 더 좁힌다.
 // 이것이 없으면 좁은 폰에서 [따라가기]가 나올 때 아이콘이 찌그러지거나 줄이 넘친다.
-const BAR_FOLDS = ["fold-count", "fold-small"];
+const BAR_FOLDS = ["fold-count", "fold-small", "fold-tight"];
 
 function fit(line, folds) {
   line.classList.remove(...folds);
@@ -202,8 +203,8 @@ const fitRegline = () => fit($("regline"), FOLDS);
 const fitBar = () => fit($("player").querySelector(".row"), BAR_FOLDS);
 
 // ---- 정답 ----
-// 눈 버튼(이름 `정답`)을 누르면 목적지 칸만 화면의 시작값의 기대값으로 바뀐다. 실행 기록, 로직,
-// 판정은 그대로다. 켜진 동안 버튼은 빗금 친 눈이고 이름이 `문제`라, 다시 누르면 원래 값으로 돌아온다.
+// 전구 버튼(이름 `정답`)을 누르면 목적지 칸만 화면의 시작값의 기대값으로 바뀐다. 실행 기록, 로직,
+// 판정은 그대로다. 켜진 동안 버튼은 파랗게 찬 전구이고 이름이 `문제`라, 다시 누르면 원래 값으로 돌아온다.
 // 재생하거나 스텝을 옮겨도 돌아온다. 화면 읽기에는 칸과 값을 글로 알린다.
 
 function markAnswer() {

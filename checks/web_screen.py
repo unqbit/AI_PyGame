@@ -1,17 +1,18 @@
 """메모리 페이지의 화면: 정답 보기와 새 값 버튼, 한 줄 16칸, 좁은 폭의 재생 막대를 검사한다.
 
 - 화면 맨 위에는 할 일 글이 없다. 할 일은 대화의 첫 설명서에만 있다.
-- 재생 막대 아랫줄에 주사위(`새 값`)와 눈(`정답`) 아이콘 버튼이 있다. 둘 다 title과
-  aria-label이 있다.
-- 눈을 누르면 목적지 칸만 화면의 시작값의 기대값이 파란 글자로 보이고, 버튼은 빗금 친 눈과
-  `문제`가 되며, 화면 읽기에 칸과 값을 알린다. 한 번 더 누르거나, 재생하거나, 스텝을 옮기면
+- 재생 막대 아랫줄에 주사위(`새 값`)와 선으로 그린 전구(`정답`) 아이콘 버튼이 있다. 둘 다
+  title과 aria-label이 있다.
+- 전구를 누르면 목적지 칸만 화면의 시작값의 기대값이 파란 글자로 보이고, 버튼은 파랗게 찬
+  전구와 `문제`가 되며, 화면 읽기에 칸과 값을 알린다. 한 번 더 누르거나, 재생하거나, 스텝을 옮기면
   원래 값으로 돌아온다. 키보드로도 누른다.
 - 주사위를 누르면 화면의 시작값과 정답만 다른 테스트로 바뀌고, 남은 메시지와 클리어는 그대로다.
   재생은 그 값으로 하고, 다시 하기는 첫 테스트로 돌아온다.
 - 폰(390, 320)도 한 줄 16칸이고 칸이 읽히는 크기로 시작한다. 가로로 든 폰의 전체 화면에서는
   64칸(5-2)의 0~F와 네 줄이 한 번에 보인다.
 - 좁은 폰(320, 360, 390)에서 올림과 통과가 함께 떠도 r0 칸이 온전하고, [따라가기]가 나와도
-  재생 막대가 넘치지 않는다.
+  재생 막대가 넘치지 않는다. PC와 폰 모두 속도 버튼이 정답과 전체 화면 사이에 있고, 시간 글은
+  PC와 360px부터 보인다.
 - AI의 긴 답은 첫 줄부터 보인다. AI가 3분 넘게 답하지 않으면 멈추고 [다시 보내기]를 보인다.
 
     python checks/web_screen.py http://127.0.0.1:8090/
@@ -47,6 +48,24 @@ EQUAL = [
 ]  # fmt: skip
 
 GOAL_TEXT = "rgb(74, 127, 214)"  # --goal
+# 재생 막대 아랫줄: [넘치지 않는가, 버튼이 모두 화면 안이고 34px 넘게 넓은가, 속도가 정답과
+# 전체 화면 사이인가, 누를 곳이 44px 높이인가(폰), 시간 글이 보이는가].
+BAR_FIT = """() => { const box = (s) => document.querySelector(s).getBoundingClientRect();
+    const row = document.querySelector('#player .row');
+    const names = ['#back', '#run', '#forward', '#new-values', '#answer', '#speed', '#full'];
+    if (!document.querySelector('#to-cursor').hidden) names.push('#to-cursor');
+    const boxes = names.map(box);
+    const inside = (b) => b.left >= -0.5 && b.right <= innerWidth + 0.5;
+    const [answer, speed, full] = [box('#answer'), box('#speed'), box('#full')];
+    const tall = innerWidth > 900 || boxes.every((b) => b.height >= 44);
+    return [row.scrollWidth <= row.clientWidth, boxes.every((b) => inside(b) && b.width >= 30),
+        answer.right <= speed.left + 0.5 && speed.right <= full.left + 0.5, tall,
+        box('#count').width > 40]; }"""
+# 정답 버튼의 [title, 아이콘 수, 아이콘 class, 채움, 선]. 전구 하나이고, 켜면 그 전구가 파랗게 찬다.
+BULB = """() => { const b = document.querySelector('#answer');
+    const icons = b.querySelectorAll('svg'), path = icons[0].querySelector('path');
+    return [b.title, icons.length, icons[0].getAttribute('class'), getComputedStyle(path).fill,
+        getComputedStyle(path).stroke]; }"""
 
 
 async def goal_values(page) -> list[list]:
@@ -110,18 +129,16 @@ async def check_answer(browser, base: str, failures: list[str]) -> None:
     before = await goal_values(page)
     if [one[1] for one in before] != ["0", "0", "0"] or await answer_on(page):
         failures.append(f"the goal cells do not start with their values: {before}")
+    off = await page.evaluate(BULB)
+    if off[:3] != ["정답", 1, "bulb"] or off[3] != "none" or off[4] == GOAL_TEXT:
+        failures.append(f"the answer button is not a line bulb named 정답: {off}")
     await page.click("#answer")
     shown = await goal_values(page)
     if [one[1:] for one in shown] != [[start, True, GOAL_TEXT]] * 3 or not await answer_on(page):
         failures.append(f"the answer is not shown in blue in the goal cells: {start} {shown}")
-    look = await page.evaluate(
-        """() => { const b = document.querySelector('#answer');
-            const off = b.querySelector('.eye-off'), on = b.querySelector('.eye');
-            return [b.title, getComputedStyle(off).display, getComputedStyle(on).display,
-                getComputedStyle(off.querySelector('path')).stroke]; }"""
-    )
-    if look != ["문제", "block", "none", GOAL_TEXT]:
-        failures.append(f"the answer button is not a blue slashed eye named 문제: {look}")
+    look = await page.evaluate(BULB)
+    if look != ["문제", 1, "bulb", GOAL_TEXT, GOAL_TEXT]:
+        failures.append(f"the answer button is not a blue filled bulb named 문제: {look}")
     said = await page.inner_text("#answer-said")
     if f"01에 {start}" not in said:
         failures.append(f"the screen reader does not hear the answer: {said!r}")
@@ -349,9 +366,20 @@ async def check_tight_rows(browser, base: str, failures: list[str]) -> None:
     await set_speed(page, "4×")
     await page.click("#run")
     await page.wait_for_selector("#verdict.match", timeout=120_000)
+    pc = await page.evaluate(BAR_FIT)
+    if pc != [True] * 5:
+        failures.append(f"the play bar does not fit on the pc: {pc}")
     for width in (320, 360, 390):
         await page.set_viewport_size({"width": width, "height": 700})
         await page.wait_for_timeout(150)
+        if width == 390:
+            await set_speed(page, "2×")  # 폰에서도 속도 버튼을 눌러 바꾼다
+        # 시간 글은 360px부터 보이고, 속도는 정답과 전체 화면 사이에 있다.
+        plain = await page.evaluate(BAR_FIT)
+        if plain != [True, True, True, True, width >= 360]:
+            failures.append(
+                f"the play bar does not fit without the follow button ({width}px): {plain}"
+            )
         # 메모리를 끌면 [따라가기]가 나온다.
         await drag(page, "#view", 60, 40)
         await page.wait_for_selector("#to-cursor:visible", timeout=5_000)
@@ -359,18 +387,18 @@ async def check_tight_rows(browser, base: str, failures: list[str]) -> None:
         seen = await page.evaluate(
             """() => { const box = (s) => document.querySelector(s).getBoundingClientRect();
                 const r0 = box('#registers .reg .box'), list = box('#registers');
-                const carry = box('#carry'), row = document.querySelector('#player .row');
+                const carry = box('#carry');
                 const inside = (b) => b.width > 0 && b.left >= -0.5 && b.right <= innerWidth + 0.5;
-                const icons = ['#back', '#run', '#forward', '#to-cursor', '#new-values',
-                    '#answer', '#full'].map(box);
                 const nowrap = getComputedStyle(document.querySelector('#to-cursor')).whiteSpace;
                 return [inside(r0) && r0.left >= list.left - 0.5 && r0.right <= list.right + 0.5,
-                    inside(carry) && carry.height > 0, row.scrollWidth <= row.clientWidth,
-                    icons.every((b) => inside(b) && b.width >= 36),
-                    nowrap === 'nowrap']; }"""
+                    inside(carry) && carry.height > 0, nowrap === 'nowrap']; }"""
         )
-        if seen != [True, True, True, True, True]:
-            failures.append(f"the register line or the play bar does not fit ({width}px): {seen}")
+        bar = (await page.evaluate(BAR_FIT))[:4]
+        if seen + bar != [True] * 7:
+            failures.append(
+                f"the register line or the play bar does not fit ({width}px): {seen} {bar}"
+            )
+        await page.click("#to-cursor")
     await page.close()
 
 

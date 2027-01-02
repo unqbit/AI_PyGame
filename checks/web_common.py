@@ -81,13 +81,13 @@ async def judged(page) -> list[str]:
     )
 
 
-# 칩에서 실행한 시간 글: 5.5ns, 1,234ns, 1.2ms, 35ms 꼴
-REAL_TIME = r"^걸린 시간 (\d\.\dns|[1-9]\d{0,2}(,\d{3})*ns|\d\.\dms|[1-9]\d{0,2}(,\d{3})*ms)$"
+# 칩에서 실행한 시간 글: 0.57ns, 1,234ns, 1.23ms, 35ms, 0.01ns 미만 꼴. 0.00은 없다.
+REAL_TIME = r"^걸린 시간 ((?!0\.00)\d\.\d\d(ns|ms)|[1-9]\d{0,2}(,\d{3})*(ns|ms)|0\.01ns 미만)$"
 
 
 async def check_real_time(page, failures: list[str], where: str) -> None:
     """통과 뒤 `칩에서 실행`은 한 줄을 다 쓰는 흰 바탕, 초록 테두리 버튼이다. 누르면 그 아래
-    가운데에 `걸린 시간 5.5ns` 꼴의 글만 보이고, 시간만 진한 초록 굵은 글씨이며, 코드는 보이지
+    가운데에 `걸린 시간 0.57ns` 꼴의 글만 보이고, 시간만 진한 초록 굵은 글씨이며, 코드는 보이지
     않는다. 시간은 화면 안에 보인다."""
     if await page.inner_text("#real-run") != "칩에서 실행":
         failures.append(f"the chip button says {await page.inner_text('#real-run')!r} ({where})")

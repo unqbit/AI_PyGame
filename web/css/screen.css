@@ -99,12 +99,11 @@
 #verdict .cross { width: 26px; height: 26px; flex: none; }
 #verdict .cross circle { fill: var(--wrong); }
 #verdict .cross path { fill: none; stroke: var(--white); stroke-width: 2.6; stroke-linecap: round; }
-/* 재생 막대의 새 값(주사위)과 정답 보기(눈). 선으로만 그린 아이콘이다. 정답 보기를 켜면
-   빗금 친 눈이 목적지 칸과 같은 파랑으로 보인다. */
+/* 재생 막대의 새 값(주사위)과 정답 보기(전구). 선으로만 그린 아이콘이다. 정답 보기를 켜면
+   같은 전구가 목적지 칸과 같은 파랑으로 찬다. */
 #new-values svg, #answer svg { fill: none; stroke: var(--text); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #new-values circle { fill: var(--text); stroke: none; }
-#answer .eye-off, #answer.on .eye { display: none; }
-#answer.on .eye-off { display: block; stroke: var(--goal); }
+#answer.on svg { fill: var(--goal); stroke: var(--goal); }
 #new-values:not(:disabled):hover, #answer:not(:disabled):hover { background: var(--bg); border-radius: var(--corner); }
 
 /* 재생 막대. 윗줄은 화면 폭을 다 쓰는 얇은 챕터 바, 아랫줄은 버튼과 스텝 글이다. */
@@ -264,10 +263,17 @@ body.in-full { overflow: hidden; }
     #screen-handle.held { background: var(--accent); }
     #screen-handle.held::before { background: var(--white); }
     #player { padding: 0 6px 0; border-bottom: 1px solid var(--line); }
-    #player .row { min-height: 44px; }
-    #player button.icon, #player #run, #full { width: 44px; height: 44px; }
+    /* 버튼 사이를 띄우지 않고 아이콘 버튼을 조금 좁혀, 속도 버튼까지 놓아도 360px에서 시간 글이
+       보인다. 누를 곳의 높이는 44px 그대로다. */
+    #player .row { min-height: 44px; gap: 0; }
+    #player button.icon, #player #run, #full { width: 40px; height: 44px; }
     .seek { height: 24px; margin: 0 6px; }
-    #player #speed { display: none; }
+    #player #speed { width: 34px; min-height: 44px; padding: 0; }
+    /* 그래도 넘치면(320px에 [따라가기]가 나올 때) 아이콘과 속도와 [따라가기]를 한 번 더 좁힌다. */
+    #player .row.fold-small button.icon, #player .row.fold-small #run { width: 36px; }
+    #player .row.fold-tight button.icon, #player .row.fold-tight #run { width: 34px; }
+    #player .row.fold-tight #speed { width: 30px; }
+    #player .row.fold-tight #to-cursor { padding: 0 4px; }
     #player #to-cursor { min-height: 44px; }
     #tabs button { min-height: 44px; padding: 0 12px; }
     #logic-card { flex: 1 1 0; min-height: 0; padding: 4px 0; gap: 4px; }

@@ -32,6 +32,7 @@ import * as modelList from "./modellist.js";
 import { loadList, openNumbers } from "./progress.js";
 import { clearedIds, earnedBodies, keepRecord, readRecords } from "./records.js";
 import { runChip } from "./chip.js";
+import { realTime } from "./real-time.js";
 import { startPython } from "./python.js";
 import { stamp } from "./stamp.js";
 import { drawScreen, setupScreen } from "./screen/draw.js";
@@ -416,22 +417,10 @@ function startErrorStamp() {
   });
 }
 
-// 수 하나를 10 미만이면 소수 한 자리로, 그 위면 쉼표를 찍은 정수로 적는다.
-function amount(value) {
-  if (Math.round(value * 10) < 100) return value.toFixed(1);
-  return Math.round(value).toLocaleString("en-US");
-}
-
-// 칩에서 한 번 돌린 시간. 5.5ns, 1,234ns 꼴이고 1,000,000ns부터는 ms다(1.2ms, 35ms).
-function realTime(ns) {
-  if (Math.round(ns) < 1e6) return `${amount(ns)}ns`;
-  return `${amount(ns / 1e6)}ms`;
-}
-
 // 클리어하면 `칩에서 실행`을 보인다. 누르면 그 아래에 한 번 돌린 시간만 보인다.
 function drawRealRun(state) {
   $("real-run-part").hidden = !state.cleared;
-  const time = state.real_ns === null ? "" : realTime(state.real_ns);
+  const time = state.real_ns === null ? "" : realTime(state.real_ns, lang.text("page.memory.real_tiny"));
   const shownNow = time !== "" && $("real-time").hidden;
   $("real-time").hidden = time === "";
   $("real-time").querySelector("b").textContent = time;

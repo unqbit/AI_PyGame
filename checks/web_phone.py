@@ -438,9 +438,11 @@ async def check_phone(browser, base: str, failures: list[str]) -> None:
             failures.append(f"{button} is too small to tap on the phone")
     await check_stack(page, failures, MEMORY_STACK, "phone, at the start")
     await check_bar(page, failures, 1, "phone memory")
-    for hidden in ["#speed", "#logic-card", "#lyrics"]:
+    for hidden in ["#logic-card", "#lyrics"]:
         if await page.is_visible(hidden):
             failures.append(f"{hidden} shown on the phone")
+    if not await page.is_visible("#speed"):
+        failures.append("the speed button is not shown on the phone")
 
     # 입력하는 동안 재생 막대는 숨고, 메모리와 대화는 키보드 위에 남는다.
     await page.tap("#message")

@@ -205,6 +205,7 @@
       "to_new": "↓ 새 답변",
       "real_run": "칩에서 실행",
       "real_time": "걸린 시간",
+      "real_tiny": "0.01ns 미만",
       "logic_height": "로직 높이",
       "retry": "다시 하기",
       "resend": "다시 보내기",
