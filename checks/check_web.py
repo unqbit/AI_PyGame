@@ -16,6 +16,8 @@ AI 제공사(Anthropic, OpenAI, 내 컴퓨터)로 가는 요청은 검사가 대
 - web_motion.py: 지금 줄 표시, 로직이 적힐 때, 보고 있는 자리, 탭의 새 내용 표시, 새 값 굴리기,
   움직임을 줄인 기기
 - web_demo.py: 명령 페이지와 처음 안내 그림의 명령 움직임, 글자만 보이는 말풍선, 움직임을 줄인 기기
+- web_names.py: 칸 이름의 테두리와 이름표, 문자 칸, 거절된 이름, 다시 하기, 64칸의 긴 배열,
+  좁은 폭에서 커서와 통과, 오류, 읽기 전용 표시
 - web_common.py: 위 파일들이 함께 쓰는 값과 함수
 
     python checks/check_web.py http://127.0.0.1:8090/ [screenshot.png]
@@ -50,6 +52,7 @@ from web_motion import (
     check_roll,
     check_tab_dots,
 )
+from web_names import check_locked, check_table, check_words
 from web_pages import check_pages, check_python_start
 from web_phone import check_phone
 from web_play import check_loops, check_played, check_rows
@@ -104,5 +107,8 @@ if __name__ == "__main__":
             check_plain_bubbles,
             check_guide_motion,
             check_reduced_demo,
+            check_words,
+            check_table,
+            check_locked,
         ]
     )

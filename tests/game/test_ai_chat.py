@@ -33,7 +33,7 @@ def openai(model="m", provider="local"):
 def test_anthropic_runs_tools_and_shows_only_the_final_reply():
     session = anthropic()
     body = session.player_says("00을 01에 복사해 줘")
-    assert [tool["name"] for tool in body["tools"]] == ["set_logic"]
+    assert [tool["name"] for tool in body["tools"]] == ["set_logic", "set_names"]
     assert body["max_tokens"] == OUTPUT_TOKENS == 4096
     content = [
         {"type": "text", "text": "Working note."},
@@ -44,7 +44,7 @@ def test_anthropic_runs_tools_and_shows_only_the_final_reply():
     assert [line["text"] for line in step["logic"]] == ["move 00"]
     done = {"stop_reason": "end_turn", "content": [{"type": "text", "text": "적었어요."}]}
     step = session.on_response(done)
-    assert step == {"say": [("ai", "적었어요.")], "request": None, "logic": None}
+    assert step == {"say": [("ai", "적었어요.")], "request": None, "logic": None, "names": None}
 
 
 def test_anthropic_gets_its_own_response_back_unchanged():
@@ -182,7 +182,7 @@ def test_the_openai_request_has_the_system_prompt_and_the_tool():
     assert body["model"] == "llama3.1" and body["max_tokens"] == OUTPUT_TOKENS
     assert body["messages"][0]["role"] == "system"
     assert body["messages"][1] == {"role": "user", "content": "안녕"}
-    assert [tool["function"]["name"] for tool in body["tools"]] == ["set_logic"]
+    assert [tool["function"]["name"] for tool in body["tools"]] == ["set_logic", "set_names"]
     assert body["tools"][0]["function"]["parameters"]["required"] == ["lines"]
 
 
@@ -203,7 +203,7 @@ def test_openai_tool_calls_change_the_logic_and_only_the_final_reply_shows():
     assert sent[2] == {"role": "assistant", "content": "note", "tool_calls": [call(["move 00"])]}
     assert sent[3]["role"] == "tool" and sent[3]["tool_call_id"] == "c1"
     step = session.on_response(reply({"content": "적었어요."}))
-    assert step == {"say": [("ai", "적었어요.")], "request": None, "logic": None}
+    assert step == {"say": [("ai", "적었어요.")], "request": None, "logic": None, "names": None}
 
 
 def test_tool_calls_run_even_when_the_finish_reason_says_stop():

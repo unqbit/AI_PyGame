@@ -1,15 +1,16 @@
 """메모리 게임에서 AI가 읽는 것과 할 수 있는 것.
 
 AI는 set_logic 도구로만 로직을 적고, 명령마다 rules의 검사를 거친다.
+플레이어가 칸에 이름을 붙이자고 하면 set_names 도구로 라벨을 붙이고, names.py의 검사를 거친다.
 규칙에 어긋나면 AI가 읽고 고칠 수 있는 오류로 거절한다.
-AI는 명령과 레지스터 하나만 알고, 메모리의 이름, 값, 테스트, 목적지는 보지 못한다.
+AI는 명령과 레지스터 하나만 알고, 메모리의 이름, 칸 수, 값, 테스트, 목적지는 보지 못한다.
 
 AI는 플레이어가 보는 설명서(manual.py)와 같은 명령 목록을 시스템 프롬프트에서 읽는다.
 AI는 로직을 영어 id로 적고, 플레이어에게 말할 때는 화면에 보이는 이름("이동", "읽기")으로
 말한다.
 """
 
-from aipygame import lang, rules
+from aipygame import lang, names, rules
 from aipygame.memlang.language import COMMANDS, form_of
 from aipygame.rules import earned_for
 
@@ -90,7 +91,21 @@ Rules:
    Line breaks and numbered lines are fine.
 - set_logic replaces the whole logic. Say it worked only if its result says so.
 - Write no text before or between tool calls.
-- When you talk about a command, use the name the player sees, not its id."""
+- When you talk about a command, use the name the player sees, not its id.
+
+Names. The player may name cells, like "call 0C and the three cells after it score"
+or "0A is the letter a". Naming is not an action, so rule 3 does not refuse it:
+call set_names and leave the logic as it is.
+- A name covers one cell or an array of cells in a row, from its start address.
+  The first cell of an array is number 0: "score 2" is the start address plus 2.
+- kind is "text" only when the player says the cells hold letters, a word or text.
+  Otherwise it is "number".
+- If the player gives no start address, choose one that no name uses yet, and say where.
+- If the player gives no name, or a name that is already used, choose a short new one,
+  and say it.
+- set_names replaces every name, so send the names you keep too.
+  Say it worked only if its result says so.
+- Logic has addresses only: when the player uses a name, write its address."""
 
 
 # set_logic이 받는 줄 목록의 모양 (JSON Schema)
@@ -98,6 +113,33 @@ LINES = {
     "type": "array",
     "items": {"type": "string", "description": 'One command, like "move 00".'},
     "description": "Every command, top to bottom. An empty list clears the logic.",
+}
+
+# set_names가 받는 라벨 목록의 모양 (JSON Schema)
+NAMES = {
+    "type": "array",
+    "items": {
+        "type": "object",
+        "properties": {
+            "name": {
+                "type": "string",
+                "description": f"What the player calls them, at most {names.NAME_CHARS} letters.",
+            },
+            "start": {"type": "string", "description": 'The first address, like "08".'},
+            "count": {
+                "type": "integer",
+                "description": "How many cells in a row: 1 for one value, more for an array.",
+            },
+            "kind": {
+                "type": "string",
+                "enum": names.KINDS,
+                "description": '"text" shows the values as letters, "number" as numbers.',
+            },
+        },
+        "required": ["name", "start", "count", "kind"],
+        "additionalProperties": False,
+    },
+    "description": "Every name, kept and new.",
 }
 
 # AI가 부를 수 있는 도구. Anthropic API가 받는 모양 그대로다.
@@ -114,12 +156,30 @@ TOOLS = [
             "additionalProperties": False,
         },
         "strict": True,
-    }
+    },
+    {
+        "name": "set_names",
+        "description": (
+            "Replace every name on the memory cells with these. Names only show on the screen: "
+            "they do not change the logic. An empty list removes every name."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {"names": NAMES},
+            "required": ["names"],
+            "additionalProperties": False,
+        },
+        "strict": True,
+    },
 ]
 
 
-def use_tool(memory: dict, name: str, arguments: dict) -> tuple[list[dict], str]:
-    """AI가 부른 도구를 검사해 (새 로직, AI에게 돌려줄 결과 글)을 돌려준다. 거절은 ValueError다."""
+def use_tool(memory: dict, name: str, arguments: dict) -> tuple[dict, str]:
+    """AI가 부른 도구를 검사해 (바꿀 것, AI에게 돌려줄 결과 글)을 돌려준다. 거절은 ValueError다.
+    바꿀 것은 set_logic이면 {"logic": 새 로직}, set_names면 {"names": 새 라벨 목록}이다."""
+    if name == "set_names":
+        labels = names.read_names(memory, arguments.get("names"))
+        return {"names": labels}, names.names_text(labels)
     if name != "set_logic":
         raise ValueError(lang.text("game.ai.unknown_tool", name=name))
     lines = arguments.get("lines")
@@ -129,7 +189,7 @@ def use_tool(memory: dict, name: str, arguments: dict) -> tuple[list[dict], str]
     if len(lines) > limits["lines"]:
         raise ValueError(lang.text("game.ai.too_many_lines", most=limits["lines"]))
     logic = rules.parse_logic(memory, lines)
-    return logic, lang.text("game.ai.logic_set", count=len(logic))
+    return {"logic": logic}, lang.text("game.ai.logic_set", count=len(logic))
 
 
 def result_notice(other_starts: bool = False, broke: bool = False) -> str:

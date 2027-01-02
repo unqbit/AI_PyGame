@@ -1,0 +1,27 @@
+{
+  "id": 57,
+  "version": 1,
+  "size": 16,
+  "limits": {"messages": 10, "lines": 50},
+  "values": {
+    "00": [8], "02": [1], "03": [208],
+    "08": ["48~49"], "09": ["48~57"], "0A": [0, "48~57"]
+  },
+  "tests": [
+    {
+      "start": {"00": 8, "02": 1, "03": 208, "08": 49, "09": 50, "0A": 56},
+      "expected": {"01": 128}
+    },
+    {
+      "start": {"00": 8, "02": 1, "03": 208, "08": 49, "09": 55},
+      "expected": {"01": 17}
+    }
+  ],
+  "solution": [
+    "move 00", "follow", "read", "skip 25",
+    "move 01", "read", "add", "add", "add", "add", "add", "add", "add", "add", "add",
+    "move 00", "follow", "add", "move 03", "add", "move 01", "write",
+    "move 00", "read", "move 02", "add", "move 00", "write",
+    "back 28"
+  ]
+}

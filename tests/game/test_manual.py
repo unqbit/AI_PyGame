@@ -30,10 +30,13 @@ def test_the_manual_lists_every_command_and_the_limits():
 
 
 def test_the_memory_notice_carries_the_number_the_intro_and_how_to_play():
+    # 1-1은 커서를 말하는 한 줄로 시작하고, 명령 설명 뒤에 하는 법이 붙는다.
     bubbles = memory_notice(COPY)
-    assert len(bubbles) == 1
-    assert bubbles[0].startswith("메모리 1-1\n\n기본 명령 셋")
-    assert bubbles[0].endswith(lang.text("game.ai.how_to"))
+    assert len(bubbles) == 2
+    assert bubbles[0] == "메모리 1-1\n\n" + lang.texts("memories.1.intro")[0]
+    assert "커서" in bubbles[0]
+    assert bubbles[1].startswith("기본 명령 셋")
+    assert bubbles[1].endswith(lang.text("game.ai.how_to"))
 
 
 def test_an_intro_list_gives_one_bubble_for_each_text():

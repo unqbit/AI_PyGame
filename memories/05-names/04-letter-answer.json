@@ -1,0 +1,15 @@
+{
+  "id": 50,
+  "version": 1,
+  "size": 8,
+  "limits": {"messages": 6, "lines": 20},
+  "values": {"00": ["0~5"], "02": ["65~90"], "03": ["65~90"]},
+  "tests": [
+    {"start": {"00": 5, "02": 89, "03": 78}, "expected": {"01": 89}},
+    {"start": {"00": 0, "02": 89, "03": 78}, "expected": {"01": 78}}
+  ],
+  "solution": [
+    "move 03", "read", "move 01", "write",
+    "move 00", "read", "skip 4", "move 02", "read", "move 01", "write"
+  ]
+}

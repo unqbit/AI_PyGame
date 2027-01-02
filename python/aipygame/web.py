@@ -304,6 +304,8 @@ class Game:
         goals = sorted(play.shown["expected"])
         return {
             "readonly": play.memory["readonly"],
+            # 칸 이름: [{name, start, count, kind}]. kind가 "text"인 칸은 값을 문자로 보인다
+            "names": play.names,
             "expected_addresses": goals,
             # 정답 보기를 켜면 목적지 칸에 보일 값. 화면의 시작값의 기대값이다
             "expected_values": [play.shown["expected"][address] for address in goals],

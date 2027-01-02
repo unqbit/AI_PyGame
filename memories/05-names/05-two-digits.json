@@ -1,0 +1,16 @@
+{
+  "id": 51,
+  "version": 1,
+  "size": 8,
+  "limits": {"messages": 6, "lines": 40},
+  "values": {"00": ["48~57"], "01": ["48~57"], "03": [208]},
+  "tests": [
+    {"start": {"00": 52, "01": 50, "03": 208}, "expected": {"02": 42}},
+    {"start": {"00": 48, "01": 57, "03": 208}, "expected": {"02": 9}}
+  ],
+  "solution": [
+    "move 00", "read", "move 03", "add", "move 04", "write",
+    "add", "add", "add", "add", "add", "add", "add", "add", "add",
+    "move 01", "add", "move 03", "add", "move 02", "write"
+  ]
+}

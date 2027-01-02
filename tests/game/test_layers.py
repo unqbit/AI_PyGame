@@ -13,6 +13,7 @@ LAYERS = {
     "rules": 2,  # 게임 기능
     "memories": 2,
     "memory_hash": 2,
+    "names": 2,
     "ai_prompt": 2,
     "manual": 2,
     "ai_formats": 2,

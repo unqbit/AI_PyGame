@@ -9,7 +9,7 @@
 - 주사위를 누르면 화면의 시작값과 정답만 다른 테스트로 바뀌고, 남은 메시지와 클리어는 그대로다.
   재생은 그 값으로 하고, 다시 하기는 첫 테스트로 돌아온다.
 - 폰(390, 320)도 한 줄 16칸이고 칸이 읽히는 크기로 시작한다. 가로로 든 폰의 전체 화면에서는
-  64칸(5-2)의 0~F와 네 줄이 한 번에 보인다.
+  64칸(6-2)의 0~F와 네 줄이 한 번에 보인다.
 - 좁은 폰(320, 360, 390)에서 올림과 통과가 함께 떠도 r0 칸이 온전하고, [따라가기]가 나와도
   재생 막대가 넘치지 않는다. PC와 폰 모두 속도 버튼이 정답과 전체 화면 사이에 있고, 시간 글은
   PC와 360px부터 보인다.
@@ -286,7 +286,7 @@ async def check_timeout(browser, base: str, failures: list[str]) -> None:
 
 
 async def place_of(page, place: str) -> str:
-    """보드 목록에서 화면 번호("5-2")의 메모리 번호("21")를 찾는다."""
+    """보드 목록에서 화면 번호("6-2")의 메모리 번호("26")를 찾는다."""
     return await page.evaluate(
         """async (place) => { const list = await (await fetch('board.json')).json();
             return list.memories.find((m) => m.place === place).number; }""",
@@ -295,7 +295,7 @@ async def place_of(page, place: str) -> str:
 
 
 async def check_phone_rows(browser, base: str, failures: list[str]) -> None:
-    """폰도 한 줄 16칸이다. 64칸의 5-2는 칸이 읽히는 크기로 시작하고, 정답 보기 버튼이 화면
+    """폰도 한 줄 16칸이다. 64칸의 6-2는 칸이 읽히는 크기로 시작하고, 정답 보기 버튼이 화면
     안에 있다. 가로로 든 폰의 전체 화면에서는 0~F와 네 줄이 한 번에 다 보인다."""
     for width, height in [(390, 844), (320, 640)]:
         where = f"{width}px"
@@ -304,7 +304,7 @@ async def check_phone_rows(browser, base: str, failures: list[str]) -> None:
         )
         page.on("pageerror", page_errors(failures, where))
         await page.goto(base + "board.html")
-        number = await place_of(page, "5-2")
+        number = await place_of(page, "6-2")
         await page.goto(base + f"memory.html?memory={number}")
         await page.wait_for_selector("#memory g.cell >> nth=63", state="attached", timeout=60_000)
         heads = await page.eval_on_selector_all(
@@ -324,7 +324,7 @@ async def check_phone_rows(browser, base: str, failures: list[str]) -> None:
         await page.tap("#answer")
         shown = await goal_values(page)
         if shown != [["02", "42", True, GOAL_TEXT]]:
-            failures.append(f"the answer of 5-2 is not 42 in 02 ({where}): {shown}")
+            failures.append(f"the answer of 6-2 is not 42 in 02 ({where}): {shown}")
         if await page.evaluate("document.documentElement.scrollWidth > innerWidth"):
             failures.append(f"the memory page is wider than the phone ({where})")
         await page.close()
@@ -334,7 +334,7 @@ async def check_phone_rows(browser, base: str, failures: list[str]) -> None:
     )
     page.on("pageerror", page_errors(failures, "landscape"))
     await page.goto(base + "board.html")
-    number = await place_of(page, "5-2")
+    number = await place_of(page, "6-2")
     await page.goto(base + f"memory.html?memory={number}")
     await page.wait_for_selector("#memory g.cell >> nth=63", state="attached", timeout=60_000)
     await page.tap("#full")

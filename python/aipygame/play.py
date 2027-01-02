@@ -33,8 +33,9 @@ class Play:
         self.new_play()
 
     def new_play(self) -> None:
-        """메모리를 처음부터: 빈 로직, 메시지 수 처음대로, 새 시작값."""
+        """메모리를 처음부터: 빈 로직, 빈 칸 이름, 메시지 수 처음대로, 새 시작값."""
         self.logic = []
+        self.names = []  # 칸에 붙인 이름(names.py). 화면에만 보이고 판정과 기록에는 없다
         self.messages_used = 0  # AI에게 보낸 플레이어 메시지 수
         self.replayed = False  # 메시지를 다 쓴 뒤 실행을 처음부터 다시 보여 줬는가
         self.choose_tests()
@@ -79,6 +80,10 @@ class Play:
         """로직을 바꾸고 다시 판정한다."""
         self.logic = logic
         self.judge()
+
+    def set_names(self, names: list[dict]) -> None:
+        """칸 이름을 바꾼다. 로직, 판정, 재생 자리는 그대로다."""
+        self.names = names
 
     def fill_logic(self, lines: list[str], expanded: list[str] | None = None) -> None:
         """로직이 비어 있을 때만 이 줄들을 넣는다. 내 기록의 로직에 쓴다.

@@ -42,6 +42,7 @@ def addresses(memory: dict) -> dict:
     values = [goals[f"{address:02X}"] for address in expected]
     return {
         "readonly": readonly,
+        "names": [],  # 이 책의 게임은 칸에 이름을 붙이지 않는다
         "expected_addresses": expected,
         "expected_values": values,
         "new_values": False,  # 이 책의 게임은 시작값을 하나만 쓰므로 새 값 버튼을 숨긴다

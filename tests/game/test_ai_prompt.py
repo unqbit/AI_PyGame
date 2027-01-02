@@ -30,8 +30,20 @@ def use(name, **arguments):
         return True, str(err)
 
 
-def test_the_ai_has_one_tool_that_writes_the_logic():
-    assert [tool["name"] for tool in TOOLS] == ["set_logic"]
+def test_the_ai_has_a_tool_for_the_logic_and_one_for_the_cell_names():
+    assert [tool["name"] for tool in TOOLS] == ["set_logic", "set_names"]
+
+
+def test_naming_cells_is_not_refused_as_an_action_and_keeps_the_logic():
+    prompt = system_prompt(COPY)
+    # 컴파일러 규칙 넷은 그대로이고, 이름 붙이기는 그 밖에서 따로 말한다.
+    assert prompt.count("\n1. ") == 1 and "\n4. " in prompt and "\n5. " not in prompt
+    assert "Naming is not an action, so rule 3 does not refuse it" in prompt
+    assert "call set_names and leave the logic as it is" in prompt
+    assert '"score 2" is the start address plus 2' in prompt
+    assert "Logic has addresses only" in prompt
+    # 칸 수는 여전히 AI에게 가지 않는다.
+    assert str(COPY["size"]) + " cells" not in prompt
 
 
 def test_the_prompt_asks_for_a_length_well_under_the_cut():
@@ -95,9 +107,10 @@ def test_the_ai_writes_only_the_actions_the_player_said():
 
 
 def test_set_logic_gives_the_new_logic():
-    logic, text = use_tool(COPY, "set_logic", {"lines": ["move 00", "read", "move 01", "write"]})
+    done, text = use_tool(COPY, "set_logic", {"lines": ["move 00", "read", "move 01", "write"]})
     assert text == "로직을 4줄로 바꿨어요."
-    assert [line["text"] for line in logic] == ["move 00", "read", "move 01", "write"]
+    assert list(done) == ["logic"]
+    assert [line["text"] for line in done["logic"]] == ["move 00", "read", "move 01", "write"]
     assert use("set_logic", lines=[]) == (False, "로직을 0줄로 바꿨어요.")
 
 

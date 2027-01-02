@@ -177,16 +177,19 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
     await check_key_hidden(page, failures, "after saving")
 
     # 설명서가 AI의 첫 메시지이고, 보드는 첫 테스트를 보여 준다.
-    # 대화 맨 위는 게임이 넣는 알림(메모리 번호, 플레이어에게 하는 메모, 하는 법)이고,
-    # 설명서가 그다음이다.
+    # 대화 맨 위는 게임이 넣는 알림 말풍선 둘(메모리 번호와 커서 소개, 기본 명령 소개와
+    # 하는 법)이고, 설명서가 그다음이다.
     said = await page.eval_on_selector_all(".msg.ai", "ms => ms.map(m => m.textContent)")
     first = said[0].split("\n\n")
-    if len(first) != 3 or first[0] != "메모리 1-1" or not first[1].startswith("기본 명령"):
-        failures.append(f"the memory notice is not first: {said[:1]!r}")
-    if not first[-1].startswith("하는 법:"):
-        failures.append(f"the memory notice lacks how to play: {said[:1]!r}")
+    second = said[1].split("\n\n") if len(said) > 1 else [""]
+    if len(first) != 2 or first[0] != "메모리 1-1" or "커서" not in first[1]:
+        failures.append(f"the memory notice is not first: {said[:2]!r}")
+    if len(second) != 2 or not second[0].startswith("기본 명령"):
+        failures.append(f"the memory notice lacks the commands: {said[:2]!r}")
+    if not second[-1].startswith("하는 법:"):
+        failures.append(f"the memory notice lacks how to play: {said[:2]!r}")
     # 설명서는 제목 바로 아래에 할 일을 한 줄로 적는다.
-    manual = said[1] if len(said) > 1 else ""
+    manual = said[2] if len(said) > 2 else ""
     if not manual.startswith(f"복사하기\n{TASK}\n") or MOVE_LINE not in manual:
         failures.append(f"manual not shown after the notice: {manual!r}")
     if await cell_values(page) != ["7", "0"]:
@@ -247,7 +250,7 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
 
     # /help는 설명서를 다시 보여 주고, AI에 가지 않으며 메시지를 쓰지 않는다.
     await say(page, "/help")
-    await page.wait_for_selector(".msg.ai >> nth=2", timeout=10_000)
+    await page.wait_for_selector(".msg.ai >> nth=3", timeout=10_000)
     # 바이트 상한을 넘는 메시지는 보내기 전에 거절되고 입력 칸에 돌려준다.
     await say(page, LONG_TEXT)
     await page.wait_for_selector(".msg.system:has-text('603 byte')", timeout=10_000)
@@ -278,6 +281,9 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
     await page.wait_for_function("window.blinks >= 1", timeout=5_000)
     if await page.evaluate("window.blinks") != 1:
         failures.append(f"▶ did not blink once: {await page.evaluate('window.blinks')}")
+    # 반짝임은 버튼을 키우지 않고, 가운데의 38px 원이 재생 막대 줄 안에서 나타났다 사라진다.
+    if await page.evaluate(BLINK_INSIDE) != [True, True, True]:
+        failures.append(f"the ▶ blink leaves the play bar: {await page.evaluate(BLINK_INSIDE)}")
     if await page.inner_text("#limits") != "남은 메시지 5 / 6":
         failures.append(f"limits not counted: {await page.inner_text('#limits')}")
     if await where(page) != "스텝 0 / 4 · ":
@@ -403,9 +409,9 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
     log = await page.inner_text("#log")
     await pick_tab(page, "chat")
     await page.click("#chat-head #retry")
-    await page.wait_for_function("() => document.querySelectorAll('#log .msg').length === 3")
+    await page.wait_for_function("() => document.querySelectorAll('#log .msg').length === 4")
     said = await page.eval_on_selector_all(".msg.ai", "ms => ms.map(m => m.textContent)")
-    if not said[0].startswith("메모리 1-1\n") or not said[1].startswith("복사하기"):
+    if not said[0].startswith("메모리 1-1\n") or not said[2].startswith("복사하기"):
         failures.append(f"retry did not show the notice and the manual: {said}")
     if await page.locator("#logic li").count():
         failures.append("retry did not clear the logic")
@@ -469,7 +475,8 @@ async def check_memory(browser, base: str, failures: list[str]) -> None:
         first, second, third, *_, last = bodies
         if first["messages"][0]["content"] != PLAYER_TEXT:
             failures.append(f"unexpected first message: {first['messages'][0]['content']!r}")
-        if [t["name"] for t in first["tools"]] != ["set_logic"] or first["max_tokens"] != 4096:
+        tools = [t["name"] for t in first["tools"]]
+        if tools != ["set_logic", "set_names"] or first["max_tokens"] != 4096:
             failures.append("tools or reply cap wrong")
         # 모델 목록이 effort low와 대신 답할 모델을 알려 준 모델이라 둘 다 넣는다.
         # 베타 이름은 SDK가 본문이 아니라 anthropic-beta 헤더로 보낸다.
@@ -506,6 +513,20 @@ EXPLAIN_TEXT = "00에 다시 써서 01이 그대로 0이에요."
 WORKING_NOTE = "Copy 00 to 01. One call."
 # 화면은 로직 줄을 명령의 한국어 이름으로 보인다.
 WRONG_SHOWN = ["이동 00", "읽기", "이동 00", "쓰기"]
+# 재생 버튼의 반짝임: [버튼 크기 그대로, 가운데의 원이 38px, 원이 재생 막대 줄 안]
+BLINK_INSIDE = """() => {
+    const run = document.querySelector('#run');
+    const row = run.closest('.row').getBoundingClientRect();
+    const box = run.getBoundingClientRect();
+    const circle = getComputedStyle(run, '::before');
+    const size = parseFloat(circle.width);
+    const top = box.top + box.height / 2 - size / 2;
+    return [
+        getComputedStyle(run).transform === 'none',
+        circle.width === '38px' && circle.height === '38px',
+        top >= row.top - 0.5 && top + size <= row.bottom + 0.5,
+    ];
+}"""
 REPLIES = [
     {
         "stop_reason": "tool_use",
@@ -626,10 +647,11 @@ async def check_back(page, failures: list[str], memory: str) -> None:
         failures.append(f"back from {memory}, its board is not shown: {chip}")
 
 
-COUNTS = [8, 8, 8, 8, 8]  # 보드마다의 메모리 수
+COUNTS = [8, 8, 8, 8, 5, 4, 5, 6]  # 보드마다의 메모리 수
 MEMORY_FILES = sorted((Path(__file__).parent.parent / "memories").glob("*/*.json"))  # 번호 차례
 PLACES = [f"{b}-{n}" for b, count in enumerate(COUNTS, 1) for n in range(1, count + 1)]
-TITLES = ["보드 1. 메모리", "보드 2. 계산", "보드 3. 흐름", "보드 4. 주소", "보드 5. 자료 구조"]
+BOARD_NAMES = ["메모리", "계산", "흐름", "주소", "이름", "배열", "문자열", "자료 구조"]
+TITLES = [f"보드 {n}. {name}" for n, name in enumerate(BOARD_NAMES, 1)]
 
 
 async def check_top(page, failures: list[str], title: str, back: str, where: str) -> None:
@@ -660,7 +682,7 @@ async def check_memories(page, failures: list[str], where: str) -> None:
     """보드 페이지를 검사한다. 판 한 장에 자리가 16개(가로 4, 세로 4)이고, 메모리가 있는 자리는
     칩, 없는 자리는 글 없는 점선 네모다. 칩에는 "1-1" 같은 번호와 이름, 왼쪽 위의
     표시가 있고 누르면 그 메모리로 간다. 플레이 화면의 부품은 없다. 판은 폰과 PC에서 같은
-    크기(355×540px)이고, 다섯 장이라 넘기기 숫자 버튼이 있다."""
+    크기(355×540px)이고, 여덟 장이라 넘기기 숫자 버튼이 있다."""
     fetched = []
     page.on("request", lambda r: fetched.append(path_of(r.url)))
     await page.wait_for_selector(".chip", timeout=30_000)
@@ -720,7 +742,8 @@ async def check_memories(page, failures: list[str], where: str) -> None:
 
 
 async def check_plate_buttons(page, failures: list[str], where: str) -> None:
-    """넘기기 숫자 버튼. 판마다 하나(1~5)이고 48×44px, 사이는 6px이다. 화면 읽기에는 보드 이름으로
+    """넘기기 숫자 버튼. 판마다 하나(1~8)이고 44px 높이다. PC는 48px 폭에 사이 6px이고, 폰은
+    사이 2px에 폭이 36~48px로 좁아져 화면 안에 한 줄로 든다. 화면 읽기에는 보드 이름으로
     들린다. 보고 있는 판의 버튼만 흰 바탕, 2px 검은 테두리, 굵은 검은 숫자이고, 나머지는 테두리와
     바탕 없이 흐린 숫자다. 초록은 쓰지 않는다."""
     if not await page.is_visible("#dots"):
@@ -738,11 +761,19 @@ async def check_plate_buttons(page, failures: list[str], where: str) -> None:
     if texts != [str(n) for n in range(1, len(COUNTS) + 1)] or labels != TITLES:
         failures.append(f"the plate buttons are wrong ({where}): {texts} {labels}")
         return
-    if any(abs(one[3] - 48) > 0.5 or abs(one[4] - 44) > 0.5 for one in found):
-        failures.append(f"the plate buttons are not 48x44 ({where}): {[one[3:5] for one in found]}")
+    phone = page.viewport_size["width"] <= 900
+    widths = [one[3] for one in found]
+    narrow = 36 if phone else 48
+    if any(not narrow - 0.5 <= w <= 48.5 for w in widths) or max(widths) - min(widths) > 0.5:
+        failures.append(f"the plate buttons are not one width ({where}): {widths}")
+    if any(abs(one[4] - 44) > 0.5 for one in found):
+        heights = [one[4] for one in found]
+        failures.append(f"the plate buttons are not 44px high ({where}): {heights}")
+    if found[0][5] < 0 or found[-1][5] + found[-1][3] > page.viewport_size["width"]:
+        failures.append(f"the plate buttons run off the screen ({where}): {found[-1][5]}")
     gaps = [found[i + 1][5] - found[i][5] - found[i][3] for i in range(len(found) - 1)]
-    if any(abs(gap - 6) > 0.5 for gap in gaps):
-        failures.append(f"the plate buttons are not 6px apart ({where}): {gaps}")
+    if any(abs(gap - (2 if phone else 6)) > 0.5 for gap in gaps):
+        failures.append(f"the plate buttons are not evenly apart ({where}): {gaps}")
     text = await page.evaluate("getComputedStyle(document.body).getPropertyValue('--text')")
     muted = await page.evaluate("getComputedStyle(document.body).getPropertyValue('--muted')")
     shown = [one for one in found if one[2] == "true"]

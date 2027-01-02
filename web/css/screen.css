@@ -39,6 +39,12 @@
 .board .value { fill: var(--text); font-size: 20px; }
 .board .zero .value { fill: var(--strong); }
 .board .box { fill: var(--white); stroke: var(--strong); stroke-width: 1; }
+/* 칸 이름: 얇은 검정 테두리, 배열 안쪽 칸 사이는 옅은 선, 첫 칸 안 왼쪽 위의 검정 이름표. */
+.board .named .box { stroke: var(--line); }
+.board .name-line { fill: none; pointer-events: none; stroke: var(--text); stroke-width: 2; }
+.board .name-tag { pointer-events: none; }
+.board .tag-ground { fill: var(--text); }
+.board .tag-text { fill: var(--white); font-family: var(--sans); font-size: 10px; font-weight: 600; }
 /* 잠긴 칸: 줄마다 한 덩어리의 빗금. 칸 사이 선과 값은 없다. */
 .board .locked { stroke: var(--strong); stroke-width: 1; }
 .board .hatch-ground { fill: var(--hatch-ground); }
@@ -185,11 +191,18 @@ body.in-full { overflow: hidden; }
 }
 #tabs button[aria-selected="true"] { color: var(--accent-dark); border-bottom-color: var(--accent-dark); }
 
-/* 다음에 누를 곳을 알리는 재생 버튼의 한 번 반짝임. */
+/* 다음에 누를 곳을 알리는 재생 버튼의 한 번 반짝임. 버튼은 그대로 두고, 가운데에 38px 원이
+   나타났다 사라진다. 원은 재생 막대의 높이(44px) 안에 있고, 아이콘은 그 위에 보인다. */
 @keyframes run-blink {
-    50% { background: var(--accent-soft); transform: scale(1.18); }
+    50% { opacity: 1; }
 }
-#run.blink { animation: run-blink 0.7s ease-in-out 1; border-radius: 50%; }
+#run { position: relative; }
+#run svg { position: relative; }
+#run::before {
+    content: ""; position: absolute; left: 50%; top: 50%; width: 38px; height: 38px; margin: -19px 0 0 -19px;
+    border-radius: 50%; background: var(--accent-soft); opacity: 0; pointer-events: none;
+}
+#run.blink::before { animation: run-blink 0.7s ease-in-out 1; }
 
 /* 로직 목록. 모든 줄이 보이고 지금 줄만 굵다. */
 #logic-card { grid-area: panel; overflow-y: auto; display: grid; gap: 8px; align-content: start; padding: 0 0 8px; }

@@ -146,6 +146,8 @@ class Chat:
         step = self.session.on_response(result["message"])
         if step["logic"] is not None:
             self.play.set_logic(step["logic"])
+        if step["names"] is not None:
+            self.play.set_names(step["names"])
         for speaker, text in step["say"]:
             self.page.say(speaker, text)
         if step["request"] is None:

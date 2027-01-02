@@ -24,7 +24,7 @@ from aipygame.memories import (
     value_choices,
 )
 from aipygame.rules import MOST_STEPS, judge, parse_logic
-from aipygame.starts import POOL, page_tests, start_addresses
+from aipygame.starts import POOL, choices_of, page_tests, start_addresses
 from aipygame.web import memory_from_page
 
 FILES = memory_files()
@@ -38,12 +38,16 @@ SOMETIMES = {"values", "readonly"}
 # 답 로직의 스텝 수는 앞 메모리들 가운데 가장 긴 답의 이 배수를 넘지 않는다.
 BIGGEST_JUMP = 2
 
-# 메시지를 가장 넉넉히(10번) 주는 메모리: 3-7, 3-8, 5-3, 5-6.
+# 메시지를 가장 넉넉히(10번) 주는 메모리: 3-7, 3-8, 6-3, 6-4, 7-3, 7-4, 7-5, 8-3.
 HARDEST = {
     "03-flow/07-equal",
     "03-flow/08-bigger",
-    "05-structure/03-find",
-    "05-structure/06-stack-reverse",
+    "06-array/03-find",
+    "06-array/04-insert",
+    "07-string/03-join-words",
+    "07-string/04-reverse-word",
+    "07-string/05-read-number",
+    "08-structure/03-stack-reverse",
 }
 
 every_memory = pytest.mark.parametrize("name", NAMES)
@@ -65,6 +69,14 @@ def page_memory_tests(name):
         expected = {int(address, 16): value for address, value in test["expected"].items()}
         tests.append({"start": start, "expected": expected})
     return tests
+
+
+def possible_starts(name):
+    """values로 고를 수 있는 서로 다른 시작값의 수."""
+    count = 1
+    for picks in choices_of(memory_of(name), raw_of(name).get("values", {})).values():
+        count *= len(picks)
+    return count
 
 
 def is_count(value, low, high):
@@ -233,8 +245,9 @@ def test_the_page_tests_start_with_the_file_tests_and_stay_inside_the_values(nam
     raw = raw_of(name)
     tests = page_tests(memory_of(name), raw)
     assert tests[: len(raw["tests"])] == raw["tests"]
-    assert len(tests) == POOL
-    assert len({json.dumps(test["start"], sort_keys=True) for test in tests}) == POOL
+    # 고를 수 있는 시작값이 POOL벌보다 적으면(대문자 하나만 고르는 메모리) 그것을 모두 쓴다.
+    assert min(POOL, possible_starts(name)) <= len(tests) <= POOL
+    assert len({json.dumps(test["start"], sort_keys=True) for test in tests}) == len(tests)
     assert tests == page_tests(memory_of(name), raw), "not the same every build"
     for test in tests[len(raw["tests"]) :]:
         for address, value in test["start"].items():
@@ -261,7 +274,7 @@ def passes_every_page_test(name, lines):
 
 
 def test_the_changed_solutions_pass_every_page_test():
-    for name in ["04-address/07-block-copy", "05-structure/08-linked-list"]:
+    for name in ["04-address/07-block-copy", "08-structure/06-linked-list"]:
         assert passes_every_page_test(name, raw_of(name)["solution"]), name
 
 
@@ -277,7 +290,7 @@ def test_linked_list_cannot_pass_by_adding_remembered_addresses():
     # 시작하는 묶음이 00의 값마다 달라, 주소를 외워 더하면 맞지 않는다.
     remembered = ["move 0C", "read", "move 1A", "add", "move 08", "add", "move 14", "add"]
     remembered += ["move 01", "write"]
-    assert not passes_every_page_test("05-structure/08-linked-list", remembered)
+    assert not passes_every_page_test("08-structure/06-linked-list", remembered)
 
 
 def test_add_in_order_leaves_fewer_lines_than_adding_without_a_loop():
@@ -358,7 +371,7 @@ def test_a_board_has_a_name_and_memories():
 
 def test_the_shown_number_is_board_dash_place_in_decimal():
     shown = []
-    for board, count in enumerate([8, 8, 8, 8, 8], start=1):
+    for board, count in enumerate([8, 8, 8, 8, 5, 4, 5, 6], start=1):
         shown += [f"{board}-{n}" for n in range(1, count + 1)]
     assert [memory["place"] for memory in MEMORIES] == shown
 

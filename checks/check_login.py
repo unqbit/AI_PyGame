@@ -582,7 +582,7 @@ async def check_guest_progress(page, base: str) -> None:
     every += removed
     await page.evaluate(f"localStorage.setItem('guest-cleared', '{json.dumps(every)}')")
     await page.reload()
-    await check_progress_card(page, "보드 5. 자료 구조", "8 / 8", ["done"] * 8, None)
+    await check_progress_card(page, "보드 8. 자료 구조", "6 / 6", ["done"] * 6, None)
     await page.evaluate("localStorage.removeItem('guest-cleared')")
     await page.reload()
 

@@ -5,8 +5,9 @@
 // 값이 칸과 레지스터 사이를 옮겨 가는 모습을 보인다.
 //
 // 페이지는 setupScreen으로 버튼이 할 일을 한 번 주고, 그릴 것이 바뀔 때마다
-// drawScreen에 화면 상태를 넘긴다. 메모리 화면의 코드는 여덟 파일이다:
+// drawScreen에 화면 상태를 넘긴다. 메모리 화면의 코드는 아홉 파일이다:
 //   draw.js    그리기
+//   names.js   칸 이름: 테두리, 이름표, 문자로 보이는 값
 //   state.js   화면 상태(now)와 칸의 자리. 다른 파일이 모두 읽는다
 //   view.js    보기 조절: 크기, 끌기, 커서 따라가기
 //   full.js    전체 화면
@@ -18,7 +19,8 @@
 
 import * as lang from "../lang.js";
 import { calm, carryValue, moveMs, slideCursor } from "../motion.js";
-import { $, hex } from "../util.js";
+import { $, hex, svg } from "../util.js";
+import { drawNameLines, drawNameTags, nameOf, shownValue } from "./names.js";
 import { lineName, setupSeek, drawSeek, previousMark, nextMark, stepBack, stepForward } from "./player.js";
 import { CELL, HEAD, LABEL, PER_ROW, corner, now } from "./state.js";
 import { followAgain, followCursor, inFull, sizeBoard } from "./view.js";
@@ -27,16 +29,8 @@ import { drawLines, setupLines, showAllLines } from "./lines.js";
 import { startRoll, stopRoll } from "./roll.js";
 import "./split.js";
 
-const SVG = "http://www.w3.org/2000/svg";
 const CORNER = 14; // 커서 모서리 꺾쇠의 팔 길이
 const GAP = 5; // 메모리 오른쪽과 아래의 여백. 없으면 그쪽에서 커서가 잘린다
-
-function svg(name, attributes, text) {
-  const element = document.createElementNS(SVG, name);
-  for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
-  if (text !== undefined) element.textContent = text;
-  return element;
-}
 
 // 배율 1에서 메모리의 열 수, 줄 수, 너비, 높이를 정한다.
 function layout(state) {
@@ -45,13 +39,13 @@ function layout(state) {
   return { columns, rows, width: LABEL + columns * CELL + GAP, height: HEAD + rows * CELL + GAP };
 }
 
-// 가운데에 값이 있는 칸을 그린다. 칸에는 값만 보인다.
-function drawBox(x, y, value, kinds) {
+// 가운데에 값이 있는 칸을 그린다. 칸에는 값만 보인다. shown은 값을 적을 글(숫자나 문자)이다.
+function drawBox(x, y, value, shown, kinds) {
   const group = svg("g", { class: ["cell", ...kinds].join(" ") });
   if (value === 0) group.classList.add("zero");
   group.append(svg("rect", { class: "box", x, y, width: CELL, height: CELL }));
   group.append(
-    svg("text", { class: "value", x: x + CELL / 2, y: y + CELL / 2, "text-anchor": "middle", "dominant-baseline": "central" }, String(value)),
+    svg("text", { class: "value", x: x + CELL / 2, y: y + CELL / 2, "text-anchor": "middle", "dominant-baseline": "central" }, shown),
   );
   return group;
 }
@@ -128,9 +122,11 @@ function drawMemory(state) {
   // 정답 보기를 켠 동안만 목적지 칸에 기대값을 다른 글자색으로 적는다.
   // 클리어 전 목적지 칸의 테두리는 이웃 칸이 덮지 않게 모든 칸 뒤에 따로 그린다.
   const outlines = [];
+  const names = state.names ?? [];
   for (let address = 0; address < state.cells.length; address++) {
     if (state.readonly.includes(address)) continue;
     const kinds = [];
+    if (nameOf(names, address)) kinds.push("named");
     if (address === state.cursor) kinds.push("pointed");
     // 명령의 주소 사이클: 그 명령이 건드릴 칸이 잠깐 드러난다.
     if (address === state.aim && !state.move) kinds.push("aimed");
@@ -146,11 +142,14 @@ function drawMemory(state) {
         kinds.push("answer");
       }
     }
-    const cell = drawBox(x, y, value, kinds);
+    const cell = drawBox(x, y, value, shownValue(names, address, value), kinds);
     cell.dataset.address = hex(address);
     parts.push(cell);
   }
   parts.push(...drawLocked(state));
+  // 칸 이름의 테두리와 이름표는 칸 위에, 목적지 테두리와 커서는 그 위에 그려 가리지 않는다.
+  parts.push(...drawNameLines(names));
+  parts.push(...drawNameTags(names));
   parts.push(...outlines);
   if (state.cursor !== null) {
     const { x, y } = corner(state.cursor);

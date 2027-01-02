@@ -480,7 +480,7 @@ async def check_long_runs(browser, base: str, failures: list[str]) -> None:
         failures.append(f"the logic too long to set is not told in red: {text!r} {color}")
     if await page.locator("#logic li").count():
         failures.append("a logic over the line limit was set")
-    manual = await page.inner_text(".msg.ai >> nth=1")
+    manual = await page.inner_text(".msg.ai >> nth=2")  # 1-1은 알림 말풍선이 둘이다
     rules = "규칙\n- 메시지는 6번까지 보낼 수 있어요\n"
     if rules not in manual or "- 로직은 8줄까지" not in manual:
         failures.append(f"the manual does not list the rules: {manual!r}")
